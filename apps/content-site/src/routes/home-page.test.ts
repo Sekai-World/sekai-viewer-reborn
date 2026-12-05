@@ -1,11 +1,17 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import type { I18nMessages } from "@platform/i18n-runtime";
 import { tick } from "svelte";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupportedRegion } from "#lib/domain/regions.js";
+import { PREFERRED_REGION_COOKIE_NAME } from "#lib/i18n/region.js";
+import type { GameNewsItem } from "#lib/server/game-news.js";
 import type { HomeRegionData } from "#lib/server/home-page-data.js";
 import HomePage from "./+page.svelte";
 import type { PageData } from "./$types";
+
+vi.mock("#lib/settings/content-display.js", () => ({
+  getContentDisplaySettings: () => ({ showSpoilerContent: false })
+}));
 
 const messages: I18nMessages = {
   idLabel: "#",
@@ -20,8 +26,7 @@ const messages: I18nMessages = {
   "homeNews.loading": "Loading news...",
   "homeNews.title": "News",
   noCurrentEventData: "No current event data.",
-  "settings.gameContentRegion": "Preferred Content Region",
-  "settings.gameContentRegionDescription": "Select a region."
+  "settings.gameContentRegion": "Preferred Content Region"
 };
 
 const createRegionData = (region: SupportedRegion): HomeRegionData => ({
@@ -133,5 +138,70 @@ describe("homepage region data loading", () => {
     expect(screen.queryByText("Failed to load latest data.")).toBeNull();
     expect(screen.queryByText("Failed to load news.")).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("homepage layout", () => {
+  const newsItems = Array.from({ length: 6 }, (_, index) => ({
+    id: index + 1,
+    region: "jp",
+    title: `News ${index + 1}`,
+    informationTag: "information",
+    startAt: Date.UTC(2026, 0, index + 1),
+    target: { kind: "none", reason: "invalid-path" }
+  })) as unknown as GameNewsItem[];
+
+  afterEach(() => {
+    document.cookie = `${PREFERRED_REGION_COOKIE_NAME}=; path=/; max-age=0`;
+  });
+
+  it("has one page heading, the quick links, five news rows, and the region's version row", async () => {
+    window.localStorage.clear();
+    document.cookie = `${PREFERRED_REGION_COOKIE_NAME}=jp; path=/`;
+    render(HomePage, {
+      data: {
+        ...createPageData(),
+        i18nMessages: { ...messages, home: "Home", "directory.title": "Explore the database" },
+        initialNews: Promise.resolve({ status: "ready", items: newsItems }),
+        versionsByRegion: {
+          jp: {
+            appVersion: "7.1.1",
+            dataVersion: "7.1.0.103",
+            assetVersion: null,
+            cdnVersion: null
+          }
+        }
+      } as PageData
+    });
+
+    const headings = screen.getAllByRole("heading", { level: 1 });
+    expect(headings.map((heading) => heading.textContent?.trim())).toEqual(["Home"]);
+
+    const regionSwitch = document.querySelector("[data-region-switcher]");
+    expect(regionSwitch?.querySelector('[aria-current="true"]')?.textContent?.trim()).toBe("JP");
+
+    const quickLinks = screen.getByRole("navigation", { name: "Explore the database" });
+    expect([...quickLinks.querySelectorAll("a")].map((link) => link.getAttribute("href"))).toEqual([
+      "/characters/jp",
+      "/cards/jp",
+      "/musics/jp",
+      "/events/jp",
+      "/gachas/jp",
+      "/virtual-lives/jp"
+    ]);
+
+    await screen.findByText("News 6");
+    expect(screen.getByText("News 6").closest("ul")?.querySelectorAll(":scope > li")).toHaveLength(
+      5
+    );
+    expect(screen.queryByText("News 1")).toBeNull();
+    expect(screen.getByText("News 2")).toBeTruthy();
+
+    const currentRow = screen.getByRole("rowheader", { name: "JP" }).closest("tr");
+    expect(currentRow?.getAttribute("aria-current")).toBe("true");
+    expect(currentRow?.textContent).toContain("7.1.0.103");
+    expect(
+      screen.getByRole("rowheader", { name: "EN" }).closest("tr")?.hasAttribute("aria-current")
+    ).toBe(false);
   });
 });
