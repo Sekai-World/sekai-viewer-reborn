@@ -4,6 +4,7 @@ import {
   getUiLocaleDisplayNames,
   matchUiLocale,
   normalizeUiLocale,
+  createRequestUiLocaleReader,
   resolveRequestUiLocale,
   resolveUiLocaleFromAcceptLanguage,
   suggestUiLocales,
@@ -123,6 +124,32 @@ describe("resolveUiLocaleFromAcceptLanguage", () => {
     expect(resolveUiLocaleFromAcceptLanguage("")).toBe("en");
     expect(resolveUiLocaleFromAcceptLanguage("*", "zh-CN")).toBe("zh-CN");
     expect(resolveUiLocaleFromAcceptLanguage("sw, am;q=0.5", "zh-CN")).toBe("zh-CN");
+  });
+});
+
+describe("createRequestUiLocaleReader", () => {
+  const cookies = (value?: string) => ({
+    get: (name: string) => (name === "site_locale" ? value : undefined)
+  });
+  const request = (header: string | null) => ({ headers: { get: () => header } });
+
+  it("reads the named cookie before the Accept-Language header", () => {
+    const read = createRequestUiLocaleReader("site_locale");
+    expect(read({ cookies: cookies("ja-JP"), request: request("fr") })).toEqual({
+      locale: "ja-JP",
+      fromAcceptLanguage: false
+    });
+  });
+
+  it("detects from the header, then uses the site's fallback", () => {
+    const read = createRequestUiLocaleReader("site_locale", "zh-CN");
+    expect(read({ cookies: cookies(), request: request("ko") })).toEqual({
+      locale: "ko-KR",
+      fromAcceptLanguage: true
+    });
+    expect(read({ cookies: cookies(), request: request("xx") }).locale).toBe("zh-CN");
+    expect(read({ cookies: cookies() }).locale).toBe("zh-CN");
+    expect(createRequestUiLocaleReader("site_locale")({ cookies: cookies() }).locale).toBe("en");
   });
 });
 

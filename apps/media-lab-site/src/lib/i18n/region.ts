@@ -1,8 +1,4 @@
-import {
-  resolveRequestUiLocale,
-  type RequestUiLocale,
-  type SupportedUiLocale
-} from "@platform/i18n-runtime";
+import { createRequestUiLocaleReader, type SupportedUiLocale } from "@platform/i18n-runtime";
 
 export {
   DEFAULT_UI_LOCALE,
@@ -29,18 +25,7 @@ export const UI_LOCALE_COOKIE_MAX_AGE_SECONDS = 31_536_000;
 export const buildUiLocaleCookie = (locale: SupportedUiLocale): string =>
   `${UI_LOCALE_COOKIE_NAME}=${locale}; Path=/; Max-Age=${UI_LOCALE_COOKIE_MAX_AGE_SECONDS}; SameSite=Lax`;
 
-export type UiLocaleRequest = {
-  cookies: { get: (name: string) => string | undefined };
-  request?: { headers: Pick<Headers, "get"> };
-};
+export type { UiLocaleRequest } from "@platform/i18n-runtime";
 
-/**
- * The UI locale for a server request: the saved locale cookie wins; without a
- * recognized cookie, the browser's `Accept-Language` decides (first visit), then
- * `DEFAULT_UI_LOCALE`. Detection never writes the cookie.
- */
-export const getRequestUiLocale = ({ cookies, request }: UiLocaleRequest): RequestUiLocale =>
-  resolveRequestUiLocale(
-    cookies.get(UI_LOCALE_COOKIE_NAME),
-    request?.headers.get("accept-language")
-  );
+/** The UI locale for a server request; see `createRequestUiLocaleReader`. */
+export const getRequestUiLocale = createRequestUiLocaleReader(UI_LOCALE_COOKIE_NAME);

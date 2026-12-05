@@ -242,6 +242,26 @@ export const resolveRequestUiLocale = (
       };
 };
 
+/** The parts of a server request the UI locale is read from. */
+export type UiLocaleRequest = {
+  cookies: { get: (name: string) => string | undefined };
+  request?: { headers: Pick<Headers, "get"> };
+};
+
+/**
+ * Builds a site's request-locale reader: the saved locale cookie wins; without a
+ * recognized cookie, the browser's `Accept-Language` decides (first visit), then
+ * the fallback. Detection never writes the cookie.
+ */
+export const createRequestUiLocaleReader =
+  (cookieName: string, fallback: SupportedUiLocale = DEFAULT_UI_LOCALE) =>
+  ({ cookies, request }: UiLocaleRequest): RequestUiLocale =>
+    resolveRequestUiLocale(
+      cookies.get(cookieName),
+      request?.headers.get("accept-language"),
+      fallback
+    );
+
 /**
  * Marks a page (HTML), page-data, or other localized response as
  * `Vary: Accept-Language` when its locale was detected from that header, so a
@@ -332,38 +352,43 @@ export const uiLocaleNameByCode: Record<SupportedUiLocale, string> = {
   "zh-TW": "繁體中文"
 };
 
+// English names in `supportedUiLocales` order.
+const uiLocaleEnglishNames = [
+  "Arabic",
+  "Catalan",
+  "Czech",
+  "German",
+  "English",
+  "Spanish",
+  "Spanish (Latin America)",
+  "Spanish (Mexico)",
+  "French",
+  "Hebrew",
+  "Indonesian",
+  "Italian",
+  "Japanese",
+  "Korean",
+  "Malay",
+  "Dutch",
+  "Polish",
+  "Portuguese (Brazil)",
+  "Portuguese",
+  "Romanian",
+  "Russian",
+  "Slovak",
+  "Thai",
+  "Turkish",
+  "Ukrainian",
+  "Vietnamese",
+  "Cantonese",
+  "Chinese (Simplified)",
+  "Chinese (Traditional)"
+] as const;
+
 /** English display name of every shared UI locale, so a language can be found by its English name. */
-export const uiLocaleEnglishNameByCode: Record<SupportedUiLocale, string> = {
-  ar: "Arabic",
-  "ca-ES": "Catalan",
-  cs: "Czech",
-  de: "German",
-  en: "English",
-  es: "Spanish",
-  "es-419": "Spanish (Latin America)",
-  "es-MX": "Spanish (Mexico)",
-  fr: "French",
-  "he-IL": "Hebrew",
-  id: "Indonesian",
-  it: "Italian",
-  "ja-JP": "Japanese",
-  "ko-KR": "Korean",
-  ms: "Malay",
-  nl: "Dutch",
-  pl: "Polish",
-  "pt-BR": "Portuguese (Brazil)",
-  pt: "Portuguese",
-  ro: "Romanian",
-  ru: "Russian",
-  "sk-SK": "Slovak",
-  th: "Thai",
-  tr: "Turkish",
-  uk: "Ukrainian",
-  "vi-VN": "Vietnamese",
-  yue: "Cantonese",
-  "zh-CN": "Chinese (Simplified)",
-  "zh-TW": "Chinese (Traditional)"
-};
+export const uiLocaleEnglishNameByCode = Object.fromEntries(
+  supportedUiLocales.map((code, index) => [code, uiLocaleEnglishNames[index]])
+) as Record<SupportedUiLocale, string>;
 
 // Case- and diacritic-insensitive form for language search ("espanol" finds "Español").
 const foldLanguageSearchText = (value: string): string =>
