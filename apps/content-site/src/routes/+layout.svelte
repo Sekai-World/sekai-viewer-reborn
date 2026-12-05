@@ -517,7 +517,6 @@
     navigationLinks[5],
     navigationLinks[6]
   ]);
-  const showPageTitle = $derived(page.url.pathname === "/");
   const isHomeRoute = $derived(page.url.pathname === resolve("/"));
   const siteVersion = $derived(resolveSiteVersion(data.siteVersion));
   const activeSiteUpdate = $derived(getSiteUpdateForVersion(siteVersion));
@@ -563,6 +562,12 @@
             description: layoutTranslate("onboarding.steps.home.currentEvents.description")
           },
           {
+            icon: "mdi:view-grid-outline",
+            target: "home-catalogue-directory",
+            title: layoutTranslate("onboarding.steps.home.catalogueDirectory.title"),
+            description: layoutTranslate("onboarding.steps.home.catalogueDirectory.description")
+          },
+          {
             icon: "mdi:clock-outline",
             target: "home-latest-data",
             title: layoutTranslate("onboarding.steps.home.latestData.title"),
@@ -573,12 +578,6 @@
             target: "home-game-news",
             title: layoutTranslate("onboarding.steps.home.gameNews.title"),
             description: layoutTranslate("onboarding.steps.home.gameNews.description")
-          },
-          {
-            icon: "mdi:view-grid-outline",
-            target: "home-catalogue-directory",
-            title: layoutTranslate("onboarding.steps.home.catalogueDirectory.title"),
-            description: layoutTranslate("onboarding.steps.home.catalogueDirectory.description")
           }
         ]
       : [
@@ -1647,7 +1646,7 @@
   navigating={navigating.to !== null || pageLeave.leaving}
   {sidebarItems}
   externalLinkLabel={layoutTranslate("notification.opensInNewWindow")}
-  showTitle={showPageTitle}
+  showTitle={false}
 >
   {#snippet bottomNavigation()}
     <MobileQuickNavigation items={quickNavigationItems} navigationLabel={quickNavigationLabel} />
@@ -1999,6 +1998,7 @@
             title={layoutTranslate("updates.deployment.title")}
             message={layoutTranslate("updates.deployment.message")}
             actionLabel={layoutTranslate("updates.deployment.reloadLabel")}
+            actionIcon="mdi:reload"
             dismissLabel={layoutTranslate("updates.deployment.dismissLabel")}
             onRead={() => deploymentUpdate.reload()}
             onDismiss={() => deploymentUpdate.dismiss()}
