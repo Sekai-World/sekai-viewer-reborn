@@ -2,7 +2,7 @@
   import { page } from "$app/state";
   import { tCommon } from "#lib/i18n/runtime.js";
 
-  type DetailSkeletonKind = "card" | "event" | "music" | "gacha" | "virtual-live" | "character";
+  type DetailSkeletonKind = "card" | "event" | "music" | "gacha" | "virtual-live";
 
   let { kind }: { kind: DetailSkeletonKind } = $props();
 
