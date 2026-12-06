@@ -12,6 +12,7 @@
   "latestData.loading": "Loading latest data...",
   "latestData.loadingEvents": "Loading events...",
   "latestData.noData": "No data available.",
+  "latestData.permanent": "Permanent",
   "latestData.title": "Latest Data",
   "latestData.viewAll": "View all",
   "latestData.viewAllSection": "View all {section}",

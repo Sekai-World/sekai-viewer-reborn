@@ -65,6 +65,7 @@
     writeSeenSiteVersion
   } from "#lib/onboarding.js";
   import { getSiteUpdateForVersion, resolveSiteVersion } from "#lib/site-updates.js";
+  import { setHomeSiteUpdateNotice } from "#lib/home-site-update-notice.js";
   import { DeploymentUpdateMonitor } from "#lib/deployment-update.svelte.js";
   import { getChibiHref, getLive2dHref, getStoryReaderHref } from "#lib/media-lab-site.js";
   import { getEventTrackerSiteHref, getMusicRecommenderHref } from "#lib/tools-site.js";
@@ -535,6 +536,9 @@
       seenSiteVersion !== siteVersion &&
       deploymentUpdate.deployedVersion === null
   );
+  // The home page draws the curated notice under its own top row; only one place renders it.
+  const homeRendersSiteUpdateNotice = $derived(isHomeRoute && !page.error);
+  setHomeSiteUpdateNotice(() => (showSiteUpdateNotice ? siteUpdateNotice : null));
   const themeModeLabel = $derived(layoutTranslate(`themeMode.${themeMode}`, themeMode));
   const resolvedThemeLabel = $derived(layoutTranslate(`themeMode.${resolvedTheme}`, resolvedTheme));
   const uiLocaleDisplayLabel = $derived(`${uiLocaleNameByCode[uiLocale]}(${uiLocale})`);
@@ -1605,6 +1609,18 @@
   </div>
 {/snippet}
 
+{#snippet siteUpdateNotice()}
+  <SiteUpdateNotice
+    version={siteVersion}
+    title={layoutTranslate("updates.notice.title")}
+    message={layoutTranslate(activeSiteUpdate.summaryKey)}
+    actionLabel={layoutTranslate("updates.notice.readLabel")}
+    dismissLabel={layoutTranslate("updates.notice.dismissLabel")}
+    onRead={navigateToUpdates}
+    onDismiss={markCurrentSiteVersionSeen}
+  />
+{/snippet}
+
 {#snippet themePalettePreview(themeNameOption: ThemeName)}
   <span
     class="theme-palette-preview size-4 shrink-0 rounded-full border border-base-content/15 bg-primary"
@@ -2006,17 +2022,9 @@
         </div>
       {/if}
     </div>
-    {#if showSiteUpdateNotice}
+    {#if showSiteUpdateNotice && !homeRendersSiteUpdateNotice}
       <div class="content-page-shell gap-4 px-2 pb-4 sm:px-4">
-        <SiteUpdateNotice
-          version={siteVersion}
-          title={layoutTranslate("updates.notice.title")}
-          message={layoutTranslate(activeSiteUpdate.summaryKey)}
-          actionLabel={layoutTranslate("updates.notice.readLabel")}
-          dismissLabel={layoutTranslate("updates.notice.dismissLabel")}
-          onRead={navigateToUpdates}
-          onDismiss={markCurrentSiteVersionSeen}
-        />
+        {@render siteUpdateNotice()}
       </div>
     {/if}
     {@render children()}

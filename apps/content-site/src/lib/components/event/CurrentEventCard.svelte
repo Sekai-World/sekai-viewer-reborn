@@ -6,6 +6,10 @@
   import { ImageRetryController, STATIC_ASSET_RETRY_POLICY } from "@platform/ui-shell/image-retry";
   import type { I18nTranslator } from "@platform/i18n-runtime";
   import type { SupportedRegion } from "#lib/domain/regions.js";
+  import type { BannerGameCharacter } from "#lib/domain/event-detail.js";
+  import { formatCharacterName } from "#lib/domain/character.js";
+  import { getLatestCardAttrIconPath } from "#lib/domain/home-latest.js";
+  import { getDynamicStaticAssetURL } from "#lib/assets/static.js";
   import AssetImage from "#lib/components/shared/AssetImage.svelte";
   import { getEventTypeDisplay } from "#lib/domain/event.js";
   import { formatUnitFallbackLabel } from "#lib/domain/unit-profile.js";
@@ -28,6 +32,8 @@
     startAt: string | number | null;
     endAt: string | number | null;
     assetBundleName: string | null;
+    bonusAttr?: string | null;
+    bannerGameCharacter?: BannerGameCharacter | null;
   };
 
   let {
@@ -99,6 +105,16 @@
       ? labels.mixedUnit
       : (unitProfiles[unit] ?? formatUnitFallbackLabel(unit));
   });
+  const bonusAttrIconPath = $derived(getLatestCardAttrIconPath(event.bonusAttr ?? null));
+  const bannerCharacterName = $derived(
+    event.bannerGameCharacter
+      ? formatCharacterName(
+          event.bannerGameCharacter.firstName,
+          event.bannerGameCharacter.givenName,
+          String(event.bannerGameCharacter.id)
+        )
+      : null
+  );
   const displayEventType = $derived(getEventTypeDisplay(event.eventType, translate));
   const eventTrackerHref = $derived(getEventTrackerHref(region, event.id));
   const titleId = $derived(`current-event-${region}-${event.id}`);
@@ -171,7 +187,10 @@
   <div
     class={`flex flex-col gap-3 p-4 md:max-w-140 md:gap-4 md:px-8 md:pt-7 md:pb-6 ${mode === "art" ? "pt-44 md:min-h-100" : ""}`}
   >
-    <p class="flex flex-wrap items-center gap-2 text-xs font-bold tracking-wide">
+    <!-- Without art above it, the row needs end padding to stay clear of the home page's corner "View all" link. -->
+    <p
+      class={`flex flex-wrap items-center gap-2 text-xs font-bold tracking-wide ${mode === "art" ? "" : "pe-24 md:pe-0"}`}
+    >
       <span class={`badge badge-sm badge-soft gap-2 font-bold ${STATUS_BADGE_CLASS[timing.phase]}`}
         ><span class="size-2 rounded-full bg-current" aria-hidden="true"></span>{labels.status[
           timing.phase
@@ -217,10 +236,28 @@
       {event.title}
     </h3>
 
-    {#if displayUnit}
-      <p class="flex items-center gap-2 text-sm text-(--archive-text-muted)">
-        <UnitIconBadge unit={event.unit!} fallbackLabel={displayUnit} variant="sm" />
-        <span class="font-semibold text-(--archive-text-strong)">{displayUnit}</span>
+    {#if displayUnit || bonusAttrIconPath || bannerCharacterName}
+      <p class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-(--archive-text-muted)">
+        {#if displayUnit}
+          <span class="flex items-center gap-2">
+            <UnitIconBadge unit={event.unit!} fallbackLabel={displayUnit} variant="sm" />
+            <span class="font-semibold text-(--archive-text-strong)">{displayUnit}</span>
+          </span>
+        {/if}
+        {#if bonusAttrIconPath && event.bonusAttr}
+          {@const attrLabel = translate(event.bonusAttr)}
+          <span class="flex items-center gap-1.5">
+            <span class="sr-only">{translate("attributeLabel")}:</span>
+            <img src={getDynamicStaticAssetURL(bonusAttrIconPath)} alt="" class="size-5" />
+            <span>{attrLabel}</span>
+          </span>
+        {/if}
+        {#if bannerCharacterName}
+          <span class="min-w-0 truncate">
+            <span class="sr-only">{translate("bannerCharacterLabel")}:</span>
+            {bannerCharacterName}
+          </span>
+        {/if}
       </p>
     {/if}
 

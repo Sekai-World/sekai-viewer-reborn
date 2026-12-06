@@ -91,10 +91,24 @@ describe("short dates", () => {
   });
 
   it("formats a period only when both ends are known", () => {
-    expect(formatShortDateRange(start, end, "en-US", now)).toBe("12/06 – 12/13");
-    expect(formatShortDateRange(start, Date.UTC(2027, 0, 3, 12), "en-US", now)).toBe(
+    expect(formatShortDateRange(start, end, "en-US", "Permanent", now)).toBe("12/06 – 12/13");
+    expect(formatShortDateRange(start, Date.UTC(2027, 0, 3, 12), "en-US", "Permanent", now)).toBe(
       "12/06 – 01/03/2027"
     );
-    expect(formatShortDateRange(start, null, "en-US", now)).toBeNull();
+    expect(formatShortDateRange(start, null, "en-US", "Permanent", now)).toBeNull();
+    expect(formatShortDateRange(null, end, "en-US", "Permanent", now)).toBeNull();
+  });
+
+  it("shows the permanent label instead of a placeholder end from 2090 on", () => {
+    expect(formatShortDateRange(start, Date.UTC(2099, 11, 31, 12), "en-US", "Permanent", now)).toBe(
+      "12/06 – Permanent"
+    );
+    expect(formatShortDateRange(start, "2090-01-01T00:00:00.000Z", "en-US", "Permanent", now)).toBe(
+      "12/06 – Permanent"
+    );
+    expect(formatShortDateRange(start, Date.UTC(2089, 11, 31, 12), "en-US", "Permanent", now)).toBe(
+      "12/06 – 12/31/2089"
+    );
+    expect(formatShortDateRange(null, Date.UTC(2099, 0, 1), "en-US", "Permanent", now)).toBeNull();
   });
 });

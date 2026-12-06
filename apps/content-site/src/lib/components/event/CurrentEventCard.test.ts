@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
-import { tick } from "svelte";
+import { tick, type ComponentProps } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import CurrentEventCard from "./CurrentEventCard.svelte";
 
@@ -35,7 +35,7 @@ const createEvent = (
   assetBundleName
 });
 
-const cardProps = (event = createEvent()) => ({
+const cardProps = (event: ComponentProps<typeof CurrentEventCard>["event"] = createEvent()) => ({
   region: "jp" as const,
   event,
   uiLocale: "en",
@@ -132,6 +132,59 @@ describe("CurrentEventCard", () => {
     expect(screen.getByAltText("Spark the Pulse banner").getAttribute("src")).toContain(
       "/home/banner/event_pulse/event_pulse.webp"
     );
+  });
+
+  it("shows the bonus attribute and cover character in the meta row", () => {
+    vi.useFakeTimers({ now });
+    render(
+      CurrentEventCard,
+      cardProps({
+        ...createEvent(null),
+        bonusAttr: "cute",
+        bannerGameCharacter: {
+          id: 17,
+          firstName: "Akiyama",
+          givenName: "Mizuki",
+          unit: "school_refusal",
+          colorCode: "#DDAACC"
+        }
+      })
+    );
+
+    const metaRow = screen.getByText("Vivid BAD SQUAD").closest("p")!;
+    expect(spokenText(metaRow)).toBe(
+      "Vivid BAD SQUAD attributeLabel: cute bannerCharacterLabel: Akiyama Mizuki"
+    );
+    expect(
+      metaRow.querySelector('img[src*="card_attr/icon_attribute_cute_64.png"]')?.getAttribute("alt")
+    ).toBe("");
+    expect(metaRow.querySelector("[title]")).toBeNull();
+  });
+
+  it("omits an unknown bonus attribute and a missing cover character", () => {
+    vi.useFakeTimers({ now });
+    const { container } = render(
+      CurrentEventCard,
+      cardProps({ ...createEvent(null), bonusAttr: "unknown", bannerGameCharacter: null })
+    );
+
+    expect(spokenText(screen.getByText("Vivid BAD SQUAD").closest("p")!)).toBe("Vivid BAD SQUAD");
+    expect(container.querySelector('img[src*="card_attr/"]')).toBeNull();
+    expect(spokenText(container)).not.toContain("attributeLabel");
+    expect(spokenText(container)).not.toContain("bannerCharacterLabel");
+  });
+
+  it("pads the status row for the home page's corner link only without art above it", () => {
+    vi.useFakeTimers({ now });
+    const statusRow = () => screen.getByText("Ongoing").closest("p")!;
+
+    renderCard();
+    expect(statusRow().className).not.toContain("pe-24");
+    cleanup();
+
+    renderCard(null);
+    expect(statusRow().className).toContain("pe-24");
+    expect(statusRow().className).toContain("md:pe-0");
   });
 
   it("shows a plain card without artwork", () => {

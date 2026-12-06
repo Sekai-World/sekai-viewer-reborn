@@ -81,14 +81,26 @@ export const formatShortDate = (
   }).format(timestamp);
 };
 
-/** `start – end` in month/day form (with years outside the current one); null unless both ends are dates. */
+/** Game data gives gachas without an end an end date in 2099; any end from this year on means none. */
+const PERMANENT_END_YEAR = 2090;
+
+const isPermanentEnd = (endAt: string | number | null): boolean => {
+  const timestamp = toTimestampMs(endAt);
+  return timestamp !== null && new Date(timestamp).getUTCFullYear() >= PERMANENT_END_YEAR;
+};
+
+/**
+ * `start – end` in month/day form (with years outside the current one), or `start – Permanent`
+ * when the end is a placeholder far-future date; null unless both ends are dates.
+ */
 export const formatShortDateRange = (
   startAt: string | number | null,
   endAt: string | number | null,
   locale: string,
+  permanentLabel: string,
   nowMs: number = Date.now()
 ): string | null => {
   const start = formatShortDate(startAt, locale, nowMs);
-  const end = formatShortDate(endAt, locale, nowMs);
+  const end = isPermanentEnd(endAt) ? permanentLabel : formatShortDate(endAt, locale, nowMs);
   return start && end ? `${start} – ${end}` : null;
 };

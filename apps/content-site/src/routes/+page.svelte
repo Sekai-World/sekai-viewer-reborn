@@ -42,12 +42,15 @@
   import { swipeRegion } from "#lib/actions/swipe-region.js";
   import type { GameNewsItem, GameNewsLoadResult } from "#lib/server/game-news.js";
   import { getContentDisplaySettings } from "#lib/settings/content-display.js";
+  import { getHomeSiteUpdateNotice } from "#lib/home-site-update-notice.js";
   import type { HomeRegionData } from "#lib/server/home-page-data.js";
   import type { PageData } from "./$types";
 
   const HOME_I18N_NAMESPACES = ["common", "home", "event", "error"] as const;
 
   let { data }: { data: PageData } = $props();
+  const getSiteUpdateNotice = getHomeSiteUpdateNotice();
+  const siteUpdateNotice = $derived(getSiteUpdateNotice());
   const supportPageUrl = PUBLIC_SUPPORT_PAGE_URL?.trim() || resolve("support");
   const mergeHomeMessages = (messages: Record<string, string>): Record<string, string> => ({
     ...getLocalI18nMessages(HOME_I18N_NAMESPACES),
@@ -80,6 +83,7 @@
   let latestDataNoData = $state(getInitialI18nText("latestData.noData"));
   let latestDataViewAll = $state(getInitialI18nText("latestData.viewAll"));
   let latestDataLoadFailed = $state(getInitialI18nText("latestData.loadFailed"));
+  let latestDataPermanent = $state(getInitialI18nText("latestData.permanent"));
   let homeNewsTitle = $state(getInitialI18nText("homeNews.title"));
   let latestDataViewAllSection = $state(getInitialI18nText("latestData.viewAllSection"));
   let homeNewsLoading = $state(getInitialI18nText("homeNews.loading"));
@@ -264,6 +268,7 @@
     latestDataNoData = translate("latestData.noData");
     latestDataViewAll = translate("latestData.viewAll");
     latestDataLoadFailed = translate("latestData.loadFailed");
+    latestDataPermanent = translate("latestData.permanent");
     homeNewsTitle = translate("homeNews.title");
     latestDataViewAllSection = translate("latestData.viewAllSection");
     homeNewsLoading = translate("homeNews.loading");
@@ -430,7 +435,9 @@
     }
   });
   const STATE_MESSAGE_CLASS = "py-6 text-center text-sm";
-  const STAGE_MESSAGE_CLASS = "content-card-shell rounded-3xl p-6 text-center text-sm";
+  // Clear of the stage's corner "View all" link: below it on phones, beside it from `sm` up.
+  const STAGE_MESSAGE_CLASS =
+    "content-card-shell rounded-3xl px-6 pt-14 pb-6 text-center text-sm sm:px-28 sm:pt-6";
   const LATEST_DUO_CLASS =
     "grid grid-cols-1 gap-7 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-8";
 </script>
@@ -483,17 +490,25 @@
     </div>
   </div>
 
+  {#if siteUpdateNotice}
+    <div class="mb-4">
+      {@render siteUpdateNotice()}
+    </div>
+  {/if}
+
   <section
-    class="mb-10"
+    class="relative mb-10"
     data-onboarding-target="home-current-events"
     aria-labelledby="current-event-title"
   >
-    {@render sectionHeader(
-      "current-event-title",
-      latestDataEventsLabel,
-      null,
-      `/events/${selectedRegion}`
-    )}
+    <h2 id="current-event-title" class="sr-only">{latestDataEventsLabel}</h2>
+    <!-- The stage's own corner link replaces a visible section header. -->
+    <ViewAllLink
+      href={resolve("/events/[region]", { region: selectedRegion })}
+      label={latestDataViewAll}
+      ariaLabel={viewAllSectionLabel(latestDataEventsLabel)}
+      class="absolute inset-e-2 top-2 z-10 rounded-full bg-(--archive-surface-default)/80"
+    />
     {#await currentEventPromise}
       <div
         class="relative isolate overflow-hidden rounded-3xl border border-(--archive-border-subtle) bg-(--archive-surface-default)"
@@ -587,6 +602,7 @@
                   <div class="w-[68%] shrink-0 md:w-auto">
                     <div class="aspect-16/10 animate-pulse rounded-xl bg-base-300"></div>
                     <div class="mt-2 h-4 w-3/4 animate-pulse rounded bg-base-300"></div>
+                    <div class="mt-1 h-3 w-1/2 animate-pulse rounded bg-base-300"></div>
                   </div>
                 {/each}
               </div>
@@ -671,6 +687,11 @@
                         <p class="mt-2 truncate text-sm font-semibold text-(--archive-text-strong)">
                           {card.prefix ?? card.id}
                         </p>
+                        {#if card.characterName}
+                          <p class="truncate text-xs text-(--archive-text-muted)">
+                            {card.characterName}
+                          </p>
+                        {/if}
                       </a>
                     </li>
                   {/each}
@@ -741,7 +762,8 @@
                       {@const period = formatShortDateRange(
                         gacha.startAt,
                         gacha.endAt,
-                        data.uiLocale
+                        data.uiLocale,
+                        latestDataPermanent
                       )}
                       <li class="min-w-0">
                         <a href="/gacha/{regionData.region}/{gacha.id}" class="group block min-w-0">
