@@ -28,6 +28,9 @@ export const pluralOnePairs = [
 const COUNT_TOKEN = "\uE000";
 const COUNT_PLACEHOLDER_PATTERN = /\{count\}/g;
 const STANDALONE_ONE_PATTERN = /(?<![\d.,])1(?![\d.,])/g;
+const PLACEHOLDER_SPLIT_PATTERN = /(\{\w+\})/;
+const PLACEHOLDER_ONLY_PATTERN = /^\{\w+\}$/;
+const ICU_SYNTAX_RUN_PATTERN = /[#{}<>]+/g;
 const ICU_CHOICE_PATTERN = /\{\s*[^\s{},]+\s*,\s*(?:plural|selectordinal|select)\s*,/;
 
 const hasOnlyOtherForm = (locale) => {
@@ -38,13 +41,18 @@ const hasOnlyOtherForm = (locale) => {
   return categories.length === 1 && categories[0] === "other";
 };
 
-// Turns plain text with COUNT_TOKEN marks into an ICU branch: a literal `#` is quoted, an
-// apostrophe before `#`, `{`, or `}` is doubled so it does not start an ICU quote, and the
-// token becomes `#`.
+// Turns plain text with COUNT_TOKEN marks into an ICU branch that renders the same text:
+// `{name}` placeholders stay arguments, every apostrophe is doubled, runs of `#`, `{`, `}`,
+// `<`, and `>` are quoted, and the token becomes `#`.
 const toBranch = (text) =>
   text
-    .replace(/'(?=[{}#|\uE000])/g, "''")
-    .replaceAll("#", "'#'")
+    .split(PLACEHOLDER_SPLIT_PATTERN)
+    .map((part) =>
+      PLACEHOLDER_ONLY_PATTERN.test(part)
+        ? part
+        : part.replaceAll("'", "''").replace(ICU_SYNTAX_RUN_PATTERN, (run) => `'${run}'`)
+    )
+    .join("")
     .replaceAll(COUNT_TOKEN, "#");
 
 const markCount = (text) => text.replace(COUNT_PLACEHOLDER_PATTERN, COUNT_TOKEN);
@@ -123,6 +131,7 @@ const readJsonIfExists = async (filePath) => {
 export const migrateTranslations = async (target, { dryRun = false } = {}) => {
   const namespaces = [...new Set(pluralOnePairs.map((pair) => pair.namespace))];
   const summary = [];
+  const writes = [];
   const locales = (await readdir(target, { withFileTypes: true }))
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
     .map((entry) => entry.name)
@@ -134,12 +143,18 @@ export const migrateTranslations = async (target, { dryRun = false } = {}) => {
       const filePath = path.join(target, locale, `${namespace}.json`);
       const messages = await readJsonIfExists(filePath);
       if (!messages) continue;
+      // Throws on invalid output before any file is written.
       const result = migrateNamespaceMessages(locale, namespace, messages);
       if (result.changes.length === 0) continue;
       localeChanges.push(...result.changes);
-      if (!dryRun) await writeFile(filePath, `${JSON.stringify(result.messages, null, 2)}\n`);
+      writes.push({ filePath, messages: result.messages });
     }
     if (localeChanges.length > 0) summary.push({ locale, changes: localeChanges });
+  }
+  if (!dryRun) {
+    for (const { filePath, messages } of writes) {
+      await writeFile(filePath, `${JSON.stringify(messages, null, 2)}\n`);
+    }
   }
   return summary;
 };

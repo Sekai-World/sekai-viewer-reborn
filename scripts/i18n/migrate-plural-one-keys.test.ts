@@ -15,6 +15,12 @@ const missions = (total: string, one: string) => ({
 const render = (message: string, count: number, locale: string): string =>
   formatMessage(message, { count }, locale);
 
+let target = "";
+afterEach(async () => {
+  if (target) await rm(target, { recursive: true, force: true });
+  target = "";
+});
+
 describe("migrateNamespaceMessages", () => {
   it("merges the singular into an ICU plural and removes the One key", () => {
     const { messages, changes } = migrateNamespaceMessages(
@@ -97,6 +103,44 @@ describe("migrateNamespaceMessages", () => {
     expect(render(messages["mission.totalCount"], 3, "fr")).toBe("jusqu'3 missions #");
   });
 
+  it.each([
+    ["a trailing apostrophe", "{count} missions'", "1 mission'", "1 mission'", "3 missions'"],
+    ["#'s", "{count} #'s", "1 #'s mission", "1 #'s mission", "3 #'s"],
+    [
+      "markup",
+      "{count} <b>missions</b>",
+      "1 <b>mission</b>",
+      "1 <b>mission</b>",
+      "3 <b>missions</b>"
+    ],
+    [
+      "other placeholders",
+      "{count} missions in {region}",
+      "1 mission in {region}",
+      "1 mission in JP",
+      "3 missions in JP"
+    ]
+  ])("renders %s back to the original text", (_label, total, one, singular, plural) => {
+    const { messages } = migrateNamespaceMessages("fr", "mission", missions(total, one));
+    const message = messages["mission.totalCount"];
+
+    expect(findInvalidPluralMessages(messages)).toEqual([]);
+    expect(formatMessage(message, { count: 1, region: "JP" }, "fr")).toBe(singular);
+    expect(formatMessage(message, { count: 3, region: "JP" }, "fr")).toBe(plural);
+  });
+
+  it("writes nothing when a later locale fails", async () => {
+    target = await mkdtemp(path.join(tmpdir(), "plural-migration-"));
+    await mkdir(path.join(target, "de"));
+    await mkdir(path.join(target, "fr"));
+    const valid = `${JSON.stringify(missions("{count} Missionen", "1 Mission"), null, 2)}\n`;
+    await writeFile(path.join(target, "de", "mission.json"), valid);
+    await writeFile(path.join(target, "fr", "mission.json"), "{");
+
+    await expect(migrateTranslations(target)).rejects.toThrow();
+    expect(await readFile(path.join(target, "de", "mission.json"), "utf8")).toBe(valid);
+  });
+
   it("is idempotent", () => {
     const first = migrateNamespaceMessages(
       "fr",
@@ -111,11 +155,6 @@ describe("migrateNamespaceMessages", () => {
 });
 
 describe("migrateTranslations", () => {
-  let target = "";
-  afterEach(async () => {
-    if (target) await rm(target, { recursive: true, force: true });
-  });
-
   it("writes each locale unless it is a dry run", async () => {
     target = await mkdtemp(path.join(tmpdir(), "plural-migration-"));
     await mkdir(path.join(target, "fr"));

@@ -5,6 +5,10 @@ export type I18nMessageValues = { count?: number } & Record<string, string | num
 export type I18nFormatter = (key: string, values: I18nMessageValues, fallback?: string) => string;
 
 const FALLBACK_FORMAT_LOCALE = "en";
+// The UI locale `pt` is European Portuguese, but `Intl` reads bare `pt` with Brazilian plural
+// rules (0 is `one`). Only plural selection uses the override; numbers keep `pt` grouping, so
+// counts match the other numbers on the page.
+const PLURAL_RULES_LOCALE_OVERRIDES: Readonly<Record<string, string>> = { pt: "pt-PT" };
 const MAX_CACHED_MESSAGES = 1000;
 const MAX_CACHED_LOCALES = 100;
 // An ICU argument with a type, such as `{count, plural, …}`; plain `{name}`
@@ -96,6 +100,32 @@ const collectPluralArguments = (elements: readonly AstElement[], names: Set<stri
   return names;
 };
 
+const pluralRulesCache = new Map<string, Intl.PluralRules>();
+
+const getPluralRules = (
+  locales?: string | string[],
+  options?: Intl.PluralRulesOptions
+): Intl.PluralRules => {
+  const locale = Array.isArray(locales) ? locales[0] : locales;
+  const pluralLocale = (locale && PLURAL_RULES_LOCALE_OVERRIDES[locale]) ?? locale;
+  const cacheKey = `${pluralLocale}\u0000${options?.type ?? "cardinal"}`;
+  let pluralRules = pluralRulesCache.get(cacheKey);
+  if (!pluralRules) {
+    pluralRules = new Intl.PluralRules(pluralLocale, options);
+    setBounded(pluralRulesCache, cacheKey, pluralRules, MAX_CACHED_LOCALES);
+  }
+  return pluralRules;
+};
+
+// Replaces all of intl-messageformat's default formatters, so all three are given.
+const messageFormatters = {
+  getNumberFormat: (locales?: string | string[], options?: Intl.NumberFormatOptions) =>
+    new Intl.NumberFormat(locales, options),
+  getDateTimeFormat: (...args: ConstructorParameters<typeof Intl.DateTimeFormat>) =>
+    new Intl.DateTimeFormat(...args),
+  getPluralRules
+};
+
 const compileMessage = (message: string, locale: string): CompiledMessage | null => {
   const cacheKey = `${locale}\u0000${message}`;
   const cached = compiledMessageCache.get(cacheKey);
@@ -103,7 +133,10 @@ const compileMessage = (message: string, locale: string): CompiledMessage | null
 
   let compiled: CompiledMessage | null;
   try {
-    const format = new IntlMessageFormat(message, locale, undefined, { ignoreTag: true });
+    const format = new IntlMessageFormat(message, locale, undefined, {
+      ignoreTag: true,
+      formatters: messageFormatters
+    });
     const pluralArguments = [
       ...collectPluralArguments(format.getAst() as AstElement[], new Set<string>())
     ];
@@ -185,7 +218,7 @@ const selectCategory = (
 ): string | undefined => {
   if (number !== null) {
     const type = kind === "selectordinal" ? "ordinal" : "cardinal";
-    return new Intl.PluralRules(locale, { type }).select(number);
+    return getPluralRules(locale, { type }).select(number);
   }
   if (kind === "select" && value !== undefined) return String(value);
   return undefined;

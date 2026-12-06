@@ -116,9 +116,13 @@ plain placeholders where the number is not counting a noun, such as
   translation repository requires every locale to carry exactly the English key
   set, and translators add the categories their language needs (`few`, `many`,
   and so on) inside the one message.
-- Inside a plural, an apostrophe directly before `#` or `{` starts an ICU quote
-  and breaks the message. Translators write `’` (typographic apostrophe) or `''`
-  there instead, for example `jusqu’# missions` or `jusqu''# missions`.
+- Inside a plural, write the count as `#`, never `{count}`: a `{count}` written
+  inside an ICU message is not grouped for the locale ("1234" instead of
+  "1,234").
+- Inside a plural, an apostrophe directly before `#`, `{`, `}`, `<`, or `>`
+  starts an ICU quote and breaks the message. Translators write `’`
+  (typographic apostrophe) or `''` there instead, for example
+  `jusqu’# missions` or `jusqu''# missions`.
 - Keep the key name when a string becomes a plural; only the value changes.
   Existing plain translations such as `"{count}件"` stay valid and still render.
 - Render these keys with the formatted translator `tf(key, values)`, from
