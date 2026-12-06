@@ -81,7 +81,10 @@
       <div class="flex items-start gap-2">
         <div class="min-w-0 flex-1">
           <h2 id={`${instanceId}-title`} class="wrap-break-word font-semibold">{title}</h2>
-          <p id={`${instanceId}-message`} class="mt-1 wrap-break-word text-sm/5">
+          <p
+            id={`${instanceId}-message`}
+            class="mt-1 wrap-break-word text-sm/5 text-(--archive-text-muted)"
+          >
             {message}
           </p>
         </div>
@@ -133,30 +136,6 @@
     translate: 0 -3.75rem;
   }
 
-  /*
-   * Frosted glass, matching the quick navigation bar: a translucent fill over a blur. The
-   * fill is denser than the bar's, and denser still on dark themes, so the text keeps
-   * 4.5:1 even over pure black or white artwork; the message uses the default text colour
-   * for the same reason. Without backdrop-filter support the opaque overlay surface from
-   * the markup stays.
-   */
-  @supports (backdrop-filter: blur(1px)) {
-    .onboarding-invitation {
-      --onboarding-invitation-fill: 80%;
-      background: color-mix(
-        in oklab,
-        var(--archive-surface-overlay) var(--onboarding-invitation-fill),
-        transparent
-      );
-      backdrop-filter: blur(22px) saturate(190%);
-      -webkit-backdrop-filter: blur(22px) saturate(190%);
-    }
-
-    :global(:root.dark) .onboarding-invitation {
-      --onboarding-invitation-fill: 90%;
-    }
-  }
-
   @media (min-width: 64rem) {
     .onboarding-invitation-raised {
       translate: none;
@@ -196,18 +175,7 @@
     }
   }
 
-  @media (prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce) {
-    .onboarding-invitation {
-      background: var(--archive-surface-overlay);
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-    }
-  }
-
   :global(:root[data-low-motion]) .onboarding-invitation {
-    background: var(--archive-surface-overlay);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
     animation: none;
     transition: none;
   }
