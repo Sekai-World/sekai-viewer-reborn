@@ -1163,6 +1163,7 @@
           {cardListReleaseLabel}
           {cardImageAltSuffix}
           frameLabels={cardFrameLabels}
+          getUnitLabel={getUnitOptionLabel}
           displayLocale={data.uiLocale}
         />
       {/each}

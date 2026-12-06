@@ -42,16 +42,19 @@ const card: CardDetail = {
   skill: null
 };
 
-const createPageData = (cardId = "1501"): PageData => ({
+const createPageData = (
+  cardId = "1501",
+  { pageCard = card, trained = false }: { pageCard?: CardDetail; trained?: boolean } = {}
+): PageData => ({
   cardId,
   region: "jp",
   regionLabel: "JP",
-  trained: false,
+  trained,
   seo: null,
   cardUnavailableInCurrentRegionMessage: "Card unavailable in this region.",
   failedToLoadCardDataMessage: "Failed to load card.",
   availableRegions: Promise.resolve(["jp"]),
-  cardPayload: Promise.resolve({ card, debugCardJson: null, error: null }),
+  cardPayload: Promise.resolve({ card: pageCard, debugCardJson: null, error: null }),
   params: Promise.resolve({
     parameters: [],
     specialTrainingBonus: { performance: 0, technique: 0, stamina: 0, total: 0 }
@@ -73,9 +76,9 @@ const tabNames = () => tabs().map((tab) => tab.textContent?.trim());
 const selectedTab = () => tabs().find((tab) => tab.getAttribute("aria-selected") === "true");
 const panel = (name: string) => document.getElementById(`card-detail-panel-${name}`) as HTMLElement;
 
-const renderPage = async () => {
+const renderPage = async (data: PageData = createPageData()) => {
   vi.stubGlobal("IntersectionObserver", undefined);
-  const result = render(CardPage, { data: createPageData() });
+  const result = render(CardPage, { data });
   await screen.findByRole("tablist", { name: card.title });
   return result;
 };
@@ -97,6 +100,32 @@ describe("card detail hero", () => {
     const art = screen.getByTestId("card-detail-art");
     expect(art.querySelector('img[src*="/card_after_training."]')).not.toBeNull();
     expect(art.querySelectorAll('image[href$="/rarity_star_afterTraining.png"]')).toHaveLength(4);
+  });
+
+  it("frames a birthday card with one birthday icon and no trained tab", async () => {
+    await renderPage(
+      createPageData("1501", { pageCard: { ...card, rarityType: "rarity_birthday" } })
+    );
+
+    const art = screen.getByTestId("card-detail-art");
+    expect(art.querySelector('img[src$="/card_frame/cardFrame_L_bd.png"]')).not.toBeNull();
+    expect(art.querySelectorAll('image[href*="/card_rarity/"]')).toHaveLength(1);
+    expect(art.querySelector('image[href$="/rarity_birthday.png"]')).not.toBeNull();
+    expect(screen.queryByRole("tab", { name: cardMessages["cardAssetTabs.trained"] })).toBeNull();
+  });
+
+  it("falls back to the normal art for an untrainable card opened as trained", async () => {
+    await renderPage(
+      createPageData("1501", { pageCard: { ...card, rarityType: "rarity_2" }, trained: true })
+    );
+
+    expect(screen.queryByRole("tab", { name: cardMessages["cardAssetTabs.trained"] })).toBeNull();
+    expect(screen.queryByRole("tab", { name: cardMessages["cardAssetTabs.normal"] })).toBeNull();
+    const art = screen.getByTestId("card-detail-art");
+    expect(art.querySelector('img[src*="/card_normal."]')).not.toBeNull();
+    expect(art.querySelector('img[src$="/card_frame/cardFrame_L_2.png"]')).not.toBeNull();
+    expect(art.querySelectorAll('image[href$="/rarity_star_normal.png"]')).toHaveLength(2);
+    expect(art.querySelector('image[href$="/rarity_star_afterTraining.png"]')).toBeNull();
   });
 
   it("keeps in the info card only what the hero does not show", async () => {

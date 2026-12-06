@@ -23,7 +23,7 @@
           {#if kind === "card"}
             <!-- The normal/trained switch, the framed 16:9 art, and the gallery button. -->
             <div class="flex flex-col gap-3">
-              <div class="skeleton h-10 w-full rounded-xl"></div>
+              <div class="skeleton h-13 w-full rounded-xl"></div>
               <div class="skeleton aspect-video w-full rounded-xl"></div>
               <div class="skeleton ms-auto h-11 w-32 rounded-lg"></div>
             </div>

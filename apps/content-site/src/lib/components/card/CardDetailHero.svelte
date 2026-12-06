@@ -74,7 +74,7 @@
   const rarityName = $derived(
     card.rarityType && Object.hasOwn(labels.frame.rarity, card.rarityType)
       ? labels.frame.rarity[card.rarityType]
-      : null
+      : formatLabel(card.rarityType)
   );
   const rarityIconUrls = $derived.by(() => {
     const count = resolveCardRarityCount(card.rarityType);
@@ -127,26 +127,30 @@
         {card.title}
       </h1>
 
-      {#if characterName}
+      {#if characterName || unit}
         <p
           class="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-(--archive-text-strong)"
         >
-          <svelte:element
-            this={characterHref ? "a" : "span"}
-            href={characterHref ?? undefined}
-            class={characterHref ? linkClass : "inline-flex min-h-11 items-center gap-2"}
-          >
-            <CharacterAvatar
-              src={characterId !== null ? getLocalCharacterThumbnailAssetURL(characterId) : null}
-              label={characterName}
-              {characterId}
-              variant="xs"
-              decorative
-            />
-            <span class="truncate">{characterName}</span>
-          </svelte:element>
+          {#if characterName}
+            <svelte:element
+              this={characterHref ? "a" : "span"}
+              href={characterHref ?? undefined}
+              class={characterHref ? linkClass : "inline-flex min-h-11 items-center gap-2"}
+            >
+              <CharacterAvatar
+                src={characterId !== null ? getLocalCharacterThumbnailAssetURL(characterId) : null}
+                label={characterName ?? ""}
+                {characterId}
+                variant="xs"
+                decorative
+              />
+              <span class="truncate">{characterName}</span>
+            </svelte:element>
+          {/if}
           {#if unit}
-            <span class="text-(--archive-text-muted)" aria-hidden="true">·</span>
+            {#if characterName}
+              <span class="text-(--archive-text-muted)" aria-hidden="true">·</span>
+            {/if}
             <svelte:element
               this={unitHref ? "a" : "span"}
               href={unitHref ?? undefined}

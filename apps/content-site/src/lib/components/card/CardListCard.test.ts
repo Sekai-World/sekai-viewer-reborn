@@ -129,3 +129,36 @@ describe("CardListCard grid copy", () => {
     expect(meta.querySelector('[aria-hidden="true"]')).toBeNull();
   });
 });
+
+describe("CardListCard unit badges", () => {
+  it("shows the unit badge in the grid row and names the unit in the link", () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+    const { getByRole } = render(CardListCard, {
+      ...props,
+      viewMode: "grid",
+      getUnitLabel: (unit: string) => ({ street: "Vivid BAD SQUAD" })[unit] ?? unit,
+      item: { ...props.item, characterId: 12, characterName: "Toya", unit: "street" }
+    });
+
+    const meta = getByRole("heading", { level: 2 }).nextElementSibling as HTMLElement;
+    expect(meta.querySelectorAll('img[src*="street"]')).toHaveLength(1);
+    expect(getByRole("link").getAttribute("aria-label")).toBe(
+      "Special card ID1, 4 stars, Cool, Vivid BAD SQUAD"
+    );
+  });
+
+  it("adds the support unit for virtual singer cards", () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+    const { getByRole } = render(CardListCard, {
+      ...props,
+      viewMode: "grid",
+      item: { ...props.item, characterId: 21, unit: "piapro", supportUnit: "light_sound" }
+    });
+
+    const meta = getByRole("heading", { level: 2 }).nextElementSibling as HTMLElement;
+    expect(meta.querySelectorAll("img").length).toBeGreaterThanOrEqual(3);
+    expect(getByRole("link").getAttribute("aria-label")).toBe(
+      "Special card ID1, 4 stars, Cool, Piapro, Light Sound"
+    );
+  });
+});
