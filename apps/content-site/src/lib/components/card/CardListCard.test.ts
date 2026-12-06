@@ -103,3 +103,29 @@ describe("CardListCard link label", () => {
     expect(getByRole("link").getAttribute("aria-label")).toBe("Special card ID1");
   });
 });
+
+describe("CardListCard grid copy", () => {
+  it("shows one title line and a row with the character and the ID", () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+    const { getByRole } = render(CardListCard, {
+      ...props,
+      viewMode: "grid",
+      item: { ...props.item, characterId: 12, characterName: "Toya", unit: "street" }
+    });
+
+    const title = getByRole("heading", { level: 2, name: "Special card" });
+    expect(title.className).toContain("truncate");
+    const meta = title.nextElementSibling as HTMLElement;
+    expect(meta.textContent?.replace(/\s+/g, " ").trim()).toBe("Toya ID1");
+    expect(meta.querySelector('[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it("falls back to the character label without an avatar", () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+    const { getByRole } = render(CardListCard, { ...props, viewMode: "grid" });
+
+    const meta = getByRole("heading", { level: 2 }).nextElementSibling as HTMLElement;
+    expect(meta.textContent?.replace(/\s+/g, " ").trim()).toBe("Character ID1");
+    expect(meta.querySelector('[aria-hidden="true"]')).toBeNull();
+  });
+});
