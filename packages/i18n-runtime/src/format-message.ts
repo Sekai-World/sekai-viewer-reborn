@@ -12,7 +12,8 @@ const MAX_CACHED_LOCALES = 100;
 const ICU_ARGUMENT_PATTERN = /\{\s*[^\s{},]+\s*,/;
 const ICU_CHOICE_PATTERN = /\{\s*([^\s{},]+)\s*,\s*(plural|selectordinal|select)\s*,/;
 const PLACEHOLDER_PATTERN = /\{(\w+)\}/g;
-const STRAY_BRACE_PATTERN = /\{(?!\w+\})|(?<!\{\w+)\}/g;
+const PLACEHOLDER_SPLIT_PATTERN = /(\{\w+\})/;
+const PLACEHOLDER_ONLY_PATTERN = /^\{\w+\}$/;
 const INTEGER_PATTERN = /^-?\d+$/;
 const PLURAL_ELEMENT_TYPE = 6;
 const SELECT_ELEMENT_TYPE = 5;
@@ -148,6 +149,95 @@ const findClosingBrace = (text: string, openIndex: number): number => {
   return text.length;
 };
 
+type ParsedChoice = { branches: Map<string, string>; end: number };
+
+const skipWhitespace = (text: string, index: number): number => {
+  let next = index;
+  while (next < text.length && /\s/.test(text[next] ?? "")) next += 1;
+  return next;
+};
+
+/** Reads the `selector {branch}` pairs after a choice header, up to its closing brace. */
+const parseChoiceBranches = (text: string, start: number): ParsedChoice => {
+  const branches = new Map<string, string>();
+  let index = start;
+  while (index < text.length) {
+    index = skipWhitespace(text, index);
+    if (index >= text.length) break;
+    if (text[index] === "}") return { branches, end: index + 1 };
+    const selector = /^[^\s{}]+/.exec(text.slice(index))?.[0];
+    if (!selector) break;
+    index = skipWhitespace(text, index + selector.length);
+    if (selector.startsWith("offset:")) continue;
+    if (text[index] !== "{") break;
+    const closeIndex = findClosingBrace(text, index);
+    branches.set(selector, text.slice(index + 1, closeIndex));
+    index = closeIndex + 1;
+  }
+  return { branches, end: index };
+};
+
+const selectCategory = (
+  kind: string,
+  value: unknown,
+  number: number | null,
+  locale: string
+): string | undefined => {
+  if (number !== null) {
+    const type = kind === "selectordinal" ? "ordinal" : "cardinal";
+    return new Intl.PluralRules(locale, { type }).select(number);
+  }
+  if (kind === "select" && value !== undefined) return String(value);
+  return undefined;
+};
+
+const pickBranch = (
+  branches: Map<string, string>,
+  number: number | null,
+  category: string | undefined
+): string => {
+  const exact = number === null ? undefined : branches.get(`=${number}`);
+  const selected = category === undefined ? undefined : branches.get(category);
+  return exact ?? selected ?? branches.get("other") ?? branches.values().next().value ?? "";
+};
+
+const renderBranch = (
+  branch: string,
+  kind: string,
+  name: string,
+  number: number | null,
+  locale: string
+): string => {
+  if (kind === "select") return branch;
+  const pound = number === null ? `{${name}}` : formatNumber(number, locale);
+  return branch.replaceAll("#", pound);
+};
+
+/** Removes braces that are not part of a `{name}` placeholder. */
+const removeStrayBraces = (text: string): string =>
+  text
+    .split(PLACEHOLDER_SPLIT_PATTERN)
+    .map((part) => (PLACEHOLDER_ONLY_PATTERN.test(part) ? part : part.replaceAll(/[{}]/g, "")))
+    .join("");
+
+/** Replaces the first plural or select in `text` with plain text, or returns `null`. */
+const reduceFirstChoice = (
+  text: string,
+  values: I18nMessageValues,
+  locale: string
+): string | null => {
+  const match = ICU_CHOICE_PATTERN.exec(text);
+  if (!match) return null;
+  const [header, name = "", kind = "plural"] = match;
+  const { branches, end } = parseChoiceBranches(text, match.index + header.length);
+  const value = values[name];
+  const number = kind === "select" ? null : toPluralNumber(value);
+  const branch = pickBranch(branches, number, selectCategory(kind, value, number, locale));
+  return (
+    text.slice(0, match.index) + renderBranch(branch, kind, name, number, locale) + text.slice(end)
+  );
+};
+
 /**
  * Last resort for a message that cannot be formatted: replaces each plural or select with
  * the branch its value selects (or `other`), so no ICU syntax reaches the page.
@@ -155,54 +245,11 @@ const findClosingBrace = (text: string, openIndex: number): number => {
 const reduceChoices = (message: string, values: I18nMessageValues, locale: string): string => {
   let text = message;
   for (let round = 0; round < MAX_REDUCED_CHOICES; round += 1) {
-    const match = ICU_CHOICE_PATTERN.exec(text);
-    if (!match) break;
-    const [header, name = "", kind] = match;
-    const branches = new Map<string, string>();
-    let index = match.index + header.length;
-    while (index < text.length) {
-      while (/\s/.test(text[index] ?? "")) index += 1;
-      if (index >= text.length) break;
-      if (text[index] === "}") {
-        index += 1;
-        break;
-      }
-      const selector = /^[^\s{}]+/.exec(text.slice(index))?.[0];
-      if (!selector) break;
-      index += selector.length;
-      while (/\s/.test(text[index] ?? "")) index += 1;
-      if (selector.startsWith("offset:")) continue;
-      if (text[index] !== "{") break;
-      const closeIndex = findClosingBrace(text, index);
-      branches.set(selector, text.slice(index + 1, closeIndex));
-      index = closeIndex + 1;
-    }
-
-    const value = values[name];
-    const number = kind === "select" ? null : toPluralNumber(value);
-    const category =
-      number === null
-        ? kind === "select" && value !== undefined
-          ? String(value)
-          : undefined
-        : new Intl.PluralRules(locale, {
-            type: kind === "selectordinal" ? "ordinal" : "cardinal"
-          }).select(number);
-    const branch =
-      (number === null ? undefined : branches.get(`=${number}`)) ??
-      (category === undefined ? undefined : branches.get(category)) ??
-      branches.get("other") ??
-      branches.values().next().value ??
-      "";
-    const replacement =
-      kind === "select"
-        ? branch
-        : branch.replaceAll("#", number === null ? `{${name}}` : formatNumber(number, locale));
-    text = text.slice(0, match.index) + replacement + text.slice(index);
+    const reduced = reduceFirstChoice(text, values, locale);
+    if (reduced === null) break;
+    text = reduced;
   }
-  return replacePlaceholders(text, values, locale)
-    .replace(STRAY_BRACE_PATTERN, "")
-    .replaceAll("''", "'");
+  return removeStrayBraces(replacePlaceholders(text, values, locale)).replaceAll("''", "'");
 };
 
 /**

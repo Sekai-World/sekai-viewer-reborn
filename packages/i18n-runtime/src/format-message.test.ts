@@ -166,6 +166,50 @@ describe("formatMessage", () => {
   });
 });
 
+describe("formatMessage fallback reduction", () => {
+  it("reduces a branch that is never closed", () => {
+    expect(formatMessage("{count, plural, other {# comics", { count: 4 }, "en")).toBe("4 comics");
+  });
+
+  it("reduces selects, ordinals, exact matches, and offsets", () => {
+    // Each message lacks an `other` branch somewhere, so it does not parse and is reduced.
+    expect(formatMessage("{kind, select, card {Card} music {Song}}", { kind: "music" }, "en")).toBe(
+      "Song"
+    );
+    expect(formatMessage("{kind, select, card {Card} music {Song}}", {}, "en")).toBe("Card");
+    expect(formatMessage("{place, selectordinal, one {#st} two {#nd}}", { place: 2 }, "en")).toBe(
+      "2nd"
+    );
+    expect(formatMessage("{count, plural, =0 {None} one {# comic}}", { count: 0 }, "en")).toBe(
+      "None"
+    );
+    expect(
+      formatMessage("{count, plural, offset:1 one {# comic} few {# few}}", { count: 1 }, "en")
+    ).toBe("1 comic");
+    expect(formatMessage("{count, plural, one", { count: 1 }, "en")).toBe("");
+    expect(formatMessage("{count, plural, one # comic}", { count: 1 }, "en")).toBe("# comic");
+  });
+
+  it("drops stray braces but keeps placeholders it cannot fill", () => {
+    expect(formatMessage("{count, plural, one {# comic}} by {author} }", { count: 1 }, "en")).toBe(
+      "1 comic by {author} "
+    );
+  });
+
+  it("keeps formatting correctly after many distinct messages are cached", () => {
+    for (let index = 0; index < 1005; index += 1) {
+      expect(
+        formatMessage(
+          `{count, plural, one {# item ${index}} other {# items ${index}}}`,
+          { count: 2 },
+          "en"
+        )
+      ).toBe(`2 items ${index}`);
+    }
+    expect(formatMessage(comics, { count: 1 }, "en")).toBe("1 comic");
+  });
+});
+
 describe("resolveFormatLocale", () => {
   it("maps app locale ids to locales Intl supports", () => {
     expect(resolveFormatLocale("ja-JP")).toBe("ja-JP");
