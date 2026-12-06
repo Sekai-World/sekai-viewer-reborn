@@ -169,7 +169,7 @@
         ariaLabel={sortLabel}
         title={sortLabel}
         sortIndicatorIcon={data.query.sortOrder === "asc" ? "mdi:arrow-up" : "mdi:arrow-down"}
-        class="join-item btn-primary"
+        class="join-item btn-primary size-11"
         onclick={() =>
           navigateQuery({ sortOrder: data.query.sortOrder === "asc" ? "desc" : "asc" })}
       />
