@@ -420,7 +420,7 @@
           ariaLabel={`${sortOrderLabel}: ${sortOrder === "asc" ? sortDescendingLabel : sortAscendingLabel}`}
           title={`${sortOrderLabel}: ${sortOrder === "asc" ? sortDescendingLabel : sortAscendingLabel}`}
           sortIndicatorIcon={sortOrder === "asc" ? "mdi:arrow-up" : "mdi:arrow-down"}
-          class="join-item btn-primary"
+          class="join-item btn-primary size-11"
           onclick={() => onSortOrderChange?.(sortOrder === "asc" ? "desc" : "asc")}
         />
       </div>
