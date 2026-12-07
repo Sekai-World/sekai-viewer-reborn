@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import PageHeader from "./PageHeader.svelte";
 
-// The `page-header-actions` utility (app.css) hides the row below md when this selector matches.
+// The `.page-header-actions` rule (app.css) hides the row below md when this selector matches.
 const HIDDEN_ON_PHONES = ":not(:has(> :not([data-region-switcher])))";
 
 const renderActions = (html: string) => {
@@ -19,9 +19,9 @@ const renderActions = (html: string) => {
 afterEach(cleanup);
 
 describe("PageHeader actions row", () => {
-  it("uses the selector of the page-header-actions utility", () => {
+  it("uses the selector of the page-header-actions rule", () => {
     const appCss = readFileSync(resolve(import.meta.dirname, "../../../app.css"), "utf8");
-    expect(appCss).toContain(`&${HIDDEN_ON_PHONES}`);
+    expect(appCss).toContain(`.page-header-actions${HIDDEN_ON_PHONES}`);
   });
 
   it("hides on phones when it holds only the region switch", () => {
