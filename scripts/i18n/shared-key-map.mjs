@@ -150,6 +150,12 @@ export const sharedKeyMap = {
     content("unit", "unitPageTitlePrefix"),
     media("story-reader", "storyReader.picker.filterUnit")
   ],
+  // Retired from the UI; kept only until rollout step 4 (`--delete-old`) has removed the old keys.
+  "shared.settings.allLanguages": [
+    content("common", "settings.allLanguages"),
+    tools("common", "settings.allLanguages"),
+    media("common", "settings.allLanguages")
+  ],
   "shared.settings.interfaceLanguage": [
     content("common", "settings.interfaceLanguage"),
     tools("common", "settings.interfaceLanguage"),

@@ -35,22 +35,24 @@
     {#if option.active}
       <span
         data-region-option
+        data-region={option.key}
         data-region-active="true"
         aria-current={segmented ? "true" : undefined}
         class={segmented
           ? `${SEGMENT_CLASS} btn-primary pointer-events-none`
-          : "badge badge-primary border-primary/65 bg-primary/95 font-semibold text-primary-content shadow-sm max-md:size-11 max-md:min-h-11 max-md:px-0"}
+          : "badge badge-primary border-primary/65 bg-primary/95 font-semibold text-primary-content shadow-sm"}
       >
         {option.label}
       </span>
     {:else if option.onclick}
       <button
         data-region-option
+        data-region={option.key}
         data-region-active="false"
         type="button"
         class={segmented
           ? `${SEGMENT_CLASS} btn-ghost text-(--archive-text-muted) hover:text-(--archive-text-strong)`
-          : "badge badge-primary badge-outline cursor-pointer border-primary/55 bg-base-100/88 font-semibold max-md:size-11 max-md:min-h-11 max-md:px-0"}
+          : "badge badge-primary badge-outline cursor-pointer border-primary/55 bg-base-100/88 font-semibold"}
         onclick={option.onclick}
       >
         {option.label}
@@ -59,11 +61,12 @@
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
       <a
         data-region-option
+        data-region={option.key}
         data-region-active="false"
         href={option.href}
         class={segmented
           ? `${SEGMENT_CLASS} btn-ghost text-(--archive-text-muted) hover:text-(--archive-text-strong)`
-          : "badge badge-primary badge-outline border-primary/55 bg-base-100/88 font-semibold max-md:size-11 max-md:min-h-11 max-md:px-0"}
+          : "badge badge-primary badge-outline border-primary/55 bg-base-100/88 font-semibold"}
       >
         {option.label}
       </a>
@@ -71,7 +74,7 @@
       <span
         class={segmented
           ? `${SEGMENT_CLASS} btn-ghost btn-disabled bg-transparent`
-          : "badge badge-outline border-base-content/20 bg-base-100/60 font-semibold opacity-60 max-md:size-11 max-md:min-h-11 max-md:px-0"}
+          : "badge badge-outline border-base-content/20 bg-base-100/60 font-semibold opacity-60"}
       >
         {option.label}
       </span>

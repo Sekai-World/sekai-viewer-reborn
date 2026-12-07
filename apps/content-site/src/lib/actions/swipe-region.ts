@@ -13,9 +13,8 @@ type TouchOrigin = {
   target: Element | null;
 };
 
-// Below the `md` breakpoint (48rem), where `RegionBadgeSwitch` is hidden. The max-width form
-// also works in browsers without media query range syntax.
-const COMPACT_SCREEN_QUERY = "(max-width: 47.99rem)";
+// Tailwind's `max-md` query, below which `RegionBadgeSwitch` is hidden.
+const COMPACT_SCREEN_QUERY = "(width < 48rem)";
 
 const hasBox = (element: HTMLElement): boolean => {
   const rect = element.getBoundingClientRect();
@@ -45,17 +44,19 @@ const isElementVisible = (element: HTMLElement): boolean => {
 
 // On compact screens the switcher is hidden by design, so it counts as shown while the
 // nearest rendered element around it (the page header) is on screen, as the switcher did.
+// Reaching the action's own element means the whole header is hidden: not in view.
 const isHiddenCompactSwitcherInView = (switcher: HTMLElement, boundary: HTMLElement): boolean => {
   if (hasBox(switcher) || !window.matchMedia(COMPACT_SCREEN_QUERY).matches) {
     return false;
   }
 
   let element = switcher.parentElement;
-  while (element && !hasBox(element) && element !== boundary) {
+  while (element && element !== boundary) {
+    if (hasBox(element)) return isInViewport(element);
     element = element.parentElement;
   }
 
-  return element !== null && hasBox(element) && isInViewport(element);
+  return false;
 };
 
 const hasHorizontalScrollAncestor = (target: Element | null, boundary: HTMLElement): boolean => {
@@ -205,8 +206,10 @@ export const swipeRegion: Action<HTMLElement> = (node) => {
       event.preventDefault();
     }
 
-    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!prefersReducedMotion) {
+    // A switcher hidden on a phone has no box to nudge, so it navigates at once.
+    const animate =
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches && hasBox(targetOption);
+    if (animate) {
       targetOption.animate(
         [
           { transform: `translateX(${deltaX < 0 ? "0.35rem" : "-0.35rem"})`, opacity: 0.65 },
@@ -221,7 +224,7 @@ export const swipeRegion: Action<HTMLElement> = (node) => {
         navigationTimer = null;
         targetOption.click();
       },
-      prefersReducedMotion ? 0 : FEEDBACK_DURATION_MS
+      animate ? FEEDBACK_DURATION_MS : 0
     );
   };
 

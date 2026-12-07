@@ -81,7 +81,9 @@ with page gestures:
 - Requires at least two visible `[data-region-option]` entries. Below `md`
   the switcher is hidden by design (`max-md:hidden`); there the action uses all
   of its options while the nearest rendered ancestor (the page header) is on
-  screen, so the gesture works as it did with the switcher shown.
+  screen (reaching the action's own element counts as not in view), so the
+  gesture works as it did with the switcher shown; options without a box
+  navigate at once, without the feedback nudge.
 - Cancels the gesture on clear vertical intent (`VERTICAL_SLOP_PX` + horizontal
   dominance ratio), multi-touch, or `touchmove` past a vertical threshold.
 - Suppresses only the compatibility click from the recognized gesture

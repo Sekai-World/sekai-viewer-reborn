@@ -427,31 +427,23 @@ export const getUiLocaleDisplayNames = (
 };
 
 // ISO 3166 country or region codes a language can also be found by ("jp" finds 日本語).
-// Matched only as a whole code; a locale without an entry is found by name and code alone.
+// Matched only as a whole code and ranked right after an exact locale code, so a region
+// subtag that the code already contains ("pt-BR" and "br") is listed to rank that locale
+// first. A code equal to the whole locale code ("es", "de") needs no entry: the exact
+// locale code match already ranks it first. A locale without an entry is still found by
+// name and code.
 const uiLocaleRegionCodes: Partial<Record<SupportedUiLocale, readonly string[]>> = {
+  // A representative pick: Arabic is spoken in many countries.
   ar: ["sa"],
-  "ca-ES": ["es"],
   cs: ["cz"],
-  de: ["de"],
   en: ["us", "gb"],
-  es: ["es"],
   "es-MX": ["mx"],
-  fr: ["fr"],
   "he-IL": ["il"],
-  id: ["id"],
-  it: ["it"],
   "ja-JP": ["jp"],
   "ko-KR": ["kr"],
   ms: ["my"],
-  nl: ["nl"],
-  pl: ["pl"],
   "pt-BR": ["br"],
-  pt: ["pt"],
-  ro: ["ro"],
-  ru: ["ru"],
   "sk-SK": ["sk"],
-  th: ["th"],
-  tr: ["tr"],
   uk: ["ua"],
   "vi-VN": ["vn"],
   yue: ["hk"],
@@ -468,7 +460,9 @@ export type FilterUiLocalesOptions = {
  * Supported locales whose native name, English name, code, or extra display
  * name contains `query`, ignoring case and diacritics, or whose country or
  * region code equals it (`"br"` finds Português (Brasil)). An empty query
- * returns every locale. Results keep the registry order.
+ * returns every locale in registry order. Otherwise exact matches come first:
+ * the locale whose code equals the query, then locales whose country or region
+ * code equals it, then the substring matches, each in registry order.
  */
 export const filterUiLocales = (
   query: string,
@@ -477,13 +471,29 @@ export const filterUiLocales = (
   const needle = foldLanguageSearchText(query.trim());
   if (!needle) return [...supportedUiLocales];
 
-  return supportedUiLocales.filter(
-    (locale) =>
-      uiLocaleRegionCodes[locale]?.includes(needle) ||
-      [uiLocaleNameByCode[locale], uiLocaleEnglishNameByCode[locale], locale, displayNames[locale]]
-        .filter((name): name is string => typeof name === "string")
-        .some((name) => foldLanguageSearchText(name).includes(needle))
-  );
+  const rank = (locale: SupportedUiLocale): number | null => {
+    if (foldLanguageSearchText(locale) === needle) return 0;
+    if (uiLocaleRegionCodes[locale]?.includes(needle)) return 1;
+    const names = [
+      uiLocaleNameByCode[locale],
+      uiLocaleEnglishNameByCode[locale],
+      locale,
+      displayNames[locale]
+    ];
+    return names.some(
+      (name) => typeof name === "string" && foldLanguageSearchText(name).includes(needle)
+    )
+      ? 2
+      : null;
+  };
+
+  return supportedUiLocales
+    .flatMap((locale) => {
+      const localeRank = rank(locale);
+      return localeRank === null ? [] : [{ locale, rank: localeRank }];
+    })
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ locale }) => locale);
 };
 
 const ROOT_HTML_OPEN_TAG = /<html\b(?:[^>"']|"[^"]*"|'[^']*')*>/i;

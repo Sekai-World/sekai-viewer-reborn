@@ -4,6 +4,7 @@ import { swipeRegion } from "./swipe-region";
 const VIEWPORT = { width: 390, height: 844 };
 
 let compactScreen = true;
+let reducedMotion = true;
 let cleanupAction: (() => void) | undefined;
 
 const setRect = (element: Element, rect: DOMRect): void => {
@@ -60,10 +61,14 @@ const swipeLeft = async (target: Element): Promise<void> => {
 beforeEach(() => {
   vi.useFakeTimers();
   compactScreen = true;
+  reducedMotion = true;
   vi.stubGlobal("innerWidth", VIEWPORT.width);
   vi.stubGlobal("innerHeight", VIEWPORT.height);
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query === "(max-width: 47.99rem)" ? compactScreen : true,
+    matches:
+      query === "(width < 48rem)"
+        ? compactScreen
+        : query === "(prefers-reduced-motion: reduce)" && reducedMotion,
     media: query
   }));
 });
@@ -99,6 +104,34 @@ describe("swipeRegion", () => {
   it("does nothing on a phone once the header has scrolled away, as with a shown switcher", async () => {
     const { section, header, clicks } = renderPage({ switcherShown: false });
     setRect(header, new DOMRect(0, -200, 390, 44));
+
+    await swipeLeft(section.querySelector('[data-testid="content"]')!);
+
+    for (const click of clicks) expect(click).not.toHaveBeenCalled();
+  });
+
+  it("navigates at once, without the nudge, to an option a phone does not show", async () => {
+    reducedMotion = false;
+    const { section, clicks } = renderPage({ switcherShown: false });
+    const animate = vi.fn();
+    for (const option of section.querySelectorAll<HTMLElement>("[data-region-option]")) {
+      Object.defineProperty(option, "animate", { value: animate });
+    }
+    const content = section.querySelector('[data-testid="content"]')!;
+
+    touch(content, "touchstart", 300, 400);
+    touch(content, "touchend", 150, 404);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(animate).not.toHaveBeenCalled();
+    expect(clicks[1]).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing on a phone when the switcher's whole header is hidden", async () => {
+    const { section, header, clicks } = renderPage({ switcherShown: false });
+    // Only the page root itself has a box; the walk stops there.
+    setRect(header, new DOMRect());
+    header.style.display = "none";
 
     await swipeLeft(section.querySelector('[data-testid="content"]')!);
 

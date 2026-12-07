@@ -948,19 +948,50 @@
 
   // On a route with a `[region]` param, the settings region control shows and switches the page's region.
   const pageRegionParam = $derived(page.params.region);
+  // The destination's region while a switch loads, so the pressed button is marked at once.
+  const shownRegionParam = $derived(navigating.to?.params?.region ?? pageRegionParam);
   const settingsActiveRegion = $derived(
-    pageRegionParam === undefined
+    shownRegionParam === undefined
       ? preferredRegion
-      : normalizeRegion(pageRegionParam, preferredRegion)
+      : normalizeRegion(shownRegionParam, preferredRegion)
   );
+
+  // SvelteKit 3 has no focus-only option: `reset: false` keeps focus on the pressed button in
+  // the still-open settings menu (and the scroll), so scroll to the top as a navigation would.
+  const navigateKeepingFocus = (href: string): void => {
+    void goto(href, { reset: false }).then(
+      () => window.scrollTo(0, 0),
+      () => {}
+    );
+  };
 
   const selectSettingsRegion = (region: SupportedRegion): void => {
     setPreferredRegion(region);
     const routeId = page.route.id;
     if (!routeId || pageRegionParam === undefined || pageRegionParam === region) return;
-    // `page.route.id` and `page.params` describe the same route; the union-typed `resolve` cannot tell.
+    // The page's own region option (also used by the swipe gesture) knows how its region link
+    // is built, for example which query params it keeps, so it wins when it is rendered.
+    const option = document.querySelector<HTMLElement>(
+      `[data-region-switcher] [data-region-option][data-region="${region}"]`
+    );
+    const href = option instanceof HTMLAnchorElement ? option.getAttribute("href") : null;
+    if (href) {
+      navigateKeepingFocus(href);
+      return;
+    }
+    if (option) {
+      option.click();
+      return;
+    }
+    // A list's page number does not carry over to another region.
+    const search = new URLSearchParams(
+      [...page.url.searchParams].filter(([name]) => name !== "page")
+    ).toString();
+    const query = search ? `?${search}` : "";
+    // Assumes every region param is named `region`, no optional or rest segments, and only
+    // numeric ids or slugs in the other params, which hold for every region route here.
     const route = [routeId, { ...page.params, region }] as Parameters<typeof resolve>;
-    void goto(`${resolve(...route)}${page.url.search}`);
+    navigateKeepingFocus(`${resolve(...route)}${query}`);
   };
 
   const closeSettingsMenus = (): void => {

@@ -226,11 +226,19 @@ describe("filterUiLocales", () => {
     expect(filterUiLocales("gb")).toEqual(["en"]);
     expect(filterUiLocales(" US ")).toEqual(["en", "ru"]);
     expect(filterUiLocales("cz")).toEqual(["cs"]);
-    // A code adds its language to the name and code matches, in registry order.
-    expect(filterUiLocales("br")).toEqual(["he-IL", "pt-BR"]);
+  });
+
+  it("lists exact matches first: the locale code, then a region code, then substrings", () => {
+    expect(filterUiLocales("br")).toEqual(["pt-BR", "he-IL"]);
+    expect(filterUiLocales("ES")[0]).toBe("es");
     expect(filterUiLocales("es")).toEqual(
       expect.arrayContaining(["ca-ES", "es", "es-419", "es-MX"])
     );
+    expect(filterUiLocales("pt")).toEqual(["pt", "pt-BR"]);
+    expect(filterUiLocales("tw")).toEqual(["zh-TW"]);
+    expect(filterUiLocales("us")[0]).toBe("en");
+    // Substring matches keep the registry order.
+    expect(filterUiLocales("chinese")).toEqual(["zh-CN", "zh-TW"]);
   });
 
   it("does not match a partial country or region code", () => {
