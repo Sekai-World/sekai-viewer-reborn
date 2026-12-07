@@ -426,6 +426,39 @@ export const getUiLocaleDisplayNames = (
   }
 };
 
+// ISO 3166 country or region codes a language can also be found by ("jp" finds 日本語).
+// Matched only as a whole code; a locale without an entry is found by name and code alone.
+const uiLocaleRegionCodes: Partial<Record<SupportedUiLocale, readonly string[]>> = {
+  ar: ["sa"],
+  "ca-ES": ["es"],
+  cs: ["cz"],
+  de: ["de"],
+  en: ["us", "gb"],
+  es: ["es"],
+  "es-MX": ["mx"],
+  fr: ["fr"],
+  "he-IL": ["il"],
+  id: ["id"],
+  it: ["it"],
+  "ja-JP": ["jp"],
+  "ko-KR": ["kr"],
+  ms: ["my"],
+  nl: ["nl"],
+  pl: ["pl"],
+  "pt-BR": ["br"],
+  pt: ["pt"],
+  ro: ["ro"],
+  ru: ["ru"],
+  "sk-SK": ["sk"],
+  th: ["th"],
+  tr: ["tr"],
+  uk: ["ua"],
+  "vi-VN": ["vn"],
+  yue: ["hk"],
+  "zh-CN": ["cn"],
+  "zh-TW": ["tw"]
+};
+
 export type FilterUiLocalesOptions = {
   /** Extra names per locale, for example the language names in the current UI language. */
   displayNames?: Partial<Record<SupportedUiLocale, string>>;
@@ -433,8 +466,9 @@ export type FilterUiLocalesOptions = {
 
 /**
  * Supported locales whose native name, English name, code, or extra display
- * name contains `query`, ignoring case and diacritics. An empty query returns
- * every locale. Results keep the registry order.
+ * name contains `query`, ignoring case and diacritics, or whose country or
+ * region code equals it (`"br"` finds Português (Brasil)). An empty query
+ * returns every locale. Results keep the registry order.
  */
 export const filterUiLocales = (
   query: string,
@@ -443,10 +477,12 @@ export const filterUiLocales = (
   const needle = foldLanguageSearchText(query.trim());
   if (!needle) return [...supportedUiLocales];
 
-  return supportedUiLocales.filter((locale) =>
-    [uiLocaleNameByCode[locale], uiLocaleEnglishNameByCode[locale], locale, displayNames[locale]]
-      .filter((name): name is string => typeof name === "string")
-      .some((name) => foldLanguageSearchText(name).includes(needle))
+  return supportedUiLocales.filter(
+    (locale) =>
+      uiLocaleRegionCodes[locale]?.includes(needle) ||
+      [uiLocaleNameByCode[locale], uiLocaleEnglishNameByCode[locale], locale, displayNames[locale]]
+        .filter((name): name is string => typeof name === "string")
+        .some((name) => foldLanguageSearchText(name).includes(needle))
   );
 };
 

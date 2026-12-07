@@ -13,20 +13,49 @@ type TouchOrigin = {
   target: Element | null;
 };
 
-const isElementVisible = (element: HTMLElement): boolean => {
-  const rect = element.getBoundingClientRect();
-  const style = getComputedStyle(element);
+// Below the `md` breakpoint (48rem), where `RegionBadgeSwitch` is hidden. The max-width form
+// also works in browsers without media query range syntax.
+const COMPACT_SCREEN_QUERY = "(max-width: 47.99rem)";
 
+const hasBox = (element: HTMLElement): boolean => {
+  const rect = element.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+};
+
+const isInViewport = (element: HTMLElement): boolean => {
+  const rect = element.getBoundingClientRect();
   return (
-    rect.width > 0 &&
-    rect.height > 0 &&
     rect.bottom > 0 &&
     rect.top < window.innerHeight &&
     rect.right > 0 &&
-    rect.left < window.innerWidth &&
+    rect.left < window.innerWidth
+  );
+};
+
+const isElementVisible = (element: HTMLElement): boolean => {
+  const style = getComputedStyle(element);
+
+  return (
+    hasBox(element) &&
+    isInViewport(element) &&
     style.display !== "none" &&
     style.visibility !== "hidden"
   );
+};
+
+// On compact screens the switcher is hidden by design, so it counts as shown while the
+// nearest rendered element around it (the page header) is on screen, as the switcher did.
+const isHiddenCompactSwitcherInView = (switcher: HTMLElement, boundary: HTMLElement): boolean => {
+  if (hasBox(switcher) || !window.matchMedia(COMPACT_SCREEN_QUERY).matches) {
+    return false;
+  }
+
+  let element = switcher.parentElement;
+  while (element && !hasBox(element) && element !== boundary) {
+    element = element.parentElement;
+  }
+
+  return element !== null && hasBox(element) && isInViewport(element);
 };
 
 const hasHorizontalScrollAncestor = (target: Element | null, boundary: HTMLElement): boolean => {
@@ -60,6 +89,13 @@ const getVisibleRegionOptions = (node: HTMLElement): HTMLElement[] => {
 
     if (activeOption) {
       return options.filter(isElementVisible);
+    }
+
+    if (
+      options.some((option) => option.dataset.regionActive === "true") &&
+      isHiddenCompactSwitcherInView(switcher, node)
+    ) {
+      return options;
     }
   }
 

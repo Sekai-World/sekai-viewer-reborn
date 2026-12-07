@@ -219,6 +219,27 @@ describe("filterUiLocales", () => {
     expect(filterUiLocales("419")).toEqual(["es-419"]);
   });
 
+  it("finds languages by a whole country or region code", () => {
+    expect(filterUiLocales("JP")).toEqual(["ja-JP"]);
+    expect(filterUiLocales("hk")).toEqual(["yue"]);
+    expect(filterUiLocales("ua")).toEqual(["uk"]);
+    expect(filterUiLocales("gb")).toEqual(["en"]);
+    expect(filterUiLocales(" US ")).toEqual(["en", "ru"]);
+    expect(filterUiLocales("cz")).toEqual(["cs"]);
+    // A code adds its language to the name and code matches, in registry order.
+    expect(filterUiLocales("br")).toEqual(["he-IL", "pt-BR"]);
+    expect(filterUiLocales("es")).toEqual(
+      expect.arrayContaining(["ca-ES", "es", "es-419", "es-MX"])
+    );
+  });
+
+  it("does not match a partial country or region code", () => {
+    // Neither the names nor the codes of Cantonese (HK) and Arabic (SA) contain these letters.
+    expect(filterUiLocales("h")).not.toContain("yue");
+    expect(filterUiLocales("k")).not.toContain("yue");
+    expect(filterUiLocales("s")).not.toContain("ar");
+  });
+
   it("matches extra display names in registry order", () => {
     expect(
       filterUiLocales("ドイツ", { displayNames: { de: "ドイツ語", "ja-JP": "日本語" } })

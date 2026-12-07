@@ -9,6 +9,8 @@
  *
  * Merge by meaning: tab, category, and mode names stay per site even when their English
  * equals a shared field label (see `shared-allowlist.json`).
+ *
+ * A shared key added after the migration replaced no per-site key and maps to `[]`.
  */
 const content = (namespace, key) => ({ site: "content-site", namespace, key });
 const tools = (namespace, key) => ({ site: "tools-site", namespace, key });
@@ -148,11 +150,6 @@ export const sharedKeyMap = {
     content("unit", "unitPageTitlePrefix"),
     media("story-reader", "storyReader.picker.filterUnit")
   ],
-  "shared.settings.allLanguages": [
-    content("common", "settings.allLanguages"),
-    tools("common", "settings.allLanguages"),
-    media("common", "settings.allLanguages")
-  ],
   "shared.settings.interfaceLanguage": [
     content("common", "settings.interfaceLanguage"),
     tools("common", "settings.interfaceLanguage"),
@@ -168,6 +165,7 @@ export const sharedKeyMap = {
     tools("common", "settings.searchLanguages"),
     media("common", "settings.searchLanguages")
   ],
+  "shared.settings.searchLanguagesHint": [],
   "shared.settings.searchLanguagesPlaceholder": [
     content("common", "settings.searchLanguagesPlaceholder"),
     tools("common", "settings.searchLanguagesPlaceholder"),
@@ -336,6 +334,7 @@ export const sharedKeyMap = {
 export const rewordedSharedKeys = [
   "shared.action.backToHome",
   "shared.settings.interfaceLanguage",
+  "shared.settings.searchLanguagesPlaceholder",
   "shared.shell.closeSidebar",
   "shared.shell.collapseSidebar",
   "shared.shell.expandSidebar",

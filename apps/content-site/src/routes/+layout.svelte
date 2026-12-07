@@ -207,13 +207,14 @@
   let themeControlLabel = $state(getInitialI18nText("settings.appearance"));
   let themePaletteLabel = $state(getInitialI18nText("settings.theme"));
   let gameContentRegionLabel = $state(getInitialI18nText("settings.gameContentRegion"));
+  let gameContentRegionHint = $state(getInitialI18nText("settings.gameContentRegionHint"));
   let interfaceLanguageLabel = $state(getInitialI18nText("shared.settings.interfaceLanguage"));
   let searchLanguagesLabel = $state(getInitialI18nText("shared.settings.searchLanguages"));
   let searchLanguagesPlaceholder = $state(
     getInitialI18nText("shared.settings.searchLanguagesPlaceholder")
   );
   let suggestedLanguagesLabel = $state(getInitialI18nText("shared.settings.suggestedLanguages"));
-  let allLanguagesLabel = $state(getInitialI18nText("shared.settings.allLanguages"));
+  let searchLanguagesHint = $state(getInitialI18nText("shared.settings.searchLanguagesHint"));
   let noMatchingLanguageLabel = $state(getInitialI18nText("shared.settings.noMatchingLanguage"));
   let dialogCloseLabel = $state(getInitialI18nText("shared.action.close"));
   let contentDisplayLabel = $state(getInitialI18nText("settings.contentDisplay"));
@@ -558,7 +559,7 @@
     search: searchLanguagesLabel,
     searchPlaceholder: searchLanguagesPlaceholder,
     suggested: suggestedLanguagesLabel,
-    allLanguages: allLanguagesLabel,
+    searchHint: searchLanguagesHint,
     noMatch: noMatchingLanguageLabel
   });
   // Language names in the current UI language, so "日语" or "German" both find a language.
@@ -729,11 +730,12 @@
     themeControlLabel = translate("settings.appearance");
     themePaletteLabel = translate("settings.theme");
     gameContentRegionLabel = translate("settings.gameContentRegion");
+    gameContentRegionHint = translate("settings.gameContentRegionHint");
     interfaceLanguageLabel = translate("shared.settings.interfaceLanguage");
     searchLanguagesLabel = translate("shared.settings.searchLanguages");
     searchLanguagesPlaceholder = translate("shared.settings.searchLanguagesPlaceholder");
     suggestedLanguagesLabel = translate("shared.settings.suggestedLanguages");
-    allLanguagesLabel = translate("shared.settings.allLanguages");
+    searchLanguagesHint = translate("shared.settings.searchLanguagesHint");
     noMatchingLanguageLabel = translate("shared.settings.noMatchingLanguage");
     dialogCloseLabel = translate("shared.action.close");
     contentDisplayLabel = translate("settings.contentDisplay");
@@ -942,6 +944,23 @@
     } catch {
       preferredRegion = normalizeRegion(region, DEFAULT_REGION);
     }
+  };
+
+  // On a route with a `[region]` param, the settings region control shows and switches the page's region.
+  const pageRegionParam = $derived(page.params.region);
+  const settingsActiveRegion = $derived(
+    pageRegionParam === undefined
+      ? preferredRegion
+      : normalizeRegion(pageRegionParam, preferredRegion)
+  );
+
+  const selectSettingsRegion = (region: SupportedRegion): void => {
+    setPreferredRegion(region);
+    const routeId = page.route.id;
+    if (!routeId || pageRegionParam === undefined || pageRegionParam === region) return;
+    // `page.route.id` and `page.params` describe the same route; the union-typed `resolve` cannot tell.
+    const route = [routeId, { ...page.params, region }] as Parameters<typeof resolve>;
+    void goto(`${resolve(...route)}${page.url.search}`);
   };
 
   const closeSettingsMenus = (): void => {
@@ -1406,14 +1425,17 @@
       {#each supportedRegions as regionOption (regionOption)}
         <button
           type="button"
-          class={`btn btn-sm min-h-11! rounded-lg border-base-content/15 px-3 ${preferredRegion === regionOption ? "btn-primary" : "bg-base-100"}`}
-          aria-pressed={preferredRegion === regionOption}
-          onclick={() => setPreferredRegion(regionOption)}
+          class={`btn btn-sm min-h-11! rounded-lg border-base-content/15 px-3 ${settingsActiveRegion === regionOption ? "btn-primary" : "bg-base-100"}`}
+          aria-pressed={settingsActiveRegion === regionOption}
+          onclick={() => selectSettingsRegion(regionOption)}
         >
           <span>{regionLabels[regionOption]}</span>
         </button>
       {/each}
     </div>
+    {#if pageRegionParam !== undefined}
+      <p class="px-1 text-xs text-(--archive-text-muted)">{gameContentRegionHint}</p>
+    {/if}
   </div>
 {/snippet}
 
