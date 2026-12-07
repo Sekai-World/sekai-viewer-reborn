@@ -45,8 +45,13 @@
   // Only a search lists languages beyond the suggestions.
   const matchedOptions = $derived.by<readonly LanguagePickerOption[]>(() => {
     if (!searching) return [];
-    const matches = new Set(filterLocales(query.trim()));
-    return options.filter((option) => matches.has(option.code));
+    // Keep the filter's own order: it ranks exact code and region matches first.
+    const matches: LanguagePickerOption[] = [];
+    for (const code of new Set(filterLocales(query.trim()))) {
+      const option = optionByCode.get(code);
+      if (option) matches.push(option);
+    }
+    return matches;
   });
   // Every option in keyboard order; the suggestions and the matches are never shown together.
   const visibleOptions = $derived([

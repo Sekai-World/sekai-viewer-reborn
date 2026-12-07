@@ -112,6 +112,14 @@ describe("LanguagePicker", () => {
     expect(screen.getByText(labels.searchHint)).toBeTruthy();
   });
 
+  it("lists matches in the order the filter ranks them", async () => {
+    const { container, input } = renderPicker({ filterLocales: () => ["es", "de", "ar"] });
+
+    await fireEvent.input(input, { target: { value: "e" } });
+
+    expect(optionCodes(container)).toEqual(["es", "de", "ar"]);
+  });
+
   it("filters while searching, hides suggestions and the hint, and explains an empty result", async () => {
     const { container, input } = renderPicker();
 
