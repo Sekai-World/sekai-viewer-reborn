@@ -95,6 +95,20 @@
   onSearch={(query) => void goto(listHref(data.region, query), { reset: false })}
   onRetry={() => void refreshAll()}
 >
+  {#snippet loadingPlaceholder()}
+    <!-- Same tiles as the loaded list: the frame preview above its name and description. -->
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+      {#each Array.from({ length: 12 }) as _, index (index)}
+        <div class="content-card-shell flex flex-col gap-2 rounded-2xl p-2 sm:p-2.5">
+          <div class="skeleton aspect-988/950 w-full rounded-xl"></div>
+          <div class="space-y-1.5 px-0.5">
+            <div class="skeleton h-5 w-3/4 rounded"></div>
+            <div class="skeleton h-3 w-full rounded"></div>
+          </div>
+        </div>
+      {/each}
+    </div>
+  {/snippet}
   <ul class="grid grid-cols-2 items-stretch gap-3 md:grid-cols-3 lg:grid-cols-4">
     {#each visibleFrames as frame (frame.id)}
       {@const previewSrc = getMysekaiPhotoFrameURL(frame.assetbundleName)}

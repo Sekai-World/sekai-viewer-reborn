@@ -436,7 +436,26 @@
       {/if}
     </div>
   {:else if loading}
-    <PickerStatus kind="loading" text={labels.loading} />
+    <!-- The event list's grid and BannerListCard shape: the banner, then the title and meta
+         rows (as on the content site's event list). -->
+    <div role="status" aria-busy="true">
+      <span class="sr-only">{labels.loading}</span>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" aria-hidden="true">
+        {#each Array.from({ length: 12 }, (_, index) => index) as index (index)}
+          <div class={`flex flex-col overflow-hidden ${panelClass}`}>
+            <div class="skeleton aspect-61/26 rounded-none"></div>
+            <div class="flex flex-col gap-1 p-3">
+              <div class="flex h-7 items-center">
+                <div class="skeleton h-4 w-3/4 rounded"></div>
+              </div>
+              <div class="flex h-5 items-center">
+                <div class="skeleton h-3 w-1/2 rounded"></div>
+              </div>
+            </div>
+          </div>
+        {/each}
+      </div>
+    </div>
   {:else if eventListFailed}
     <PickerStatus
       kind="error"

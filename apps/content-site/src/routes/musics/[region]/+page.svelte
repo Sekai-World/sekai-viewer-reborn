@@ -1002,16 +1002,35 @@
       role="status"
       aria-busy="true"
       aria-label={musicListLoading}
-      class="archive-results-field grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
+      class={`archive-results-field ${
+        viewMode === "agenda"
+          ? "grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+          : "grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
+      }`}
     >
       {#each Array.from({ length: 12 }, (_, index) => index) as index (index)}
         <div class="archive-card-skeleton overflow-hidden rounded-2xl border" aria-hidden="true">
-          <div class="skeleton aspect-square w-full rounded-none"></div>
-          <div class="flex flex-col gap-2 p-2.5 sm:p-3">
-            <div class="skeleton h-4 w-3/4 rounded"></div>
-            <div class="skeleton h-3 w-1/2 rounded"></div>
-            <div class="skeleton h-5 w-4/5 rounded-md"></div>
-          </div>
+          {#if viewMode === "agenda"}
+            <!-- Agenda row: the square jacket beside the title, composer, meta, and levels. -->
+            <div
+              class="grid grid-cols-[5.5rem_1fr] items-center gap-3 p-3 sm:grid-cols-[6.5rem_1fr]"
+            >
+              <div class="skeleton aspect-square rounded-xl"></div>
+              <div class="flex min-w-0 flex-col gap-1.5">
+                <div class="skeleton h-5 w-3/4 rounded"></div>
+                <div class="skeleton h-4 w-1/2 rounded"></div>
+                <div class="skeleton h-3 w-2/3 rounded"></div>
+                <div class="skeleton h-5 w-4/5 rounded-md"></div>
+              </div>
+            </div>
+          {:else}
+            <div class="skeleton aspect-square w-full rounded-none"></div>
+            <div class="flex flex-col gap-2 p-2.5 sm:p-3">
+              <div class="skeleton h-4 w-3/4 rounded"></div>
+              <div class="skeleton h-3 w-1/2 rounded"></div>
+              <div class="skeleton h-5 w-4/5 rounded-md"></div>
+            </div>
+          {/if}
         </div>
       {/each}
     </div>

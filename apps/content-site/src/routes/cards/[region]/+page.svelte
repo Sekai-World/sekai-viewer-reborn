@@ -1138,11 +1138,38 @@
               <div class="skeleton h-7 w-1/2 rounded"></div>
             </div>
           </div>
+        {:else if viewMode === "agenda"}
+          <!-- Matches the agenda row: two square thumbnails beside the badges, title, character,
+               and release date. -->
+          <div class="archive-card-skeleton min-h-34 rounded-2xl border" aria-hidden="true">
+            <div class="grid grid-cols-[8rem_1fr] gap-3 p-3 sm:grid-cols-[12rem_1fr] sm:gap-4">
+              <div class="grid grid-cols-2 gap-2 self-center">
+                <div class="skeleton aspect-square rounded-xl"></div>
+                <div class="skeleton aspect-square rounded-xl"></div>
+              </div>
+              <div
+                class="flex min-w-0 flex-col justify-center gap-2 border-l border-(--archive-border-subtle) pl-3 sm:pl-4"
+              >
+                <div class="skeleton h-5 w-28 rounded-full"></div>
+                <div class="skeleton h-5 w-3/4 rounded"></div>
+                <div class="skeleton h-4 w-1/2 rounded"></div>
+                <div class="skeleton h-3 w-2/3 rounded"></div>
+              </div>
+            </div>
+          </div>
         {:else}
-          <div class="archive-card-skeleton rounded-2xl border p-4" aria-hidden="true">
-            <div class="skeleton h-48 w-full rounded-xl"></div>
-            <div class="mt-3 skeleton h-4 w-3/4 rounded"></div>
-            <div class="mt-2 skeleton h-3 w-1/2 rounded"></div>
+          <!-- Matches the comfy tile: two square thumbnails above centred badges, title, and
+               character. -->
+          <div class="archive-card-skeleton rounded-2xl border" aria-hidden="true">
+            <div class="flex flex-col items-center gap-3 p-3 sm:p-4">
+              <div class="grid w-full max-w-34 grid-cols-2 gap-2">
+                <div class="skeleton aspect-square rounded-xl"></div>
+                <div class="skeleton aspect-square rounded-xl"></div>
+              </div>
+              <div class="skeleton h-5 w-24 rounded-full"></div>
+              <div class="skeleton h-4 w-3/4 rounded"></div>
+              <div class="skeleton h-3 w-1/2 rounded"></div>
+            </div>
           </div>
         {/if}
       {/each}

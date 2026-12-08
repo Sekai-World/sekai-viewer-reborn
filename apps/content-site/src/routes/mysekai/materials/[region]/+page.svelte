@@ -159,6 +159,22 @@
   onSearch={(query) => navigate(selectedTab, query)}
   onRetry={() => void refreshAll()}
 >
+  {#snippet loadingPlaceholder()}
+    <!-- Same rows as the loaded list: the icon box beside the name and the sites line. -->
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {#each Array.from({ length: 12 }) as _, index (index)}
+        <div
+          class="content-card-shell grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-3 rounded-2xl p-3"
+        >
+          <div class="skeleton size-14 rounded-xl"></div>
+          <div class="min-w-0 space-y-1.5">
+            <div class="skeleton h-5 w-3/4 rounded"></div>
+            <div class="skeleton h-3 w-1/2 rounded"></div>
+          </div>
+        </div>
+      {/each}
+    </div>
+  {/snippet}
   <ul class="grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3">
     {#each visibleMaterials as material (material.id)}
       {@const iconSrc = getMysekaiMaterialIconURL(material.iconAssetbundleName)}
