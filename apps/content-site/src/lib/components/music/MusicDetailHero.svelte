@@ -103,7 +103,8 @@
           <span
             class="badge badge-sm badge-info font-semibold"
             title={labels.regionLimitedHint}
-            data-testid="music-region-limited">{regionLimitedText}</span
+            data-testid="music-region-limited"
+            >{regionLimitedText}<span class="sr-only">, {labels.regionLimitedHint}</span></span
           >
         {/if}
         <span class={NEUTRAL_CHIP_CLASS}>{labels.id}{music.id}</span>

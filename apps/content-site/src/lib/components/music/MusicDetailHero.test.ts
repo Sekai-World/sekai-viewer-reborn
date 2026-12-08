@@ -88,7 +88,9 @@ describe("MusicDetailHero", () => {
     );
 
     const tag = getByTestId("music-region-limited");
-    expect(tag.textContent?.trim()).toBe("Limited · EN / TW / KR");
+    // The hint is screen-reader text too, so its meaning does not depend on hover.
+    expect(tag.textContent?.trim()).toBe("Limited · EN / TW / KR, Not on the Japanese server");
+    expect(tag.querySelector(".sr-only")?.textContent).toBe(", Not on the Japanese server");
     expect(tag.getAttribute("title")).toBe("Not on the Japanese server");
   });
 

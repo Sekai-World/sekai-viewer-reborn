@@ -20,7 +20,7 @@ const parsePageNumber = (value: string | null): number => {
 export const GET: RequestHandler = async ({ params, url }) => {
   const region = normalizeRegion(params.region);
   const page = parsePageNumber(url.searchParams.get("page"));
-  const queryState = parseMusicListQueryState(url.searchParams);
+  const queryState = parseMusicListQueryState(url.searchParams, region);
   const hasFilters = hasMusicListFilters(queryState);
 
   logMusicListFilterDebug("data request", {

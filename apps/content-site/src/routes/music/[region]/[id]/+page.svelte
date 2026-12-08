@@ -292,7 +292,7 @@
       breadcrumbClass="md:max-w-[68%]"
     >
       {#snippet actions()}
-        {#await data.availableRegions then availableRegions}
+        {#await data.availability then { regions: availableRegions }}
           <RegionBadgeSwitch options={getRegionBadgeOptions(getRegionOptions(availableRegions))} />
         {/await}
       {/snippet}
@@ -304,31 +304,28 @@
 
     {#if payload.music}
       {@const music = payload.music}
-      {#await data.availableRegions then availableRegions}
-        <!-- Both come from one availability response, so this resolves with the regions. -->
-        {#await data.regionLimited then regionLimited}
-          <MusicDetailHero
-            {music}
-            region={data.region}
-            {availableRegions}
-            {regionLimited}
-            displayLocale={data.uiLocale}
-            labels={{
-              id: idLabel,
-              composer: composerLabel,
-              arranger: arrangerLabel,
-              lyricist: lyricistLabel,
-              publishedAt: publishedAtLabel,
-              jacketAltSuffix,
-              imageUnavailable: imageUnavailableLabel,
-              close: closeLabel,
-              regionLimited: regionLimitedLabel,
-              regionLimitedHint
-            }}
-            {getCategoryLabel}
-            {getTagLabel}
-          />
-        {/await}
+      {#await data.availability then { regions: availableRegions, regionLimited }}
+        <MusicDetailHero
+          {music}
+          region={data.region}
+          {availableRegions}
+          {regionLimited}
+          displayLocale={data.uiLocale}
+          labels={{
+            id: idLabel,
+            composer: composerLabel,
+            arranger: arrangerLabel,
+            lyricist: lyricistLabel,
+            publishedAt: publishedAtLabel,
+            jacketAltSuffix,
+            imageUnavailable: imageUnavailableLabel,
+            close: closeLabel,
+            regionLimited: regionLimitedLabel,
+            regionLimitedHint
+          }}
+          {getCategoryLabel}
+          {getTagLabel}
+        />
         <MusicPlaybackCard
           {music}
           audioLabel={musicPlaybackAudioLabel}
@@ -412,12 +409,12 @@
         </div>
       {/await}
     {:else if !payload.error}
-      {#await data.availableRegions}
+      {#await data.availability}
         <div class="alert">
           <span class="loading loading-spinner loading-sm"></span>
           {noMusicLabel}
         </div>
-      {:then availableRegions}
+      {:then { regions: availableRegions }}
         <div class="alert alert-error">{getUnavailableError(availableRegions)}</div>
       {/await}
     {/if}

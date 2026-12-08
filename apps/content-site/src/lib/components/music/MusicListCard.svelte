@@ -132,6 +132,16 @@
           .join(" · ")
       : null
   );
+  // The link's own label replaces its content for assistive tech, so it names the tag too.
+  const linkLabel = $derived(
+    [
+      `${item.title} ${idLabel}${item.id}`,
+      regionLimitedText,
+      regionLimitedText && regionLimitedHint
+    ]
+      .filter(Boolean)
+      .join(", ")
+  );
   const REGION_LIMITED_BADGE_CLASS = "badge badge-sm badge-info font-semibold";
 </script>
 
@@ -168,7 +178,7 @@
 <a
   {href}
   class="relative isolate block size-full rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-base-100"
-  aria-label={`${item.title} ${idLabel}${item.id}`}
+  aria-label={linkLabel}
   onclick={handleCardClick}
 >
   <article
@@ -212,7 +222,8 @@
                   <span
                     class={REGION_LIMITED_BADGE_CLASS}
                     title={regionLimitedHint}
-                    data-testid="music-region-limited">{regionLimitedText}</span
+                    data-testid="music-region-limited"
+                    >{regionLimitedText}<span class="sr-only">, {regionLimitedHint}</span></span
                   >
                 {/if}
                 {#each item.tags as tag (`music-tag:${tag}`)}
@@ -252,7 +263,9 @@
             title={regionLimitedHint}
             data-testid="music-region-limited"
           >
-            <span class="truncate">{regionLimitedText}</span>
+            <span class="truncate">{regionLimitedText}</span><span class="sr-only"
+              >, {regionLimitedHint}</span
+            >
           </span>
         {/if}
       </div>

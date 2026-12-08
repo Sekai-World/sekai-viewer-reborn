@@ -94,7 +94,7 @@ describe("music detail page load", () => {
     [{ data: { regions: ["en"], regionLimited: null } }, false, ["en"]],
     [{ error: { error: { code: "INTERNAL" } } }, false, ["en"]]
   ])(
-    "reads regionLimited from the one availability response %j",
+    "resolves the regions and regionLimited from one availability response %j",
     async (availability, regionLimited, availableRegions) => {
       getMusicsByRegionByIdDetail.mockResolvedValue({ data: { music: { id: "371", title: "S" } } });
       getMusicsRegionsByIdAvailability.mockResolvedValue(availability);
@@ -107,17 +107,18 @@ describe("music detail page load", () => {
         cookies: { get: () => undefined },
         fetch: vi.fn()
       } as unknown as Parameters<typeof load>[0])) as {
-        regionLimited: Promise<boolean>;
-        availableRegions: Promise<string[]>;
+        availability: Promise<{ regions: string[]; regionLimited: boolean }>;
       };
 
-      await expect(result.regionLimited).resolves.toBe(regionLimited);
-      await expect(result.availableRegions).resolves.toEqual(availableRegions);
+      await expect(result.availability).resolves.toEqual({
+        regions: availableRegions,
+        regionLimited
+      });
       expect(getMusicsRegionsByIdAvailability).toHaveBeenCalledTimes(1);
     }
   );
 
-  it("shows no region tag when the availability request rejects", async () => {
+  it("falls back to the current region, not limited, when availability rejects", async () => {
     getMusicsByRegionByIdDetail.mockResolvedValue({ data: {} });
     getMusicsRegionsByIdAvailability.mockRejectedValue(new Error("offline"));
 
@@ -129,12 +130,10 @@ describe("music detail page load", () => {
       cookies: { get: () => undefined },
       fetch: vi.fn()
     } as unknown as Parameters<typeof load>[0])) as {
-      regionLimited: Promise<boolean>;
-      availableRegions: Promise<string[]>;
+      availability: Promise<{ regions: string[]; regionLimited: boolean }>;
     };
 
-    await expect(result.regionLimited).resolves.toBe(false);
-    await expect(result.availableRegions).resolves.toEqual(["jp"]);
+    await expect(result.availability).resolves.toEqual({ regions: ["jp"], regionLimited: false });
   });
 
   it("server-renders the embed for Discord's crawler", async () => {

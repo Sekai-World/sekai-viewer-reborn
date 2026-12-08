@@ -105,14 +105,19 @@ describe("MusicListCard", () => {
   it.each(["grid", "agenda"] as const)(
     "tags a region-limited song with its regions in the %s view",
     (viewMode) => {
-      const { getByTestId } = renderCard(viewMode, {
+      const { getByRole, getByTestId } = renderCard(viewMode, {
         availableRegions: ["kr", "en", "tw"],
         regionLimited: true
       });
 
       const tag = getByTestId("music-region-limited");
-      expect(tag.textContent?.trim()).toBe("Limited · EN / TW / KR");
+      // The hint is screen-reader text too, so its meaning does not depend on hover.
+      expect(tag.textContent?.trim()).toBe("Limited · EN / TW / KR, Not on the Japanese server");
+      expect(tag.querySelector(".sr-only")?.textContent).toBe(", Not on the Japanese server");
       expect(tag.getAttribute("title")).toBe("Not on the Japanese server");
+      expect(getByRole("link").getAttribute("aria-label")).toBe(
+        "Pushi #782, Limited · EN / TW / KR, Not on the Japanese server"
+      );
     }
   );
 

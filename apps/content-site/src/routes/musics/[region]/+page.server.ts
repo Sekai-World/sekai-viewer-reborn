@@ -22,7 +22,7 @@ type InitialPageResult =
 
 export const load: PageServerLoad = async ({ params, url }) => {
   const region = normalizeRegion(params.region);
-  const queryState = parseMusicListQueryState(url.searchParams);
+  const queryState = parseMusicListQueryState(url.searchParams, region);
   const hasFilters = hasMusicListFilters(queryState);
 
   logMusicListFilterDebug("initial request", {

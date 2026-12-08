@@ -293,7 +293,14 @@ const normalizeMusicTagFilters = (values: string[]): string[] =>
 const normalizeLegacyVocalUnitFilters = (values: string[]): string[] =>
   values.map((value) => musicTagByUnitCode[value] ?? value);
 
-export const parseMusicListQueryState = (searchParams: URLSearchParams): MusicListQueryState => {
+/**
+ * `region` drops the region-limited filter on JP, which never holds a region-limited song,
+ * so a stored or shared `regionLimited=true` cannot leave a JP visitor on an empty list.
+ */
+export const parseMusicListQueryState = (
+  searchParams: URLSearchParams,
+  region?: string
+): MusicListQueryState => {
   const legacyVocalUnitTags = normalizeLegacyVocalUnitFilters(
     parseMultiValueParam(searchParams, "vocal_unit")
   );
@@ -315,7 +322,7 @@ export const parseMusicListQueryState = (searchParams: URLSearchParams): MusicLi
       searchParams.get("hasAppend") === "true" ||
       searchParams.get("has_append") === "true" ||
       parseMultiValueParam(searchParams, "difficulty").includes("append"),
-    regionLimited: searchParams.get("regionLimited") === "true",
+    regionLimited: region !== "jp" && searchParams.get("regionLimited") === "true",
     level: (searchParams.get("playLevel") ?? searchParams.get("level"))?.trim() ?? "",
     spoiler: searchParams.get("spoiler") === "true"
   };

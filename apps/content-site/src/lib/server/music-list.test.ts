@@ -496,6 +496,14 @@ describe("music list query state", () => {
     expect(parseMusicListQueryState(new URLSearchParams(query)).regionLimited).toBe(expected);
   });
 
+  it("ignores the region-limited filter on JP, which never holds a region-limited song", () => {
+    const searchParams = new URLSearchParams("regionLimited=true");
+
+    expect(parseMusicListQueryState(searchParams, "jp").regionLimited).toBe(false);
+    expect(hasMusicListFilters(parseMusicListQueryState(searchParams, "jp"))).toBe(false);
+    expect(parseMusicListQueryState(searchParams, "en").regionLimited).toBe(true);
+  });
+
   it("detects each local filter and permits only the default paginated sort", () => {
     expect(hasMusicListFilters(makeQueryState())).toBe(false);
     for (const override of [

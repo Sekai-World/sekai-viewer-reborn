@@ -83,6 +83,8 @@
   let isInitialLoading = $state(true);
   let isReloading = $state(false);
   let errorMessage = $state<string | null>(null);
+  // A not-ready answer is temporary, so it shows as a warning rather than an error.
+  let errorIsRegionDataNotReady = $state(false);
   let sentinel: HTMLDivElement | null = $state(null);
   let isLoadMoreHintVisible = $state(false);
   let isTouchPointer = $state(false);
@@ -401,7 +403,8 @@
         stored.hasAppend === true ||
         (Array.isArray(stored.difficulty) && stored.difficulty.includes("append")) ||
         stored.difficulty === "append";
-      regionLimitedFilter = stored.regionLimited === true;
+      // JP never holds a region-limited song, so the filter never applies there.
+      regionLimitedFilter = stored.regionLimited === true && data.region !== "jp";
       levelFilter = typeof stored.level === "string" ? stored.level : "";
       syncDrafts();
       return true;
@@ -420,18 +423,20 @@
   /** The data endpoint answers 503 while the region-limited filter cannot run yet. */
   class RegionDataNotReadyError extends Error {}
 
-  const getListErrorMessage = (error: unknown): string =>
-    error instanceof RegionDataNotReadyError ? musicListRegionDataNotReady : musicListLoadFailed;
+  const showListError = (regionDataNotReady: boolean): void => {
+    errorIsRegionDataNotReady = regionDataNotReady;
+    errorMessage = regionDataNotReady ? musicListRegionDataNotReady : musicListLoadFailed;
+  };
 
   const applyInitialPage = (result: InitialPageResult): void => {
     items = result.page.items;
     currentPage = result.page.pagination.page;
     hasNext = result.page.pagination.hasNext;
-    errorMessage = result.loadFailed
-      ? result.regionDataNotReady
-        ? musicListRegionDataNotReady
-        : musicListLoadFailed
-      : null;
+    if (result.loadFailed) {
+      showListError(result.regionDataNotReady === true);
+    } else {
+      errorMessage = null;
+    }
 
     // Initialize filter/sort state from server query params once per navigation.
     // Must be here (not in a $effect) to avoid effect_update_depth_exceeded:
@@ -745,7 +750,11 @@
       `${resolve("/musics/[region]/data", { region: data.region })}?${params}`
     );
     if (response.status === 503) {
-      throw new RegionDataNotReadyError();
+      // Only the endpoint's own not-ready answer is temporary; any other 503 is a failure.
+      const payload = (await response.json().catch(() => null)) as { code?: unknown } | null;
+      if (payload?.code === "REGION_DATA_NOT_READY") {
+        throw new RegionDataNotReadyError();
+      }
     }
     if (!response.ok) {
       throw new Error("Failed to load music list.");
@@ -774,7 +783,7 @@
       syncUrl();
     } catch (error) {
       if (isCurrentListRequest(requestId, listIdentity)) {
-        errorMessage = getListErrorMessage(error);
+        showListError(error instanceof RegionDataNotReadyError);
       }
     } finally {
       if (isCurrentListRequest(requestId, listIdentity)) {
@@ -810,7 +819,7 @@
       hasNext = nextPage.pagination.hasNext;
     } catch (error) {
       if (isCurrentListRequest(requestId, listIdentity)) {
-        errorMessage = getListErrorMessage(error);
+        showListError(error instanceof RegionDataNotReadyError);
       }
     } finally {
       if (isCurrentListRequest(requestId, listIdentity)) {
@@ -1075,7 +1084,9 @@
     </div>
   {:else if items.length === 0 && errorMessage}
     <div class="archive-list-error rounded-2xl border p-3">
-      <div class="alert alert-error">{errorMessage}</div>
+      <div class={`alert ${errorIsRegionDataNotReady ? "alert-warning" : "alert-error"}`}>
+        {errorMessage}
+      </div>
     </div>
   {:else}
     <div class={`archive-results-field ${resultsGridClass}`}>
@@ -1104,7 +1115,9 @@
     {/if}
     {#if errorMessage}
       <div class="archive-list-error rounded-2xl border p-3">
-        <div class="alert alert-error">{errorMessage}</div>
+        <div class={`alert ${errorIsRegionDataNotReady ? "alert-warning" : "alert-error"}`}>
+          {errorMessage}
+        </div>
       </div>
     {/if}
     {#if hasNext}
@@ -1269,17 +1282,20 @@
           />
         </label>
       </fieldset>
-      <label
-        class="flex min-h-10 items-center justify-between gap-3 rounded-box border border-base-content/20 px-3 py-2"
-      >
-        <span class="text-sm">{musicListRegionLimitedOnlyLabel}</span>
-        <input
-          type="checkbox"
-          class="toggle toggle-primary"
-          checked={regionLimitedDraft}
-          onchange={(event) => (regionLimitedDraft = event.currentTarget.checked)}
-        />
-      </label>
+      {#if data.region !== "jp"}
+        <!-- my-1 matches the block padding of the fieldsets around it. -->
+        <label
+          class="my-1 flex min-h-10 items-center justify-between gap-3 rounded-box border border-base-content/20 px-3 py-2"
+        >
+          <span class="text-sm">{musicListRegionLimitedOnlyLabel}</span>
+          <input
+            type="checkbox"
+            class="toggle toggle-primary"
+            checked={regionLimitedDraft}
+            onchange={(event) => (regionLimitedDraft = event.currentTarget.checked)}
+          />
+        </label>
+      {/if}
       {#snippet textFilterField(filter: MusicTextFilter)}
         <label
           class="flex flex-col"
