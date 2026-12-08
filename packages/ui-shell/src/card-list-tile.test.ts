@@ -103,6 +103,29 @@ describe("CardListTile", () => {
     expect(normal?.classList.contains("opacity-0")).toBe(false);
   });
 
+  it("draws the frame once one half has loaded and the other has finally failed", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({ status: 404 } as Response);
+    const { container } = await renderVisible({
+      normalArt: { src: "/card_normal.webp", fallbackSrc: null },
+      trainedArt: { src: "/card_after_training.webp", fallbackSrc: null }
+    });
+    const [normal, trained] = container.querySelectorAll('img[alt="Special card artwork"]');
+
+    await fireEvent.load(normal!);
+    await fireEvent.error(trained!);
+    await Promise.resolve();
+    await tick();
+
+    expect(fetchMock).toHaveBeenCalled();
+    expect(container.querySelector(".card-grid-image-container .skeleton")).toBeNull();
+    expect(container.querySelector('img[src$="/cardFrame_L_4.png"]')).not.toBeNull();
+    expect(container.querySelector('image[href*="icon_attribute_cool"]')).not.toBeNull();
+    expect(
+      container.querySelectorAll('image[href$="/rarity_star_afterTraining.png"]')
+    ).toHaveLength(4);
+    fetchMock.mockRestore();
+  });
+
   it("shows a placeholder, not the title, before the art scrolls into view", () => {
     vi.stubGlobal(
       "IntersectionObserver",
@@ -113,7 +136,10 @@ describe("CardListTile", () => {
     );
     const { container } = render(CardListTile, baseProps);
 
-    expect(container.querySelector(".card-grid-image-container .skeleton")).not.toBeNull();
+    const placeholder = container.querySelector(".card-grid-image-container .skeleton");
+    expect(placeholder).not.toBeNull();
+    // Off-screen tiles keep their placeholder still.
+    expect(placeholder?.classList.contains("animate-none")).toBe(true);
     expect(container.querySelector(".card-grid-image-container")?.textContent?.trim()).toBe("");
   });
 
@@ -137,7 +163,8 @@ describe("CardListTile", () => {
     );
     const { container } = render(CardListTile, baseProps);
 
-    expect(observe).toHaveBeenCalledTimes(1);
+    // The tile observes its art stage (lazy avatar and badge images observe themselves).
+    expect(observe).toHaveBeenCalledWith(container.querySelector(".card-grid-content"));
     expect(imageSources(container)).toEqual([]);
   });
 

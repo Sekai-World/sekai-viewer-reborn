@@ -103,6 +103,26 @@ describe("card detail hero", () => {
     expect(art.querySelectorAll('image[href$="/rarity_star_normal.png"]')).toHaveLength(4);
   });
 
+  it("draws the frame once the art has finally failed", async () => {
+    await renderPage();
+    vi.useFakeTimers();
+    try {
+      const art = screen.getByTestId("card-detail-art");
+      // The first try and both delayed retries fail; there is no fallback source.
+      for (const delay of [0, 400, 1100]) {
+        await vi.advanceTimersByTimeAsync(delay);
+        expect(art.querySelector('img[src$="/cardFrame_L_4.png"]')).toBeNull();
+        await fireEvent.error(art.querySelector("img")!);
+      }
+
+      expect(art.querySelector('img[src$="/cardFrame_L_4.png"]')).not.toBeNull();
+      expect(art.querySelectorAll('image[href$="/rarity_star_normal.png"]')).toHaveLength(4);
+      expect(art.querySelector('image[href*="icon_attribute_"]')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("switches the framed art to trained stars", async () => {
     await renderPage();
 

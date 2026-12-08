@@ -156,7 +156,7 @@
           class="-mx-2 grid min-h-14 grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2 py-1.5 outline-none transition-colors duration-150 hover:bg-(--archive-surface-raised) focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
         >
           <span
-            class="flex size-11 items-center justify-center overflow-hidden rounded-lg bg-(--archive-surface-sunken)"
+            class="relative flex size-11 items-center justify-center overflow-hidden rounded-lg bg-(--archive-surface-sunken)"
           >
             {#if iconSrc}
               <PlaceholderImage

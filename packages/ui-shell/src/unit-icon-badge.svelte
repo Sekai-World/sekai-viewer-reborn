@@ -47,7 +47,7 @@
 
 {#if iconUrl}
   <span
-    class="unit-icon-frame inline-flex shrink-0 items-center justify-center rounded-full {frameClass[
+    class="unit-icon-frame relative inline-flex shrink-0 items-center justify-center rounded-full {frameClass[
       variant
     ]} {className ?? ''}"
     style:border-color={borderColor}

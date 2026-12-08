@@ -32,12 +32,12 @@
     HOME_NEWS_COUNT
   } from "#lib/domain/home-latest.js";
   import { openGameNewsTarget } from "#lib/game-news-navigation.js";
-  import { CardFrameOverlay } from "@platform/ui-shell";
   import {
     createCardFrameLabels,
     getCardFrameLabel
   } from "#lib/components/card/card-presentation.js";
   import CurrentEventCard from "#lib/components/event/CurrentEventCard.svelte";
+  import HomeLatestCardArt from "#lib/components/card/HomeLatestCardArt.svelte";
   import RegionBadgeSwitch from "#lib/components/shared/RegionBadgeSwitch.svelte";
   import AssetImage from "#lib/components/shared/AssetImage.svelte";
   import ViewAllLink from "#lib/components/shared/ViewAllLink.svelte";
@@ -118,8 +118,6 @@
   const regionDataPromises = $state<Partial<Record<SupportedRegion, Promise<HomeRegionData>>>>({});
   const regionDataAbortControllers = new SvelteMap<SupportedRegion, AbortController>();
   const regionDataErrors = new SvelteMap<SupportedRegion, unknown>();
-  // Latest card art that has loaded or failed, by source: the frame waits for the art.
-  const settledCardArt = $state<Record<string, boolean>>({});
   const pendingRegionData = new Promise<HomeRegionData>(() => {});
   function getInitialRegionData(): Promise<HomeRegionData> {
     return Promise.all([data.initialCard, data.initialLatestData, data.initialNews]).then(
@@ -658,21 +656,7 @@
                           class="card-hover-lift relative isolate aspect-video overflow-hidden rounded-xl bg-(--archive-surface-sunken)"
                           data-home-card-stage
                         >
-                          {#if art.src}
-                            <AssetImage
-                              src={art.src}
-                              fallbackSrc={art.fallbackSrc ?? undefined}
-                              alt=""
-                              fallbackLabel={card.id}
-                              loadMode="visible"
-                              imageClass="size-full object-cover"
-                              buttonClass="block size-full"
-                              bind:settled={settledCardArt[art.src]}
-                            />
-                          {/if}
-                          {#if !art.src || settledCardArt[art.src]}
-                            <CardFrameOverlay {card} />
-                          {/if}
+                          <HomeLatestCardArt {card} {art} fallbackLabel={card.id} />
                         </div>
                         <p class="mt-2 truncate text-sm font-semibold text-(--archive-text-strong)">
                           {card.prefix ?? card.id}

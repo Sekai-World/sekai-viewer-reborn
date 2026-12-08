@@ -245,7 +245,7 @@
               <!-- A fixed light ground keeps the logo legible in dark palettes; the heading
                    below names the unit, so the logo is decorative. -->
               <div
-                class="flex w-full items-center justify-center rounded-2xl bg-(--archive-surface-asset-backdrop) px-4 py-5"
+                class="relative flex w-full items-center justify-center rounded-2xl bg-(--archive-surface-asset-backdrop) px-4 py-5"
               >
                 <PlaceholderImage
                   placeholder="parent"

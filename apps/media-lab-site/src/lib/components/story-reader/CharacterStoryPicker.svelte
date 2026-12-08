@@ -71,7 +71,7 @@
                 onclick={(event) => onOpenStory(event, character.storyId)}
               >
                 <span
-                  class="flex size-16 items-center justify-center overflow-hidden rounded-full border border-(--archive-border-subtle) bg-(--archive-surface-sunken) text-(--archive-text-muted)"
+                  class="relative flex size-16 items-center justify-center overflow-hidden rounded-full border border-(--archive-border-subtle) bg-(--archive-surface-sunken) text-(--archive-text-muted)"
                   aria-hidden="true"
                 >
                   {#if character.avatarUrl}

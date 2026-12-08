@@ -287,7 +287,7 @@
             >
               {#if unitLogoUrl}
                 <span
-                  class="flex h-8 items-center rounded-lg border border-base-content/10 bg-(--archive-surface-asset-backdrop) px-2 py-1"
+                  class="relative flex h-8 items-center rounded-lg border border-base-content/10 bg-(--archive-surface-asset-backdrop) px-2 py-1"
                 >
                   <PlaceholderImage
                     placeholder="parent"

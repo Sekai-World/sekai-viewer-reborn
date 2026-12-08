@@ -96,7 +96,11 @@
   {:else}
     <div class={buttonClass} bind:this={observedNode}>
       <div class="relative size-full overflow-hidden">
-        <div class="skeleton absolute inset-0 rounded-[inherit]" aria-hidden="true"></div>
+        <!-- Still until the image is in view and loading. -->
+        <div
+          class="skeleton absolute inset-0 rounded-[inherit] animate-none"
+          aria-hidden="true"
+        ></div>
       </div>
     </div>
   {/if}
@@ -104,7 +108,13 @@
   <div class={buttonClass}>
     <div class="relative size-full overflow-hidden" bind:this={observedNode}>
       {#if !shouldRenderImage || (!imageRetry.imageLoaded && !imageRetry.imageFailed)}
-        <div class="skeleton absolute inset-0 rounded-[inherit]" aria-hidden="true"></div>
+        <div
+          class={[
+            "skeleton absolute inset-0 rounded-[inherit]",
+            !shouldRenderImage && "animate-none"
+          ]}
+          aria-hidden="true"
+        ></div>
       {/if}
       {#if imageRetry.imageFailed && showFailure}
         <div

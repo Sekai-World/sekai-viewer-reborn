@@ -34,23 +34,95 @@ describe("PlaceholderImage", () => {
     expect(image.classList.contains("placeholder-image-fade-in")).toBe(true);
   });
 
-  it("draws the skeleton on the parent frame when asked", async () => {
+  it("fills the parent frame with an overlay and leaves the frame's own classes alone", async () => {
     const frame = document.createElement("span");
+    frame.className = "relative rounded-full bg-white";
     document.body.append(frame);
-    const { container } = render(PlaceholderImage, {
+    const { unmount } = render(PlaceholderImage, {
       target: frame,
       props: { src: "/avatar.png", alt: "", placeholder: "parent" }
     });
     await tick();
 
-    const image = getImage(container);
-    expect(frame.classList.contains("skeleton")).toBe(true);
-    expect(image.classList.contains("skeleton")).toBe(false);
+    const overlay = frame.querySelector(".skeleton");
+    expect(overlay).not.toBeNull();
+    expect(overlay?.getAttribute("aria-hidden")).toBe("true");
+    expect(overlay?.classList.contains("rounded-[inherit]")).toBe(true);
+    expect(frame.className).toBe("relative rounded-full bg-white");
+    expect(frame.querySelector("img")?.classList.contains("skeleton")).toBe(false);
 
-    await fireEvent.load(image);
+    await fireEvent.load(frame.querySelector("img")!);
 
+    expect(frame.querySelector(".skeleton")).toBeNull();
+    expect(frame.className).toBe("relative rounded-full bg-white");
+    unmount();
+    frame.remove();
+  });
+
+  it("removes the overlay when unmounted while the image is pending", async () => {
+    const frame = document.createElement("span");
+    document.body.append(frame);
+    const { unmount } = render(PlaceholderImage, {
+      target: frame,
+      props: { src: "/avatar.png", alt: "", placeholder: "parent" }
+    });
+    await tick();
+    expect(frame.querySelector(".skeleton")).not.toBeNull();
+
+    unmount();
+
+    expect(frame.childElementCount).toBe(0);
     expect(frame.classList.contains("skeleton")).toBe(false);
     frame.remove();
+  });
+
+  it("keeps a lazy image's placeholder still until it nears the viewport", async () => {
+    let intersect: (() => void) | undefined;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          intersect = () =>
+            callback([{ isIntersecting: true } as IntersectionObserverEntry], this as never);
+        }
+        observe = vi.fn();
+        disconnect = vi.fn();
+      }
+    );
+    try {
+      const { container } = render(PlaceholderImage, {
+        src: "/lazy.png",
+        alt: "",
+        loading: "lazy"
+      });
+      await tick();
+
+      const image = getImage(container);
+      expect(image.classList.contains("skeleton")).toBe(true);
+      expect(image.classList.contains("animate-none")).toBe(true);
+
+      intersect?.();
+      await tick();
+
+      expect(image.classList.contains("animate-none")).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("drops the fade class once the fade has run, so a moved image does not fade again", async () => {
+    const { container } = render(PlaceholderImage, { src: "/icon.png", alt: "" });
+    await tick();
+    const image = getImage(container);
+
+    await fireEvent.load(image);
+    expect(image.classList.contains("placeholder-image-fade-in")).toBe(true);
+
+    const end = new Event("animationend", { bubbles: true });
+    Object.defineProperty(end, "animationName", { value: "svelte-hash-placeholder-image-fade-in" });
+    await fireEvent(image, end);
+
+    expect(image.classList.contains("placeholder-image-fade-in")).toBe(false);
   });
 
   it("drops the placeholder and keeps the caller's handler when the image fails", async () => {

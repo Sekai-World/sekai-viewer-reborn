@@ -104,7 +104,7 @@
           class="content-card-shell flex h-full min-w-0 flex-col gap-2 rounded-2xl p-2 sm:p-2.5"
         >
           <span
-            class="flex aspect-988/950 w-full items-center justify-center overflow-hidden rounded-xl bg-(--archive-surface-sunken)"
+            class="relative flex aspect-988/950 w-full items-center justify-center overflow-hidden rounded-xl bg-(--archive-surface-sunken)"
           >
             {#if previewSrc}
               <PlaceholderImage

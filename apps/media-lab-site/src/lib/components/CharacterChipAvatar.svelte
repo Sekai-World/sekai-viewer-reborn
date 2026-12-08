@@ -12,7 +12,7 @@
 </script>
 
 <span
-  class="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-(--archive-border-subtle) bg-(--archive-surface-sunken)"
+  class="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-(--archive-border-subtle) bg-(--archive-surface-sunken)"
   aria-hidden="true"
 >
   {#if src && src !== failedSrc}

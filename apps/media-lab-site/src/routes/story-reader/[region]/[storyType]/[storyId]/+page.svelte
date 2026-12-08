@@ -135,7 +135,7 @@
                 class="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-(--archive-text-strong)"
               >
                 <span
-                  class="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-(--archive-surface-sunken) text-(--archive-text-muted)"
+                  class="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-(--archive-surface-sunken) text-(--archive-text-muted)"
                   aria-hidden="true"
                 >
                   {#if avatarUrl}

@@ -184,7 +184,7 @@
   {@const iconSrc = resourceIcon(item.resources[0])}
   {@const limit = limitLabel(item)}
   <span
-    class="flex size-13 items-center justify-center overflow-hidden rounded-xl bg-(--archive-surface-sunken)"
+    class="relative flex size-13 items-center justify-center overflow-hidden rounded-xl bg-(--archive-surface-sunken)"
   >
     {#if iconSrc}
       <PlaceholderImage

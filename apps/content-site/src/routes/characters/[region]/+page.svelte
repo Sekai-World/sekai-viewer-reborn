@@ -152,7 +152,7 @@
             {/if}
             {#if logoUrl}
               <span
-                class="flex h-11 shrink-0 items-center rounded-xl border border-base-content/10 bg-(--archive-surface-asset-backdrop) px-2.5 py-1 sm:h-13"
+                class="relative flex h-11 shrink-0 items-center rounded-xl border border-base-content/10 bg-(--archive-surface-asset-backdrop) px-2.5 py-1 sm:h-13"
                 aria-hidden="true"
               >
                 <PlaceholderImage

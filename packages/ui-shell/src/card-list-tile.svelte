@@ -177,7 +177,14 @@
               </div>
             {/if}
             {#if artMode && !(artVisible && artSettled)}
-              <div class="skeleton absolute inset-0 rounded-[inherit]" aria-hidden="true"></div>
+              <!-- Still until the tile is in view and its art is loading. -->
+              <div
+                class={[
+                  "skeleton absolute inset-0 rounded-[inherit]",
+                  !artVisible && "animate-none"
+                ]}
+                aria-hidden="true"
+              ></div>
             {/if}
           </div>
           {#if artVisible && (!artMode || artSettled)}

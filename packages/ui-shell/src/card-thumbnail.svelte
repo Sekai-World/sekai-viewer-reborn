@@ -151,7 +151,10 @@
   bind:this={observedNode}
 >
   {#if !shouldRenderImage || (!imageRetry.imageLoaded && !imageRetry.imageFailed && src)}
-    <div class="skeleton absolute inset-0 rounded-[inherit]" aria-hidden="true"></div>
+    <div
+      class={["skeleton absolute inset-0 rounded-[inherit]", !shouldRenderImage && "animate-none"]}
+      aria-hidden="true"
+    ></div>
   {/if}
 
   {#if !currentSrc || imageRetry.imageFailed}
