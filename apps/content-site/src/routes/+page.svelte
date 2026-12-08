@@ -46,6 +46,14 @@
   import { getContentDisplaySettings } from "#lib/settings/content-display.js";
   import { getHomeSiteUpdateNotice } from "#lib/home-site-update-notice.js";
   import type { HomeRegionData } from "#lib/server/home-page-data.js";
+  import {
+    CURRENT_EVENT_BACKDROP_CLASS,
+    CURRENT_EVENT_BOTTOM_SCRIM_CLASS,
+    CURRENT_EVENT_CONTENT_ART_CLASS,
+    CURRENT_EVENT_CONTENT_CLASS,
+    CURRENT_EVENT_SCRIM_CLASS,
+    CURRENT_EVENT_STAGE_CLASS
+  } from "#lib/styles/current-event-stage.js";
   import type { PageData } from "./$types";
 
   const HOME_I18N_NAMESPACES = ["common", "home", "event", "error"] as const;
@@ -441,6 +449,9 @@
   // Clear of the stage's corner "View all" link: below it on phones, beside it from `sm` up.
   const STAGE_MESSAGE_CLASS =
     "content-card-shell rounded-3xl px-6 pt-14 pb-6 text-center text-sm sm:px-28 sm:pt-6";
+  // A news row: date, tag, title, and the link button; shared with its loading placeholder.
+  const NEWS_ROW_CLASS =
+    "grid grid-cols-[auto_minmax(0,auto)_minmax(0,1fr)] items-center gap-x-2 gap-y-1 py-2 sm:grid-cols-[4.5rem_5rem_minmax(0,1fr)_auto] sm:gap-x-3";
   const LATEST_DUO_CLASS =
     "grid grid-cols-1 gap-7 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-8";
 </script>
@@ -514,24 +525,17 @@
       class="absolute inset-e-2 top-2 z-10 rounded-full bg-(--archive-surface-default)/80"
     />
     {#await currentEventPromise}
-      <div
-        class="relative isolate overflow-hidden rounded-3xl border border-(--archive-border-subtle) bg-(--archive-surface-default)"
-        aria-busy="true"
-      >
+      <div class={CURRENT_EVENT_STAGE_CLASS} aria-busy="true">
         <span class="sr-only" role="status" aria-live="polite">{latestDataLoadingEvents}</span>
         <!-- The same full-bleed backdrop stage and scrim as CurrentEventCard: a 224px art block
              above the content on phones, behind it from md. -->
-        <div
-          class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-56 md:inset-y-0 md:h-auto"
-          aria-hidden="true"
-        >
+        <div class={CURRENT_EVENT_BACKDROP_CLASS} aria-hidden="true">
           <div class="skeleton size-full rounded-none"></div>
-          <div
-            class="absolute inset-0 bg-linear-to-b from-transparent from-50% to-(--archive-surface-default) md:from-(--archive-surface-default) md:from-0% md:via-(--archive-surface-default)/85 md:via-32% md:to-transparent md:to-78% ltr:md:bg-linear-to-r rtl:md:bg-linear-to-l"
-          ></div>
+          <div class={CURRENT_EVENT_SCRIM_CLASS}></div>
+          <div class={CURRENT_EVENT_BOTTOM_SCRIM_CLASS}></div>
         </div>
         <div
-          class="flex flex-col gap-3 p-4 pt-44 md:min-h-100 md:max-w-140 md:gap-4 md:px-8 md:pt-7 md:pb-6"
+          class={`${CURRENT_EVENT_CONTENT_CLASS} ${CURRENT_EVENT_CONTENT_ART_CLASS}`}
           aria-hidden="true"
         >
           <div class="skeleton h-5 w-40 rounded"></div>
@@ -826,10 +830,7 @@
           <div class="divide-y divide-(--archive-border-subtle)" aria-busy="true">
             {#each [1, 2, 3, 4, 5] as skeleton (skeleton)}
               <!-- Same 4-column row as the loaded news item: date, tag, title, link button. -->
-              <div
-                class="grid grid-cols-[auto_minmax(0,auto)_minmax(0,1fr)] items-center gap-x-2 gap-y-1 py-2 sm:grid-cols-[4.5rem_5rem_minmax(0,1fr)_auto] sm:gap-x-3"
-                aria-hidden="true"
-              >
+              <div class={NEWS_ROW_CLASS} aria-hidden="true">
                 <div class="skeleton h-4 w-12 rounded"></div>
                 <div class="skeleton h-4 w-16 rounded"></div>
                 <div class="col-span-full flex min-h-11 items-center sm:col-span-1">
@@ -852,9 +853,7 @@
           {:else}
             <ul class="divide-y divide-(--archive-border-subtle)">
               {#each visibleNews(result) as item (item.id)}
-                <li
-                  class="grid grid-cols-[auto_minmax(0,auto)_minmax(0,1fr)] items-center gap-x-2 gap-y-1 py-2 sm:grid-cols-[4.5rem_5rem_minmax(0,1fr)_auto] sm:gap-x-3"
-                >
+                <li class={NEWS_ROW_CLASS}>
                   <time
                     class="text-xs text-(--archive-text-muted) tabular-nums"
                     datetime={new Date(item.startAt).toISOString()}

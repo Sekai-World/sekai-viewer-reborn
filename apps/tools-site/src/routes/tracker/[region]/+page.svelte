@@ -1529,7 +1529,9 @@
                   class="skeleton block h-4 w-full max-w-40"
                 ></span>
               </div>
-              <div class="tracker-inline-reward"><span class="skeleton block h-5 w-20"></span></div>
+              <div class="tracker-inline-reward">
+                <span class="skeleton block aspect-19/4 w-48 max-w-full"></span>
+              </div>
             </td>
             <td class="tracker-numeric">
               <span class="skeleton ms-auto block h-5 w-20"></span>
@@ -1543,8 +1545,10 @@
             <td class="tracker-numeric tracker-col-gap"
               ><span class="skeleton ms-auto block h-4 w-14"></span></td
             >
-            <td class="tracker-col-reward"><span class="skeleton block h-5 w-20"></span></td>
-            <td class="tracker-row-icon"></td>
+            <td class="tracker-col-reward">
+              <span class="skeleton block aspect-19/4 w-48 max-w-full"></span>
+            </td>
+            <td class="tracker-row-icon"><span class="block size-11"></span></td>
           </tr>
         {/each}
       </tbody>

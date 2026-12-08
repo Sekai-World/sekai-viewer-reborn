@@ -241,7 +241,7 @@
           <!-- Songs: the heading row, then the jacket grid. -->
           <div class="card content-card-shell">
             <div class="card-body gap-4 p-4 sm:p-5">
-              <div class="flex h-6 items-center justify-between gap-3">
+              <div class="flex min-h-11 items-center justify-between gap-3">
                 <div class="skeleton h-5 w-28 rounded"></div>
               </div>
               {@render songSkeleton()}

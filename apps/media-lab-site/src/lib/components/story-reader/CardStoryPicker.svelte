@@ -384,9 +384,9 @@
 {:else if loading}
   <!-- The card list's grid and CardListTile shape: 16:9 art, the title line, and the
        character row (as on the content site's card list). -->
-  <div role="status" aria-busy="true">
-    <span class="sr-only">{labels.loading}</span>
-    <div class={CARD_LIST_GRID_CLASS} aria-hidden="true">
+  <div>
+    <p role="status" class="sr-only">{labels.loading}</p>
+    <div class={CARD_LIST_GRID_CLASS} aria-busy="true" aria-hidden="true">
       {#each Array.from({ length: 12 }, (_, index) => index) as index (index)}
         <div class={`overflow-hidden ${panelClass}`}>
           <div class="skeleton aspect-video w-full rounded-none"></div>

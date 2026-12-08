@@ -1,6 +1,7 @@
 <script lang="ts">
   import { navigating } from "$app/state";
   import Icon from "@iconify/svelte";
+  import { TabRowSkeleton } from "@platform/ui-shell";
   import { createI18nFormatter } from "#lib/i18n/formatter.js";
   import { createI18nTranslator } from "#lib/i18n/runtime.js";
   import type { Live2dCatalogSummary } from "#lib/live2d/catalog-route-data.js";
@@ -22,6 +23,7 @@
     getCatalogTabClass,
     getCharacterChipClass,
     modelRowArrowClass,
+    modelRowFrameClass,
     modelRowLinkClass
   } from "#lib/styles/model-browser.js";
   import type { PageData } from "./$types";
@@ -390,11 +392,7 @@
     <!-- The loaded catalogue's shape: the tab row, the character chips, the group heading, and
          model rows in the row frame itself. -->
     <div class="flex min-w-0 flex-col gap-4" aria-hidden="true">
-      <div class="flex h-11 gap-8 overflow-hidden border-b border-(--archive-border-subtle) px-4">
-        {#each [0, 1] as slot (slot)}
-          <div class="skeleton my-3 h-5 w-24 shrink-0 rounded"></div>
-        {/each}
-      </div>
+      <TabRowSkeleton count={2} />
       <div class="flex gap-2 overflow-hidden pb-1">
         {#each Array.from({ length: 8 }) as _, slot (slot)}
           <div class="skeleton h-11 w-32 shrink-0 rounded-full"></div>
@@ -404,7 +402,7 @@
         <div class="skeleton h-7 w-48 rounded"></div>
         <div class="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
           {#each Array.from({ length: 6 }) as _, slot (slot)}
-            <div class={modelRowLinkClass}>
+            <div class={modelRowFrameClass}>
               <div class="flex min-w-0 flex-1 flex-col gap-1">
                 <div class="skeleton h-5 w-2/3 rounded"></div>
                 <div class="skeleton h-3.5 w-1/2 rounded"></div>

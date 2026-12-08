@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
+  import { TabRowSkeleton } from "@platform/ui-shell";
   import { tCommon } from "#lib/i18n/runtime.js";
 
   type DetailSkeletonKind = "card" | "event" | "music" | "gacha" | "virtual-live";
@@ -41,16 +42,7 @@
           </div>
         </div>
       </div>
-      <div
-        aria-hidden="true"
-        class="flex h-11 gap-8 overflow-hidden border-b border-(--archive-border-subtle) px-4"
-      >
-        {#each Array(tabCount) as _, index (index)}
-          <div
-            class={`skeleton my-3 h-5 w-20 shrink-0 rounded ${index > 0 ? "opacity-60" : ""}`}
-          ></div>
-        {/each}
-      </div>
+      <TabRowSkeleton count={tabCount} />
       <div
         aria-hidden="true"
         class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start"

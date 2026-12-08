@@ -30,6 +30,14 @@
     type RegionBadgeOption
   } from "#lib/components/shared/RegionBadgeSwitch.svelte";
   import { CARD_LIST_GRID_CLASS, UnitIconBadge } from "@platform/ui-shell";
+  import {
+    CARD_LIST_AGENDA_CARD_CLASS,
+    CARD_LIST_AGENDA_COPY_CLASS,
+    CARD_LIST_AGENDA_ROW_CLASS,
+    CARD_LIST_AGENDA_THUMBS_CLASS,
+    CARD_LIST_COMFY_BODY_CLASS,
+    CARD_LIST_COMFY_THUMBS_CLASS
+  } from "#lib/styles/card-list.js";
   import type { CardListPage, CardListItem as CardListItemType } from "#lib/server/card-list.js";
   import { createPageTitle } from "#lib/page-title.js";
   import type { PageData } from "./$types";
@@ -1141,15 +1149,16 @@
         {:else if viewMode === "agenda"}
           <!-- Matches the agenda row: two square thumbnails beside the badges, title, character,
                and release date. -->
-          <div class="archive-card-skeleton min-h-34 rounded-2xl border" aria-hidden="true">
-            <div class="grid grid-cols-[8rem_1fr] gap-3 p-3 sm:grid-cols-[12rem_1fr] sm:gap-4">
-              <div class="grid grid-cols-2 gap-2 self-center">
+          <div
+            class={`archive-card-skeleton rounded-2xl border ${CARD_LIST_AGENDA_CARD_CLASS}`}
+            aria-hidden="true"
+          >
+            <div class={CARD_LIST_AGENDA_ROW_CLASS}>
+              <div class={CARD_LIST_AGENDA_THUMBS_CLASS}>
                 <div class="skeleton aspect-square rounded-xl"></div>
                 <div class="skeleton aspect-square rounded-xl"></div>
               </div>
-              <div
-                class="flex min-w-0 flex-col justify-center gap-2 border-l border-(--archive-border-subtle) pl-3 sm:pl-4"
-              >
+              <div class={CARD_LIST_AGENDA_COPY_CLASS}>
                 <div class="skeleton h-5 w-28 rounded-full"></div>
                 <div class="skeleton h-5 w-3/4 rounded"></div>
                 <div class="skeleton h-4 w-1/2 rounded"></div>
@@ -1161,8 +1170,8 @@
           <!-- Matches the comfy tile: two square thumbnails above centred badges, title, and
                character. -->
           <div class="archive-card-skeleton rounded-2xl border" aria-hidden="true">
-            <div class="flex flex-col items-center gap-3 p-3 sm:p-4">
-              <div class="grid w-full max-w-34 grid-cols-2 gap-2">
+            <div class={CARD_LIST_COMFY_BODY_CLASS}>
+              <div class={CARD_LIST_COMFY_THUMBS_CLASS}>
                 <div class="skeleton aspect-square rounded-xl"></div>
                 <div class="skeleton aspect-square rounded-xl"></div>
               </div>

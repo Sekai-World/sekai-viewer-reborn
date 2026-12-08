@@ -295,7 +295,9 @@
 </script>
 
 {#snippet statsCardSkeleton()}
-  <!-- Under the Stats tab, so the title stays for assistive technology only. -->
+  <!-- Under the Stats tab, so the title stays for assistive technology only. The status sits
+       outside the busy card so its announcement is not held back. -->
+  <p role="status" class="sr-only">{currentTranslate("detailLoading")}</p>
   <article class="card content-card-shell shadow-sm" aria-busy="true">
     <div class="card-body gap-4 p-3 sm:p-5">
       <h2 class="sr-only">{cardStatsTitle}</h2>

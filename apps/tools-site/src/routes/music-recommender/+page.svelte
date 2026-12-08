@@ -590,8 +590,8 @@
 
       {#if isSubmitting}
         <!-- The results table itself, header included, with placeholder rows. -->
-        <div class="results-table-wrap tools-panel rounded-box" role="status" aria-busy="true">
-          <span class="sr-only">{translate("musicRecommender.loading")}</span>
+        <p role="status" class="sr-only">{translate("musicRecommender.loading")}</p>
+        <div class="results-table-wrap tools-panel rounded-box" aria-busy="true">
           <table class="results-table" aria-hidden="true">
             <thead>
               <tr>

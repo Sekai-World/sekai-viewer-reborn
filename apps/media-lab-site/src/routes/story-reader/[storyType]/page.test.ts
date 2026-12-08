@@ -410,9 +410,13 @@ describe("story picker page", () => {
         const expectLoading = (): void => {
           expect(screen.getByRole("status").textContent).toContain("Loading story list…");
           // The list's shape as skeleton blocks, hidden from assistive technology.
-          expect(
-            screen.getByRole("status").querySelector('[aria-hidden="true"] .skeleton')
-          ).toBeTruthy();
+          // The status stays outside the busy placeholder so the announcement is not held back.
+          const status = screen.getByRole("status");
+          expect(status.closest('[aria-busy="true"]')).toBeNull();
+          const placeholder = status.parentElement!.querySelector(
+            '[aria-busy="true"][aria-hidden="true"]'
+          );
+          expect(placeholder?.querySelector(".skeleton")).toBeTruthy();
           expect(
             screen.queryByText("No stories are available for this region and story type yet.")
           ).toBeNull();

@@ -25,15 +25,3 @@
     cursor: pointer;
   }
 }
-
-/* Skeletons hold still under the low-motion setting and reduced motion (DESIGN.md §6), as in
-   content-site. */
-:root[data-low-motion] .skeleton {
-  animation: none !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .skeleton {
-    animation: none !important;
-  }
-}

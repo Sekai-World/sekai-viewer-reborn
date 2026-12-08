@@ -144,6 +144,16 @@
     observer.observe(sentinel);
     return () => observer.disconnect();
   });
+
+  // Row and list classes shared by the loaded lists and their loading placeholders.
+  const MEMBER_LIST_CLASS =
+    "divide-y divide-(--archive-border-subtle) border-t border-(--archive-border-subtle) lg:grid lg:grid-cols-2 lg:gap-x-8 lg:divide-y-0";
+  const MEMBER_ROW_CLASS =
+    "grid min-w-0 gap-3 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(12rem,1fr)] lg:border-b lg:border-(--archive-border-subtle) lg:py-4";
+  const PREVIEW_LIST_CLASS =
+    "divide-y divide-(--archive-border-subtle) border-t border-(--archive-border-subtle)";
+  const PREVIEW_ROW_CLASS =
+    "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5 text-sm";
 </script>
 
 {#snippet heading(group: MissionCatalogueGroup)}
@@ -176,13 +186,9 @@
 {/snippet}
 
 {#snippet members(group: MissionCatalogueGroup)}
-  <ul
-    class="divide-y divide-(--archive-border-subtle) border-t border-(--archive-border-subtle) lg:grid lg:grid-cols-2 lg:gap-x-8 lg:divide-y-0"
-  >
+  <ul class={MEMBER_LIST_CLASS}>
     {#each group.items as item (item.key)}
-      <li
-        class="grid min-w-0 gap-3 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(12rem,1fr)] lg:border-b lg:border-(--archive-border-subtle) lg:py-4"
-      >
+      <li class={MEMBER_ROW_CLASS}>
         <div class="min-w-0 space-y-2">
           <h3 class="text-base font-medium wrap-anywhere text-(--archive-text-strong)">
             {item.sentence}
@@ -233,12 +239,12 @@
      line is hidden from assistive technology; a reward without an icon shows its name in its
      chip, so the line leaves it out. -->
 {#snippet previewRows(group: MissionCatalogueGroup)}
-  <ul class="divide-y divide-(--archive-border-subtle) border-t border-(--archive-border-subtle)">
+  <ul class={PREVIEW_LIST_CLASS}>
     {#each group.items as item (item.key)}
       {@const iconNames = (item.rewards ?? [])
         .filter((reward) => hasRewardIcon(reward.detail))
         .map((reward) => reward.label)}
-      <li class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5 text-sm">
+      <li class={PREVIEW_ROW_CLASS}>
         <div class="min-w-0">
           <p class="wrap-anywhere text-(--archive-text-default)">{item.sentence}</p>
           {#if iconNames.length}
@@ -316,13 +322,9 @@
             <div class="skeleton h-5 w-40 max-w-1/2 rounded"></div>
             <div class="skeleton h-4 w-20 max-w-1/3 rounded"></div>
           </div>
-          <div
-            class="divide-y divide-(--archive-border-subtle) border-t border-(--archive-border-subtle) lg:grid lg:grid-cols-2 lg:gap-x-8 lg:divide-y-0"
-          >
+          <div class={MEMBER_LIST_CLASS}>
             {#each ["w-4/5", "w-3/5", "w-2/3", "w-3/4"] as width (width)}
-              <div
-                class="grid gap-3 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(12rem,1fr)] lg:border-b lg:border-(--archive-border-subtle) lg:py-4"
-              >
+              <div class={MEMBER_ROW_CLASS}>
                 <div class="space-y-2">
                   <div class="skeleton h-5 rounded {width}"></div>
                   <div class="skeleton h-4 w-1/3 rounded"></div>
@@ -353,13 +355,10 @@
             {#if overview}
               {#if group.status === "loading"}
                 <p role="status" class="sr-only">{group.statusLabel}</p>
-                <div
-                  class="divide-y divide-(--archive-border-subtle) border-t border-(--archive-border-subtle)"
-                  aria-hidden="true"
-                >
+                <div class={PREVIEW_LIST_CLASS} aria-hidden="true">
                   {#each ["w-4/5", "w-3/5", "w-2/3", "w-3/4"] as width (width)}
                     <!-- One preview row: the goal beside its reward chips. -->
-                    <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5">
+                    <div class={PREVIEW_ROW_CLASS}>
                       <div class="skeleton h-5 rounded {width}"></div>
                       <div class="skeleton h-7 w-16 rounded-lg"></div>
                     </div>
