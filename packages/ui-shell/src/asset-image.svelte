@@ -19,6 +19,7 @@
     interactive = false,
     retryPolicy = STATIC_ASSET_RETRY_POLICY,
     showFailure = true,
+    settled = $bindable(),
     onclick
   }: {
     src: string;
@@ -32,6 +33,8 @@
     retryPolicy?: ImageRetryPolicy;
     /** When false, a failed image leaves the frame empty instead of showing the failure icon. */
     showFailure?: boolean;
+    /** Bind to learn when the image has loaded or finally failed, e.g. to draw a frame over it. */
+    settled?: boolean;
     onclick?: () => void;
   } = $props();
 
@@ -41,6 +44,11 @@
   // Props are applied by the effect below rather than captured as constructor state.
   const imageRetry = new ImageRetryController("", undefined, STATIC_ASSET_RETRY_POLICY);
   const shouldRenderImage = $derived(loadMode === "immediate" || imageVisible);
+  let previewSettled = $state(false);
+
+  $effect(() => {
+    settled = shouldRenderImage && (interactive ? previewSettled : imageRetry.imageLoaded);
+  });
 
   $effect.pre(() => {
     const sourceKey = `${src}\0${fallbackSrc ?? ""}\0${loadMode}`;
@@ -83,16 +91,12 @@
       {imageClass}
       {retryPolicy}
       {onclick}
+      bind:settled={previewSettled}
     />
   {:else}
     <div class={buttonClass} bind:this={observedNode}>
       <div class="relative size-full overflow-hidden">
-        <div
-          class="absolute inset-0 flex items-center justify-center bg-[linear-gradient(135deg,rgba(255,255,255,0.05),rgba(0,0,0,0.08),rgba(255,255,255,0.05))] animate-pulse motion-reduce:animate-none in-data-low-motion:animate-none"
-          aria-hidden="true"
-        >
-          <span class="loading loading-spinner loading-md text-base-content/60"></span>
-        </div>
+        <div class="skeleton absolute inset-0 rounded-[inherit]" aria-hidden="true"></div>
       </div>
     </div>
   {/if}
@@ -100,12 +104,7 @@
   <div class={buttonClass}>
     <div class="relative size-full overflow-hidden" bind:this={observedNode}>
       {#if !shouldRenderImage || (!imageRetry.imageLoaded && !imageRetry.imageFailed)}
-        <div
-          class="absolute inset-0 flex items-center justify-center bg-[linear-gradient(135deg,rgba(255,255,255,0.05),rgba(0,0,0,0.08),rgba(255,255,255,0.05))] animate-pulse motion-reduce:animate-none in-data-low-motion:animate-none"
-          aria-hidden="true"
-        >
-          <span class="loading loading-spinner loading-md text-base-content/60"></span>
-        </div>
+        <div class="skeleton absolute inset-0 rounded-[inherit]" aria-hidden="true"></div>
       {/if}
       {#if imageRetry.imageFailed && showFailure}
         <div
@@ -129,6 +128,9 @@
             class={`${imageClass} transition-[opacity,transform] duration-280 ease-out motion-reduce:transition-none in-data-low-motion:transition-none ${imageRetry.imageLoaded && !imageRetry.imageFailed ? "scale-100 opacity-100" : "scale-[1.02] opacity-0 motion-reduce:scale-100 in-data-low-motion:scale-100"} ${imageRetry.imageFailed ? "pointer-events-none sr-only" : ""}`}
             onload={() => requestSnapshot && imageRetry.handleImageLoad(requestSnapshot)}
             onerror={() => requestSnapshot && imageRetry.handleImageError(requestSnapshot)}
+            {@attach (image) => {
+              if (requestSnapshot) imageRetry.syncCompleteImage(image, requestSnapshot);
+            }}
           />
         {/key}
       {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { PlaceholderImage } from "@platform/ui-shell";
   import { goto, refreshAll } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
@@ -176,7 +177,8 @@
             class="flex size-14 items-center justify-center overflow-hidden rounded-xl bg-(--archive-surface-sunken)"
           >
             {#if iconSrc}
-              <img
+              <PlaceholderImage
+                placeholder="parent"
                 src={iconSrc}
                 alt=""
                 class="size-12 object-contain"

@@ -32,6 +32,12 @@ const renderVisible = async (props: Partial<CardListTileProps> = {}) => {
   return result;
 };
 
+const loadArt = async (container: HTMLElement): Promise<void> => {
+  for (const image of container.querySelectorAll('img[alt="Special card artwork"]')) {
+    await fireEvent.load(image);
+  }
+};
+
 const imageSources = (container: HTMLElement): (string | null)[] =>
   Array.from(container.querySelectorAll('img[alt="Special card artwork"]'), (image) =>
     image.getAttribute("src")
@@ -49,6 +55,7 @@ describe("CardListTile", () => {
 
   it("splits normal and trained art with both star columns for trainable cards", async () => {
     const { container } = await renderVisible();
+    await loadArt(container);
 
     expect(imageSources(container)).toEqual([
       "https://assets.test/card_normal.webp",
@@ -75,6 +82,39 @@ describe("CardListTile", () => {
 
     expect(imageSources(container)).toEqual(["https://assets.test/card_normal.webp"]);
     expect(container.querySelector(".card-grid-split-stage")).toBeNull();
+  });
+
+  it("shows a placeholder and no frame until every artwork has loaded", async () => {
+    const { container } = await renderVisible();
+    const [normal, trained] = container.querySelectorAll('img[alt="Special card artwork"]');
+
+    expect(container.querySelector(".card-grid-image-container .skeleton")).not.toBeNull();
+    expect(container.querySelector('img[src$="/cardFrame_L_4.png"]')).toBeNull();
+    expect(container.querySelector("svg image")).toBeNull();
+    expect(normal?.classList.contains("opacity-0")).toBe(true);
+
+    await fireEvent.load(normal!);
+    expect(container.querySelector(".card-grid-image-container .skeleton")).not.toBeNull();
+    expect(container.querySelector('img[src$="/cardFrame_L_4.png"]')).toBeNull();
+
+    await fireEvent.load(trained!);
+    expect(container.querySelector(".card-grid-image-container .skeleton")).toBeNull();
+    expect(container.querySelector('img[src$="/cardFrame_L_4.png"]')).not.toBeNull();
+    expect(normal?.classList.contains("opacity-0")).toBe(false);
+  });
+
+  it("shows a placeholder, not the title, before the art scrolls into view", () => {
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe = vi.fn();
+        disconnect = vi.fn();
+      }
+    );
+    const { container } = render(CardListTile, baseProps);
+
+    expect(container.querySelector(".card-grid-image-container .skeleton")).not.toBeNull();
+    expect(container.querySelector(".card-grid-image-container")?.textContent?.trim()).toBe("");
   });
 
   it("shows the title in place of missing art", async () => {

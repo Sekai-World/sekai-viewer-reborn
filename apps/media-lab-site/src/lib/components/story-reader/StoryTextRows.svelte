@@ -6,6 +6,7 @@
     AudioPlayer,
     ImagePreviewDialog,
     ImagePreviewTrigger,
+    PlaceholderImage,
     VoicePlayButton
   } from "@platform/ui-shell";
   import { localCharacterAvatarUrl } from "#lib/story/character-avatar.js";
@@ -112,7 +113,8 @@
             aria-hidden="true"
           >
             {#if avatarUrl}
-              <img
+              <PlaceholderImage
+                placeholder="parent"
                 src={avatarUrl}
                 alt=""
                 loading="lazy"

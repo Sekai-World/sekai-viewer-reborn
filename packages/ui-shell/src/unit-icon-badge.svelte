@@ -4,6 +4,7 @@
     UnitIconBadgeVariant,
     UnitIconResolver
   } from "./unit-icon-badge.types";
+  import PlaceholderImage from "./placeholder-image.svelte";
   import { getUnitIconBorderColor, resolveUnitIconUrl } from "./unit-icon-data";
 
   let {
@@ -51,9 +52,10 @@
     ]} {className ?? ''}"
     style:border-color={borderColor}
   >
-    <img
+    <PlaceholderImage
       src={iconUrl}
       alt=""
+      placeholder="parent"
       aria-hidden="true"
       class="{imgClass[variant]} shrink-0 object-contain"
       loading="lazy"

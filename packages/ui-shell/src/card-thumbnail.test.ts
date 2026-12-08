@@ -195,7 +195,7 @@ describe("CardThumbnail retry and visibility behavior", () => {
 });
 
 describe("CardThumbnail icons", () => {
-  it("pins the attribute icon to the top-left corner with its top-left artwork", () => {
+  it("draws the frame and icons only once the artwork has loaded", async () => {
     const { container } = render(CardThumbnail, {
       src: "/thumbnail.png",
       alt: "Card",
@@ -203,6 +203,27 @@ describe("CardThumbnail icons", () => {
       rarityCount: 4,
       loadMode: "immediate"
     });
+
+    expect(container.querySelector(".skeleton")).not.toBeNull();
+    expect(container.querySelector('img[src$="/cardFrame_S_4.png"]')).toBeNull();
+    expect(container.querySelector("svg")).toBeNull();
+
+    await fireEvent.load(getContentImage(container));
+
+    expect(container.querySelector(".skeleton")).toBeNull();
+    expect(container.querySelector('img[src$="/cardFrame_S_4.png"]')).not.toBeNull();
+    expect(container.querySelector("svg")).not.toBeNull();
+  });
+
+  it("pins the attribute icon to the top-left corner with its top-left artwork", async () => {
+    const { container } = render(CardThumbnail, {
+      src: "/thumbnail.png",
+      alt: "Card",
+      attr: "cool",
+      rarityCount: 4,
+      loadMode: "immediate"
+    });
+    await fireEvent.load(getContentImage(container));
 
     const attrIcon = Array.from(container.querySelectorAll("svg image")).find((image) =>
       image.getAttribute("href")?.includes("icon_attribute_cool")

@@ -118,6 +118,8 @@
   const regionDataPromises = $state<Partial<Record<SupportedRegion, Promise<HomeRegionData>>>>({});
   const regionDataAbortControllers = new SvelteMap<SupportedRegion, AbortController>();
   const regionDataErrors = new SvelteMap<SupportedRegion, unknown>();
+  // Latest card art that has loaded or failed, by source: the frame waits for the art.
+  const settledCardArt = $state<Record<string, boolean>>({});
   const pendingRegionData = new Promise<HomeRegionData>(() => {});
   function getInitialRegionData(): Promise<HomeRegionData> {
     return Promise.all([data.initialCard, data.initialLatestData, data.initialNews]).then(
@@ -665,9 +667,12 @@
                               loadMode="visible"
                               imageClass="size-full object-cover"
                               buttonClass="block size-full"
+                              bind:settled={settledCardArt[art.src]}
                             />
                           {/if}
-                          <CardFrameOverlay {card} />
+                          {#if !art.src || settledCardArt[art.src]}
+                            <CardFrameOverlay {card} />
+                          {/if}
                         </div>
                         <p class="mt-2 truncate text-sm font-semibold text-(--archive-text-strong)">
                           {card.prefix ?? card.id}

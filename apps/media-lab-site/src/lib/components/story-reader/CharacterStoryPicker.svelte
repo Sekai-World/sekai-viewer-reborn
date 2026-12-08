@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from "@iconify/svelte";
-  import { UnitIconBadge } from "@platform/ui-shell";
+  import { PlaceholderImage, UnitIconBadge } from "@platform/ui-shell";
   import PickerStatus from "./PickerStatus.svelte";
   import { tileClass } from "./picker-styles";
   import {
@@ -75,7 +75,8 @@
                   aria-hidden="true"
                 >
                   {#if character.avatarUrl}
-                    <img
+                    <PlaceholderImage
+                      placeholder="parent"
                       src={character.avatarUrl}
                       alt=""
                       loading="lazy"

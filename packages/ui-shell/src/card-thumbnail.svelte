@@ -63,6 +63,8 @@
   const imageRetry = new ImageRetryController(...getInitialRetrySources());
   const currentSrc = $derived(imageRetry.currentSrc);
   const shouldRenderImage = $derived(loadMode === "immediate" || imageVisible);
+  // The frame, stars, and attribute wait for the art, so they never float on an empty box.
+  const artSettled = $derived(shouldRenderImage && (!currentSrc || imageRetry.imageLoaded));
   const resolvedRarityCount = $derived(
     rarityCount > 0 ? rarityCount : rarityType === "rarity_birthday" ? 1 : 0
   );
@@ -149,13 +151,7 @@
   bind:this={observedNode}
 >
   {#if !shouldRenderImage || (!imageRetry.imageLoaded && !imageRetry.imageFailed && src)}
-    <div
-      class="absolute inset-0 flex items-center justify-center bg-[linear-gradient(135deg,rgba(255,255,255,0.05),rgba(0,0,0,0.08),rgba(255,255,255,0.05))] animate-pulse motion-reduce:animate-none in-data-low-motion:animate-none"
-      aria-hidden="true"
-    >
-      <span class="loading loading-spinner loading-md text-base-content/60" aria-hidden="true"
-      ></span>
-    </div>
+    <div class="skeleton absolute inset-0 rounded-[inherit]" aria-hidden="true"></div>
   {/if}
 
   {#if !currentSrc || imageRetry.imageFailed}
@@ -180,13 +176,16 @@
         class={`${imageClass} transition-[opacity,transform] duration-280 ease-out motion-reduce:transition-none in-data-low-motion:transition-none ${imageRetry.imageLoaded && !imageRetry.imageFailed ? "scale-100 opacity-100" : "scale-[1.02] opacity-0 motion-reduce:scale-100 in-data-low-motion:scale-100"} ${imageRetry.imageFailed ? "pointer-events-none sr-only" : ""}`}
         onload={() => requestSnapshot && imageRetry.handleImageLoad(requestSnapshot)}
         onerror={() => requestSnapshot && imageRetry.handleImageError(requestSnapshot)}
+        {@attach (image) => {
+          if (requestSnapshot) imageRetry.syncCompleteImage(image, requestSnapshot);
+        }}
       />
     {/key}
   {/if}
 
   {#if showFrame}
     {@const frameUrl = getFrameUrl()}
-    {#if frameUrl && shouldRenderImage}
+    {#if frameUrl && artSettled}
       <img
         src={frameUrl}
         alt=""
@@ -198,7 +197,7 @@
     {/if}
   {/if}
 
-  {#if showIcons && shouldRenderImage}
+  {#if showIcons && artSettled}
     {@const attrIconUrl = getCardAttrIconUrl(attr)}
     {@const rarityIconUrl = getRarityIconUrl()}
     <svg

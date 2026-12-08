@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { PlaceholderImage } from "@platform/ui-shell";
   import { goto, refreshAll } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
@@ -106,7 +107,8 @@
             class="flex aspect-988/950 w-full items-center justify-center overflow-hidden rounded-xl bg-(--archive-surface-sunken)"
           >
             {#if previewSrc}
-              <img
+              <PlaceholderImage
+                placeholder="parent"
                 src={previewSrc}
                 alt=""
                 class="size-full object-contain"

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { PlaceholderImage } from "@platform/ui-shell";
   import Icon from "@iconify/svelte";
   import StoryEpisodeNav from "#lib/components/story-reader/StoryEpisodeNav.svelte";
   import StoryReaderHeader from "#lib/components/story-reader/StoryReaderHeader.svelte";
@@ -138,7 +139,8 @@
                   aria-hidden="true"
                 >
                   {#if avatarUrl}
-                    <img
+                    <PlaceholderImage
+                      placeholder="parent"
                       src={avatarUrl}
                       alt=""
                       loading="lazy"

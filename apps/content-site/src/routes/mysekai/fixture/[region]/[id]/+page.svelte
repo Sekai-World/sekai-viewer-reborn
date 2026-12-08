@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { PlaceholderImage } from "@platform/ui-shell";
   import { resolve } from "$app/paths";
   import { swipeRegion } from "#lib/actions/swipe-region.js";
   import AssetImage from "#lib/components/shared/AssetImage.svelte";
@@ -158,7 +159,8 @@
             class="flex size-11 items-center justify-center overflow-hidden rounded-lg bg-(--archive-surface-sunken)"
           >
             {#if iconSrc}
-              <img
+              <PlaceholderImage
+                placeholder="parent"
                 src={iconSrc}
                 alt=""
                 class="size-9 object-contain"
