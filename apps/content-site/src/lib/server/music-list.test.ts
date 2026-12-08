@@ -192,7 +192,7 @@ describe("fetchMusicCatalog category propagation", () => {
     });
   });
 
-  it("requests only region-limited songs when asked, under its own cache key", async () => {
+  it("requests only region-exclusive songs when asked, under its own cache key", async () => {
     mockSinglePage([makeItem("371", [])]);
 
     await fetchMusicCatalog("https://limited.test", "en", false, false, [], [], "");
@@ -323,7 +323,7 @@ describe("music list parsing", () => {
     });
   });
 
-  it("keeps the regions that hold a song in region order and marks only region-limited ones", () => {
+  it("keeps the regions that hold a song in region order and marks only region-exclusive ones", () => {
     expect(
       parseMusicListItem({
         id: "371",
@@ -492,11 +492,11 @@ describe("music list query state", () => {
     ["regionLimited=true", true],
     ["regionLimited=false", false],
     ["", false]
-  ])("parses region-limited query %j", (query, expected) => {
+  ])("parses region-exclusive query %j", (query, expected) => {
     expect(parseMusicListQueryState(new URLSearchParams(query)).regionLimited).toBe(expected);
   });
 
-  it("ignores the region-limited filter on JP, which never holds a region-limited song", () => {
+  it("ignores the region-exclusive filter on JP, which never holds a region-exclusive song", () => {
     const searchParams = new URLSearchParams("regionLimited=true");
 
     expect(parseMusicListQueryState(searchParams, "jp").regionLimited).toBe(false);

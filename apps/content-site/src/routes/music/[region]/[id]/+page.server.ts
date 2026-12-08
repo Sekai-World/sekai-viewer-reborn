@@ -153,7 +153,7 @@ type MusicAvailability = {
   regionLimited: boolean;
 };
 
-// One availability request feeds both the region switch and the region-limited tag.
+// One availability request feeds both the region switch and the region-exclusive tag.
 const fetchAvailability = async ({
   baseUrl,
   musicId,

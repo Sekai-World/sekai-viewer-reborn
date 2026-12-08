@@ -71,7 +71,7 @@ export const DEFAULT_MUSIC_LIST_PAGE_SIZE = 24;
 const MUSIC_CATALOG_REQUEST_PAGE_SIZE = 1000;
 const MUSIC_CATALOG_CACHE_DURATION_MS = 60_000;
 
-/** The region-limited filter cannot run until the API has synced JP data. */
+/** The region-exclusive filter cannot run until the API has synced JP data. */
 export class MusicRegionDataNotReadyError extends Error {
   constructor() {
     super("Region availability data is not ready.");
@@ -294,7 +294,7 @@ const normalizeLegacyVocalUnitFilters = (values: string[]): string[] =>
   values.map((value) => musicTagByUnitCode[value] ?? value);
 
 /**
- * `region` drops the region-limited filter on JP, which never holds a region-limited song,
+ * `region` drops the region-exclusive filter on JP, which never holds a region-exclusive song,
  * so a stored or shared `regionLimited=true` cannot leave a JP visitor on an empty list.
  */
 export const parseMusicListQueryState = (

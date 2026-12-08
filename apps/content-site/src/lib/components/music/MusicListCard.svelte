@@ -124,7 +124,7 @@
       .filter(Boolean)
       .join(" · ")
   );
-  // "Limited · EN / TW" for a song that is not on the JP server.
+  // "Exclusive · EN / TW" for a song that is not on the JP server.
   const regionLimitedText = $derived(
     item.regionLimited
       ? [regionLimitedLabel, formatRegionList(item.availableRegions ?? [])]

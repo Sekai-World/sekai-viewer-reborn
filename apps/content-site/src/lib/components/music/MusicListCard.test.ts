@@ -59,7 +59,7 @@ const renderCard = (
     idLabel: "#",
     jacketAltSuffix: "jacket",
     spoilerContentLabel: "Spoiler",
-    regionLimitedLabel: "Limited",
+    regionLimitedLabel: "Exclusive",
     regionLimitedHint: "Not on the Japanese server",
     getCategoryLabel: (value: string) => `category:${value}`,
     getTagLabel: (value: string) => `tag:${value}`,
@@ -103,7 +103,7 @@ describe("MusicListCard", () => {
   });
 
   it.each(["grid", "agenda"] as const)(
-    "tags a region-limited song with its regions in the %s view",
+    "tags a region-exclusive song with its regions in the %s view",
     (viewMode) => {
       const { getByRole, getByTestId } = renderCard(viewMode, {
         availableRegions: ["kr", "en", "tw"],
@@ -112,11 +112,11 @@ describe("MusicListCard", () => {
 
       const tag = getByTestId("music-region-limited");
       // The hint is screen-reader text too, so its meaning does not depend on hover.
-      expect(tag.textContent?.trim()).toBe("Limited · EN / TW / KR, Not on the Japanese server");
+      expect(tag.textContent?.trim()).toBe("Exclusive · EN / TW / KR, Not on the Japanese server");
       expect(tag.querySelector(".sr-only")?.textContent).toBe(", Not on the Japanese server");
       expect(tag.getAttribute("title")).toBe("Not on the Japanese server");
       expect(getByRole("link").getAttribute("aria-label")).toBe(
-        "Pushi #782, Limited · EN / TW / KR, Not on the Japanese server"
+        "Pushi #782, Exclusive · EN / TW / KR, Not on the Japanese server"
       );
     }
   );

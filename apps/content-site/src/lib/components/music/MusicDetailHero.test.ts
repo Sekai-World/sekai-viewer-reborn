@@ -23,7 +23,7 @@ const labels = {
   jacketAltSuffix: "jacket",
   imageUnavailable: "Image unavailable",
   close: "Close",
-  regionLimited: "Limited",
+  regionLimited: "Exclusive",
   regionLimitedHint: "Not on the Japanese server"
 };
 
@@ -81,7 +81,7 @@ describe("MusicDetailHero", () => {
     expect(text).toContain("#782");
   });
 
-  it("tags a region-limited song with the servers that have it, in region order", () => {
+  it("tags a region-exclusive song with the servers that have it, in region order", () => {
     const { getByTestId } = renderHero(
       {},
       { availableRegions: ["tw", "en", "kr"], regionLimited: true }
@@ -89,12 +89,12 @@ describe("MusicDetailHero", () => {
 
     const tag = getByTestId("music-region-limited");
     // The hint is screen-reader text too, so its meaning does not depend on hover.
-    expect(tag.textContent?.trim()).toBe("Limited · EN / TW / KR, Not on the Japanese server");
+    expect(tag.textContent?.trim()).toBe("Exclusive · EN / TW / KR, Not on the Japanese server");
     expect(tag.querySelector(".sr-only")?.textContent).toBe(", Not on the Japanese server");
     expect(tag.getAttribute("title")).toBe("Not on the Japanese server");
   });
 
-  it("shows no region tag unless the song is region-limited", () => {
+  it("shows no region tag unless the song is region-exclusive", () => {
     const plain = renderHero();
     expect(plain.queryByTestId("music-region-limited")).toBeNull();
     plain.unmount();

@@ -54,7 +54,7 @@
     ].filter((credit): credit is { label: string; value: string } => Boolean(credit.value))
   );
   const titleId = $derived(`music-hero-${region}-${music.id}`);
-  // "Limited · EN / TW / KR" for a song that is not on the JP server.
+  // "Exclusive · EN / TW / KR" for a song that is not on the JP server.
   const regionLimitedText = $derived(
     regionLimited
       ? [labels.regionLimited, formatRegionList(availableRegions)].filter(Boolean).join(" · ")

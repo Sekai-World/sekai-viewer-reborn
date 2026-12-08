@@ -39,7 +39,7 @@ const messages: Record<string, string> = {
   musicListListLoading: "Loading songs...",
   musicListLoadFailed: "Failed to load songs.",
   musicListRegionDataNotReady: "Region availability is not ready yet.",
-  musicListRegionLimitedOnlyLabel: "Region-limited songs only"
+  musicListRegionLimitedOnlyLabel: "Region-exclusive songs only"
 };
 
 const emptyPage = {
@@ -90,7 +90,7 @@ const renderPage = (region: string, initialPage: Promise<unknown>) =>
 // The first page never resolves, so the list stays on its loading placeholders.
 const renderLoadingPage = () => renderPage("jp", new Promise(() => {}));
 
-// A saved region-limited filter makes the page reload its first page through the data endpoint.
+// A saved region-exclusive filter makes the page reload its first page through the data endpoint.
 const renderWithSavedRegionLimitedFilter = (region: string, response: Response) => {
   const fetchMock = vi.fn<(input: RequestInfo | URL) => Promise<Response>>(async () => response);
   vi.stubGlobal("fetch", fetchMock);
@@ -131,7 +131,7 @@ describe("song list loading placeholders", () => {
   });
 });
 
-describe("region-limited filter", () => {
+describe("region-exclusive filter", () => {
   it("shows the not-ready answer as a warning", async () => {
     const fetchMock = renderWithSavedRegionLimitedFilter(
       "en",
@@ -156,14 +156,14 @@ describe("region-limited filter", () => {
 
   it("offers the filter outside JP only", () => {
     renderLoadingPage();
-    expect(screen.queryByText("Region-limited songs only")).toBeNull();
+    expect(screen.queryByText("Region-exclusive songs only")).toBeNull();
     cleanup();
 
     renderPage("en", new Promise(() => {}));
-    expect(screen.getByText("Region-limited songs only")).toBeTruthy();
+    expect(screen.getByText("Region-exclusive songs only")).toBeTruthy();
   });
 
-  it("ignores a saved region-limited filter on JP", async () => {
+  it("ignores a saved region-exclusive filter on JP", async () => {
     const fetchMock = renderWithSavedRegionLimitedFilter(
       "jp",
       Response.json(emptyPage, { status: 200 })

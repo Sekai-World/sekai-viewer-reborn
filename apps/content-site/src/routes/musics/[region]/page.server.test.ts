@@ -228,7 +228,7 @@ describe("music list page load", () => {
     expect(createMusicListPage).toHaveBeenCalledWith([], queryState, 1);
   });
 
-  it("flags a region-limited request whose region data is not ready yet", async () => {
+  it("flags a region-exclusive request whose region data is not ready yet", async () => {
     const queryState = makeQueryState({ regionLimited: true });
     const emptyPage = makePage("empty");
     parseMusicListQueryState.mockReturnValue(queryState);

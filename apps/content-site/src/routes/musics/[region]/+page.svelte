@@ -403,7 +403,7 @@
         stored.hasAppend === true ||
         (Array.isArray(stored.difficulty) && stored.difficulty.includes("append")) ||
         stored.difficulty === "append";
-      // JP never holds a region-limited song, so the filter never applies there.
+      // JP never holds a region-exclusive song, so the filter never applies there.
       regionLimitedFilter = stored.regionLimited === true && data.region !== "jp";
       levelFilter = typeof stored.level === "string" ? stored.level : "";
       syncDrafts();
@@ -420,7 +420,7 @@
     regionDataNotReady?: boolean;
   };
 
-  /** The data endpoint answers 503 while the region-limited filter cannot run yet. */
+  /** The data endpoint answers 503 while the region-exclusive filter cannot run yet. */
   class RegionDataNotReadyError extends Error {}
 
   const showListError = (regionDataNotReady: boolean): void => {

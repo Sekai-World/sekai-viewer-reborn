@@ -189,7 +189,7 @@ describe("music list data endpoint", () => {
     await expect(response.json()).resolves.toEqual({ error: true });
   });
 
-  it("answers 503 when the region-limited filter cannot run yet", async () => {
+  it("answers 503 when the region-exclusive filter cannot run yet", async () => {
     canUsePaginatedMusicList.mockReturnValue(false);
     fetchMusicCatalog.mockRejectedValueOnce(new MusicRegionDataNotReadyError());
 
