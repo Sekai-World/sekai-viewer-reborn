@@ -29,7 +29,7 @@
   import RegionBadgeSwitch, {
     type RegionBadgeOption
   } from "#lib/components/shared/RegionBadgeSwitch.svelte";
-  import { CARD_LIST_GRID_CLASS, UnitIconBadge } from "@platform/ui-shell";
+  import { CARD_LIST_GRID_CLASS, PlaceholderImage, UnitIconBadge } from "@platform/ui-shell";
   import {
     CARD_LIST_AGENDA_CARD_CLASS,
     CARD_LIST_AGENDA_COPY_CLASS,
@@ -1442,7 +1442,7 @@
                 }}
                 aria-label={formatOptionLabel(option)}
               />
-              <img
+              <PlaceholderImage
                 src={getAttrIconUrl(option)}
                 alt=""
                 aria-hidden="true"
