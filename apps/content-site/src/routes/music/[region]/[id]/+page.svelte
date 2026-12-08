@@ -64,6 +64,8 @@
   let jacketAltSuffix = $state(getInitialI18nText("musicJacketAltSuffix"));
   let imageUnavailableLabel = $state(getInitialI18nText("imageUnavailable"));
   let closeLabel = $state(getInitialI18nText("shared.action.close"));
+  let regionLimitedLabel = $state(getInitialI18nText("musicRegionLimitedLabel"));
+  let regionLimitedHint = $state(getInitialI18nText("musicRegionLimitedHint"));
   let noMusicLabel = $state(getInitialI18nText("failedToLoadMusicData"));
   let musicPreviewShortLabel = $state(getInitialI18nText("musicPreviewShortLabel"));
   let musicPreviewLongLabel = $state(getInitialI18nText("musicPreviewLongLabel"));
@@ -140,6 +142,8 @@
     jacketAltSuffix = translate("musicJacketAltSuffix");
     imageUnavailableLabel = translate("imageUnavailable");
     closeLabel = translate("shared.action.close");
+    regionLimitedLabel = translate("musicRegionLimitedLabel");
+    regionLimitedHint = translate("musicRegionLimitedHint");
     noMusicLabel = translate("failedToLoadMusicData");
     musicPreviewShortLabel = translate("musicPreviewShortLabel");
     musicPreviewLongLabel = translate("musicPreviewLongLabel");
@@ -301,24 +305,30 @@
     {#if payload.music}
       {@const music = payload.music}
       {#await data.availableRegions then availableRegions}
-        <MusicDetailHero
-          {music}
-          region={data.region}
-          {availableRegions}
-          displayLocale={data.uiLocale}
-          labels={{
-            id: idLabel,
-            composer: composerLabel,
-            arranger: arrangerLabel,
-            lyricist: lyricistLabel,
-            publishedAt: publishedAtLabel,
-            jacketAltSuffix,
-            imageUnavailable: imageUnavailableLabel,
-            close: closeLabel
-          }}
-          {getCategoryLabel}
-          {getTagLabel}
-        />
+        <!-- Both come from one availability response, so this resolves with the regions. -->
+        {#await data.regionLimited then regionLimited}
+          <MusicDetailHero
+            {music}
+            region={data.region}
+            {availableRegions}
+            {regionLimited}
+            displayLocale={data.uiLocale}
+            labels={{
+              id: idLabel,
+              composer: composerLabel,
+              arranger: arrangerLabel,
+              lyricist: lyricistLabel,
+              publishedAt: publishedAtLabel,
+              jacketAltSuffix,
+              imageUnavailable: imageUnavailableLabel,
+              close: closeLabel,
+              regionLimited: regionLimitedLabel,
+              regionLimitedHint
+            }}
+            {getCategoryLabel}
+            {getTagLabel}
+          />
+        {/await}
         <MusicPlaybackCard
           {music}
           audioLabel={musicPlaybackAudioLabel}

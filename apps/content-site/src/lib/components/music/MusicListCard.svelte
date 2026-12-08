@@ -3,7 +3,7 @@
   import { getContentDisplaySettings } from "#lib/settings/content-display.js";
   import { toTimestampMs } from "#lib/time/date-time.js";
   import AssetImage from "#lib/components/shared/AssetImage.svelte";
-  import type { SupportedRegion } from "#lib/domain/regions.js";
+  import { formatRegionList, type SupportedRegion } from "#lib/domain/regions.js";
   import { formatShortDate } from "#lib/domain/home-latest.js";
   import { getMusicDifficultyClass, sortByMusicDifficulty } from "#lib/domain/music-difficulty.js";
   import { MUSIC_LIST_AGENDA_ROW_CLASS } from "#lib/styles/music-list.js";
@@ -17,6 +17,8 @@
     composer: string | null;
     difficultyLevels: { difficulty: string; level: string }[];
     publishedAt: string | number | null;
+    availableRegions?: string[];
+    regionLimited?: boolean;
   };
 
   let {
@@ -28,6 +30,8 @@
     idLabel,
     jacketAltSuffix,
     spoilerContentLabel,
+    regionLimitedLabel,
+    regionLimitedHint,
     getCategoryLabel,
     getTagLabel,
     getDifficultyLabel
@@ -40,6 +44,8 @@
     idLabel: string;
     jacketAltSuffix: string;
     spoilerContentLabel: string;
+    regionLimitedLabel: string;
+    regionLimitedHint: string;
     getCategoryLabel: (value: string) => string;
     getTagLabel: (value: string) => string;
     getDifficultyLabel: (value: string) => string;
@@ -118,6 +124,15 @@
       .filter(Boolean)
       .join(" · ")
   );
+  // "Limited · EN / TW" for a song that is not on the JP server.
+  const regionLimitedText = $derived(
+    item.regionLimited
+      ? [regionLimitedLabel, formatRegionList(item.availableRegions ?? [])]
+          .filter(Boolean)
+          .join(" · ")
+      : null
+  );
+  const REGION_LIMITED_BADGE_CLASS = "badge badge-sm badge-info font-semibold";
 </script>
 
 {#snippet spoilerOverlay()}
@@ -191,8 +206,15 @@
             {/if}
             <p class="truncate text-xs text-(--archive-text-muted) tabular-nums">{metaLine}</p>
             {@render difficultyPills()}
-            {#if item.tags.length > 0 || item.categories.length > 0}
+            {#if regionLimitedText || item.tags.length > 0 || item.categories.length > 0}
               <div class="flex flex-wrap gap-1">
+                {#if regionLimitedText}
+                  <span
+                    class={REGION_LIMITED_BADGE_CLASS}
+                    title={regionLimitedHint}
+                    data-testid="music-region-limited">{regionLimitedText}</span
+                  >
+                {/if}
                 {#each item.tags as tag (`music-tag:${tag}`)}
                   <span class="badge badge-sm badge-soft badge-primary font-semibold">
                     {getTagLabel(tag)}
@@ -222,6 +244,16 @@
             buttonClass="block h-full w-full overflow-hidden"
             loadMode="visible"
           />
+        {/if}
+        {#if regionLimitedText && !isSpoilerPlaceholderVisible()}
+          <!-- Over the jacket, so the tile keeps the height of the others and its skeleton. -->
+          <span
+            class={`${REGION_LIMITED_BADGE_CLASS} absolute top-1.5 left-1.5 max-w-[calc(100%-0.75rem)]`}
+            title={regionLimitedHint}
+            data-testid="music-region-limited"
+          >
+            <span class="truncate">{regionLimitedText}</span>
+          </span>
         {/if}
       </div>
       {#if !isSpoilerPlaceholderVisible()}

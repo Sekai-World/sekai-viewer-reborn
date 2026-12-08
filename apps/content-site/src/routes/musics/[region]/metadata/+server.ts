@@ -31,7 +31,8 @@ export const GET: RequestHandler = async ({ params, url }) => {
       queryState.hasAppend,
       queryState.categories,
       queryState.tags,
-      queryState.level
+      queryState.level,
+      queryState.regionLimited
     );
     const filterMeta = buildMusicListFilterMeta(catalog);
 

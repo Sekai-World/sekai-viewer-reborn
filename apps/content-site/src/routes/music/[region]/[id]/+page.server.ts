@@ -147,23 +147,18 @@ const fetchMusicDetail = async (
 };
 
 const fetchAvailableRegions = async ({
-  baseUrl,
-  musicId,
   region,
-  currentLookupPromise
+  currentLookupPromise,
+  availabilityPromise
 }: {
-  baseUrl: string;
-  musicId: string;
   region: SupportedRegion;
   currentLookupPromise: Promise<RegionMusicLookup>;
+  availabilityPromise: ReturnType<typeof getMusicsRegionsByIdAvailability<false>>;
 }): Promise<SupportedRegion[]> => {
   try {
     const [currentLookup, availabilityResponse] = await Promise.all([
       currentLookupPromise,
-      getMusicsRegionsByIdAvailability({
-        baseUrl,
-        path: { id: musicId }
-      })
+      availabilityPromise
     ]);
 
     const detectedRegions = availabilityResponse.error
@@ -258,6 +253,12 @@ export const load: PageServerLoad = async ({ params, url, request, cookies, fetc
     });
   }
 
+  // One availability request feeds both the region switch and the region-limited tag.
+  const availabilityPromise = getMusicsRegionsByIdAvailability({
+    baseUrl,
+    path: { id: musicId }
+  });
+
   return {
     musicId,
     region,
@@ -266,11 +267,15 @@ export const load: PageServerLoad = async ({ params, url, request, cookies, fetc
     musicUnavailableInCurrentRegionMessage,
     failedToLoadMusicDataMessage,
     availableRegions: fetchAvailableRegions({
-      baseUrl,
-      musicId,
       region,
-      currentLookupPromise
+      currentLookupPromise,
+      availabilityPromise
     }),
+    // Only `true` marks the song; `null` (JP data not ready) and `false` show nothing.
+    regionLimited: availabilityPromise.then(
+      (response) => response.data?.regionLimited === true,
+      () => false
+    ),
     musicPayload: fetchMusicPayload({
       currentLookupPromise
     }),

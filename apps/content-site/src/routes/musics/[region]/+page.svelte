@@ -97,6 +97,7 @@
   let vocalCharacterFilter = $state<string[]>([]);
   let tagFilter = $state<string[]>([]);
   let hasAppendFilter = $state(false);
+  let regionLimitedFilter = $state(false);
   let levelFilter = $state("");
   let spoilerFilter = $state(false);
   let nameDraft = $state("");
@@ -107,6 +108,7 @@
   let vocalCharacterDraft = $state<string[]>([]);
   let tagDraft = $state<string[]>([]);
   let hasAppendDraft = $state(false);
+  let regionLimitedDraft = $state(false);
   let levelDraft = $state("");
   let viewMode = $state<MusicListViewMode>("grid");
   // The results and their loading placeholder share the view's grid.
@@ -137,6 +139,12 @@
   let listLoadMoreHintDesktop = $state(getInitialI18nText("listLoadMoreHintDesktop"));
   let listLoadMoreHintMobile = $state(getInitialI18nText("listLoadMoreHintMobile"));
   let musicListLoadFailed = $state(getInitialI18nText("musicListLoadFailed"));
+  let musicListRegionDataNotReady = $state(getInitialI18nText("musicListRegionDataNotReady"));
+  let musicListRegionLimitedOnlyLabel = $state(
+    getInitialI18nText("musicListRegionLimitedOnlyLabel")
+  );
+  let musicRegionLimitedLabel = $state(getInitialI18nText("musicRegionLimitedLabel"));
+  let musicRegionLimitedHint = $state(getInitialI18nText("musicRegionLimitedHint"));
   let listOpenFilters = $state(getInitialI18nText("listOpenFilters"));
   let listFiltersTitle = $state(getInitialI18nText("listFiltersTitle"));
   let musicListFilterNameLabel = $state(getInitialI18nText("musicListFilterNameLabel"));
@@ -265,6 +273,7 @@
       vocalCharacterFilter.length ||
       tagFilter.length ||
       hasAppendFilter ||
+      regionLimitedFilter ||
       levelFilter
     );
 
@@ -277,6 +286,7 @@
     vocalCharacterDraft = [...vocalCharacterFilter];
     tagDraft = [...tagFilter];
     hasAppendDraft = hasAppendFilter;
+    regionLimitedDraft = regionLimitedFilter;
     levelDraft = levelFilter;
   };
 
@@ -303,6 +313,7 @@
       "hasAppend",
       "has_append",
       "difficulty",
+      "regionLimited",
       "playLevel",
       "level",
       "spoiler"
@@ -322,6 +333,7 @@
       vocalCharacter: vocalCharacterFilter,
       tag: tagFilter,
       hasAppend: hasAppendFilter,
+      regionLimited: regionLimitedFilter,
       level: levelFilter,
       spoiler: spoilerFilter
     });
@@ -389,6 +401,7 @@
         stored.hasAppend === true ||
         (Array.isArray(stored.difficulty) && stored.difficulty.includes("append")) ||
         stored.difficulty === "append";
+      regionLimitedFilter = stored.regionLimited === true;
       levelFilter = typeof stored.level === "string" ? stored.level : "";
       syncDrafts();
       return true;
@@ -401,13 +414,24 @@
   type InitialPageResult = {
     page: MusicListPagePayload;
     loadFailed: boolean;
+    regionDataNotReady?: boolean;
   };
+
+  /** The data endpoint answers 503 while the region-limited filter cannot run yet. */
+  class RegionDataNotReadyError extends Error {}
+
+  const getListErrorMessage = (error: unknown): string =>
+    error instanceof RegionDataNotReadyError ? musicListRegionDataNotReady : musicListLoadFailed;
 
   const applyInitialPage = (result: InitialPageResult): void => {
     items = result.page.items;
     currentPage = result.page.pagination.page;
     hasNext = result.page.pagination.hasNext;
-    errorMessage = result.loadFailed ? musicListLoadFailed : null;
+    errorMessage = result.loadFailed
+      ? result.regionDataNotReady
+        ? musicListRegionDataNotReady
+        : musicListLoadFailed
+      : null;
 
     // Initialize filter/sort state from server query params once per navigation.
     // Must be here (not in a $effect) to avoid effect_update_depth_exceeded:
@@ -422,6 +446,7 @@
     vocalCharacterFilter = [...data.initialQuery.vocalCharacter];
     tagFilter = [...data.initialQuery.tags];
     hasAppendFilter = data.initialQuery.hasAppend;
+    regionLimitedFilter = data.initialQuery.regionLimited;
     levelFilter = data.initialQuery.level;
     spoilerFilter = data.initialQuery.spoiler;
     syncDrafts();
@@ -616,6 +641,10 @@
     listLoadMoreHintDesktop = translate("listLoadMoreHintDesktop");
     listLoadMoreHintMobile = translate("listLoadMoreHintMobile");
     musicListLoadFailed = translate("musicListLoadFailed");
+    musicListRegionDataNotReady = translate("musicListRegionDataNotReady");
+    musicListRegionLimitedOnlyLabel = translate("musicListRegionLimitedOnlyLabel");
+    musicRegionLimitedLabel = translate("musicRegionLimitedLabel");
+    musicRegionLimitedHint = translate("musicRegionLimitedHint");
     listOpenFilters = translate("listOpenFilters");
     listFiltersTitle = translate("listFiltersTitle");
     musicListFilterNameLabel = translate("musicListFilterNameLabel");
@@ -674,6 +703,7 @@
     vocalCharacterFilter.forEach((value) => params.append("vocal_character", value));
     tagFilter.forEach((value) => params.append("music_tag", value));
     if (hasAppendFilter) params.set("hasAppend", "true");
+    if (regionLimitedFilter) params.set("regionLimited", "true");
     if (levelFilter) params.set("playLevel", levelFilter);
     return params;
   };
@@ -693,6 +723,7 @@
         vocalCharacter: vocalCharacterFilter,
         tags: tagFilter,
         hasAppend: hasAppendFilter,
+        regionLimited: regionLimitedFilter,
         level: levelFilter
       })
     );
@@ -713,6 +744,9 @@
     const response = await fetch(
       `${resolve("/musics/[region]/data", { region: data.region })}?${params}`
     );
+    if (response.status === 503) {
+      throw new RegionDataNotReadyError();
+    }
     if (!response.ok) {
       throw new Error("Failed to load music list.");
     }
@@ -738,9 +772,9 @@
       hasNext = nextPage.pagination.hasNext;
       persistFilters();
       syncUrl();
-    } catch {
+    } catch (error) {
       if (isCurrentListRequest(requestId, listIdentity)) {
-        errorMessage = musicListLoadFailed;
+        errorMessage = getListErrorMessage(error);
       }
     } finally {
       if (isCurrentListRequest(requestId, listIdentity)) {
@@ -774,9 +808,9 @@
       items = mergeItems(items, nextPage.items);
       currentPage = nextPage.pagination.page;
       hasNext = nextPage.pagination.hasNext;
-    } catch {
+    } catch (error) {
       if (isCurrentListRequest(requestId, listIdentity)) {
-        errorMessage = musicListLoadFailed;
+        errorMessage = getListErrorMessage(error);
       }
     } finally {
       if (isCurrentListRequest(requestId, listIdentity)) {
@@ -888,6 +922,7 @@
     vocalCharacterDraft = [];
     tagDraft = [];
     hasAppendDraft = false;
+    regionLimitedDraft = false;
     levelDraft = "";
   };
 
@@ -900,6 +935,7 @@
     vocalCharacterFilter = [...vocalCharacterDraft];
     tagFilter = [...tagDraft];
     hasAppendFilter = hasAppendDraft;
+    regionLimitedFilter = regionLimitedDraft;
     levelFilter = levelDraft.trim();
     filterDialog?.close();
     void reloadFirstPage();
@@ -1053,6 +1089,8 @@
           {idLabel}
           jacketAltSuffix={musicJacketAltSuffix}
           {spoilerContentLabel}
+          regionLimitedLabel={musicRegionLimitedLabel}
+          regionLimitedHint={musicRegionLimitedHint}
           {getCategoryLabel}
           getTagLabel={getMusicTagLabel}
           {getDifficultyLabel}
@@ -1231,6 +1269,17 @@
           />
         </label>
       </fieldset>
+      <label
+        class="flex min-h-10 items-center justify-between gap-3 rounded-box border border-base-content/20 px-3 py-2"
+      >
+        <span class="text-sm">{musicListRegionLimitedOnlyLabel}</span>
+        <input
+          type="checkbox"
+          class="toggle toggle-primary"
+          checked={regionLimitedDraft}
+          onchange={(event) => (regionLimitedDraft = event.currentTarget.checked)}
+        />
+      </label>
       {#snippet textFilterField(filter: MusicTextFilter)}
         <label
           class="flex flex-col"

@@ -31,6 +31,8 @@ const renderCard = (
     publishedAt: number | null;
     composer: string | null;
     assetBundleName: string | null;
+    availableRegions: string[];
+    regionLimited: boolean;
   }> = {}
 ) =>
   render(MusicListCard, {
@@ -57,6 +59,8 @@ const renderCard = (
     idLabel: "#",
     jacketAltSuffix: "jacket",
     spoilerContentLabel: "Spoiler",
+    regionLimitedLabel: "Limited",
+    regionLimitedHint: "Not on the Japanese server",
     getCategoryLabel: (value: string) => `category:${value}`,
     getTagLabel: (value: string) => `tag:${value}`,
     getDifficultyLabel: (value: string) => value.toUpperCase()
@@ -96,6 +100,42 @@ describe("MusicListCard", () => {
     expect(text).toContain("tag:vocaloid");
     expect(text).toContain("category:mv_2d");
     expect(text).toContain("#782 · 11/06");
+  });
+
+  it.each(["grid", "agenda"] as const)(
+    "tags a region-limited song with its regions in the %s view",
+    (viewMode) => {
+      const { getByTestId } = renderCard(viewMode, {
+        availableRegions: ["kr", "en", "tw"],
+        regionLimited: true
+      });
+
+      const tag = getByTestId("music-region-limited");
+      expect(tag.textContent?.trim()).toBe("Limited · EN / TW / KR");
+      expect(tag.getAttribute("title")).toBe("Not on the Japanese server");
+    }
+  );
+
+  it.each([undefined, false])("shows no region tag when regionLimited is %s", (regionLimited) => {
+    for (const viewMode of ["grid", "agenda"] as const) {
+      const { queryByTestId, unmount } = renderCard(viewMode, {
+        availableRegions: ["jp", "en"],
+        ...(regionLimited === undefined ? {} : { regionLimited })
+      });
+      expect(queryByTestId("music-region-limited")).toBeNull();
+      unmount();
+    }
+  });
+
+  it("hides the region tag while a spoiler mosaic covers the jacket", () => {
+    displaySettings.mosaickedSpoilerContent = true;
+    const { queryByTestId } = renderCard("grid", {
+      publishedAt: now + day,
+      availableRegions: ["en"],
+      regionLimited: true
+    });
+
+    expect(queryByTestId("music-region-limited")).toBeNull();
   });
 
   it("drops the date and composer when they are unknown", () => {
