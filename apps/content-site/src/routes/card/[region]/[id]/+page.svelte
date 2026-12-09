@@ -5,13 +5,11 @@
   import { page } from "$app/state";
   import { swipeRegion } from "#lib/actions/swipe-region.js";
   import { getCardListViewFromSearchParams, withCardListView } from "#lib/card-list-view.js";
-  import CardDetailAssetCard, {
-    type CardAssetTab
-  } from "#lib/components/card/CardDetailAssetCard.svelte";
   import CardDetailEpisodesCard from "#lib/components/card/CardDetailEpisodesCard.svelte";
   import CardDetailEventsCard from "#lib/components/card/CardDetailEventsCard.svelte";
   import CardDetailGachaCard from "#lib/components/card/CardDetailGachaCard.svelte";
-  import CardDetailHero from "#lib/components/card/CardDetailHero.svelte";
+  import CardDetailHero, { type CardAssetTab } from "#lib/components/card/CardDetailHero.svelte";
+  import { createGalleryLabels } from "#lib/domain/detail-gallery.js";
   import CardDetailInfoCard from "#lib/components/card/CardDetailInfoCard.svelte";
   import CardDetailSkillCard from "#lib/components/card/CardDetailSkillCard.svelte";
   import CardDetailStatsCard from "#lib/components/card/CardDetailStatsCard.svelte";
@@ -61,9 +59,8 @@
   let trainedLabel = $state(getInitialI18nText("cardAssetTabs.trained"));
   let galleryButtonLabel = $state(getInitialI18nText("cardGallery.button"));
   let galleryTitle = $state(getInitialI18nText("cardGallery.title"));
-  let galleryDescription = $state(getInitialI18nText("cardGallery.description"));
+  let galleryLabels = $state(createGalleryLabels(getInitialI18nText));
   let galleryLoadingLabel = $state(getInitialI18nText("cardGallery.loading"));
-  let galleryUnavailableLabel = $state(getInitialI18nText("cardGallery.unavailable"));
   let galleryThumbnailLabel = $state(getInitialI18nText("cardGallery.asset.thumbnail"));
   let gallerySmallLabel = $state(getInitialI18nText("cardGallery.asset.small"));
   let galleryFullLabel = $state(getInitialI18nText("cardGallery.asset.full"));
@@ -126,9 +123,8 @@
     trainedLabel = translate("cardAssetTabs.trained");
     galleryButtonLabel = translate("cardGallery.button");
     galleryTitle = translate("cardGallery.title");
-    galleryDescription = translate("cardGallery.description");
+    galleryLabels = createGalleryLabels(translate);
     galleryLoadingLabel = translate("cardGallery.loading");
-    galleryUnavailableLabel = translate("cardGallery.unavailable");
     galleryThumbnailLabel = translate("cardGallery.asset.thumbnail");
     gallerySmallLabel = translate("cardGallery.asset.small");
     galleryFullLabel = translate("cardGallery.asset.full");
@@ -450,29 +446,6 @@
 
     {#if payload.card}
       {@const card = payload.card}
-      {#snippet assetCard()}
-        <CardDetailAssetCard
-          {card}
-          region={data.region}
-          bind:activeTab={activeAssetTab}
-          {normalLabel}
-          {trainedLabel}
-          {imageUnavailableLabel}
-          {cardImageAltSuffix}
-          {closeLabel}
-          {galleryButtonLabel}
-          {galleryTitle}
-          {galleryDescription}
-          {galleryLoadingLabel}
-          {galleryUnavailableLabel}
-          {galleryThumbnailLabel}
-          {gallerySmallLabel}
-          {galleryFullLabel}
-          {galleryCutoutLabel}
-          {galleryCutoutTrimmedLabel}
-          {galleryGachaLabel}
-        />
-      {/snippet}
       {#snippet infoCard(unitProfiles: Record<string, string>)}
         <CardDetailInfoCard
           {card}
@@ -492,8 +465,29 @@
         region={data.region}
         uiLocale={displayLocale || data.uiLocale}
         unitProfiles={data.unitProfiles}
-        labels={{ type: typeLabel, release: releaseAtLabel, frame: cardFrameLabels }}
-        media={assetCard}
+        bind:activeTab={activeAssetTab}
+        labels={{
+          type: typeLabel,
+          release: releaseAtLabel,
+          frame: cardFrameLabels,
+          normal: normalLabel,
+          trained: trainedLabel,
+          imageUnavailable: imageUnavailableLabel,
+          cardImageAltSuffix,
+          close: closeLabel,
+          galleryButton: galleryButtonLabel,
+          galleryTitle,
+          galleryLoading: galleryLoadingLabel,
+          gallery: galleryLabels,
+          galleryAssets: {
+            thumbnail: galleryThumbnailLabel,
+            small: gallerySmallLabel,
+            full: galleryFullLabel,
+            cutout: galleryCutoutLabel,
+            cutoutTrimmed: galleryCutoutTrimmedLabel,
+            gacha: galleryGachaLabel
+          }
+        }}
       />
 
       <div
