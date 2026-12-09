@@ -1,9 +1,19 @@
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
-import { describe, expect, it } from "vitest";
-import type { EventDetail, EventHonorBonus, EventRelatedData } from "#lib/domain/event-detail.js";
+import { describe, expect, it, vi } from "vitest";
+import type {
+  EventDetail,
+  EventHonorBonus,
+  EventMusic,
+  EventRelatedData
+} from "#lib/domain/event-detail.js";
 import eventMessages from "../../../../../../../packages/i18n-source/content-site/event.json";
 import EventPage from "./+page.svelte";
 import type { PageData } from "./$types";
+
+vi.mock("$app/env/public", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  PUBLIC_REMOTE_ASSET_BASE_URL: "/storage"
+}));
 
 const event: EventDetail = {
   id: "1",
@@ -222,6 +232,46 @@ describe("event detail hero and tabs", () => {
     }
     expect(document.getElementById("event-bonus-character-title")?.className).not.toContain(
       "sr-only"
+    );
+  });
+});
+
+describe("event detail song jackets", () => {
+  const song = (musicId: string, availableRegions: EventMusic["availableRegions"]): EventMusic => ({
+    musicId,
+    title: `Song ${musicId}`,
+    assetBundleName: `jacket_s_${musicId}`,
+    seq: Number(musicId),
+    availableRegions
+  });
+
+  it("loads JP-shared songs from JP and other songs from the event's region", async () => {
+    const pageData = createPageData([]);
+    const musics = [song("001", ["jp", "en"]), song("002", ["en", "kr"]), song("003", [])];
+    render(EventPage, {
+      data: {
+        ...pageData,
+        region: "en",
+        eventPayload: pageData.eventPayload.then((payload) => ({
+          ...payload,
+          relatedData: payload.relatedData && { ...payload.relatedData, musics }
+        }))
+      },
+      params: { region: "en", id: "1" },
+      form: null
+    });
+    await screen.findByRole("tablist");
+
+    const jacketSrc = (musicId: string) =>
+      panel("musics").querySelector(`img[alt^="Song ${musicId} "]`)?.getAttribute("src");
+    expect(jacketSrc("001")).toBe(
+      "/storage/sekai-jp-assets/music/jacket/jacket_s_001/jacket_s_001.webp"
+    );
+    expect(jacketSrc("002")).toBe(
+      "/storage/sekai-en-assets/music/jacket/jacket_s_002/jacket_s_002.webp"
+    );
+    expect(jacketSrc("003")).toBe(
+      "/storage/sekai-en-assets/music/jacket/jacket_s_003/jacket_s_003.webp"
     );
   });
 });
