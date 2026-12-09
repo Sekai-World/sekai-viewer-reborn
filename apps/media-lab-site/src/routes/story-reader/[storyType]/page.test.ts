@@ -286,7 +286,10 @@ describe("story picker page", () => {
       "en",
       ""
     );
-    expect(card.textContent).toContain(`#224 · ${period} · Cheerful Carnival`);
+    // The ID is its own line above the name (the content-site event list's ID line), not in the meta.
+    expect(card.textContent).toContain(`${period} · Cheerful Carnival`);
+    expect(card.textContent?.match(/#224/g)).toHaveLength(1);
+    expect(within(card).getByText("#224").className).toContain("tabular-nums");
     expect(card.textContent).toContain("25-ji, Nightcord de.");
     expect(card.querySelector("img")?.getAttribute("src")).toBe("/banner.webp");
     expect(card.closest("li")?.dataset.eventId).toBe("224");

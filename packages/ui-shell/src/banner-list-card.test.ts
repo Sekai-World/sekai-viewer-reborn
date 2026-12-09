@@ -17,7 +17,8 @@ const baseProps = {
   href: "/gacha/jp/900",
   bannerSrc: "https://assets.example.test/banner_gacha900.webp",
   title: "Spark the Pulse Gacha",
-  meta: ["#900", "11/30 – 12/10"]
+  idText: "#900",
+  meta: ["11/30 – 12/10"]
 };
 
 describe("BannerListCard", () => {
@@ -31,7 +32,34 @@ describe("BannerListCard", () => {
     expect(link.getAttribute("href")).toBe("/gacha/jp/900");
     expect(getByRole("heading", { level: 2, name: "Spark the Pulse Gacha" })).toBeTruthy();
     expect(link.textContent).toContain("Current Gacha");
-    expect(link.textContent).toContain("#900 · 11/30 – 12/10");
+    expect(link.textContent).toContain("11/30 – 12/10");
+  });
+
+  it("puts the ID line directly above the title row, out of the meta line", () => {
+    const { getByRole } = render(BannerListCard, baseProps);
+
+    const titleRow = getByRole("heading", { level: 2 }).parentElement;
+    const idLine = titleRow?.previousElementSibling;
+    expect(idLine?.textContent).toBe("#900");
+    expect(idLine?.className).toContain("tabular-nums");
+    expect(idLine?.className).toContain("h-lh");
+    expect(titleRow?.nextElementSibling?.textContent).not.toContain("#900");
+    expect(getByRole("link").textContent?.match(/#900/g)).toHaveLength(1);
+  });
+
+  it("has no ID line without an ID", () => {
+    const { getByRole } = render(BannerListCard, { ...baseProps, idText: undefined });
+
+    const titleRow = getByRole("heading", { level: 2 }).parentElement;
+    expect(titleRow?.previousElementSibling).toBeNull();
+  });
+
+  it("keeps the ID line's space but hides it when the title already is the ID", () => {
+    const { getByRole } = render(BannerListCard, { ...baseProps, title: "#900" });
+
+    const idLine = getByRole("heading", { level: 2 }).parentElement?.previousElementSibling;
+    expect(idLine?.className).toContain("invisible");
+    expect(idLine?.className).toContain("h-lh");
   });
 
   it("shows the banner whole at its aspect ratio with nothing drawn over it", () => {
@@ -55,7 +83,7 @@ describe("BannerListCard", () => {
     const chip = () => container.querySelector(".badge");
     expect(chip()?.className).toContain("badge-info");
     expect(chip()?.parentElement?.firstElementChild).toBe(chip());
-    expect(chip()?.nextElementSibling?.textContent).toBe("#900 · 11/30 – 12/10");
+    expect(chip()?.nextElementSibling?.textContent).toBe("11/30 – 12/10");
 
     rerender({ ...baseProps, status: { label: "Current", tone: "current" } });
     expect(chip()?.className).toContain("badge-success");
@@ -65,9 +93,9 @@ describe("BannerListCard", () => {
   });
 
   it("drops empty meta parts", () => {
-    const { getByRole } = render(BannerListCard, { ...baseProps, meta: ["#900", "", null] });
+    const { getByRole } = render(BannerListCard, { ...baseProps, meta: ["12/10", "", null] });
 
-    expect(getByRole("link").textContent).toContain("#900");
+    expect(getByRole("link").textContent).toContain("12/10");
     expect(getByRole("link").textContent).not.toContain("·");
   });
 
@@ -133,6 +161,9 @@ describe("BannerListCard", () => {
     expect(queryByRole("heading")).toBeNull();
     const link = getByRole("link");
     expect(link.textContent).not.toContain("Spark the Pulse Gacha");
+    expect(link.textContent).not.toContain("#900");
+    // The ID line keeps its one-line space while concealed.
+    expect(container.querySelector(".h-lh.tabular-nums")).toBeTruthy();
     expect(link.textContent).not.toContain("Upcoming");
     expect(link.textContent).not.toContain("Unit");
     expect(link.textContent).toContain("Spoiler");

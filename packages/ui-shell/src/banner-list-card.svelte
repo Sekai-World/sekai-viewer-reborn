@@ -1,10 +1,12 @@
 <script lang="ts">
   import AssetImage from "./asset-image.svelte";
   import type { BannerListCardProps, BannerListCardStatusTone } from "./banner-list-card.types";
+  import { LIST_CARD_ID_CLASS } from "./list-card-id";
 
   /**
    * Catalogue list card: the banner sits on top, whole and uncovered, at its own aspect
-   * ratio; the title and a muted meta line sit below it on the card surface.
+   * ratio; the optional ID line, the title, and a muted meta line sit below it on the card
+   * surface.
    */
   let {
     href,
@@ -13,6 +15,7 @@
     bannerFallbackSrc,
     bannerClass = "aspect-488/208",
     title,
+    idText,
     meta = [],
     status = null,
     trailing,
@@ -50,6 +53,13 @@
   </span>
   <!-- While concealed the text block keeps its height but carries no item text. -->
   <span class="flex min-w-0 flex-col gap-1 p-3" aria-hidden={concealed || undefined}>
+    {#if idText !== undefined}
+      <!-- One line tall even when empty. A title that falls back to the ID keeps the line's
+           space but not a second copy of the ID. -->
+      <span class={["block h-lh", LIST_CARD_ID_CLASS, idText === title && "invisible"]}
+        >{concealed ? "" : idText}</span
+      >
+    {/if}
     <span class="flex min-h-7 min-w-0 items-center gap-2">
       {#if concealed}
         <span class="invisible text-base/snug">&nbsp;</span>
