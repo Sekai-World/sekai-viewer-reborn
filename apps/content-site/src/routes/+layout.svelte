@@ -540,6 +540,8 @@
   // A newer deployment supersedes the curated notice for the version this tab runs:
   // after reloading, the curated notice describes the new version instead.
   const showDeploymentUpdateNotice = $derived(deploymentUpdate.visible && !isOnboardingDialogOpen);
+  // The tour invitation wins: while it can still appear on this load (tour not seen),
+  // the curated notice waits for a later visit, so the two never show together.
   const showSiteUpdateNotice = $derived(
     onboardingSeenAtLoad &&
       !isOnboardingDialogOpen &&
@@ -1287,6 +1289,9 @@
   onMount(() => {
     onboardingSeenAtLoad = readOnboardingSeen();
     seenSiteVersion = readSeenSiteVersion();
+    // A brand-new visitor has nothing to be updated about: the version they first see
+    // counts as seen, so only a later release shows the curated notice.
+    if (!onboardingSeenAtLoad && seenSiteVersion === null) markCurrentSiteVersionSeen();
 
     systemThemeMediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
     systemThemeMediaQuery.addEventListener("change", handleSystemThemeChange);
@@ -1979,7 +1984,6 @@
     startLabel={layoutTranslate("onboarding.invitation.startLabel")}
     laterLabel={layoutTranslate("onboarding.invitation.laterLabel")}
     closeLabel={layoutTranslate("onboarding.invitation.closeLabel")}
-    aboveBackToTop={showBackToTop}
     onStart={openOnboarding}
     onDismiss={dismissOnboardingInvitation}
   />

@@ -42,7 +42,8 @@ const navigationCallbacks = vi.hoisted(() => [] as ((navigation: NavigationDetai
 const onboardingState = vi.hoisted(() => ({
   seen: false,
   seenVersion: null as string | null,
-  writeSeen: (() => {}) as () => void
+  writeSeen: (() => {}) as () => void,
+  writeSeenVersion: (() => {}) as (version: string) => void
 }));
 const publicEnv = vi.hoisted(() => ({
   PUBLIC_MEDIA_LAB_SITE_BASE_URL: "",
@@ -89,7 +90,7 @@ vi.mock("#lib/onboarding.js", () => ({
   readOnboardingSeen: () => onboardingState.seen,
   readSeenSiteVersion: () => onboardingState.seenVersion,
   writeOnboardingSeen: () => onboardingState.writeSeen(),
-  writeSeenSiteVersion: vi.fn(),
+  writeSeenSiteVersion: (version: string) => onboardingState.writeSeenVersion(version),
   isOnboardingMotionReduced: () => true
 }));
 vi.mock("#lib/i18n/runtime.js", async () => {
@@ -111,6 +112,7 @@ const originalClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototyp
 let originalRootLanguage: string | null = null;
 let originalRootDirection: string | null = null;
 let writeSeen = vi.fn();
+let writeSeenVersion = vi.fn();
 beforeEach(() => {
   tour.props = null;
   appState.updated.current = false;
@@ -124,6 +126,8 @@ beforeEach(() => {
   onboardingState.seenVersion = null;
   writeSeen = vi.fn();
   onboardingState.writeSeen = writeSeen;
+  writeSeenVersion = vi.fn();
+  onboardingState.writeSeenVersion = writeSeenVersion;
   publicEnv.PUBLIC_MEDIA_LAB_SITE_BASE_URL = "";
   publicEnv.PUBLIC_TOOLS_SITE_BASE_URL = "";
   originalRootLanguage = document.documentElement.getAttribute("lang");
@@ -773,22 +777,17 @@ describe("getting-started invitation", () => {
     }
   );
 
-  it("lifts clear of the back-to-top button only while that button shows", async () => {
+  it("stays in place on a phone when the back-to-top button appears", async () => {
     await setup(390);
     const invitation = await showInvitation();
-    expect(invitation.classList.contains("onboarding-invitation-raised")).toBe(false);
+    const className = invitation.className;
 
     const scrollY = vi.spyOn(window, "scrollY", "get").mockReturnValue(600);
     window.dispatchEvent(new Event("scroll"));
     await waitFor(() =>
-      expect(invitation.classList.contains("onboarding-invitation-raised")).toBe(true)
+      expect(screen.getByRole("button", { name: "backToTopLabel" })).toBeTruthy()
     );
-
-    scrollY.mockReturnValue(0);
-    window.dispatchEvent(new Event("scroll"));
-    await waitFor(() =>
-      expect(invitation.classList.contains("onboarding-invitation-raised")).toBe(false)
-    );
+    expect(invitation.className).toBe(className);
     scrollY.mockRestore();
   });
 
@@ -839,6 +838,71 @@ describe("site update notice after onboarding", () => {
       expect(await screen.findByText("updates.notice.title")).toBeTruthy();
     }
   );
+});
+
+describe("first-visit prompts", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const invitationShown = async () => {
+    await vi.advanceTimersByTimeAsync(1500);
+    await tick();
+    return screen.queryByRole("region", { name: "onboarding.invitation.title" });
+  };
+
+  it("shows a brand-new visitor only the invitation and treats this version as seen", async () => {
+    await setup(1440);
+    expect(writeSeenVersion).toHaveBeenCalledExactlyOnceWith("0.0.2");
+    const invitation = await invitationShown();
+    expect(invitation).not.toBeNull();
+    expect(screen.queryByText("updates.notice.title")).toBeNull();
+
+    within(invitation!).getByRole("button", { name: "onboarding.invitation.laterLabel" }).click();
+    await tick();
+
+    // The next visit has nothing new to announce for the same version.
+    cleanup();
+    onboardingState.seen = true;
+    onboardingState.seenVersion = "0.0.2";
+    await setup(1440);
+    expect(await invitationShown()).toBeNull();
+    expect(screen.queryByText("updates.notice.title")).toBeNull();
+  });
+
+  it("shows a returning visitor the notice once a newer version ships", async () => {
+    onboardingState.seen = true;
+    onboardingState.seenVersion = "0.0.1";
+    await setup(1440);
+
+    expect(await screen.findByText("updates.notice.title")).toBeTruthy();
+    expect(await invitationShown()).toBeNull();
+    expect(writeSeenVersion).not.toHaveBeenCalled();
+  });
+
+  it("shows only the invitation when both would qualify, keeping the notice for later", async () => {
+    onboardingState.seenVersion = "0.0.1";
+    await setup(1440);
+
+    expect(await invitationShown()).not.toBeNull();
+    expect(screen.queryByText("updates.notice.title")).toBeNull();
+    // The older seen version stays, so a later visit still gets the notice.
+    expect(writeSeenVersion).not.toHaveBeenCalled();
+  });
+
+  it("respects a stored tour and notice dismissal", async () => {
+    onboardingState.seen = true;
+    onboardingState.seenVersion = "0.0.2";
+    await setup(1440);
+
+    expect(await invitationShown()).toBeNull();
+    expect(screen.queryByText("updates.notice.title")).toBeNull();
+    expect(writeSeenVersion).not.toHaveBeenCalled();
+    expect(writeSeen).not.toHaveBeenCalled();
+  });
 });
 
 describe("deployment update prompt", () => {
