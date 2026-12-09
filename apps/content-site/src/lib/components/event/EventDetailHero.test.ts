@@ -93,18 +93,27 @@ describe("EventDetailHero", () => {
     expect(backdrop.querySelector("img")?.classList).toContain("opacity-100");
   });
 
-  it.each([
-    ["background", "/screen/bg.webp"],
-    ["logo", "/logo/logo.webp"]
-  ])("falls back to the banner beside the text when the %s cannot load", async (_, path) => {
+  it("falls back to the banner beside the text when the background cannot load", async () => {
     const { container, getByRole, queryByTestId } = renderHero(now - day, now + 3 * day);
 
-    await failImage(container, path);
+    await failImage(container, "/screen/bg.webp");
 
     expect(queryByTestId("detail-hero-backdrop")).toBeNull();
     expect(queryByTestId("detail-hero-logo")).toBeNull();
     expect(image(container, "/home/banner/event_pulse_2026/event_pulse_2026.webp")).not.toBeNull();
     expect(getByRole("heading", { level: 1, name: "Spark the Pulse" })).toBeTruthy();
+  });
+
+  it("keeps the background and leaves out a logo that cannot load", async () => {
+    const { container, getByTestId, queryByTestId } = renderHero(now - day, now + 3 * day);
+
+    await failImage(container, "/logo/logo.webp");
+
+    expect(queryByTestId("detail-hero-logo")).toBeNull();
+    expect(getByTestId("detail-hero-backdrop").querySelector("img")?.getAttribute("src")).toContain(
+      "/screen/bg.webp"
+    );
+    expect(image(container, "/home/banner/")).toBeNull();
   });
 
   it("opens the gallery from the corner button", async () => {

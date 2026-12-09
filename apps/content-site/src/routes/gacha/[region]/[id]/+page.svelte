@@ -147,6 +147,12 @@
     void data.gachaId;
     activeDetailTab = "overview";
     descriptionExpanded = false;
+  });
+
+  // The gallery shows one item's images: close it for another item or region.
+  $effect.pre(() => {
+    void data.region;
+    void data.gachaId;
     galleryOpen = false;
   });
 

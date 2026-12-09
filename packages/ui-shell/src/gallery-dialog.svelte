@@ -33,6 +33,9 @@
   const titleId = `${uid}-title`;
   let dialog: HTMLDialogElement | null = $state(null);
   let strip: HTMLUListElement | null = $state(null);
+  let downloadMenu: HTMLDetailsElement | null = $state(null);
+  // Set when Escape closed the download menu, so the dialog's own cancel ignores that press.
+  let escapeClosedMenu = false;
   let selectedIndex = $state(0);
 
   const count = $derived(items.length);
@@ -55,6 +58,12 @@
     value.replace(/(\.[a-z0-9]+)(?=([?#].*)?$)/i, `.${extension}`);
   const currentSrc = $derived(imageRetry.currentSrc);
   const imageReady = $derived(imageRetry.imageLoaded && !imageRetry.imageFailed);
+  const imageFailed = $derived(imageRetry.imageFailed);
+
+  // A failed image keeps its download and open controls in place, disabled, so focus stays.
+  $effect(() => {
+    if (imageFailed && downloadMenu) downloadMenu.open = false;
+  });
 
   $effect(() => {
     if (!dialog) return;
@@ -71,13 +80,29 @@
   const select = async (nextIndex: number): Promise<void> => {
     if (count === 0) return;
     selectedIndex = (nextIndex + count) % count;
+    if (downloadMenu) downloadMenu.open = false;
     await tick();
     strip
       ?.querySelector<HTMLElement>('[aria-current="true"]')
       ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   };
 
+  const closeDownloadMenu = (): void => {
+    if (!downloadMenu) return;
+    downloadMenu.open = false;
+    downloadMenu.querySelector("summary")?.focus();
+  };
+
   const handleKeydown = (event: KeyboardEvent): void => {
+    if (event.key === "Escape" && downloadMenu?.open) {
+      // Escape closes only the download menu, not the dialog.
+      event.preventDefault();
+      escapeClosedMenu = true;
+      closeDownloadMenu();
+      return;
+    }
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
     if (count < 2 || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
     // Arrow keys inside the download menu keep their own meaning.
     if ((event.target as Element | null)?.closest?.("details")) return;
@@ -88,6 +113,7 @@
   };
 
   const controlClass = "btn btn-circle size-11 border-base-content/10 bg-base-100/90 shadow-sm";
+  const disabledClass = "aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
 </script>
 
 <dialog
@@ -96,6 +122,13 @@
   aria-labelledby={titleId}
   onclose={() => {
     open = false;
+  }}
+  oncancel={(event) => {
+    if (escapeClosedMenu || downloadMenu?.open) {
+      event.preventDefault();
+      escapeClosedMenu = false;
+      closeDownloadMenu();
+    }
   }}
   onkeydown={handleKeydown}
 >
@@ -201,56 +234,64 @@
               {/if}
               <span class="text-base-content/60 tabular-nums">{index + 1} / {count}</span>
             </p>
-            {#if !imageRetry.imageFailed}
-              <div class="flex items-center gap-2">
-                {#if normalizedFormats.length > 0}
-                  <details class="dropdown dropdown-end dropdown-top">
-                    <summary
-                      class={controlClass}
-                      aria-label={labels.download}
-                      title={labels.download}
-                    >
-                      <Icon icon={downloadIcon} class="size-5" aria-hidden="true" />
-                    </summary>
-                    <ul
-                      class="menu dropdown-content z-20 mb-2 min-w-28 rounded-box border border-base-content/10 bg-base-100 p-1 text-sm shadow-md"
-                    >
-                      {#each normalizedFormats as format (format)}
-                        <li>
-                          <a
-                            href={replaceExtension(currentSrc, format)}
-                            download
-                            class="min-h-11"
-                            aria-label={`${labels.download} ${format.toUpperCase()}`}
-                            >{format.toUpperCase()}</a
-                          >
-                        </li>
-                      {/each}
-                    </ul>
-                  </details>
-                {:else}
-                  <a
-                    href={currentSrc}
-                    download
-                    class={controlClass}
+            <div class="flex items-center gap-2">
+              {#if normalizedFormats.length > 0}
+                <details bind:this={downloadMenu} class="dropdown dropdown-end dropdown-top">
+                  <summary
+                    class={`${controlClass} ${disabledClass}`}
                     aria-label={labels.download}
+                    aria-disabled={imageFailed ? "true" : undefined}
                     title={labels.download}
+                    onclick={(event) => {
+                      if (imageFailed) event.preventDefault();
+                    }}
                   >
                     <Icon icon={downloadIcon} class="size-5" aria-hidden="true" />
-                  </a>
-                {/if}
+                  </summary>
+                  <ul
+                    class="menu dropdown-content z-20 mb-2 min-w-28 rounded-box border border-base-content/10 bg-base-100 p-1 text-sm shadow-md"
+                  >
+                    {#each normalizedFormats as format (format)}
+                      <li>
+                        <a
+                          href={replaceExtension(currentSrc, format)}
+                          download
+                          class="min-h-11"
+                          aria-label={`${labels.download} ${format.toUpperCase()}`}
+                          >{format.toUpperCase()}</a
+                        >
+                      </li>
+                    {/each}
+                  </ul>
+                </details>
+              {:else}
                 <a
-                  href={currentSrc}
-                  target="_blank"
-                  rel="noreferrer"
-                  class={controlClass}
-                  aria-label={labels.openInNewWindow}
-                  title={labels.openInNewWindow}
+                  href={imageFailed ? undefined : currentSrc}
+                  download
+                  role={imageFailed ? "link" : undefined}
+                  tabindex={imageFailed ? 0 : undefined}
+                  class={`${controlClass} ${disabledClass}`}
+                  aria-label={labels.download}
+                  aria-disabled={imageFailed ? "true" : undefined}
+                  title={labels.download}
                 >
-                  <Icon icon={openInNewIcon} class="size-5" aria-hidden="true" />
+                  <Icon icon={downloadIcon} class="size-5" aria-hidden="true" />
                 </a>
-              </div>
-            {/if}
+              {/if}
+              <a
+                href={imageFailed ? undefined : currentSrc}
+                target="_blank"
+                rel="noreferrer"
+                role={imageFailed ? "link" : undefined}
+                tabindex={imageFailed ? 0 : undefined}
+                class={`${controlClass} ${disabledClass}`}
+                aria-label={labels.openInNewWindow}
+                aria-disabled={imageFailed ? "true" : undefined}
+                title={labels.openInNewWindow}
+              >
+                <Icon icon={openInNewIcon} class="size-5" aria-hidden="true" />
+              </a>
+            </div>
           </div>
 
           {#if count > 1}

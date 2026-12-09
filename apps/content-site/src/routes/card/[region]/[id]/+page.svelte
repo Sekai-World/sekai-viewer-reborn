@@ -51,6 +51,8 @@
   let imageUnavailableLabel = $state(getInitialI18nText("imageUnavailable"));
   let closeLabel = $state(getInitialI18nText("shared.action.close"));
   let cardImageAltSuffix = $state(getInitialI18nText("cardImageAltSuffix"));
+  let cardArtEnlargeLabel = $state(getInitialI18nText("cardArtEnlarge"));
+  let cardArtVersionLabel = $state(getInitialI18nText("cardArtVersion"));
   let noCardLabel = $state(getInitialI18nText("noCardData"));
   let debugCardJsonButtonLabel = $state(getInitialI18nText("debugJsonButton"));
   let debugCardJsonTitle = $state(getInitialI18nText("debugCardJsonTitle"));
@@ -115,6 +117,8 @@
     imageUnavailableLabel = translate("imageUnavailable");
     closeLabel = translate("shared.action.close");
     cardImageAltSuffix = translate("cardImageAltSuffix");
+    cardArtEnlargeLabel = translate("cardArtEnlarge");
+    cardArtVersionLabel = translate("cardArtVersion");
     noCardLabel = translate("noCardData");
     debugCardJsonButtonLabel = translate("debugJsonButton");
     debugCardJsonTitle = translate("debugCardJsonTitle");
@@ -474,6 +478,8 @@
           trained: trainedLabel,
           imageUnavailable: imageUnavailableLabel,
           cardImageAltSuffix,
+          enlarge: cardArtEnlargeLabel,
+          artVersion: cardArtVersionLabel,
           close: closeLabel,
           galleryButton: galleryButtonLabel,
           galleryTitle,

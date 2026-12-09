@@ -74,8 +74,6 @@
       positionClass: "object-[60%_22%] md:object-[70%_30%]"
     };
   });
-  let artFailed = $state(false);
-  const showArt = $derived(art !== null && !artFailed);
 
   // Tick only while a countdown is on screen; a running permanent gacha shows none.
   $effect(() => {
@@ -145,26 +143,27 @@
   {titleId}
   testId="gacha-detail-hero"
   {art}
-  bind:artFailed
   {gallery}
   contentClass={STAGE_CONTENT_MEDIA_CLASS}
 >
-  {#if showArt}
-    {@render details()}
-  {:else}
-    <div class={STAGE_BANNER_CLASS}>
-      <AssetImage
-        src={getGachaBannerAssetURL(gachaId, region)}
-        fallbackSrc={gacha.assetBundleName
-          ? getGachaLogoAssetURL(gacha.assetBundleName, region)
-          : undefined}
-        alt=""
-        imageClass="size-full object-contain"
-        buttonClass="block size-full"
-      />
-    </div>
-    <div class="flex min-w-0 flex-col gap-2">
+  {#snippet children(showArt)}
+    {#if showArt}
       {@render details()}
-    </div>
-  {/if}
+    {:else}
+      <div class={STAGE_BANNER_CLASS}>
+        <AssetImage
+          src={getGachaBannerAssetURL(gachaId, region)}
+          fallbackSrc={gacha.assetBundleName
+            ? getGachaLogoAssetURL(gacha.assetBundleName, region)
+            : undefined}
+          alt=""
+          imageClass="size-full object-contain"
+          buttonClass="block size-full"
+        />
+      </div>
+      <div class="flex min-w-0 flex-col gap-2">
+        {@render details()}
+      </div>
+    {/if}
+  {/snippet}
 </DetailHeroStage>

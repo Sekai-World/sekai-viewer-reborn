@@ -50,6 +50,8 @@ const labels = {
   trained: "Trained",
   imageUnavailable: "Image unavailable",
   cardImageAltSuffix: "card image",
+  enlarge: "Enlarge card art",
+  artVersion: "Card art version",
   close: "Close",
   galleryButton: "Card Gallery",
   galleryTitle: "Card Gallery",
@@ -189,7 +191,7 @@ describe("CardDetailHero", () => {
     });
     renderHero();
 
-    const art = screen.getByRole("button", { name: "Holding the Heat card image" });
+    const art = screen.getByRole("button", { name: "Enlarge card art" });
     expect(art.getAttribute("data-testid")).toBe("detail-hero-backdrop");
     await fireEvent.click(art);
     expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalled();
@@ -228,5 +230,14 @@ describe("CardDetailHero", () => {
       complete.mockRestore();
       width.mockRestore();
     }
+  });
+
+  it("names the switch and lets the thumbnail panel take focus", () => {
+    renderHero();
+
+    expect(screen.getByRole("tablist", { name: "Card art version" })).toBeTruthy();
+    const panel = screen.getByRole("tabpanel");
+    expect(panel.getAttribute("tabindex")).toBe("0");
+    expect(panel.querySelector("img")?.getAttribute("alt")).toBe("");
   });
 });

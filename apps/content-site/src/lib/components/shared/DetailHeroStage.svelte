@@ -32,15 +32,15 @@
   /**
    * The detail-page hero "stage", after the home page's current-event card: a rounded card
    * whose art fills it behind a start-side text column over a token scrim (flipped in RTL),
-   * with the art as a block above the text on phones. Without art (or once the backdrop or
-   * logo has finally failed, reported through `artFailed`) it is the same card without a
-   * backdrop, and the caller lays out its own content with `contentClass`.
+   * with the art as a block above the text on phones. Without art, or once the backdrop
+   * has finally failed, it is the same card without a backdrop: `children` receives
+   * whether the art is shown, and the caller lays out its fallback with `contentClass`.
+   * A logo that fails is left out and the art stays.
    */
   let {
     titleId,
     testId,
     art = null,
-    artFailed = $bindable(false),
     backdropAction = null,
     gallery = null,
     contentClass = STAGE_CONTENT_CLASS,
@@ -49,14 +49,14 @@
     titleId: string;
     testId?: string;
     art?: DetailHeroStageArt | null;
-    artFailed?: boolean;
     /** Makes the backdrop a button, e.g. to open the art in the image preview. */
     backdropAction?: { label: string; onclick: () => void } | null;
     /** The gallery button in the top inline-end corner. */
     gallery?: { label: string; onclick: () => void } | null;
     /** The content layout used when no art is shown. */
     contentClass?: string;
-    children: Snippet;
+    /** Receives whether the art is shown. */
+    children: Snippet<[boolean]>;
   } = $props();
 
   // Seeded once; the pre-effect keeps them on the current sources.
@@ -77,14 +77,8 @@
     logoRetry.setSources(art?.logo ?? "", undefined, STATIC_ASSET_RETRY_POLICY);
   });
 
-  const failed = $derived(
-    Boolean(art) && (backdropRetry.imageFailed || (Boolean(art?.logo) && logoRetry.imageFailed))
-  );
-  const showArt = $derived(Boolean(art) && !failed);
-
-  $effect(() => {
-    artFailed = failed;
-  });
+  const showArt = $derived(Boolean(art) && !backdropRetry.imageFailed);
+  const showLogo = $derived(showArt && Boolean(art?.logo) && !logoRetry.imageFailed);
 
   onDestroy(() => {
     backdropRetry.dispose();
@@ -107,6 +101,7 @@
       width={art?.width}
       height={art?.height}
       decoding="async"
+      fetchpriority="high"
       class={`size-full object-cover ${art?.positionClass ?? ""} ${fadeClass(backdropRetry.imageLoaded)}`}
       onload={() => snapshot && backdropRetry.handleImageLoad(snapshot)}
       onerror={() => snapshot && backdropRetry.handleImageError(snapshot)}
@@ -155,7 +150,7 @@
       ? `${STAGE_CONTENT_CLASS} ${STAGE_CONTENT_ART_CLASS} ${backdropAction ? "pointer-events-none *:pointer-events-auto" : ""}`
       : contentClass}
   >
-    {#if showArt && art?.logo}
+    {#if showLogo}
       {#key logoRetry.requestKey}
         {@const snapshot = logoRetry.requestSnapshot}
         <PlaceholderImage
@@ -176,7 +171,7 @@
         />
       {/key}
     {/if}
-    {@render children()}
+    {@render children(showArt)}
   </div>
 
   {#if gallery && !showArt}

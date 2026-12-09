@@ -267,6 +267,12 @@
   $effect.pre(() => {
     void data.eventId;
     activeDetailTab = "overview";
+  });
+
+  // The gallery shows one item's images: close it for another item or region.
+  $effect.pre(() => {
+    void data.region;
+    void data.eventId;
     galleryOpen = false;
   });
 

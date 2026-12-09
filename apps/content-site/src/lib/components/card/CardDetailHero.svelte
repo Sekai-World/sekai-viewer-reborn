@@ -48,6 +48,10 @@
       trained: string;
       imageUnavailable: string;
       cardImageAltSuffix: string;
+      /** The art button's action, e.g. "Enlarge card art". */
+      enlarge: string;
+      /** Names the normal/trained switch. */
+      artVersion: string;
       close: string;
       galleryButton: string;
       galleryTitle: string;
@@ -58,9 +62,9 @@
   } = $props();
 
   const previewFormatOptions = ["webp", "png"];
+  const THUMBNAIL_FRAME_CLASS = "size-20 shrink-0 md:size-24";
   let previewOpen = $state(false);
   let galleryOpen = $state(false);
-  let artFailed = $state(false);
 
   const isTrainableCard = (): boolean =>
     card.rarityType === "rarity_3" || card.rarityType === "rarity_4";
@@ -165,14 +169,29 @@
     "inline-flex min-h-11 min-w-0 items-center gap-2 rounded-lg hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--archive-focus-ring)";
 </script>
 
+{#snippet thumbnail()}
+  <!-- Decorative beside the heading and the tab that labels it; the art button names the card art. -->
+  <CardThumbnail
+    src={thumbnailUrl}
+    alt=""
+    fallbackLabel=""
+    {trained}
+    attr={card.attr}
+    rarityType={card.rarityType}
+    rarityCount={resolveCardRarityCount(card.rarityType)}
+    loadMode="immediate"
+    maxSize={null}
+    containerClass="relative aspect-square overflow-hidden rounded-xl bg-(--archive-surface-sunken)"
+  />
+{/snippet}
+
 <DetailHeroStage
   {titleId}
   testId="card-detail-hero"
   art={fullArtUrl
     ? { backdrop: fullArtUrl, positionClass: "object-[50%_25%] md:object-[65%_30%]" }
     : null}
-  bind:artFailed
-  backdropAction={{ label: artAlt, onclick: () => (previewOpen = true) }}
+  backdropAction={{ label: labels.enlarge, onclick: () => (previewOpen = true) }}
   gallery={card.assetBundleName
     ? { label: labels.galleryButton, onclick: () => (galleryOpen = true) }
     : null}
@@ -180,26 +199,22 @@
 >
   <div class="flex items-center gap-3 md:gap-4">
     <!-- The framed thumbnail follows the normal/trained switch, like the art behind it. -->
-    <div
-      id={hasTablist ? panelId : undefined}
-      role={hasTablist ? "tabpanel" : undefined}
-      aria-labelledby={hasTablist ? tabId(resolvedTab) : undefined}
-      class="size-20 shrink-0 md:size-24"
-      data-testid="card-detail-thumbnail"
-    >
-      <CardThumbnail
-        src={thumbnailUrl}
-        alt={artAlt}
-        fallbackLabel=""
-        {trained}
-        attr={card.attr}
-        rarityType={card.rarityType}
-        rarityCount={resolveCardRarityCount(card.rarityType)}
-        loadMode="immediate"
-        maxSize={null}
-        containerClass="relative aspect-square overflow-hidden rounded-xl bg-(--archive-surface-sunken)"
-      />
-    </div>
+    {#if hasTablist}
+      <div
+        id={panelId}
+        role="tabpanel"
+        aria-labelledby={tabId(resolvedTab)}
+        tabindex="0"
+        class={THUMBNAIL_FRAME_CLASS}
+        data-testid="card-detail-thumbnail"
+      >
+        {@render thumbnail()}
+      </div>
+    {:else}
+      <div class={THUMBNAIL_FRAME_CLASS} data-testid="card-detail-thumbnail">
+        {@render thumbnail()}
+      </div>
+    {/if}
     <div class="flex min-w-0 flex-wrap items-center gap-2">
       <span
         class="badge badge-sm border-(--archive-border-subtle) bg-(--archive-surface-overlay) font-bold text-(--archive-text-default) tabular-nums"
@@ -310,6 +325,7 @@
     <div
       class="tabs tabs-box content-card-inset mt-1 flex w-full max-w-80 gap-1 p-1 md:mt-auto"
       role="tablist"
+      aria-label={labels.artVersion}
     >
       {#each availableTabs as tab, index (tab)}
         <button
@@ -330,7 +346,7 @@
   {/if}
 </DetailHeroStage>
 
-{#if fullArtUrl && !artFailed}
+{#if fullArtUrl}
   <ImagePreviewDialog
     bind:open={previewOpen}
     src={fullArtUrl}

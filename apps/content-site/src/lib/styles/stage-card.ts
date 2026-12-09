@@ -44,7 +44,7 @@ export const STAGE_CONTENT_JACKET_CLASS =
   "grid gap-4 p-4 md:grid-cols-[16rem_minmax(0,1fr)] md:items-end md:gap-6 md:px-8 md:pt-7 md:pb-6 lg:grid-cols-[20rem_minmax(0,1fr)]";
 
 /** The square jacket: at most 20rem (320px), well below its 740px source. */
-export const STAGE_JACKET_CLASS = "aspect-square w-full max-w-80";
+export const STAGE_JACKET_CLASS = "mx-auto aspect-square w-full max-w-80 md:mx-0";
 
 /** The gallery button in the stage's top inline-end corner, readable over art. */
 export const STAGE_GALLERY_BUTTON_CLASS =

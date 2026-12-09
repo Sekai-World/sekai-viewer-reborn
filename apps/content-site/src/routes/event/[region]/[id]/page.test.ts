@@ -311,4 +311,36 @@ describe("event detail gallery", () => {
 
     expect(screen.queryByRole("button", { name: commonMessages["gallery.button"] })).toBeNull();
   });
+
+  it("closes the gallery when the region changes", async () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+    Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+      configurable: true,
+      value: vi.fn(function (this: HTMLDialogElement) {
+        this.setAttribute("open", "");
+      })
+    });
+    const close = vi.fn(function (this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    });
+    Object.defineProperty(HTMLDialogElement.prototype, "close", {
+      configurable: true,
+      value: close
+    });
+    const data = createPageData([], false, { assetBundleName: "event_pulse" });
+    const { rerender } = render(EventPage, { data, params: { region: "jp", id: "1" }, form: null });
+    await screen.findByRole("tablist");
+    const dialog = await openGallery();
+    expect(dialog.hasAttribute("open")).toBe(true);
+
+    await rerender({
+      data: { ...data, region: "en" },
+      params: { region: "en", id: "1" },
+      form: null
+    });
+    await screen.findByRole("tablist");
+    expect(close).toHaveBeenCalled();
+    expect(dialog.hasAttribute("open")).toBe(false);
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  });
 });

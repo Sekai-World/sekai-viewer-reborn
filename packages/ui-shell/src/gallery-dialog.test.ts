@@ -176,7 +176,7 @@ describe("GalleryDialog", () => {
     expect(stageImage().classList).toContain("opacity-100");
   });
 
-  it("shows the failure state for an image that cannot load, without download links", async () => {
+  it("shows the failure state for an image that cannot load, with its links disabled", async () => {
     vi.useFakeTimers();
     renderGallery({ items: [items[0]!, items[1]!] });
 
@@ -188,7 +188,14 @@ describe("GalleryDialog", () => {
     await tick();
 
     expect(screen.getByTestId("gallery-dialog-failed").textContent).toContain("Image unavailable");
-    expect(screen.queryByRole("link", { name: "Open in new window" })).toBeNull();
+    // The controls stay in place (focus is not lost) but lead nowhere.
+    const openLink = screen.getByRole("link", { name: "Open in new window" });
+    expect(openLink.getAttribute("aria-disabled")).toBe("true");
+    expect(openLink.hasAttribute("href")).toBe(false);
+    const downloadToggle = screen.getByLabelText("Download");
+    expect(downloadToggle.getAttribute("aria-disabled")).toBe("true");
+    await fireEvent.click(downloadToggle);
+    expect(downloadToggle.closest("details")?.open).toBe(false);
     // The other images stay reachable.
     await fireEvent.click(screen.getByRole("button", { name: "Next image" }));
     expect(screen.queryByTestId("gallery-dialog-failed")).toBeNull();
@@ -237,5 +244,74 @@ describe("GalleryDialog", () => {
       complete.mockRestore();
       width.mockRestore();
     }
+  });
+
+  it("reverses the arrow keys in right-to-left layouts", async () => {
+    const { container } = renderGallery();
+    const dialog = container.querySelector("dialog")!;
+    dialog.style.direction = "rtl";
+
+    await fireEvent.keyDown(dialog, { key: "ArrowLeft" });
+    expect(stageImage().getAttribute("src")).toBe(items[1]!.src);
+    await fireEvent.keyDown(dialog, { key: "ArrowRight" });
+    expect(stageImage().getAttribute("src")).toBe(items[0]!.src);
+  });
+
+  it("ignores arrow keys with modifiers, already handled, or inside the download menu", async () => {
+    const { container } = renderGallery();
+    const dialog = container.querySelector("dialog")!;
+
+    await fireEvent.keyDown(dialog, { key: "ArrowRight", altKey: true });
+    await fireEvent.keyDown(dialog, { key: "ArrowRight", shiftKey: true });
+    await fireEvent.keyDown(dialog, { key: "ArrowRight", ctrlKey: true });
+    await fireEvent.keyDown(dialog, { key: "ArrowRight", metaKey: true });
+    const handled = new KeyboardEvent("keydown", { key: "ArrowRight", cancelable: true });
+    handled.preventDefault();
+    dialog.dispatchEvent(handled);
+    await fireEvent.keyDown(screen.getByLabelText("Download"), { key: "ArrowRight" });
+
+    expect(stageImage().getAttribute("src")).toBe(items[0]!.src);
+  });
+
+  it("closes the download menu on Escape without closing the dialog, and on navigation", async () => {
+    const { container } = renderGallery();
+    const dialog = container.querySelector("dialog")!;
+    const menu = container.querySelector("details")!;
+
+    menu.open = true;
+    await fireEvent.keyDown(screen.getByRole("link", { name: "Download PNG" }), {
+      key: "Escape"
+    });
+    const cancel = new Event("cancel", { cancelable: true });
+    dialog.dispatchEvent(cancel);
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(menu.open).toBe(false);
+    expect(dialog.hasAttribute("open")).toBe(true);
+    expect(document.activeElement).toBe(menu.querySelector("summary"));
+
+    // Without the menu open, Escape closes the dialog as usual.
+    const plainCancel = new Event("cancel", { cancelable: true });
+    dialog.dispatchEvent(plainCancel);
+    expect(plainCancel.defaultPrevented).toBe(false);
+
+    menu.open = true;
+    await fireEvent.click(screen.getByRole("button", { name: "Next image" }));
+    expect(menu.open).toBe(false);
+  });
+
+  it("stays on a valid image when the list shrinks while open", async () => {
+    const { rerender } = renderGallery();
+    await fireEvent.click(screen.getByRole("button", { name: "Previous image" }));
+    expect(stageImage().getAttribute("src")).toBe(items[2]!.src);
+
+    await rerender({ items: [items[0]!, items[1]!] });
+    expect(stageImage().getAttribute("src")).toBe(items[1]!.src);
+    expect(screen.getByTestId("gallery-dialog-stage").parentElement?.textContent).toContain(
+      "2 / 2"
+    );
+
+    await rerender({ items: [items[0]!] });
+    expect(stageImage().getAttribute("src")).toBe(items[0]!.src);
+    expect(screen.queryByRole("button", { name: "Next image" })).toBeNull();
   });
 });

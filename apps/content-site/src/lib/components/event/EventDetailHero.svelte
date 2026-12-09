@@ -4,7 +4,6 @@
   import {
     getCountdownParts,
     getCurrentEventStageArt,
-    getCurrentEventStageMode,
     getCurrentEventTiming,
     type CountdownUnit,
     type CurrentEventPhase
@@ -58,11 +57,9 @@
   const period = $derived(`${formatDate(event.startAt)} – ${formatDate(event.endAt)}`);
   const titleId = $derived(`event-hero-${region}-${event.id}`);
 
-  // The event background behind the text with the logo on top; when either finally fails,
-  // the home banner beside the text instead (the home stage card's banner mode).
+  // The event background behind the text with the logo on top. A failed logo is left out;
+  // when the background finally fails, the home banner sits beside the text instead.
   const art = $derived(getCurrentEventStageArt(event.assetBundleName, region));
-  let artFailed = $state(false);
-  const mode = $derived(getCurrentEventStageMode(art, artFailed));
 
   // Tick only while a countdown is on screen; it stops once the event has ended.
   $effect(() => {
@@ -138,24 +135,25 @@
         positionClass: "object-[60%_22%] md:object-[70%_30%]"
       }
     : null}
-  bind:artFailed
   {gallery}
-  contentClass={mode === "banner" ? STAGE_CONTENT_MEDIA_CLASS : STAGE_CONTENT_CLASS}
+  contentClass={art ? STAGE_CONTENT_MEDIA_CLASS : STAGE_CONTENT_CLASS}
 >
-  {#if mode === "banner" && art}
-    <div class={STAGE_BANNER_CLASS}>
-      <AssetImage
-        src={art.banner}
-        fallbackSrc={art.logo}
-        alt=""
-        imageClass="size-full object-contain"
-        buttonClass="block size-full"
-      />
-    </div>
-    <div class="flex min-w-0 flex-col gap-2">
+  {#snippet children(showArt)}
+    {#if !showArt && art}
+      <div class={STAGE_BANNER_CLASS}>
+        <AssetImage
+          src={art.banner}
+          fallbackSrc={art.logo}
+          alt=""
+          imageClass="size-full object-contain"
+          buttonClass="block size-full"
+        />
+      </div>
+      <div class="flex min-w-0 flex-col gap-2">
+        {@render details()}
+      </div>
+    {:else}
       {@render details()}
-    </div>
-  {:else}
-    {@render details()}
-  {/if}
+    {/if}
+  {/snippet}
 </DetailHeroStage>
