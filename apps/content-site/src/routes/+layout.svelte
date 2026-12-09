@@ -1989,7 +1989,6 @@
     startLabel={layoutTranslate("onboarding.invitation.startLabel")}
     laterLabel={layoutTranslate("onboarding.invitation.laterLabel")}
     closeLabel={layoutTranslate("onboarding.invitation.closeLabel")}
-    besideBackToTop={showBackToTop}
     onStart={openOnboarding}
     onDismiss={dismissOnboardingInvitation}
   />
@@ -1998,7 +1997,7 @@
 {#if showBackToTop}
   <button
     type="button"
-    class="content-site-back-to-top fixed right-5 z-30 inline-flex size-12 items-center justify-center rounded-full bg-primary text-primary-content shadow-lg transition-[transform,opacity,box-shadow] duration-150 ease-out hover-lift hover:shadow-xl cursor-pointer"
+    class="content-site-back-to-top fixed right-5 z-30 inline-flex size-12 items-center justify-center rounded-full bg-primary text-primary-content shadow-lg duration-150 ease-out hover-lift hover:shadow-xl cursor-pointer"
     aria-label={backToTopLabel}
     title={backToTopLabel}
     onclick={scrollToTop}

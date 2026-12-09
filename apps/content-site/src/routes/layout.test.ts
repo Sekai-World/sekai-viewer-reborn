@@ -789,22 +789,26 @@ describe("getting-started invitation", () => {
     }
   );
 
-  it("clears the back-to-top button by its end inset only while that button shows", async () => {
+  it("never moves when the back-to-top button appears; the root mark lifts that button", async () => {
     await setup(390);
     const invitation = await showInvitation();
-    expect(invitation.classList.contains("onboarding-invitation-beside-back-to-top")).toBe(false);
+    const className = invitation.className;
+    const style = invitation.getAttribute("style");
 
     const scrollY = vi.spyOn(window, "scrollY", "get").mockReturnValue(600);
     window.dispatchEvent(new Event("scroll"));
     await waitFor(() =>
-      expect(invitation.classList.contains("onboarding-invitation-beside-back-to-top")).toBe(true)
+      expect(screen.getByRole("button", { name: "backToTopLabel" })).toBeTruthy()
     );
-
-    scrollY.mockReturnValue(0);
-    window.dispatchEvent(new Event("scroll"));
-    await waitFor(() =>
-      expect(invitation.classList.contains("onboarding-invitation-beside-back-to-top")).toBe(false)
-    );
+    expect(invitation.className).toBe(className);
+    expect(invitation.getAttribute("style")).toBe(style);
+    // app.css raises `.content-site-back-to-top` above the card under this root attribute.
+    expect(document.documentElement.hasAttribute("data-onboarding-invitation")).toBe(true);
+    expect(
+      screen
+        .getByRole("button", { name: "backToTopLabel" })
+        .classList.contains("content-site-back-to-top")
+    ).toBe(true);
     scrollY.mockRestore();
   });
 

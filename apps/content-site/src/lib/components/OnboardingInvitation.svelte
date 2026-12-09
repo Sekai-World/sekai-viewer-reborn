@@ -11,7 +11,6 @@
     startLabel,
     laterLabel,
     closeLabel,
-    besideBackToTop = false,
     onStart,
     onDismiss
   }: {
@@ -21,8 +20,6 @@
     startLabel: string;
     laterLabel: string;
     closeLabel: string;
-    /** Narrow screens only: end the card before the back-to-top button while it shows. */
-    besideBackToTop?: boolean;
     onStart: () => void;
     onDismiss: () => void;
   } = $props();
@@ -57,8 +54,8 @@
     });
   });
 
-  // While the card is on screen, narrow layouts pad the page bottom (see app.css) so the
-  // last content can scroll clear of it.
+  // While the card is on screen, narrow layouts pad the page bottom and lift the
+  // back-to-top button above the card (see app.css).
   $effect(() => {
     if (!rendered) return;
     const root = document.documentElement;
@@ -82,7 +79,6 @@
   <section
     class="onboarding-invitation card card-border border-(--archive-border-default) bg-(--archive-surface-overlay) text-(--archive-text-default) shadow-md"
     class:onboarding-invitation-leaving={leaving}
-    class:onboarding-invitation-beside-back-to-top={besideBackToTop}
     aria-labelledby={`${instanceId}-title`}
     aria-describedby={`${instanceId}-message`}
     inert={leaving}
@@ -133,20 +129,19 @@
 
 <style>
   /*
-   * Narrow screens: a compact row just above the quick navigation bar, on the same line
-   * as the back-to-top button (3rem wide, 1.25rem from the right). While that button
-   * shows, only the right inset grows to clear it; the card never moves vertically.
+   * Narrow screens: a compact row just above the quick navigation bar, with the bar's
+   * inline insets so it spans the same width at every size below 64rem. It never moves;
+   * while it shows, app.css lifts the back-to-top button above it.
    * Wide screens (no bar): bottom inline-end, beside the back-to-top button.
    */
   .onboarding-invitation {
     position: fixed;
-    right: max(0.75rem, env(safe-area-inset-right, 0px));
+    inset-inline-start: max(var(--content-site-quick-nav-gap), env(safe-area-inset-left, 0px));
+    inset-inline-end: max(var(--content-site-quick-nav-gap), env(safe-area-inset-right, 0px));
     bottom: calc(
       var(--content-site-quick-nav-bottom) + var(--content-site-quick-nav-height) + 0.75rem
     );
-    left: max(0.75rem, env(safe-area-inset-left, 0px));
     z-index: 35;
-    max-width: 22rem;
     animation: onboarding-invitation-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
     transition:
       opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -159,10 +154,6 @@
     grid-template-areas: "text start close";
     align-items: center;
     column-gap: 0.25rem;
-  }
-
-  .onboarding-invitation-beside-back-to-top {
-    right: calc(1.25rem + 3rem + 0.75rem);
   }
 
   .onboarding-invitation-text {
