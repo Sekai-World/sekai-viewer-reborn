@@ -83,7 +83,11 @@ describe("EventListCard", () => {
     expect(link.querySelector(".badge")?.textContent).toBe("Current Event");
     const heading = getByRole("heading", { level: 2 });
     expect(heading.textContent).toBe("Spark the Pulse");
-    expect(heading.parentElement?.previousElementSibling?.textContent).toBe("#228");
+    // After the title row in the DOM (the name starts with the title), shown above it.
+    const idLine = heading.parentElement?.nextElementSibling;
+    expect(heading.parentElement?.previousElementSibling).toBeNull();
+    expect(idLine?.textContent).toBe("#228");
+    expect(idLine?.className).toContain("order-first");
     expect(link.textContent).toContain("12/05 – 12/07 · Marathon");
     expect(link.textContent?.match(/#228/g)).toHaveLength(1);
   });

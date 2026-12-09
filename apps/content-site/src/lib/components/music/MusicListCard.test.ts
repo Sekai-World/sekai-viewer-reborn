@@ -180,6 +180,16 @@ describe("MusicListCard", () => {
     expect(text).not.toContain("r-906");
   });
 
+  it("keeps the grid date line one line tall when the date is unknown", () => {
+    const { getByRole, getByTestId } = renderCard("grid", { publishedAt: null });
+
+    const dateLine = getByTestId("music-list-levels").parentElement?.previousElementSibling;
+    expect(getByRole("link").textContent).not.toContain("11/06");
+    expect(dateLine?.tagName).toBe("P");
+    expect(dateLine?.textContent?.trim()).toBe("");
+    expect(dateLine?.className).toContain("h-lh");
+  });
+
   it("hides a mosaicked unreleased song until the first click reveals it", async () => {
     displaySettings.mosaickedSpoilerContent = true;
     const { getByRole, queryByRole } = renderCard("grid", { publishedAt: now + day });

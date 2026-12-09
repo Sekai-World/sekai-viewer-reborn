@@ -86,7 +86,10 @@ describe("VirtualLiveListCard", () => {
     expect(link.getAttribute("href")).toBe("/virtual-live/jp/475");
     expect(link.querySelector(".badge")?.textContent).toBe("Ongoing");
     const heading = link.querySelector("h2");
-    expect(heading?.parentElement?.previousElementSibling?.textContent).toBe("#475");
+    const idLine = heading?.parentElement?.nextElementSibling;
+    expect(heading?.parentElement?.previousElementSibling).toBeNull();
+    expect(idLine?.textContent).toBe("#475");
+    expect(idLine?.className).toContain("order-first");
     expect(link.textContent).toContain("12/05 – 12/07 · Normal");
     expect(link.textContent?.match(/#475/g)).toHaveLength(1);
   });
@@ -121,7 +124,7 @@ describe("VirtualLiveListCard", () => {
     const heading = getByRole("heading", { level: 2 });
     expect(heading.textContent).toBe("#475");
     // The ID line keeps its space but does not repeat the ID.
-    expect(heading.parentElement?.previousElementSibling?.className).toContain("invisible");
+    expect(heading.parentElement?.nextElementSibling?.className).toContain("invisible");
   });
 
   it("hides a mosaicked upcoming live until it is revealed", () => {

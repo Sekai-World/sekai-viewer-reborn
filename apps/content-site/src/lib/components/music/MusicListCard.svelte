@@ -281,7 +281,10 @@
           {#if item.composer}
             <p class="truncate text-xs text-(--archive-text-muted)">{item.composer}</p>
           {/if}
-          <p class="truncate text-xs text-(--archive-text-muted) tabular-nums">{releaseDate}</p>
+          <!-- One line tall even without a date, so the pills keep their place. -->
+          <p class="h-lh truncate text-xs text-(--archive-text-muted) tabular-nums">
+            {releaseDate}
+          </p>
           <div class="mt-1">{@render difficultyPills()}</div>
         </div>
       {/if}

@@ -35,16 +35,21 @@ describe("BannerListCard", () => {
     expect(link.textContent).toContain("11/30 – 12/10");
   });
 
-  it("puts the ID line directly above the title row, out of the meta line", () => {
+  it("shows the ID line above the title row but after it in the DOM, out of the meta line", () => {
     const { getByRole } = render(BannerListCard, baseProps);
 
     const titleRow = getByRole("heading", { level: 2 }).parentElement;
-    const idLine = titleRow?.previousElementSibling;
+    const idLine = titleRow?.nextElementSibling;
+    expect(titleRow?.previousElementSibling).toBeNull();
     expect(idLine?.textContent).toBe("#900");
+    expect(idLine?.className).toContain("order-first");
     expect(idLine?.className).toContain("tabular-nums");
     expect(idLine?.className).toContain("h-lh");
-    expect(titleRow?.nextElementSibling?.textContent).not.toContain("#900");
-    expect(getByRole("link").textContent?.match(/#900/g)).toHaveLength(1);
+    expect(idLine?.nextElementSibling?.textContent).not.toContain("#900");
+    // The name starts with the title and carries the ID once.
+    const text = getByRole("link").textContent ?? "";
+    expect(text.trim().startsWith("Spark the Pulse Gacha")).toBe(true);
+    expect(text.match(/#900/g)).toHaveLength(1);
   });
 
   it("has no ID line without an ID", () => {
@@ -52,12 +57,14 @@ describe("BannerListCard", () => {
 
     const titleRow = getByRole("heading", { level: 2 }).parentElement;
     expect(titleRow?.previousElementSibling).toBeNull();
+    expect(titleRow?.nextElementSibling?.className).not.toContain("order-first");
   });
 
   it("keeps the ID line's space but hides it when the title already is the ID", () => {
     const { getByRole } = render(BannerListCard, { ...baseProps, title: "#900" });
 
-    const idLine = getByRole("heading", { level: 2 }).parentElement?.previousElementSibling;
+    const idLine = getByRole("heading", { level: 2 }).parentElement?.nextElementSibling;
+    expect(idLine?.className).toContain("order-first");
     expect(idLine?.className).toContain("invisible");
     expect(idLine?.className).toContain("h-lh");
   });

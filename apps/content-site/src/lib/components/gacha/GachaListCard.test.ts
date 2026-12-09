@@ -65,7 +65,10 @@ describe("GachaListCard", () => {
     expect(link.getAttribute("href")).toBe("/gacha/jp/900");
     expect(link.querySelector(".badge")?.textContent).toBe("Current Gacha");
     const heading = link.querySelector("h2");
-    expect(heading?.parentElement?.previousElementSibling?.textContent).toBe("#900");
+    const idLine = heading?.parentElement?.nextElementSibling;
+    expect(heading?.parentElement?.previousElementSibling).toBeNull();
+    expect(idLine?.textContent).toBe("#900");
+    expect(idLine?.className).toContain("order-first");
     expect(link.textContent).toContain("12/05 – 12/07");
     expect(link.textContent?.match(/#900/g)).toHaveLength(1);
   });

@@ -53,13 +53,6 @@
   </span>
   <!-- While concealed the text block keeps its height but carries no item text. -->
   <span class="flex min-w-0 flex-col gap-1 p-3" aria-hidden={concealed || undefined}>
-    {#if idText !== undefined}
-      <!-- One line tall even when empty. A title that falls back to the ID keeps the line's
-           space but not a second copy of the ID. -->
-      <span class={["block h-lh", LIST_CARD_ID_CLASS, idText === title && "invisible"]}
-        >{concealed ? "" : idText}</span
-      >
-    {/if}
     <span class="flex min-h-7 min-w-0 items-center gap-2">
       {#if concealed}
         <span class="invisible text-base/snug">&nbsp;</span>
@@ -75,6 +68,14 @@
         {/if}
       {/if}
     </span>
+    {#if idText !== undefined}
+      <!-- Shown above the title (order-first) but after it in the DOM, so the card's name starts
+           with the title. One line tall even when empty. A title that falls back to the ID keeps
+           the line's space but not a second copy of the ID. -->
+      <span class={["order-first block h-lh", LIST_CARD_ID_CLASS, idText === title && "invisible"]}
+        >{concealed ? "" : idText}</span
+      >
+    {/if}
     <span
       class="flex min-h-5 min-w-0 items-center gap-2 text-xs text-(--archive-text-muted) tabular-nums"
     >
