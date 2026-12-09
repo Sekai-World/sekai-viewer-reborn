@@ -8,6 +8,7 @@
     STAGE_CONTENT_ART_CLASS,
     STAGE_CONTENT_CLASS,
     STAGE_CONTENT_JACKET_CLASS,
+    STAGE_CONTENT_MEDIA_CLASS,
     STAGE_JACKET_CLASS,
     STAGE_SCRIM_CLASS
   } from "#lib/styles/stage-card.js";
@@ -223,12 +224,11 @@
       </div>
     </div>
   {:else}
-    <!-- Virtual live detail: hero with the wide banner and fact tiles, then the two columns. -->
+    <!-- Virtual live detail: the stage card without a backdrop (the banner at its own size and the
+         fact tiles), then the two columns. -->
     <div class="flex flex-col gap-4">
-      <div aria-hidden="true" class="card content-card-shell shadow-sm">
-        <div
-          class="grid gap-4 p-3 sm:p-5 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-center lg:gap-6"
-        >
+      <div aria-hidden="true" class={STAGE_CARD_CLASS} data-testid="detail-skeleton-stage">
+        <div class={STAGE_CONTENT_MEDIA_CLASS}>
           <div class="skeleton aspect-33/10 w-full max-w-198 rounded-xl"></div>
           <div class="flex flex-col gap-3">
             <div class="flex gap-1.5">

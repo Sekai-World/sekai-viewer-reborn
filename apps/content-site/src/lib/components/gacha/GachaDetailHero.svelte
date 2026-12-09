@@ -17,7 +17,11 @@
     type GachaStatus
   } from "#lib/domain/gacha-schedule.js";
   import type { SupportedRegion } from "#lib/domain/regions.js";
-  import { STAGE_BANNER_CLASS, STAGE_CONTENT_MEDIA_CLASS } from "#lib/styles/stage-card.js";
+  import {
+    STAGE_BANNER_CLASS,
+    STAGE_CONTENT_MEDIA_CLASS,
+    STAGE_TITLE_CLASS
+  } from "#lib/styles/stage-card.js";
 
   let {
     gacha,
@@ -107,10 +111,7 @@
       ]}</span
     >
   {/if}
-  <h1
-    id={titleId}
-    class="text-2xl/tight font-extrabold tracking-tight wrap-break-word text-(--archive-text-strong) md:text-3xl/tight"
-  >
+  <h1 id={titleId} class={STAGE_TITLE_CLASS}>
     {title}
   </h1>
   <p class="text-sm text-(--archive-text-muted) tabular-nums">

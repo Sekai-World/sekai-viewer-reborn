@@ -21,7 +21,7 @@
   import { formatDisplayDateTime } from "#lib/time/date-time.js";
   import { CardThumbnail, ImagePreviewDialog, UnitIconBadge } from "@platform/ui-shell";
   import { resolveCardRarityCount } from "@platform/ui-shell/card-thumbnail";
-  import { STAGE_CONTENT_CLASS } from "#lib/styles/stage-card.js";
+  import { STAGE_CONTENT_CLASS, STAGE_TITLE_CLASS } from "#lib/styles/stage-card.js";
 
   export type CardAssetTab = "normal" | "trained";
 
@@ -230,10 +230,7 @@
     </div>
   </div>
 
-  <h1
-    id={titleId}
-    class="text-2xl/tight font-extrabold tracking-tight wrap-break-word text-(--archive-text-strong) md:text-3xl/tight"
-  >
+  <h1 id={titleId} class={STAGE_TITLE_CLASS}>
     {card.title}
   </h1>
 

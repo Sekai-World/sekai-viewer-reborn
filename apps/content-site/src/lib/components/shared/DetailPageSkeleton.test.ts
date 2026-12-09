@@ -9,7 +9,8 @@ import DetailPageSkeleton from "./DetailPageSkeleton.svelte";
 import {
   STAGE_CARD_CLASS,
   STAGE_CONTENT_ART_CLASS,
-  STAGE_CONTENT_JACKET_CLASS
+  STAGE_CONTENT_JACKET_CLASS,
+  STAGE_CONTENT_MEDIA_CLASS
 } from "#lib/styles/stage-card.js";
 
 afterEach(() => {
@@ -58,6 +59,15 @@ describe("DetailPageSkeleton", () => {
     expect(stage.className).toBe(STAGE_CARD_CLASS);
     expect(stage.firstElementChild?.className).toBe(STAGE_CONTENT_JACKET_CLASS);
     expect(stage.querySelector(".skeleton.aspect-square")).not.toBeNull();
+    expect(stage.querySelector(".-z-10")).toBeNull();
+  });
+
+  it("reserves the virtual live stage card without a backdrop", () => {
+    const { getByTestId } = render(DetailPageSkeleton, { kind: "virtual-live" });
+
+    const stage = getByTestId("detail-skeleton-stage");
+    expect(stage.className).toBe(STAGE_CARD_CLASS);
+    expect(stage.firstElementChild?.className).toBe(STAGE_CONTENT_MEDIA_CLASS);
     expect(stage.querySelector(".-z-10")).toBeNull();
   });
 

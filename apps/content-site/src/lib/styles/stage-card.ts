@@ -21,6 +21,13 @@ export const STAGE_SCRIM_CLASS =
 export const STAGE_BOTTOM_SCRIM_CLASS =
   "absolute inset-0 hidden bg-linear-to-t from-(--archive-surface-default)/75 to-transparent to-40% md:block";
 
+/** The stage's inner padding, shared by the compact heroes without a backdrop. */
+export const STAGE_PADDING_CLASS = "p-4 md:px-8 md:pt-7 md:pb-6";
+
+/** The page `h1` in every detail hero. */
+export const STAGE_TITLE_CLASS =
+  "text-2xl/tight font-extrabold tracking-tight wrap-break-word text-(--archive-text-strong) md:text-3xl/tight";
+
 /** The content column. */
 export const STAGE_CONTENT_CLASS =
   "flex flex-col gap-3 p-4 md:max-w-140 md:gap-4 md:px-8 md:pt-7 md:pb-6";

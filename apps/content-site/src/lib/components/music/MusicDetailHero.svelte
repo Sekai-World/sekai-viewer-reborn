@@ -7,7 +7,11 @@
   import { resolveCanonicalUnitSlug } from "#lib/domain/unit-icon.js";
   import { unitCodeByMusicTag } from "#lib/domain/unit-profile.js";
   import { formatDisplayDateTime } from "#lib/time/date-time.js";
-  import { STAGE_CONTENT_CLASS, STAGE_CONTENT_JACKET_CLASS } from "#lib/styles/stage-card.js";
+  import {
+    STAGE_CONTENT_CLASS,
+    STAGE_CONTENT_JACKET_CLASS,
+    STAGE_TITLE_CLASS
+  } from "#lib/styles/stage-card.js";
 
   let {
     music,
@@ -110,10 +114,7 @@
       {/if}
       <span class={NEUTRAL_CHIP_CLASS}>{labels.id}{music.id}</span>
     </div>
-    <h1
-      id={titleId}
-      class="text-2xl/tight font-extrabold tracking-tight wrap-break-word text-(--archive-text-strong) md:text-3xl/tight"
-    >
+    <h1 id={titleId} class={STAGE_TITLE_CLASS}>
       {music.title}
     </h1>
     {#if credits.length > 0}
