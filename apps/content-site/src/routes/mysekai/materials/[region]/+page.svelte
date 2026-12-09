@@ -16,6 +16,7 @@
   import { regionLabels, supportedRegions } from "#lib/domain/regions.js";
   import { createStreamedTranslator } from "#lib/i18n/streamed-translator.svelte.js";
   import { createPageTitle } from "#lib/page-title.js";
+  import { createListReturn } from "#lib/list-return.svelte.js";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
@@ -25,7 +26,23 @@
 
   let materials = $state<MysekaiMaterial[] | null>(null);
   let status = $state<"loading" | "error" | "ready">("loading");
+  let resultsList = $state<HTMLUListElement | null>(null);
+  // Coming back through history shows the materials at once, so the scroll position holds.
+  const listReturn = createListReturn<MysekaiMaterial[]>({
+    root: () => resultsList,
+    spoiler: () => false,
+    capture: () =>
+      status === "ready" && materials
+        ? { itemCount: materials.length, state: $state.snapshot(materials) as MysekaiMaterial[] }
+        : null
+  });
   $effect(() => {
+    const restored = listReturn.take();
+    if (restored) {
+      materials = restored;
+      status = "ready";
+      return;
+    }
     let active = true;
     materials = null;
     status = "loading";
@@ -179,7 +196,7 @@
       {/each}
     </div>
   {/snippet}
-  <ul class={MATERIAL_GRID_CLASS}>
+  <ul bind:this={resultsList} class={MATERIAL_GRID_CLASS}>
     {#each visibleMaterials as material (material.id)}
       {@const iconSrc = getMysekaiMaterialIconURL(material.iconAssetbundleName)}
       {@const rarity = getMysekaiMaterialRarity(material.mysekaiMaterialRarityType)}
