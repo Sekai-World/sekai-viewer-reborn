@@ -4,7 +4,7 @@
   import { resolve } from "$app/paths";
   import { SvelteURLSearchParams } from "svelte/reactivity";
   import { getCurrentEventTiming } from "#lib/domain/current-event-stage.js";
-  import { isEventOngoing, orderEventsOngoingFirst } from "#lib/domain/event-list-order.js";
+  import { orderEventsOngoingFirst } from "#lib/domain/event-list-order.js";
   import { swipeRegion } from "#lib/actions/swipe-region.js";
   import { getContentDisplaySettings } from "#lib/settings/content-display.js";
   import { createI18nFormatter } from "#lib/i18n/formatter.js";
@@ -34,7 +34,6 @@
   import type { UnitProfileMap } from "#lib/server/unit-profiles.js";
   import { createPageTitle } from "#lib/page-title.js";
   import { createListReturn } from "#lib/list-return.svelte.js";
-  import { appendPagedState } from "#lib/list-return.js";
   import { untrack } from "svelte";
   import type { PageData } from "./$types";
 
@@ -344,23 +343,6 @@
   // Coming back through history shows the list as it was left instead of reloading it.
   const listReturn = createListReturn<EventListReturnState>({
     root: () => resultsField,
-    appendPage: appendPagedState,
-    detail: {
-      kind: "event",
-      entries: () => {
-        const now = Date.now();
-        return visibleItems.map((item) => ({
-          id: item.id,
-          title: item.title,
-          ongoing: isEventOngoing(item, now)
-        }));
-      },
-      ongoingFirst: () => contentDisplaySettings.ongoingFirst,
-      detailPath: (id) => resolve("/event/[region]/[id]", { region: data.region, id }),
-      dataHref: () => getDataHref(1),
-      page: () => currentPage,
-      hasNext: () => hasNext
-    },
     spoiler: () => contentDisplaySettings.showSpoilerContent,
     capture: () =>
       isInitialLoading || isReloadingFirstPage || errorMessage

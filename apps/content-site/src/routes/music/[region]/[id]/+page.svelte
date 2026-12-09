@@ -4,8 +4,6 @@
   import { swipeRegion } from "#lib/actions/swipe-region.js";
   import type { SupportedRegion } from "#lib/domain/regions.js";
   import PageHeader from "#lib/components/shared/PageHeader.svelte";
-  import DetailListNav from "#lib/components/shared/DetailListNav.svelte";
-  import { createDetailListNav } from "#lib/detail-list-nav.svelte.js";
   import DetailPageSkeleton from "#lib/components/shared/DetailPageSkeleton.svelte";
   import RegionBadgeSwitch, {
     type RegionBadgeOption
@@ -22,7 +20,6 @@
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
-  const listNav = createDetailListNav({ kind: "music" });
   const getInitialMessages = (): Record<string, string> =>
     resolveStreamingMessages(data.i18nMessages, ["common", "music", "error"]);
   let currentMessages = $state<Record<string, string>>(getInitialMessages());
@@ -226,7 +223,7 @@
 
   const getMusicBreadcrumbItems = (currentLabel: string) => [
     { label: homeLabel, href: resolve("/") },
-    { label: musicListTitle, href: listNav.listHref(getMusicListHref()) },
+    { label: musicListTitle, href: getMusicListHref() },
     { label: currentLabel }
   ];
 
@@ -283,11 +280,6 @@
     >
       {#snippet actions()}
         <RegionBadgeSwitch options={getCurrentRegionBadgeOption()} />
-        <DetailListNav
-          nav={listNav}
-          locale={data.uiLocale}
-          translate={createI18nTranslator(data.uiLocale, currentMessages)}
-        />
       {/snippet}
     </PageHeader>
 
@@ -303,11 +295,6 @@
         {#await data.availability then { regions: availableRegions }}
           <RegionBadgeSwitch options={getRegionBadgeOptions(getRegionOptions(availableRegions))} />
         {/await}
-        <DetailListNav
-          nav={listNav}
-          locale={data.uiLocale}
-          translate={createI18nTranslator(data.uiLocale, currentMessages)}
-        />
       {/snippet}
     </PageHeader>
 

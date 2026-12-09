@@ -18,7 +18,6 @@
   import { createStreamedTranslator } from "#lib/i18n/streamed-translator.svelte.js";
   import { fetchPagedResult, PagedList, type PagedListSnapshot } from "#lib/paged-list.svelte.js";
   import { createListReturn } from "#lib/list-return.svelte.js";
-  import { appendPagedState } from "#lib/list-return.js";
   import { untrack } from "svelte";
   import { createPageTitle } from "#lib/page-title.js";
   import type { PageProps } from "./$types";
@@ -28,9 +27,7 @@
   const t = $derived(i18n.t);
   const tf = $derived(i18n.tf);
 
-  // The list's item key; pages added to a kept list use it too.
-  const fixtureKey = (fixture: MysekaiFixture) => fixture.id;
-  const list = new PagedList<MysekaiFixture>(fixtureKey);
+  const list = new PagedList<MysekaiFixture>((fixture) => fixture.id);
   let filters = $state<MysekaiFixtureFilters | null>(null);
   let filtersRegion: string | null = null;
   // False until the region's filters first resolve, so the character row can hold its place.
@@ -67,19 +64,6 @@
   }>({
     root: () => resultsList,
     spoiler: () => false,
-    appendPage: (state, payload) => {
-      const next = appendPagedState(state.list, payload, fixtureKey);
-      return next && { state: { ...state, list: next.state }, itemCount: next.itemCount };
-    },
-    detail: {
-      kind: "mysekaiFixture",
-      entries: () => list.items.map((item) => ({ id: String(item.id), title: item.name ?? "" })),
-      detailPath: (id) => resolve("/mysekai/fixture/[region]/[id]", { region: data.region, id }),
-      dataHref: () =>
-        `${resolve("/mysekai/fixtures/[region]/data", { region: data.region })}?${toMysekaiFixtureSearchParams(data.query, 1).toString()}`,
-      page: () => list.page,
-      hasNext: () => list.hasNext
-    },
     capture: () => {
       const snapshot = list.snapshot();
       return snapshot

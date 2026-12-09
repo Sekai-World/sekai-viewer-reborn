@@ -92,8 +92,6 @@
   "listFiltersTitle": "Filters",
   "listLoadMoreHintDesktop": "Scroll down again to load more.",
   "listLoadMoreHintMobile": "Swipe up again to load more.",
-  "listNavNext": "{hasTitle, select, yes {Next in list: {title}} other {Next in list}}",
-  "listNavPrevious": "{hasTitle, select, yes {Previous in list: {title}} other {Previous in list}}",
   "listOpenFilters": "Open Filters",
   "listSortById": "Sort by ID",
   "listSortByReleaseAt": "Sort by Release Time",

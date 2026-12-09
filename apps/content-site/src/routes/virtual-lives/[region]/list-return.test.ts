@@ -1,7 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/svelte";
 import { tick, type ComponentProps } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readDetailListContext } from "#lib/detail-list-nav.js";
 import type { VirtualLiveListItem } from "#lib/domain/virtual-live.js";
 import "#lib/icons/mdi.js";
 import { clearListReturns } from "#lib/list-return.js";
@@ -9,7 +8,7 @@ import { navigationHarness } from "#lib/test/navigation-harness.js";
 
 const kit = vi.hoisted(() => ({
   url: new URL("http://localhost/virtual-lives/jp"),
-  settings: { showSpoilerContent: false, ongoingFirst: true }
+  settings: { showSpoilerContent: false, ongoingFirst: false }
 }));
 vi.mock("$app/navigation", async () => {
   const harness = await import("#lib/test/navigation-harness.js");
@@ -94,7 +93,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   navigationHarness.reset();
   clearListReturns();
-  sessionStorage.clear();
   kit.url = new URL("http://localhost/virtual-lives/jp");
 });
 
@@ -122,23 +120,5 @@ describe("returning to the virtual live list", () => {
     await screen.findByRole("link", { name: /Live 7/ });
     expect(liveLinks("jp")).toEqual([]);
     expect(liveLinks("en")).toEqual(["/virtual-live/en/7"]);
-  });
-
-  it("hands the detail page the order shown, ongoing first, with the ongoing marks", async () => {
-    render(VirtualLivesPage, {
-      data: pageData("jp", [live("1"), live("2", "ongoing"), live("3")])
-    });
-    await screen.findByRole("link", { name: /Live 3/ });
-    navigationHarness.leave("/virtual-live/jp/3");
-
-    expect(readDetailListContext()).toMatchObject({
-      kind: "virtualLive",
-      ongoingFirst: true,
-      entries: [
-        { id: "2", title: "Live 2", ongoing: true },
-        { id: "1", title: "Live 1", ongoing: false },
-        { id: "3", title: "Live 3", ongoing: false }
-      ]
-    });
   });
 });

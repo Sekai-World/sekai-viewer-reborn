@@ -17,8 +17,6 @@
   import { getTablistTargetIndex } from "#lib/a11y/tablist.js";
   import EventDebugDialog from "#lib/components/shared/EventDebugDialog.svelte";
   import PageHeader from "#lib/components/shared/PageHeader.svelte";
-  import DetailListNav from "#lib/components/shared/DetailListNav.svelte";
-  import { createDetailListNav } from "#lib/detail-list-nav.svelte.js";
   import DetailPageSkeleton from "#lib/components/shared/DetailPageSkeleton.svelte";
   import RegionBadgeSwitch, {
     type RegionBadgeOption
@@ -33,12 +31,6 @@
   const detailTabs: CardDetailTab[] = ["overview", "stats", "episodes", "related"];
 
   let { data }: { data: PageData } = $props();
-  const listNav = createDetailListNav({
-    kind: "card",
-    // The list view travels with card links, as it does for region links.
-    hrefFor: (path) =>
-      withCardListView(path, getCardListViewFromSearchParams(page.url.searchParams))
-  });
   const getInitialMessages = (): Record<string, string> =>
     resolveStreamingMessages(data.i18nMessages, ["common", "card", "event", "error"]);
   let translationRequestId = 0;
@@ -269,7 +261,7 @@
     },
     {
       label: cardListTitle,
-      href: listNav.listHref(getCardListHref())
+      href: getCardListHref()
     },
     {
       label: currentLabel
@@ -429,7 +421,6 @@
     >
       {#snippet actions()}
         <RegionBadgeSwitch options={getCurrentRegionBadgeOption()} />
-        <DetailListNav nav={listNav} locale={data.uiLocale} translate={currentTranslate} />
       {/snippet}
     </PageHeader>
 
@@ -450,7 +441,6 @@
         {:catch}
           <RegionBadgeSwitch options={getCurrentRegionBadgeOption()} />
         {/await}
-        <DetailListNav nav={listNav} locale={data.uiLocale} translate={currentTranslate} />
       {/snippet}
     </PageHeader>
 

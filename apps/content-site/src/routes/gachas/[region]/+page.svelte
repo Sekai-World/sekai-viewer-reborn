@@ -23,11 +23,9 @@
   import { createI18nFormatter } from "#lib/i18n/formatter.js";
   import { createI18nTranslator, getLocalI18nMessages } from "#lib/i18n/runtime.js";
   import { getContentDisplaySettings } from "#lib/settings/content-display.js";
-  import { orderOngoingFirst } from "#lib/domain/event-list-order.js";
-  import { getGachaStatus, isGachaCurrent } from "#lib/domain/gacha-schedule.js";
+  import { getGachaStatus } from "#lib/domain/gacha-schedule.js";
   import { createPageTitle } from "#lib/page-title.js";
   import { createListReturn } from "#lib/list-return.svelte.js";
-  import { appendPagedState } from "#lib/list-return.js";
   import type { PageData } from "./$types";
 
   import type {
@@ -108,7 +106,7 @@
     const now = Date.now();
     const ids = new SvelteSet<string>();
     for (const item of items) {
-      if (isGachaCurrent(item, now)) {
+      if (getGachaStatus(item.startAt, item.endAt, now) === "current") {
         ids.add(item.id);
       }
     }
@@ -127,7 +125,16 @@
       return base;
     }
 
-    return orderOngoingFirst(base, (item) => currentGachaIds.has(item.id));
+    const ongoing: GachaListItem[] = [];
+    const rest: GachaListItem[] = [];
+    for (const item of base) {
+      if (currentGachaIds.has(item.id)) {
+        ongoing.push(item);
+      } else {
+        rest.push(item);
+      }
+    }
+    return [...ongoing, ...rest];
   });
 
   const hasNonDefaultSort = (): boolean => sortBy !== "startAt" || sortOrder !== "desc";
@@ -250,21 +257,6 @@
   // Coming back through history shows the list as it was left instead of reloading it.
   const listReturn = createListReturn<GachaListReturnState>({
     root: () => resultsField,
-    appendPage: appendPagedState,
-    detail: {
-      kind: "gacha",
-      entries: () =>
-        visibleItems.map((item) => ({
-          id: item.id,
-          title: item.title,
-          ongoing: currentGachaIds.has(item.id)
-        })),
-      ongoingFirst: () => contentDisplaySettings.ongoingFirst,
-      detailPath: (id) => resolve("/gacha/[region]/[id]", { region: data.region, id }),
-      dataHref: () => getDataHref(1),
-      page: () => currentPage,
-      hasNext: () => hasNext
-    },
     spoiler: () => contentDisplaySettings.showSpoilerContent,
     capture: () =>
       isInitialLoading || isReloadingFirstPage || errorMessage

@@ -19,7 +19,6 @@
   import { createStreamedTranslator } from "#lib/i18n/streamed-translator.svelte.js";
   import { fetchPagedResult, PagedList, type PagedListSnapshot } from "#lib/paged-list.svelte.js";
   import { createListReturn } from "#lib/list-return.svelte.js";
-  import { appendPagedState } from "#lib/list-return.js";
   import { untrack } from "svelte";
   import { createPageTitle } from "#lib/page-title.js";
   import type { PageProps } from "./$types";
@@ -29,9 +28,7 @@
   const t = $derived(i18n.t);
   const tf = $derived(i18n.tf);
 
-  // The list's item key; pages added to a kept list use it too.
-  const outfitKey = (outfit: CostumeOutfit) => outfit.id ?? 0;
-  const list = new PagedList<CostumeOutfit>(outfitKey);
+  const list = new PagedList<CostumeOutfit>((outfit) => outfit.id ?? 0);
 
   type CharacterOptionsState = {
     status: "loading" | "ready" | "error";
@@ -61,19 +58,6 @@
   }>({
     root: () => resultsList,
     spoiler: () => false,
-    appendPage: (state, payload) => {
-      const next = appendPagedState(state.list, payload, outfitKey);
-      return next && { state: { ...state, list: next.state }, itemCount: next.itemCount };
-    },
-    detail: {
-      kind: "costume",
-      entries: () => list.items.map((item) => ({ id: String(item.id), title: item.name ?? "" })),
-      detailPath: (id) => resolve("/costume/[region]/[id]", { region: data.region, id }),
-      dataHref: () =>
-        `${resolve("/costumes/[region]/data", { region: data.region })}?${toCostumeSearchParams(data.query, 1).toString()}`,
-      page: () => list.page,
-      hasNext: () => list.hasNext
-    },
     capture: () => {
       const snapshot = list.snapshot();
       return snapshot

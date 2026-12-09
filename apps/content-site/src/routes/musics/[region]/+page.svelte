@@ -41,7 +41,6 @@
   import Icon from "@iconify/svelte";
   import { createPageTitle } from "#lib/page-title.js";
   import { createListReturn } from "#lib/list-return.svelte.js";
-  import { appendPagedState } from "#lib/list-return.js";
   import { untrack } from "svelte";
   import {
     MUSIC_LIST_AGENDA_GRID_CLASS,
@@ -523,16 +522,6 @@
   // Coming back through history shows the list as it was left instead of reloading it.
   const listReturn = createListReturn<MusicListReturnState>({
     root: () => resultsField,
-    appendPage: appendPagedState,
-    detail: {
-      kind: "music",
-      entries: () => visibleItems.map((item) => ({ id: item.id, title: item.title })),
-      detailPath: (id) => resolve("/music/[region]/[id]", { region: data.region, id }),
-      dataHref: () =>
-        `${resolve("/musics/[region]/data", { region: data.region })}?${createSearchParams(1)}`,
-      page: () => currentPage,
-      hasNext: () => hasNext
-    },
     spoiler: () => contentDisplaySettings.showSpoilerContent,
     capture: () =>
       isInitialLoading || isReloading || errorMessage

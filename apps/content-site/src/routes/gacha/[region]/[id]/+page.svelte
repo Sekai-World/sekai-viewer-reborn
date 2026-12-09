@@ -10,8 +10,6 @@
   import GachaSimulatorCard from "#lib/components/gacha/GachaSimulatorCard.svelte";
   import Icon from "@iconify/svelte";
   import PageHeader from "#lib/components/shared/PageHeader.svelte";
-  import DetailListNav from "#lib/components/shared/DetailListNav.svelte";
-  import { createDetailListNav } from "#lib/detail-list-nav.svelte.js";
   import DetailPageSkeleton from "#lib/components/shared/DetailPageSkeleton.svelte";
   import { createCardFrameLabels } from "#lib/components/card/card-presentation.js";
   import { getTablistTargetIndex } from "#lib/a11y/tablist.js";
@@ -32,7 +30,6 @@
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
-  const listNav = createDetailListNav({ kind: "gacha" });
   const getInitialMessages = (): Record<string, string> =>
     resolveStreamingMessages(data.i18nMessages, ["common", "gacha", "error"]);
   let translationRequestId = 0;
@@ -352,7 +349,7 @@
   const getGachaListHref = (): string => resolve("/gachas/[region]", { region: data.region });
   const getBreadcrumbItems = (currentLabel: string) => [
     { label: homeLabel, href: resolve("/") },
-    { label: gachaListTitle, href: listNav.listHref(getGachaListHref()) },
+    { label: gachaListTitle, href: getGachaListHref() },
     { label: currentLabel }
   ];
   const getRegionBadgeOptions = (regionOptions: SupportedRegion[]): RegionBadgeOption[] =>
@@ -422,11 +419,6 @@
     >
       {#snippet actions()}
         <RegionBadgeSwitch options={getCurrentRegionBadgeOption()} />
-        <DetailListNav
-          nav={listNav}
-          locale={data.uiLocale}
-          translate={createI18nTranslator(data.uiLocale, currentMessages)}
-        />
       {/snippet}
     </PageHeader>
 
@@ -440,11 +432,6 @@
         {#await data.availableRegions then availableRegions}
           <RegionBadgeSwitch options={getRegionBadgeOptions(getRegionOptions(availableRegions))} />
         {/await}
-        <DetailListNav
-          nav={listNav}
-          locale={data.uiLocale}
-          translate={createI18nTranslator(data.uiLocale, currentMessages)}
-        />
       {/snippet}
     </PageHeader>
 

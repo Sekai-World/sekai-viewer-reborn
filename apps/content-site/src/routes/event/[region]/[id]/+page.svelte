@@ -11,8 +11,6 @@
   import EventDetailHero from "#lib/components/event/EventDetailHero.svelte";
   import EventDetailInfoCard from "#lib/components/event/EventDetailInfoCard.svelte";
   import PageHeader from "#lib/components/shared/PageHeader.svelte";
-  import DetailListNav from "#lib/components/shared/DetailListNav.svelte";
-  import { createDetailListNav } from "#lib/detail-list-nav.svelte.js";
   import DetailPageSkeleton from "#lib/components/shared/DetailPageSkeleton.svelte";
   import RegionBadgeSwitch, {
     type RegionBadgeOption
@@ -37,7 +35,6 @@
   const detailTabs: EventDetailTab[] = ["overview", "cards", "musics", "rewards"];
 
   let { data }: PageProps = $props();
-  const listNav = createDetailListNav({ kind: "event" });
   const getInitialMessages = (): Record<string, string> =>
     resolveStreamingMessages(data.i18nMessages, ["common", "event", "error"]);
   let translationRequestId = 0;
@@ -338,7 +335,7 @@
     },
     {
       label: eventListTitle,
-      href: listNav.listHref(getEventListHref())
+      href: getEventListHref()
     },
     {
       label: currentLabel
@@ -406,7 +403,6 @@
     >
       {#snippet actions()}
         <RegionBadgeSwitch options={getCurrentRegionBadgeOption()} />
-        <DetailListNav nav={listNav} locale={data.uiLocale} translate={currentTranslate} />
       {/snippet}
     </PageHeader>
 
@@ -427,7 +423,6 @@
         {#await data.availableRegions then availableRegions}
           <RegionBadgeSwitch options={getRegionBadgeOptions(getRegionOptions(availableRegions))} />
         {/await}
-        <DetailListNav nav={listNav} locale={data.uiLocale} translate={currentTranslate} />
       {/snippet}
     </PageHeader>
 

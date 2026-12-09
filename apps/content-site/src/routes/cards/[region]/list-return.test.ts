@@ -2,7 +2,6 @@ import { cleanup, render, screen } from "@testing-library/svelte";
 import { tick, type ComponentProps } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "#lib/icons/mdi.js";
-import { readDetailListContext, resolveDetailListContext } from "#lib/detail-list-nav.js";
 import { clearListReturns } from "#lib/list-return.js";
 import type { CardListItem } from "#lib/server/card-list.js";
 import { navigationHarness } from "#lib/test/navigation-harness.js";
@@ -127,7 +126,6 @@ afterEach(() => {
   navigationHarness.reset();
   clearListReturns();
   window.localStorage.clear();
-  window.sessionStorage.clear();
   kit.url = new URL("http://localhost/cards/jp");
 });
 
@@ -204,83 +202,5 @@ describe("returning to the card list", () => {
     await tick();
 
     expect(cardLinks()).toEqual([]);
-  });
-
-  it("hands the shown items to the card opened, for previous and next there", async () => {
-    await visitAndLeave();
-
-    const context = readDetailListContext();
-    expect(context).toMatchObject({
-      kind: "card",
-      listHref: "/cards/jp?sort_by=id&sort_order=asc&spoiler=false",
-      listKey: "/cards/jp?sort_by=id&sort_order=asc&spoiler=false",
-      page: 2,
-      hasNext: true,
-      detailPrefix: "/card/jp/",
-      currentPath: "/card/jp/3"
-    });
-    expect(context?.dataHref).toMatch(/^\/cards\/jp\/data\?/);
-    expect(context?.entries).toEqual([
-      { id: "1", title: "Card 1" },
-      { id: "2", title: "Card 2" },
-      { id: "3", title: "Card 3" }
-    ]);
-    // The link from the list is the one the card page accepts.
-    expect(
-      resolveDetailListContext(context, {
-        kind: "card",
-        type: "link",
-        from: "/cards/jp",
-        path: "/card/jp/3"
-      })
-    ).not.toBeNull();
-  });
-
-  it("hands nothing over when leaving for a page outside the list", async () => {
-    kit.url = new URL("http://localhost/cards/jp");
-    render(CardsPage, { data: pageData(loadedPage([1, 2, 3], 1, false)) });
-    await screen.findByRole("link", { name: /Card 3/ });
-    navigationHarness.leave("/events/jp");
-
-    expect(readDetailListContext()).toBeNull();
-  });
-
-  it("ends the earlier context when the item is reached by a link the list did not arm", async () => {
-    // List, then card 3, which the card page accepts.
-    await visitAndLeave();
-    const first = readDetailListContext();
-    const visit = { kind: "card" as const, type: "link", from: "/cards/jp", path: "/card/jp/3" };
-    expect(resolveDetailListContext(first, visit)).not.toBeNull();
-
-    // Back to the list, with filters that leave card 3 out; card 3 is then opened by
-    // another link (search, a related item) from the list page.
-    kit.url = new URL("http://localhost/cards/jp?attr=cool");
-    render(CardsPage, { data: pageData(loadedPage([1, 2], 1, false)) });
-    await screen.findByRole("link", { name: /Card 2/ });
-    navigationHarness.leave("/card/jp/3");
-
-    expect(readDetailListContext()).toBeNull();
-    expect(resolveDetailListContext(first, visit)).toBeNull();
-  });
-
-  it("Forward from a reloaded list to an item not in it keeps the context", async () => {
-    await visitAndLeave();
-    const kept = readDetailListContext();
-
-    // The list came back afresh (its kept state expired) and shows only the first cards;
-    // Forward then returns to card 3.
-    render(CardsPage, { data: pageData(loadedPage([1, 2], 1, true)) });
-    await screen.findByRole("link", { name: /Card 2/ });
-    navigationHarness.leave("/card/jp/3", "popstate");
-
-    expect(readDetailListContext()).toEqual(kept);
-    expect(
-      resolveDetailListContext(readDetailListContext(), {
-        kind: "card",
-        type: "popstate",
-        from: "/cards/jp",
-        path: "/card/jp/3"
-      })
-    ).not.toBeNull();
   });
 });

@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  appendListReturnPage,
-  appendPagedState,
   captureListAnchor,
   clearListReturns,
   findListLink,
@@ -9,7 +7,6 @@ import {
   LIST_RETURN_LIMITS,
   restoreListAnchor,
   saveListReturn,
-  setListReturnAnchor,
   takeListReturn
 } from "./list-return";
 
@@ -79,19 +76,6 @@ describe("list return cache", () => {
     expect(saveListReturn("/cards/jp", entry("big", LIST_RETURN_LIMITS.maxItems + 1))).toBe(false);
     expect(takeListReturn("/cards/jp", false)).toBeNull();
   });
-
-  it("moves the anchor of a kept list to another item", () => {
-    saveListReturn("/cards/jp", {
-      ...entry("cards"),
-      anchor: { path: "/card/jp/1", offset: 40 }
-    });
-    setListReturnAnchor("/cards/jp", "/card/jp/2");
-    setListReturnAnchor("/musics/jp", "/music/jp/2");
-    expect(takeListReturn("/cards/jp", false)?.anchor).toEqual({
-      path: "/card/jp/2",
-      offset: null
-    });
-  });
 });
 
 const placeLinks = (tops: Record<string, number>, height = 100): HTMLElement => {
@@ -109,73 +93,6 @@ const placeLinks = (tops: Record<string, number>, height = 100): HTMLElement => 
   document.body.append(root);
   return root;
 };
-
-describe("adding pages to a kept list", () => {
-  const state = { items: [{ id: "1" }, { id: "2" }], page: 1, hasNext: true, total: 4 };
-  const pageTwo = {
-    items: [{ id: "2" }, { id: 3 }, "junk", { name: "no id" }],
-    pagination: { page: 2, hasNext: false }
-  };
-
-  it("appends the page that follows, without repeats, keeping the rest of the state", () => {
-    expect(appendPagedState(state, pageTwo)).toEqual({
-      state: { items: [{ id: "1" }, { id: "2" }, { id: 3 }], page: 2, hasNext: false, total: 4 },
-      itemCount: 3
-    });
-  });
-
-  it("refuses a page that does not follow on, or is not a list page", () => {
-    expect(
-      appendPagedState(state, { ...pageTwo, pagination: { page: 3, hasNext: true } })
-    ).toBeNull();
-    expect(
-      appendPagedState(state, { ...pageTwo, pagination: { page: 2, hasNext: "no" } })
-    ).toBeNull();
-    expect(appendPagedState(state, { items: [] })).toBeNull();
-    expect(appendPagedState(state, null)).toBeNull();
-  });
-
-  it("uses the list's own item key", () => {
-    const outfits = { items: [{ id: 1 }, { name: "no id" }], page: 1, hasNext: true };
-    const next = appendPagedState(
-      outfits,
-      { items: [{ name: "also no id" }, { id: 2 }], pagination: { page: 2, hasNext: false } },
-      (item: { id?: number }) => item.id ?? 0
-    );
-    // Both items without an id share the key 0, as PagedList keys them.
-    expect(next?.state.items).toEqual([{ id: 1 }, { name: "no id" }, { id: 2 }]);
-  });
-
-  it("updates the kept entry, and forgets one grown past the limit", () => {
-    saveListReturn("/cards/jp", {
-      state,
-      spoiler: false,
-      anchor: null,
-      itemCount: 2,
-      append: appendPagedState
-    });
-    expect(appendListReturnPage("/cards/jp", { items: [] })).toBe(false);
-    expect(appendListReturnPage("/cards/jp", pageTwo)).toBe(true);
-    expect(takeListReturn<typeof state>("/cards/jp", false)?.state.page).toBe(2);
-
-    const many = {
-      items: Array.from({ length: LIST_RETURN_LIMITS.maxItems }, (_, index) => ({
-        id: `x${index}`
-      })),
-      pagination: { page: 3, hasNext: true }
-    };
-    expect(appendListReturnPage("/cards/jp", many)).toBe(false);
-    expect(takeListReturn("/cards/jp", false)).toBeNull();
-  });
-
-  it("adds nothing to a missing, expired, or non-appendable entry", () => {
-    expect(appendListReturnPage("/none", pageTwo)).toBe(false);
-    saveListReturn("/plain", entry("kept"));
-    expect(appendListReturnPage("/plain", pageTwo)).toBe(false);
-    saveListReturn("/old", { ...entry("kept"), append: () => null }, 0);
-    expect(appendListReturnPage("/old", pageTwo, LIST_RETURN_LIMITS.ttlMs + 1)).toBe(false);
-  });
-});
 
 describe("list anchors", () => {
   beforeEach(() => {
@@ -264,23 +181,13 @@ describe("restoreListAnchor", () => {
     expect(view.listeners.size).toBe(0);
   });
 
-  it("brings an item chosen elsewhere into view once, then keeps it there", () => {
-    const root = placeLinks({ "/card/jp/1": 100, "/card/jp/7": 3000 });
+  it("leaves an item already in place where it is, and ignores a missing one", () => {
+    const root = placeLinks({ "/card/jp/1": 100 });
     const view = fakeView();
-    const stop = restoreListAnchor(root, { path: "/card/jp/7", offset: null }, view as never);
-    expect(view.scrollBy).toHaveBeenCalledWith({ top: 3000 - 350, behavior: "instant" });
-    view.scrollBy.mockClear();
-    resize();
-    expect(view.scrollBy).not.toHaveBeenCalled();
+    const stop = restoreListAnchor(root, { path: "/card/jp/1", offset: 100 }, view as never);
     stop();
     stop();
     expect(disconnect).toHaveBeenCalledOnce();
-  });
-
-  it("leaves a visible item where it is, and ignores a missing one", () => {
-    const root = placeLinks({ "/card/jp/1": 100 });
-    const view = fakeView();
-    restoreListAnchor(root, { path: "/card/jp/1", offset: null }, view as never);
     restoreListAnchor(root, { path: "/card/jp/9", offset: 10 }, view as never);
     expect(view.scrollBy).not.toHaveBeenCalled();
     view.expire();

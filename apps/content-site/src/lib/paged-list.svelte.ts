@@ -46,11 +46,6 @@ export class PagedList<T> {
       });
   }
 
-  /** The last page loaded. */
-  get page(): number {
-    return this.#page;
-  }
-
   /** The loaded pages, to restore later, or null while the list is loading or failed. */
   snapshot(): PagedListSnapshot<T> | null {
     if (this.status !== "ready") return null;

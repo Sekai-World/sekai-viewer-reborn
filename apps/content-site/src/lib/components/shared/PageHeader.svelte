@@ -13,12 +13,10 @@
   } = $props();
 </script>
 
-<!-- Below md the actions share the breadcrumbs' row at its inline end when both fit, and
-     wrap under them (still at the end) when the breadcrumbs are too long. -->
-<div class="flex flex-wrap items-center justify-between gap-3 md:flex-nowrap md:items-start">
+<div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
   <Breadcrumbs items={breadcrumbs} class={breadcrumbClass} />
   {#if actions}
-    <div class="page-header-actions ms-auto flex flex-wrap items-center gap-1.5 md:justify-end">
+    <div class="page-header-actions flex flex-wrap items-center gap-1.5 md:justify-end">
       {@render actions()}
     </div>
   {/if}

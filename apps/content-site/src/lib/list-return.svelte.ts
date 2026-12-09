@@ -2,14 +2,6 @@ import { afterNavigate, beforeNavigate } from "$app/navigation";
 import { navigating, page } from "$app/state";
 import { onDestroy, untrack } from "svelte";
 import {
-  armDetailListNav,
-  clearDetailListContext,
-  disarmDetailListNav,
-  writeDetailListContext,
-  type DetailListEntry,
-  type DetailListKind
-} from "./detail-list-nav.js";
-import {
   captureListAnchor,
   getListReturnKey,
   restoreListAnchor,
@@ -25,67 +17,6 @@ export type ListReturnOptions<S> = {
   spoiler: () => boolean;
   /** The state to keep and how many items it holds, or null while the list is not ready. */
   capture: () => { state: S; itemCount: number } | null;
-  /**
-   * Adds a data page loaded elsewhere (previous/next on a detail page) to the kept state,
-   * or returns null when it does not follow on; see `appendPagedState`.
-   */
-  appendPage?: (state: S, payload: unknown) => { state: S; itemCount: number } | null;
-  /**
-   * The list as previous/next on its detail pages walks it: the shown items in order, the
-   * path of an item's detail page, and how to load more (the first data page's address
-   * with the list's query, or null when everything is loaded at once).
-   */
-  detail?: {
-    kind: DetailListKind;
-    entries: () => DetailListEntry[];
-    detailPath: (id: string) => string;
-    dataHref: () => string | null;
-    page: () => number;
-    hasNext: () => boolean;
-    /** Whether the list shows ongoing items first (entries then mark `ongoing`). */
-    ongoingFirst?: () => boolean;
-  };
-};
-
-/**
- * Records the list as the context of the detail page about to open, when the navigation
- * leads to one of its items.
- */
-const recordDetailContext = (
-  detail: NonNullable<ListReturnOptions<unknown>["detail"]>,
-  listUrl: { pathname: string; search: string; searchParams: Iterable<[string, string]> },
-  targetPath: string,
-  spoiler: boolean,
-  navigationType: string
-): void => {
-  const entries = detail.entries();
-  const target = entries.find((entry) => detail.detailPath(entry.id) === targetPath);
-  const encodedId = target ? encodeURIComponent(target.id) : "";
-  if (!target || !targetPath.endsWith(encodedId)) {
-    // Following a link elsewhere ends the earlier context. A history step keeps it: Forward
-    // may return to a detail page from a list that shows less now, and that page decides.
-    if (navigationType !== "popstate") {
-      clearDetailListContext();
-      disarmDetailListNav();
-    }
-    return;
-  }
-  writeDetailListContext({
-    kind: detail.kind,
-    listKey: getListReturnKey(listUrl),
-    listHref: `${listUrl.pathname}${listUrl.search}`,
-    dataHref: detail.dataHref(),
-    page: detail.page(),
-    hasNext: detail.hasNext(),
-    spoiler,
-    ongoingFirst: detail.ongoingFirst?.() ?? false,
-    detailPrefix: targetPath.slice(0, targetPath.length - encodedId.length),
-    entries: entries.map(({ id, title, ongoing }) =>
-      ongoing === undefined ? { id, title } : { id, title, ongoing }
-    ),
-    currentPath: targetPath
-  });
-  armDetailListNav(listUrl.pathname, targetPath);
 };
 
 /** The address the list shows now, including query changes made through shallow routing. */
@@ -103,24 +34,13 @@ export const createListReturn = <S>(options: ListReturnOptions<S>) => {
   beforeNavigate((navigation) => {
     // Query changes made through shallow routing stay on the same list.
     if (navigation.willUnload || navigation.shallow || !navigation.to) return;
-    const listUrl = getCurrentListUrl();
-    if (options.detail) {
-      recordDetailContext(
-        options.detail,
-        listUrl,
-        navigation.to.url.pathname,
-        options.spoiler(),
-        navigation.type
-      );
-    }
     const captured = options.capture();
     if (!captured) return;
-    saveListReturn(getListReturnKey(listUrl), {
+    saveListReturn(getListReturnKey(getCurrentListUrl()), {
       state: captured.state,
       spoiler: options.spoiler(),
       itemCount: captured.itemCount,
-      anchor: captureListAnchor(options.root(), navigation.to.url.pathname, window.innerHeight),
-      append: options.appendPage
+      anchor: captureListAnchor(options.root(), navigation.to.url.pathname, window.innerHeight)
     });
   });
 

@@ -5,8 +5,6 @@
   import AssetImage from "#lib/components/shared/AssetImage.svelte";
   import CharacterAvatar from "#lib/components/shared/CharacterAvatar.svelte";
   import PageHeader from "#lib/components/shared/PageHeader.svelte";
-  import DetailListNav from "#lib/components/shared/DetailListNav.svelte";
-  import { createDetailListNav } from "#lib/detail-list-nav.svelte.js";
   import RegionBadgeSwitch from "#lib/components/shared/RegionBadgeSwitch.svelte";
   import MysekaiDetailSection from "#lib/components/mysekai/MysekaiDetailSection.svelte";
   import MysekaiDetailHero from "#lib/components/mysekai/MysekaiDetailHero.svelte";
@@ -30,7 +28,6 @@
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
-  const listNav = createDetailListNav({ kind: "mysekaiFixture" });
   const i18n = createStreamedTranslator(() => data, ["common", "mysekai"]);
   const t = $derived(i18n.t);
 
@@ -198,16 +195,12 @@
       { label: t("shared.shell.home"), href: resolve("/") },
       {
         label: listTitle,
-        href: listNav.listHref(resolve("/mysekai/fixtures/[region]", { region: data.region }))
+        href: resolve("/mysekai/fixtures/[region]", { region: data.region })
       },
       { label: fixture?.name ?? data.id }
     ]}
   >
-    {#snippet actions()}<RegionBadgeSwitch options={regions} /><DetailListNav
-        nav={listNav}
-        locale={data.uiLocale}
-        translate={t}
-      />{/snippet}
+    {#snippet actions()}<RegionBadgeSwitch options={regions} />{/snippet}
   </PageHeader>
 
   {#if !fixture}
