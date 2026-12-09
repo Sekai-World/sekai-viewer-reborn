@@ -251,7 +251,7 @@ describe("home page data", () => {
               publishedAt: 20,
               availableRegions: ["kr", "xx", "jp", 1]
             },
-            { id: 3, availableRegions: "jp" },
+            { id: 3, availableRegions: { region: "tw" } },
             {},
             null
           ]

@@ -13,6 +13,7 @@ import {
   type UnitProfileMap
 } from "#lib/server/unit-profiles.js";
 import { loadGameNews, type GameNewsLoadResult } from "#lib/server/game-news.js";
+import { parseAvailableRegions } from "#lib/server/music-list.js";
 import { parseCharacterName } from "#lib/server/card-list.js";
 import { parseEventBonuses, parseEventDetail } from "#lib/server/event-detail.js";
 import type { BannerGameCharacter } from "#lib/domain/event-detail.js";
@@ -79,8 +80,11 @@ export type LatestMusicItem = {
   assetBundleName: string | null;
   composer: string | null;
   publishedAt: string | number | null;
-  /** Regions that hold the song; the jacket loads from JP when JP holds it. */
-  availableRegions: SupportedRegion[];
+  /**
+   * Regions that hold the song; the jacket loads from JP when JP holds it. Optional because
+   * older cached `/api/home/[region]` responses lack it.
+   */
+  availableRegions?: SupportedRegion[];
 };
 
 export type RegionLatestData = {
@@ -212,9 +216,7 @@ const parseLatestMusic = (raw: unknown): LatestMusicItem | null => {
     assetBundleName: pickFirstString(root, ["assetbundleName", "assetBundleName"]),
     composer: pickFirstString(root, ["composer"]),
     publishedAt: pickFirstDateValue(root, ["publishedAt"]),
-    availableRegions: Array.isArray(root.availableRegions)
-      ? supportedRegions.filter((region) => (root.availableRegions as unknown[]).includes(region))
-      : []
+    availableRegions: parseAvailableRegions(root.availableRegions)
   };
 };
 

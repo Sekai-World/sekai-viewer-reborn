@@ -38,8 +38,9 @@ export const getEventBannerAssetURL = (
 };
 
 /**
- * The bucket for a song's assets, matching content-site: JP when JP holds the song (assets are
- * shared), otherwise the current region. Unknown or empty availability uses the current region.
+ * The bucket for a song's assets, matching content-site's `getMusicAssetServer`: JP when JP
+ * holds the song (assets are shared), otherwise the current region. Unknown or empty
+ * availability uses the current region.
  */
 export const getMusicAssetRegion = (
   region: TrackerSupportedRegion,
