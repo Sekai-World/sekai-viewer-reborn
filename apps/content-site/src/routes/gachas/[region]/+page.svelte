@@ -10,7 +10,9 @@
   import ActiveFilterBar from "#lib/components/shared/ActiveFilterBar.svelte";
   import {
     buildActiveFilterChips,
-    getListResultCount
+    getActiveFilterCount,
+    ignoreUnhandledFilterGroup,
+    type ActiveFilterChip
   } from "#lib/components/shared/active-filter-bar.js";
   import ListToolbarButton from "#lib/components/shared/ListToolbarButton.svelte";
   import PageHeader from "#lib/components/shared/PageHeader.svelte";
@@ -614,17 +616,35 @@
       { kind: "toggle", group: "ongoing", label: gachaListFilterOngoing, active: ongoingFilter }
     ])
   );
-  const resultCount = $derived(
-    getListResultCount({
+  const filterCount = $derived(
+    getActiveFilterCount({
+      loading: isInitialLoading || isReloadingFirstPage,
       total,
-      loadedCount: items.length,
-      visibleCount: visibleItems.length,
-      hasNext
+      items,
+      visibleItems,
+      hasNext,
+      format: (count) => tf("gacha.count", { count })
     })
   );
-  // Gachas have one filter, so its chip is also "Clear all".
+  // Filters change only once the list has loaded and no request is in flight.
+  const isListBusy = $derived(isInitialLoading || isLoading);
+  const removeFilterChip = (
+    chip: ActiveFilterChip<(typeof activeFilterChips)[number]["group"]>
+  ) => {
+    if (isListBusy) return;
+    switch (chip.group) {
+      case "ongoing":
+        ongoingFilterDraft = false;
+        break;
+      default:
+        ignoreUnhandledFilterGroup(chip.group);
+        return;
+    }
+    // The draft now holds the remaining filters, so Apply reloads exactly as the dialog does.
+    applyFilters();
+  };
   const clearAllFilters = (): void => {
-    if (isLoading) return;
+    if (isListBusy) return;
     resetFilterDrafts();
     applyFilters();
   };
@@ -685,14 +705,15 @@
   </div>
 
   <ActiveFilterBar
-    countLabel={isInitialLoading || isReloadingFirstPage || resultCount === null
-      ? null
-      : tf("gacha.count", { count: resultCount })}
+    countLabel={filterCount.label}
+    countPending={filterCount.pending}
     chips={activeFilterChips}
+    listLabel={listFiltersTitle}
+    disabled={isListBusy}
     removeLabel={(label) => tf("listFilterRemove", { label })}
     {clearAllLabel}
     filterButtonId="list-filter-button"
-    onRemove={clearAllFilters}
+    onRemove={removeFilterChip}
     onClearAll={clearAllFilters}
   />
 

@@ -250,6 +250,14 @@ describe("song list active filters", () => {
   beforeEach(() => {
     fetchMock = vi.fn(async () => new Response(JSON.stringify(pageWith([], 3))));
     vi.stubGlobal("fetch", fetchMock);
+    // A list with more pages watches its load-more sentinel; jsdom has no observer.
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      }
+    );
     Object.defineProperty(HTMLDialogElement.prototype, "close", {
       configurable: true,
       value(this: HTMLDialogElement) {
@@ -308,8 +316,39 @@ describe("song list active filters", () => {
     const futureSong = { id: "999", title: "Soon", publishedAt: Date.now() + 86_400_000 };
     renderLoadedPage("jp", { name: "soon" }, pageWith([futureSong], 30, true));
 
-    expect(await screen.findByRole("button", { name: "Remove filter: Song Title: soon" }));
+    expect(
+      await screen.findByRole("button", { name: "Remove filter: Song Title: soon" })
+    ).toBeTruthy();
     expect(screen.queryByText(/songs$/)).toBeNull();
+  });
+
+  it("leaves the count out when the API gave no total", async () => {
+    const page = pageWith([], 24, true);
+    renderLoadedPage("jp", { name: "soon" }, {
+      ...page,
+      pagination: { ...page.pagination, totalMissing: true }
+    } as typeof page);
+
+    expect(
+      await screen.findByRole("button", { name: "Remove filter: Song Title: soon" })
+    ).toBeTruthy();
+    expect(screen.queryByText(/songs$/)).toBeNull();
+  });
+
+  it("writes canonical parameters after removing a filter read from legacy ones", async () => {
+    // The loader maps `vocal_unit` and `level` to the tags and play level it reads.
+    renderLoadedPage("jp", { tags: ["idol", "street"], level: "30" });
+
+    await fireEvent.click(
+      await screen.findByRole("button", { name: "Remove filter: MORE MORE JUMP!" })
+    );
+
+    await waitFor(() => expect(goto).toHaveBeenCalled());
+    const url = new URL(String(vi.mocked(goto).mock.calls.at(-1)?.[0]), "http://localhost");
+    expect(url.searchParams.getAll("music_tag")).toEqual(["street"]);
+    expect(url.searchParams.get("playLevel")).toBe("30");
+    expect(url.searchParams.has("vocal_unit")).toBe(false);
+    expect(url.searchParams.has("level")).toBe(false);
   });
 
   it("removing a chip reloads the first page without it and updates the URL", async () => {

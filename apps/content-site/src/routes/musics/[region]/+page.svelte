@@ -11,7 +11,8 @@
   import ActiveFilterBar from "#lib/components/shared/ActiveFilterBar.svelte";
   import {
     buildActiveFilterChips,
-    getListResultCount,
+    getActiveFilterCount,
+    ignoreUnhandledFilterGroup,
     withoutValue,
     type ActiveFilterChip
   } from "#lib/components/shared/active-filter-bar.js";
@@ -448,7 +449,7 @@
     items = result.page.items;
     currentPage = result.page.pagination.page;
     hasNext = result.page.pagination.hasNext;
-    total = result.loadFailed ? null : result.page.pagination.total;
+    total = result.loadFailed ? null : getReportedTotal(result.page);
     if (result.loadFailed) {
       showListError(result.regionDataNotReady === true);
     } else {
@@ -798,7 +799,7 @@
       items = nextPage.items;
       currentPage = 1;
       hasNext = nextPage.pagination.hasNext;
-      total = nextPage.pagination.total;
+      total = getReportedTotal(nextPage);
       persistFilters();
       syncUrl();
     } catch (error) {
@@ -813,6 +814,10 @@
       }
     }
   };
+
+  // Without a total from the API, `pagination.total` only counts the first page.
+  const getReportedTotal = (page: MusicListPagePayload): number | null =>
+    page.pagination.totalMissing ? null : page.pagination.total;
 
   const mergeItems = (
     currentItems: MusicListItem[],
@@ -1010,19 +1015,24 @@
       { kind: "text", group: "lyricist", label: musicListLyricistLabel, value: lyricistFilter }
     ])
   );
-  // Spoiler songs are hidden here, so the total may count songs the list does not show.
-  const resultCount = $derived(
-    getListResultCount({
+  const filterCount = $derived(
+    getActiveFilterCount({
+      loading: isInitialLoading || isReloading,
       total,
-      loadedCount: items.length,
-      visibleCount: visibleItems.length,
-      hasNext
+      items,
+      visibleItems,
+      hasNext,
+      format: (count) => tf("music.count", { count })
     })
   );
+  // Filters change only once the list has loaded and no request is in flight.
+  const isListBusy = $derived(isInitialLoading || isLoading);
 
   // Removing a chip goes through the same state, storage, and reload as Apply.
-  const removeFilterChip = (chip: ActiveFilterChip): void => {
-    if (isLoading) return;
+  const removeFilterChip = (
+    chip: ActiveFilterChip<(typeof activeFilterChips)[number]["group"]>
+  ): void => {
+    if (isListBusy) return;
     switch (chip.group) {
       case "name":
         nameFilter = "";
@@ -1051,15 +1061,19 @@
       case "arranger":
         arrangerFilter = "";
         break;
-      default:
+      case "lyricist":
         lyricistFilter = "";
+        break;
+      default:
+        ignoreUnhandledFilterGroup(chip.group);
+        return;
     }
     syncDrafts();
     void reloadFirstPage();
   };
 
   const clearAllFilters = (): void => {
-    if (isLoading) return;
+    if (isListBusy) return;
     resetDrafts();
     applyFilters();
   };
@@ -1167,10 +1181,11 @@
   </div>
 
   <ActiveFilterBar
-    countLabel={isInitialLoading || isReloading || resultCount === null
-      ? null
-      : tf("music.count", { count: resultCount })}
+    countLabel={filterCount.label}
+    countPending={filterCount.pending}
     chips={activeFilterChips}
+    listLabel={listFiltersTitle}
+    disabled={isListBusy}
     removeLabel={(label) => tf("listFilterRemove", { label })}
     {clearAllLabel}
     filterButtonId="list-filter-button"

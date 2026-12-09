@@ -6,41 +6,49 @@ export type ActiveFilterIcon =
   | { kind: "icon"; icon: string };
 
 /** One applied filter value, shown as a removable chip above a list. */
-export type ActiveFilterChip = {
+export type ActiveFilterChip<G extends string = string> = {
   /** Stable and unique within the bar: `<group>:<value>`. */
   key: string;
   /** The page's own name for the filter field the value belongs to. */
-  group: string;
+  group: G;
   value: string;
   label: string;
   icon?: ActiveFilterIcon;
 };
 
 /** How one filter field of a page turns into chips. */
-export type ActiveFilterSpec =
+export type ActiveFilterSpec<G extends string = string> =
   /** A free-text field: one `Label: value` chip while it is not empty. */
-  | { kind: "text"; group: string; label: string; value: string }
+  | { kind: "text"; group: G; label: string; value: string }
   /** A switch: one chip with its label while it is on. */
-  | { kind: "toggle"; group: string; label: string; active: boolean; icon?: ActiveFilterIcon }
+  | { kind: "toggle"; group: G; label: string; active: boolean; icon?: ActiveFilterIcon }
   /** A multi-select: one chip per selected value. */
   | {
       kind: "values";
-      group: string;
+      group: G;
       values: readonly string[];
       label: (value: string) => string;
       icon?: (value: string) => ActiveFilterIcon | undefined;
     };
 
-const chip = (
-  group: string,
+const chip = <G extends string>(
+  group: G,
   value: string,
   label: string,
   icon?: ActiveFilterIcon
-): ActiveFilterChip => ({ key: `${group}:${value}`, group, value, label, ...(icon && { icon }) });
+): ActiveFilterChip<G> => ({
+  key: `${group}:${value}`,
+  group,
+  value,
+  label,
+  ...(icon && { icon })
+});
 
 /** The chips for a page's applied filters, in the order of its specs. */
-export const buildActiveFilterChips = (specs: readonly ActiveFilterSpec[]): ActiveFilterChip[] =>
-  specs.flatMap((spec): ActiveFilterChip[] => {
+export const buildActiveFilterChips = <G extends string>(
+  specs: readonly ActiveFilterSpec<G>[]
+): ActiveFilterChip<G>[] =>
+  specs.flatMap((spec): ActiveFilterChip<G>[] => {
     if (spec.kind === "text") {
       const value = spec.value.trim();
       return value ? [chip(spec.group, value, `${spec.label}: ${value}`)] : [];
@@ -54,21 +62,31 @@ export const buildActiveFilterChips = (specs: readonly ActiveFilterSpec[]): Acti
   });
 
 /**
- * The chip that takes focus once `removedKey` is gone: the one after it, else the one before
- * it, else none (the caller then focuses the filter button).
+ * The chip that takes focus once `removedKey` is gone, chosen from the chips left after the
+ * update (`currentKeys`): the first one after it in the old order, else the last one before
+ * it, else none (the caller then focuses the filter button). A removal can take other chips
+ * with it, such as the support units with Virtual Singer.
  */
 export const getChipFocusTargetKey = (
-  keys: readonly string[],
-  removedKey: string
+  previousKeys: readonly string[],
+  removedKey: string,
+  currentKeys: readonly string[]
 ): string | null => {
-  const index = keys.indexOf(removedKey);
+  const index = previousKeys.indexOf(removedKey);
   if (index === -1) return null;
-  return keys[index + 1] ?? keys[index - 1] ?? null;
+  const surviving = new Set(currentKeys);
+  const after = previousKeys.slice(index + 1).find((key) => surviving.has(key));
+  return after ?? previousKeys.slice(0, index).findLast((key) => surviving.has(key)) ?? null;
 };
 
 /** `values` without `value`. */
 export const withoutValue = (values: readonly string[], value: string): string[] =>
   values.filter((entry) => entry !== value);
+
+/** For the `default` of a switch over chip groups: fails to compile if a group is unhandled. */
+export const ignoreUnhandledFilterGroup = (group: never): void => {
+  void group;
+};
 
 /**
  * The card unit filter without `unit`. The support unit filter only applies while Virtual
@@ -84,25 +102,35 @@ export const removeCardUnitFilter = (
 };
 
 /**
- * The number of results to announce above a list, or null when it is not known.
+ * The count line of the active filter bar.
  *
- * `total` is the first page's `pagination.total` (null when the API left it out). Lists also
- * hide spoilers on the client; when a loaded item was hidden, `total` counts items the list
- * does not show, so the count is the visible results once every page has loaded, and unknown
- * before that.
+ * While the list loads its first page (`loading`), the count is pending and the bar shows a
+ * placeholder in its place. Once loaded, the count is the first page's total, or nothing when
+ * the API left the total out (`total` null).
+ *
+ * The lists also hide spoilers on the client, although they already ask the API to leave them
+ * out (`spoiler=false`). The count assumes the API does: a loaded item that the page hides is
+ * the only sign that it did not, and then the total counts items the list does not show. In
+ * that case the count is the visible results once every page has loaded (`hasNext` false), and
+ * nothing before that.
  */
-export const getListResultCount = ({
+export const getActiveFilterCount = <T>({
+  loading,
   total,
-  loadedCount,
-  visibleCount,
-  hasNext
+  items,
+  visibleItems,
+  hasNext,
+  format
 }: {
+  loading: boolean;
   total: number | null;
-  loadedCount: number;
-  visibleCount: number;
+  items: readonly T[];
+  visibleItems: readonly T[];
   hasNext: boolean;
-}): number | null => {
-  if (total === null) return null;
-  if (visibleCount === loadedCount) return total;
-  return hasNext ? null : visibleCount;
+  format: (count: number) => string;
+}): { label: string | null; pending: boolean } => {
+  if (loading) return { label: null, pending: true };
+  if (total === null) return { label: null, pending: false };
+  if (visibleItems.length === items.length) return { label: format(total), pending: false };
+  return { label: hasNext ? null : format(visibleItems.length), pending: false };
 };

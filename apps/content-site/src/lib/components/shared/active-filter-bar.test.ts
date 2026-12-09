@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   buildActiveFilterChips,
+  getActiveFilterCount,
   getChipFocusTargetKey,
-  getListResultCount,
+  ignoreUnhandledFilterGroup,
   removeCardUnitFilter,
   withoutValue
 } from "./active-filter-bar";
@@ -69,15 +70,31 @@ describe("buildActiveFilterChips", () => {
 });
 
 describe("getChipFocusTargetKey", () => {
-  it("prefers the next chip, then the previous one", () => {
-    expect(getChipFocusTargetKey(["a", "b", "c"], "a")).toBe("b");
-    expect(getChipFocusTargetKey(["a", "b", "c"], "b")).toBe("c");
-    expect(getChipFocusTargetKey(["a", "b", "c"], "c")).toBe("b");
+  it("prefers the next surviving chip, then the previous one", () => {
+    expect(getChipFocusTargetKey(["a", "b", "c"], "a", ["b", "c"])).toBe("b");
+    expect(getChipFocusTargetKey(["a", "b", "c"], "b", ["a", "c"])).toBe("c");
+    expect(getChipFocusTargetKey(["a", "b", "c"], "c", ["a", "b"])).toBe("b");
   });
 
-  it("returns null for the only chip or an unknown key", () => {
-    expect(getChipFocusTargetKey(["a"], "a")).toBeNull();
-    expect(getChipFocusTargetKey(["a"], "x")).toBeNull();
+  it("skips chips that went with the removed one", () => {
+    // Virtual Singer takes its support unit with it; focus goes on to the character.
+    expect(
+      getChipFocusTargetKey(["unit:piapro", "supportUnit:none", "character:21"], "unit:piapro", [
+        "character:21"
+      ])
+    ).toBe("character:21");
+    expect(getChipFocusTargetKey(["a", "b", "c"], "b", ["a"])).toBe("a");
+  });
+
+  it("returns null when no chip is left or the key is unknown", () => {
+    expect(getChipFocusTargetKey(["a"], "a", [])).toBeNull();
+    expect(getChipFocusTargetKey(["a"], "x", ["a"])).toBeNull();
+  });
+});
+
+describe("ignoreUnhandledFilterGroup", () => {
+  it("does nothing at run time", () => {
+    expect(ignoreUnhandledFilterGroup("x" as never)).toBeUndefined();
   });
 });
 
@@ -103,28 +120,74 @@ describe("removeCardUnitFilter", () => {
   });
 });
 
-describe("getListResultCount", () => {
+describe("getActiveFilterCount", () => {
+  const format = (count: number): string => `${count} songs`;
+  const loaded = (n: number): number[] => Array.from({ length: n }, (_, index) => index);
+
+  it("is pending while the list loads", () => {
+    expect(
+      getActiveFilterCount({
+        loading: true,
+        total: 27,
+        items: [],
+        visibleItems: [],
+        hasNext: false,
+        format
+      })
+    ).toEqual({ label: null, pending: true });
+  });
+
   it("is the total when nothing loaded is hidden", () => {
+    const items = loaded(24);
     expect(
-      getListResultCount({ total: 27, loadedCount: 24, visibleCount: 24, hasNext: true })
-    ).toBe(27);
+      getActiveFilterCount({
+        loading: false,
+        total: 27,
+        items,
+        visibleItems: items,
+        hasNext: true,
+        format
+      })
+    ).toEqual({ label: "27 songs", pending: false });
   });
 
-  it("is unknown without a total", () => {
+  it("is left out without a total", () => {
+    const items = loaded(3);
     expect(
-      getListResultCount({ total: null, loadedCount: 3, visibleCount: 3, hasNext: false })
-    ).toBeNull();
+      getActiveFilterCount({
+        loading: false,
+        total: null,
+        items,
+        visibleItems: items,
+        hasNext: false,
+        format
+      })
+    ).toEqual({ label: null, pending: false });
   });
 
-  it("is unknown while hidden spoilers make the total too large and more pages remain", () => {
+  it("is left out while hidden spoilers make the total too large and more pages remain", () => {
     expect(
-      getListResultCount({ total: 27, loadedCount: 24, visibleCount: 22, hasNext: true })
-    ).toBeNull();
+      getActiveFilterCount({
+        loading: false,
+        total: 27,
+        items: loaded(24),
+        visibleItems: loaded(22),
+        hasNext: true,
+        format
+      })
+    ).toEqual({ label: null, pending: false });
   });
 
   it("counts the visible results once every page has loaded", () => {
     expect(
-      getListResultCount({ total: 27, loadedCount: 27, visibleCount: 25, hasNext: false })
-    ).toBe(25);
+      getActiveFilterCount({
+        loading: false,
+        total: 27,
+        items: loaded(27),
+        visibleItems: loaded(25),
+        hasNext: false,
+        format
+      })
+    ).toEqual({ label: "25 songs", pending: false });
   });
 });

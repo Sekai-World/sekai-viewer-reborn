@@ -27,7 +27,8 @@
   import ActiveFilterBar from "#lib/components/shared/ActiveFilterBar.svelte";
   import {
     buildActiveFilterChips,
-    getListResultCount,
+    getActiveFilterCount,
+    ignoreUnhandledFilterGroup,
     removeCardUnitFilter,
     withoutValue,
     type ActiveFilterChip
@@ -497,7 +498,8 @@
     typeFilter = [...data.initialQuery.type];
     attrFilter = [...data.initialQuery.attr];
     rarityFilter = [...data.initialQuery.rarity];
-    supportUnitFilter = [...data.initialQuery.supportUnit];
+    // Support units apply only with Virtual Singer, as in the dialog and the request.
+    supportUnitFilter = getVisibleSupportUnitFilter(unitFilter, data.initialQuery.supportUnit);
     has3dmvCutInFilter = data.initialQuery.has3dmvCutIn;
     spoilerFilter = data.initialQuery.spoiler;
     syncDraftFiltersFromCurrent();
@@ -1056,7 +1058,7 @@
         kind: "values",
         group: "supportUnit",
         values: getVisibleSupportUnitFilter(unitFilter, supportUnitFilter),
-        label: getSupportUnitOptionLabel,
+        label: (value) => `${cardListFilterSupportUnitLabel}: ${getSupportUnitOptionLabel(value)}`,
         icon: (value) => ({ kind: "unit", unit: value, mapNoneToPiapro: true })
       },
       {
@@ -1085,18 +1087,24 @@
       }
     ])
   );
-  const resultCount = $derived(
-    getListResultCount({
+  const filterCount = $derived(
+    getActiveFilterCount({
+      loading: isInitialLoading || isReloadingFirstPage || data.region !== loadedRegion,
       total,
-      loadedCount: items.length,
-      visibleCount: visibleItems.length,
-      hasNext
+      items,
+      visibleItems,
+      hasNext,
+      format: (count) => tf("card.count", { count })
     })
   );
+  // Filters change only once the list has loaded and no request is in flight.
+  const isListBusy = $derived(isInitialLoading || isLoading || data.region !== loadedRegion);
 
   // Removing a chip goes through the same state, storage, and reload as Apply.
-  const removeFilterChip = (chip: ActiveFilterChip): void => {
-    if (isLoading) return;
+  const removeFilterChip = (
+    chip: ActiveFilterChip<(typeof activeFilterChips)[number]["group"]>
+  ): void => {
+    if (isListBusy) return;
     switch (chip.group) {
       case "name":
         nameFilter = "";
@@ -1126,8 +1134,12 @@
       case "rarity":
         rarityFilter = withoutValue(rarityFilter, chip.value);
         break;
-      default:
+      case "has3dmvCutIn":
         has3dmvCutInFilter = false;
+        break;
+      default:
+        ignoreUnhandledFilterGroup(chip.group);
+        return;
     }
     syncDraftFiltersFromCurrent();
     persistAppliedFilters();
@@ -1135,7 +1147,7 @@
   };
 
   const clearAllFilters = (): void => {
-    if (isLoading) return;
+    if (isListBusy) return;
     resetFilterDrafts();
     applyFilters();
   };
@@ -1243,13 +1255,11 @@
   </div>
 
   <ActiveFilterBar
-    countLabel={isInitialLoading ||
-    isReloadingFirstPage ||
-    data.region !== loadedRegion ||
-    resultCount === null
-      ? null
-      : tf("card.count", { count: resultCount })}
+    countLabel={filterCount.label}
+    countPending={filterCount.pending}
     chips={activeFilterChips}
+    listLabel={listFiltersTitle}
+    disabled={isListBusy}
     removeLabel={(label) => tf("listFilterRemove", { label })}
     {clearAllLabel}
     filterButtonId="list-filter-button"

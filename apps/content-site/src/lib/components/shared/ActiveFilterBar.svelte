@@ -1,4 +1,4 @@
-<script lang="ts">
+<script lang="ts" generics="G extends string">
   import Icon from "@iconify/svelte";
   import { PlaceholderImage, UnitIconBadge } from "@platform/ui-shell";
   import { tick } from "svelte";
@@ -8,66 +8,80 @@
 
   let {
     countLabel,
+    countPending = false,
     chips,
+    listLabel,
     removeLabel,
     clearAllLabel,
     filterButtonId,
+    disabled = false,
     onRemove,
     onClearAll
   }: {
-    /** The result count line, or null while the count is unknown. */
+    /** The result count line, or null when there is none to show. */
     countLabel: string | null;
-    chips: readonly ActiveFilterChip[];
+    /** The count is still loading: a placeholder holds its place. */
+    countPending?: boolean;
+    chips: readonly ActiveFilterChip<G>[];
+    /** The accessible name of the chip list. */
+    listLabel: string;
     /** The accessible name of a chip, for example "Remove filter: Exclusive". */
     removeLabel: (label: string) => string;
     clearAllLabel: string;
     /** Takes focus when the last chip is removed or after Clear all. */
     filterButtonId: string;
-    onRemove: (chip: ActiveFilterChip) => void;
+    /** The list is loading: chips and Clear all stay visible but do nothing. */
+    disabled?: boolean;
+    onRemove: (chip: ActiveFilterChip<G>) => void;
     onClearAll: () => void;
   } = $props();
 
   const chipButtons: Record<string, HTMLButtonElement | null> = $state({});
+  const disabledClass = $derived(disabled ? "cursor-not-allowed opacity-60" : "");
 
   const focusFilterButton = (): void => {
     document.getElementById(filterButtonId)?.focus();
   };
 
-  const remove = async (chip: ActiveFilterChip): Promise<void> => {
-    const targetKey = getChipFocusTargetKey(
-      chips.map((entry) => entry.key),
-      chip.key
-    );
+  const remove = async (chip: ActiveFilterChip<G>): Promise<void> => {
+    if (disabled) return;
+    const previousKeys = chips.map((entry) => entry.key);
     onRemove(chip);
     await tick();
-    // The page ignores a removal while its list is still loading; the chip then stays focused.
-    if (chips.some((entry) => entry.key === chip.key)) return;
+    const currentKeys = chips.map((entry) => entry.key);
+    if (currentKeys.includes(chip.key)) return;
+    const targetKey = getChipFocusTargetKey(previousKeys, chip.key, currentKeys);
     const target = targetKey ? chipButtons[targetKey] : null;
     if (target) target.focus();
     else focusFilterButton();
   };
 
   const clearAll = async (): Promise<void> => {
+    if (disabled) return;
     onClearAll();
     await tick();
     if (chips.length === 0) focusFilterButton();
   };
 </script>
 
-{#if countLabel !== null || chips.length > 0}
-  <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-    {#if countLabel !== null}
+{#if countPending || countLabel !== null || chips.length > 0}
+  <div class="flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+    {#if countPending}
+      <span class="skeleton h-4 w-20 rounded" aria-hidden="true"></span>
+    {:else if countLabel !== null}
       <p class="text-sm text-(--archive-text-muted) tabular-nums">{countLabel}</p>
     {/if}
     {#if chips.length > 0}
-      <ul class="flex min-w-0 flex-wrap items-center gap-2">
+      <!-- A list role keeps the list semantics that `list-style: none` drops in Safari. -->
+      <ul class="flex min-w-0 flex-wrap items-center gap-2" role="list" aria-label={listLabel}>
         {#each chips as chip (chip.key)}
           <li class="min-w-0">
             <button
               bind:this={chipButtons[chip.key]}
               type="button"
-              class={`btn btn-ghost h-11 min-h-11 max-w-full flex-nowrap gap-2 rounded-full border-(--archive-border-subtle) pe-2.5 font-semibold text-(--archive-text-strong) ${chip.icon ? "ps-1.5" : "ps-3.5"}`}
+              class={`btn btn-ghost h-11 min-h-11 max-w-full flex-nowrap gap-2 rounded-full border-(--archive-border-subtle) pe-2.5 font-semibold text-(--archive-text-strong) ${chip.icon ? "ps-1.5" : "ps-3.5"} ${disabledClass}`}
               aria-label={removeLabel(chip.label)}
+              aria-disabled={disabled ? "true" : undefined}
               onclick={() => void remove(chip)}
             >
               {#if chip.icon}
@@ -111,7 +125,8 @@
           <li>
             <button
               type="button"
-              class="btn btn-link min-h-11 px-1 text-primary"
+              class={`btn btn-link min-h-11 px-1 text-primary ${disabledClass}`}
+              aria-disabled={disabled ? "true" : undefined}
               onclick={() => void clearAll()}
             >
               {clearAllLabel}

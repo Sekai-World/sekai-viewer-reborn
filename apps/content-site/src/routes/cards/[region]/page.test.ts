@@ -223,6 +223,28 @@ describe("card list active filters", () => {
     Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
   });
 
+  const pageData = (query: Partial<typeof baseQuery>, initialPage: Promise<unknown>): PageData =>
+    ({
+      region: "jp",
+      initialPage,
+      initialQuery: { ...baseQuery, ...query },
+      filterMeta: Promise.resolve({
+        unit: [
+          { value: "piapro", label: "Virtual Singer" },
+          { value: "idol", label: "MORE MORE JUMP!" }
+        ],
+        character: [{ value: "21", label: "Hatsune Miku" }],
+        skill: [],
+        type: []
+      }),
+      uiLocale: "en",
+      i18nMessages: getLocalI18nMessages(["common", "card", "event", "error"]),
+      preferredRegion: "jp",
+      globalNotices: [],
+      siteVersion: "test",
+      sidebarCollapsed: false
+    }) as unknown as PageData;
+
   const renderLoadedPage = (query: Partial<typeof baseQuery>, total: number | null = 12) =>
     render(CardsPage, {
       data: {
@@ -268,7 +290,7 @@ describe("card list active filters", () => {
       ).toEqual([
         "Remove filter: Card Name: miku",
         "Remove filter: Virtual Singer",
-        "Remove filter: Light Sound",
+        "Remove filter: Support Unit: Light Sound",
         "Remove filter: Hatsune Miku",
         "Remove filter: Cute",
         "Remove filter: 4*",
@@ -303,7 +325,9 @@ describe("card list active filters", () => {
     const stored = JSON.parse(window.localStorage.getItem("content-site:card-list-filters:jp")!);
     expect(stored).toMatchObject({ unit: ["idol"], supportUnit: [] });
     expect(await screen.findByText("4 cards")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Remove filter: Light Sound" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Remove filter: Support Unit: Light Sound" })
+    ).toBeNull();
   });
 
   it("Clear all resets every filter and reloads once", async () => {
@@ -317,6 +341,103 @@ describe("card list active filters", () => {
     expect(params.getAll("rarity")).toEqual([]);
     await waitFor(() =>
       expect(screen.queryAllByRole("button", { name: /^Remove filter: / })).toHaveLength(0)
+    );
+  });
+
+  const chipNames = (): (string | null)[] =>
+    screen.getAllByRole("button", { name: /^Remove filter: / }).map((b) => b.ariaLabel);
+
+  it("moves focus past the support unit that went with Virtual Singer", async () => {
+    renderLoadedPage({ unit: ["piapro"], supportUnit: ["light_sound"], character: ["21"] });
+
+    await fireEvent.click(
+      await screen.findByRole("button", { name: "Remove filter: Virtual Singer" })
+    );
+
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute("aria-label")).toBe("Remove filter: Hatsune Miku")
+    );
+  });
+
+  it("copies a removal into the dialog's draft", async () => {
+    const { container } = renderLoadedPage({ name: "miku", rarity: ["rarity_4"] });
+
+    await fireEvent.click(
+      await screen.findByRole("button", { name: "Remove filter: Card Name: miku" })
+    );
+
+    const dialog = container.ownerDocument.querySelector("dialog")!;
+    const nameInput = dialog.querySelector<HTMLInputElement>('[data-filter-guide="name"] input')!;
+    expect(nameInput.value).toBe("");
+    const rarity = within(dialog).getByRole("checkbox", {
+      name: "4*",
+      hidden: true
+    }) as HTMLInputElement;
+    expect(rarity.checked).toBe(true);
+  });
+
+  it("disables the chips while a removal is loading, so a second click does nothing", async () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    renderLoadedPage({ name: "miku", rarity: ["rarity_4"] });
+
+    await fireEvent.click(
+      await screen.findByRole("button", { name: "Remove filter: Card Name: miku" })
+    );
+
+    const rarity = await screen.findByRole("button", { name: "Remove filter: 4*" });
+    await waitFor(() => expect(rarity.getAttribute("aria-disabled")).toBe("true"));
+    await fireEvent.click(rarity);
+    await fireEvent.click(screen.getByRole("button", { name: /^Remove filter: / }));
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("disables the chips during a later navigation's first load", async () => {
+    const { container, rerender } = renderLoadedPage({ name: "miku", rarity: ["rarity_4"] });
+    await screen.findByText("12 cards");
+
+    // A client navigation streams a new first page; the applied filters stay meanwhile.
+    await rerender({
+      data: pageData({ name: "miku", rarity: ["rarity_4"] }, new Promise(() => {}))
+    });
+
+    const chip = await screen.findByRole("button", { name: "Remove filter: 4*" });
+    await waitFor(() => expect(chip.getAttribute("aria-disabled")).toBe("true"));
+    await fireEvent.click(chip);
+    await fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByRole("status", { name: "Loading cards..." })).toBeTruthy();
+    // The count keeps its row as a placeholder.
+    expect(container.querySelector(".min-h-11 > .skeleton")).toBeTruthy();
+  });
+
+  it("removes a filter restored from saved filters when the URL has none", async () => {
+    window.localStorage.setItem(
+      "content-site:card-list-filters:jp",
+      JSON.stringify({ unit: ["idol"], rarity: ["rarity_4"] })
+    );
+    renderLoadedPage({});
+
+    // The saved filters reload the first page once.
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    await fireEvent.click(await screen.findByRole("button", { name: "Remove filter: 4*" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const params = requestedParams();
+    expect(params.getAll("unit")).toEqual(["idol"]);
+    expect(params.getAll("rarity")).toEqual([]);
+    expect(
+      JSON.parse(window.localStorage.getItem("content-site:card-list-filters:jp")!)
+    ).toMatchObject({ unit: ["idol"], rarity: [] });
+    expect(chipNames()).toEqual(["Remove filter: MORE MORE JUMP!"]);
+  });
+
+  it("ignores a support unit from the URL without Virtual Singer", async () => {
+    renderLoadedPage({ supportUnit: ["light_sound"] });
+
+    expect(await screen.findByText("12 cards")).toBeTruthy();
+    expect(screen.queryAllByRole("button", { name: /^Remove filter: / })).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Open Filters" }).className).not.toContain(
+      "btn-primary"
     );
   });
 });

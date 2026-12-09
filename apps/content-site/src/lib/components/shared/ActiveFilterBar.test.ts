@@ -43,6 +43,8 @@ const chips: ActiveFilterChip[] = [
 
 const renderBar = (props: {
   countLabel?: string | null;
+  countPending?: boolean;
+  disabled?: boolean;
   chips?: ActiveFilterChip[];
   onRemove?: (chip: ActiveFilterChip) => void;
   onClearAll?: () => void;
@@ -52,7 +54,10 @@ const renderBar = (props: {
   document.body.append(filterButton);
   return render(ActiveFilterBar, {
     countLabel: props.countLabel ?? null,
+    countPending: props.countPending ?? false,
+    disabled: props.disabled ?? false,
     chips: props.chips ?? [],
+    listLabel: "Filters",
     removeLabel: (label: string) => `Remove filter: ${label}`,
     clearAllLabel: "Clear all",
     filterButtonId: "filters",
@@ -65,6 +70,48 @@ describe("ActiveFilterBar", () => {
   it("renders nothing without a count or chips", () => {
     const { container } = renderBar({});
     expect(container.innerHTML.replaceAll("<!---->", "").trim()).toBe("");
+  });
+
+  it("holds the count's place with a placeholder while it loads", () => {
+    const { container } = renderBar({ countPending: true });
+    const row = container.querySelector("div");
+    expect(row?.className).toContain("min-h-11");
+    expect(row?.querySelector(".skeleton")?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("names the chip list", () => {
+    renderBar({ chips: chips.slice(0, 2) });
+    expect(screen.getByRole("list", { name: "Filters" })).toBeTruthy();
+  });
+
+  it("shows chips and Clear all as disabled while the list loads, and ignores them", async () => {
+    const onRemove = vi.fn();
+    const onClearAll = vi.fn();
+    renderBar({ chips: chips.slice(0, 2), disabled: true, onRemove, onClearAll });
+
+    const chip = screen.getByRole("button", { name: "Remove filter: Name: miku" });
+    const clear = screen.getByRole("button", { name: "Clear all" });
+    expect(chip.getAttribute("aria-disabled")).toBe("true");
+    expect(chip.className).toContain("cursor-not-allowed");
+    expect(clear.getAttribute("aria-disabled")).toBe("true");
+    await fireEvent.click(chip);
+    await fireEvent.click(clear);
+    expect(onRemove).not.toHaveBeenCalled();
+    expect(onClearAll).not.toHaveBeenCalled();
+  });
+
+  it("moves focus past chips that went with the removed one", async () => {
+    const onRemove = vi.fn();
+    const { rerender } = renderBar({ chips: chips.slice(1, 4), onRemove });
+    onRemove.mockImplementation(() => {
+      void rerender({ chips: chips.slice(3, 4) });
+    });
+
+    await fireEvent.click(screen.getByRole("button", { name: "Remove filter: Virtual Singer" }));
+
+    await vi.waitFor(() =>
+      expect(document.activeElement?.getAttribute("aria-label")).toBe("Remove filter: Cute")
+    );
   });
 
   it("shows only the count when no filter is applied", () => {

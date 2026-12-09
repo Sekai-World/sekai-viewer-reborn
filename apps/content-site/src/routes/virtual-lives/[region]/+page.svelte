@@ -9,7 +9,8 @@
   import ActiveFilterBar from "#lib/components/shared/ActiveFilterBar.svelte";
   import {
     buildActiveFilterChips,
-    getListResultCount,
+    getActiveFilterCount,
+    ignoreUnhandledFilterGroup,
     withoutValue,
     type ActiveFilterChip
   } from "#lib/components/shared/active-filter-bar.js";
@@ -50,6 +51,8 @@
   let total = $state<number | null>(null);
   let isInitialLoading = $state(true);
   let isLoading = $state(false);
+  // A request that replaces the list (a new sort or filter) is in flight.
+  let isReplacing = $state(false);
   let errorMessage = $state<string | null>(null);
   let sentinel = $state<HTMLDivElement | null>(null);
   let translationRequestId = 0;
@@ -254,6 +257,7 @@
     const requestId = ++listRequestId;
     const identity = currentIdentity();
     isLoading = true;
+    isReplacing = replace;
     errorMessage = null;
     try {
       const response = await fetch(dataHref(page));
@@ -279,6 +283,7 @@
     } finally {
       if (requestId === listRequestId) {
         isLoading = false;
+        isReplacing = false;
         isInitialLoading = false;
       }
     }
@@ -322,24 +327,41 @@
       { kind: "values", group: "type", values: appliedTypes, label: typeLabel }
     ])
   );
-  const resultCount = $derived(
-    getListResultCount({
+  const filterCount = $derived(
+    getActiveFilterCount({
+      loading: isInitialLoading || isReplacing,
       total,
-      loadedCount: items.length,
-      visibleCount: visibleItems.length,
-      hasNext
+      items,
+      visibleItems,
+      hasNext,
+      format: (count) => tf("virtualLive.count", { count })
     })
   );
-  const removeFilterChip = (chip: ActiveFilterChip): void => {
-    if (isLoading) return;
-    if (chip.group === "name") appliedName = "";
-    else if (chip.group === "id") appliedId = "";
-    else appliedTypes = withoutValue(appliedTypes, chip.value);
+  // Filters change only once the list has loaded and no request is in flight.
+  const isListBusy = $derived(isInitialLoading || isLoading);
+  const removeFilterChip = (
+    chip: ActiveFilterChip<(typeof activeFilterChips)[number]["group"]>
+  ) => {
+    if (isListBusy) return;
+    switch (chip.group) {
+      case "name":
+        appliedName = "";
+        break;
+      case "id":
+        appliedId = "";
+        break;
+      case "type":
+        appliedTypes = withoutValue(appliedTypes, chip.value);
+        break;
+      default:
+        ignoreUnhandledFilterGroup(chip.group);
+        return;
+    }
     syncDraftFiltersFromApplied();
     void reload();
   };
   const clearAllFilters = (): void => {
-    if (isLoading) return;
+    if (isListBusy) return;
     resetFilterDrafts();
     applyFilters();
   };
@@ -398,10 +420,11 @@
   </div>
 
   <ActiveFilterBar
-    countLabel={isInitialLoading || resultCount === null
-      ? null
-      : tf("virtualLive.count", { count: resultCount })}
+    countLabel={filterCount.label}
+    countPending={filterCount.pending}
     chips={activeFilterChips}
+    listLabel={filtersTitle}
+    disabled={isListBusy}
     removeLabel={(label) => tf("listFilterRemove", { label })}
     {clearAllLabel}
     filterButtonId="list-filter-button"

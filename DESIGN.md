@@ -230,8 +230,9 @@ value, and is a 44px control whose accessible name says it removes the filter;
 two or more chips add a "Clear all" action. Removing a chip goes through the same
 state, address, and reload as applying the dialog. Sorting, view, and spoiler
 settings are not filters and never become chips. The row wraps on narrow screens
-and is never merged into a horizontally scrolling toolbar, and it is left out
-entirely when there is neither a count nor a filter to show.
+and is never merged into a horizontally scrolling toolbar. While the count is
+loading, a placeholder holds its place so the results do not shift; the row is
+absent only when the loaded list has neither a count nor a filter to show.
 
 ### Loading, empty, and error
 

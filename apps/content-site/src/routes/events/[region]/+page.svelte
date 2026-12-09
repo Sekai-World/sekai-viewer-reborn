@@ -16,7 +16,8 @@
   import ActiveFilterBar from "#lib/components/shared/ActiveFilterBar.svelte";
   import {
     buildActiveFilterChips,
-    getListResultCount,
+    getActiveFilterCount,
+    ignoreUnhandledFilterGroup,
     withoutValue,
     type ActiveFilterChip
   } from "#lib/components/shared/active-filter-bar.js";
@@ -752,29 +753,45 @@
       }
     ])
   );
-  const resultCount = $derived(
-    getListResultCount({
+  const filterCount = $derived(
+    getActiveFilterCount({
+      loading: isInitialLoading || isReloadingFirstPage,
       total,
-      loadedCount: items.length,
-      visibleCount: visibleItems.length,
-      hasNext
+      items,
+      visibleItems,
+      hasNext,
+      format: (count) => tf("event.count", { count })
     })
   );
+  // Filters change only once the list has loaded and no request is in flight.
+  const isListBusy = $derived(isInitialLoading || isLoading);
 
   // Removing a chip goes through the same state, storage, and reload as Apply.
-  const removeFilterChip = (chip: ActiveFilterChip): void => {
-    if (isLoading) return;
-    if (chip.group === "name") nameFilter = "";
-    else if (chip.group === "eventType")
-      eventTypeFilter = withoutValue(eventTypeFilter, chip.value);
-    else unitFilter = withoutValue(unitFilter, chip.value);
+  const removeFilterChip = (
+    chip: ActiveFilterChip<(typeof activeFilterChips)[number]["group"]>
+  ): void => {
+    if (isListBusy) return;
+    switch (chip.group) {
+      case "name":
+        nameFilter = "";
+        break;
+      case "eventType":
+        eventTypeFilter = withoutValue(eventTypeFilter, chip.value);
+        break;
+      case "unit":
+        unitFilter = withoutValue(unitFilter, chip.value);
+        break;
+      default:
+        ignoreUnhandledFilterGroup(chip.group);
+        return;
+    }
     syncDraftFiltersFromCurrent();
     persistAppliedFilters();
     void reloadFirstPage();
   };
 
   const clearAllFilters = (): void => {
-    if (isLoading) return;
+    if (isListBusy) return;
     resetFilterDrafts();
     applyFilters();
   };
@@ -835,10 +852,11 @@
   </div>
 
   <ActiveFilterBar
-    countLabel={isInitialLoading || isReloadingFirstPage || resultCount === null
-      ? null
-      : tf("event.count", { count: resultCount })}
+    countLabel={filterCount.label}
+    countPending={filterCount.pending}
     chips={activeFilterChips}
+    listLabel={listFiltersTitle}
+    disabled={isListBusy}
     removeLabel={(label) => tf("listFilterRemove", { label })}
     {clearAllLabel}
     filterButtonId="list-filter-button"

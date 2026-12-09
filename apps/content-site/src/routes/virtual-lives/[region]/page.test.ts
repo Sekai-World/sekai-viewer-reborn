@@ -189,4 +189,21 @@ describe("virtual live list active filters", () => {
     expect(params.has("name")).toBe(false);
     expect(params.getAll("virtual_live_type")).toEqual([]);
   });
+
+  it("shows a count placeholder and disabled chips while a removal reloads the list", async () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    const { container } = renderLoadedPage({ name: "miku", id: "12" });
+    expect(await screen.findByText("14 virtual lives")).toBeTruthy();
+
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Remove filter: Virtual Live ID: 12" })
+    );
+
+    await waitFor(() => expect(screen.queryByText("14 virtual lives")).toBeNull());
+    expect(container.querySelector(".min-h-11 > .skeleton")).toBeTruthy();
+    const chip = screen.getByRole("button", { name: "Remove filter: Virtual Live Name: miku" });
+    expect(chip.getAttribute("aria-disabled")).toBe("true");
+    await fireEvent.click(chip);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
 });
