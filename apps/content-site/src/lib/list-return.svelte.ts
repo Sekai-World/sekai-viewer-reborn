@@ -55,15 +55,19 @@ const recordDetailContext = (
   detail: NonNullable<ListReturnOptions<unknown>["detail"]>,
   listUrl: { pathname: string; search: string; searchParams: Iterable<[string, string]> },
   targetPath: string,
-  spoiler: boolean
+  spoiler: boolean,
+  navigationType: string
 ): void => {
   const entries = detail.entries();
   const target = entries.find((entry) => detail.detailPath(entry.id) === targetPath);
   const encodedId = target ? encodeURIComponent(target.id) : "";
   if (!target || !targetPath.endsWith(encodedId)) {
-    // Leaving for anything but one of the shown items ends the earlier context.
-    clearDetailListContext();
-    disarmDetailListNav();
+    // Following a link elsewhere ends the earlier context. A history step keeps it: Forward
+    // may return to a detail page from a list that shows less now, and that page decides.
+    if (navigationType !== "popstate") {
+      clearDetailListContext();
+      disarmDetailListNav();
+    }
     return;
   }
   writeDetailListContext({
@@ -101,7 +105,13 @@ export const createListReturn = <S>(options: ListReturnOptions<S>) => {
     if (navigation.willUnload || navigation.shallow || !navigation.to) return;
     const listUrl = getCurrentListUrl();
     if (options.detail) {
-      recordDetailContext(options.detail, listUrl, navigation.to.url.pathname, options.spoiler());
+      recordDetailContext(
+        options.detail,
+        listUrl,
+        navigation.to.url.pathname,
+        options.spoiler(),
+        navigation.type
+      );
     }
     const captured = options.capture();
     if (!captured) return;

@@ -107,8 +107,19 @@ export const takeListReturn = <S>(
 
 /** Moves a kept list's anchor to another item, for example the last one viewed. */
 export const setListReturnAnchor = (key: string, path: string): void => {
+  replaceListReturnAnchor(key, { path, offset: null });
+};
+
+/** Sets a kept list's anchor and returns the one it had (null without a kept list). */
+export const replaceListReturnAnchor = (
+  key: string,
+  anchor: ListAnchor | null
+): ListAnchor | null => {
   const entry = entries.get(key);
-  if (entry) entry.anchor = { path, offset: null };
+  if (!entry) return null;
+  const previous = entry.anchor;
+  entry.anchor = anchor;
+  return previous;
 };
 
 /**
@@ -133,32 +144,39 @@ export const appendListReturnPage = (
   return true;
 };
 
-type PagedState = { items: readonly { id?: string | number }[]; page: number; hasNext: boolean };
+type PagedState = { items: readonly unknown[]; page: number; hasNext: boolean };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const idOf = (item: unknown): unknown => (isRecord(item) ? item.id : undefined);
+
 /**
  * The kept `{ items, page, hasNext }` with a data route's next page appended the way the
- * lists append it (by id, without repeats), or null unless the payload is the page that
- * follows `state.page`.
+ * lists append it (by `keyOf`, default the id, without repeats of loaded items), or null
+ * unless the payload is the page that follows `state.page`. Items without a key are
+ * skipped; pass the list's own key (as given to `PagedList`) so both agree.
  */
 export const appendPagedState = <S extends PagedState>(
   state: S,
-  payload: unknown
+  payload: unknown,
+  keyOf: (item: S["items"][number]) => unknown = idOf
 ): { state: S; itemCount: number } | null => {
   if (!isRecord(payload) || !Array.isArray(payload.items) || !isRecord(payload.pagination)) {
     return null;
   }
   const { page, hasNext } = payload.pagination;
   if (page !== state.page + 1 || typeof hasNext !== "boolean") return null;
-  const seen = new Set(state.items.map((item) => String(item.id)));
-  const added = payload.items.filter(
-    (item: unknown) =>
-      isRecord(item) &&
-      (typeof item.id === "string" || typeof item.id === "number") &&
-      !seen.has(String(item.id))
-  );
+  const keyText = (item: unknown): string | null => {
+    const key = keyOf(item as S["items"][number]);
+    return key === undefined || key === null ? null : String(key);
+  };
+  const seen = new Set(state.items.map(keyText));
+  const added = payload.items.filter((item: unknown) => {
+    if (!isRecord(item)) return false;
+    const key = keyText(item);
+    return key !== null && !seen.has(key);
+  });
   const items = [...state.items, ...added] as unknown as S["items"];
   return { state: { ...state, items, page, hasNext }, itemCount: items.length };
 };
@@ -254,6 +272,12 @@ export const restoreListAnchor = (
   };
   const onScroll = (): void => {
     if (Math.abs(view.scrollY - pinnedY) < 1) return;
+    // A page that got shorter clamps the scroll position at its new end; that is not the user.
+    const scrollHeight = view.document?.documentElement.scrollHeight;
+    if (scrollHeight !== undefined && view.scrollY >= scrollHeight - view.innerHeight - 1) {
+      pinnedY = view.scrollY;
+      return;
+    }
     // The browser's own scroll anchoring may follow a layout change and leave the item in
     // place; only a scroll that moves the item away is the user's.
     const link = findListLink(root, anchor.path);

@@ -5,6 +5,7 @@ import { untrack } from "svelte";
 import {
   appendDetailListPage,
   armDetailListNav,
+  disarmDetailListNav,
   getDetailListNeighbours,
   getDetailPath,
   getNextDataHref,
@@ -15,10 +16,12 @@ import {
   type DetailListEntry,
   type DetailListKind
 } from "./detail-list-nav.js";
-import { appendListReturnPage, setListReturnAnchor } from "./list-return.js";
+import { appendListReturnPage, replaceListReturnAnchor } from "./list-return.js";
 
 /** How long after a step a newly shown button may take focus back from the page body. */
 const REFOCUS_WINDOW_MS = 10_000;
+/** Pages Next loads at most in one step when a loaded page brings no next item. */
+const MAX_PAGES_PER_STEP = 3;
 
 export type DetailListNav = {
   /** Whether this visit came from a list, so previous/next are shown. */
@@ -52,7 +55,11 @@ export const createDetailListNav = (options: {
   // A step is in progress (loading a page, then navigating); further clicks do nothing.
   let busy = $state(false);
   let loadingMore = $state(false);
-  let refocus = $state<{ direction: "previous" | "next"; until: number } | null>(null);
+  // The step whose new header may take focus back: its button, the path it opens, and until
+  // when. Any other navigation or user input ends it.
+  let refocus = $state<{ direction: "previous" | "next"; path: string; until: number } | null>(
+    null
+  );
   // The setup already read this navigation; reading it again would find its arm consumed.
   let setupPath: string | null = null;
 
@@ -74,11 +81,26 @@ export const createDetailListNav = (options: {
     });
   }
   afterNavigate((navigation) => {
+    if (refocus && !(navigation.type === "goto" && navigation.to?.url.pathname === refocus.path)) {
+      refocus = null;
+    }
     if (!navigation.to) return;
     const skip = setupPath === navigation.to.url.pathname;
     setupPath = null;
     if (skip) return;
     evaluate(navigation.type, navigation.from?.url.pathname ?? null, navigation.to.url.pathname);
+  });
+
+  $effect(() => {
+    const endRefocus = (): void => {
+      refocus = null;
+    };
+    window.addEventListener("pointerdown", endRefocus, true);
+    window.addEventListener("keydown", endRefocus, true);
+    return () => {
+      window.removeEventListener("pointerdown", endRefocus, true);
+      window.removeEventListener("keydown", endRefocus, true);
+    };
   });
 
   const neighbours = $derived(context ? getDetailListNeighbours(context, path) : null);
@@ -106,33 +128,50 @@ export const createDetailListNav = (options: {
     try {
       let target = direction === "previous" ? neighbours.previous : neighbours.next;
       let base = current;
-      if (!target && direction === "next" && neighbours.canLoadMore) {
+      let canLoadMore = direction === "next" && neighbours.canLoadMore;
+      // A loaded page can bring no next item (all repeats, hidden spoilers, or, under
+      // "ongoing first", only items ordered before this one), so try a few pages.
+      if (!target && canLoadMore) {
         loadingMore = true;
-        const loaded = await loadMore(current)
-          .catch(() => null)
-          .finally(() => {
-            loadingMore = false;
-          });
-        if (!loaded) return;
-        base = loaded;
-        target = getDetailListNeighbours(loaded, path)?.next ?? null;
+        try {
+          for (let pages = 0; !target && canLoadMore && pages < MAX_PAGES_PER_STEP; pages += 1) {
+            const loaded = await loadMore(base).catch(() => null);
+            if (!loaded) return;
+            base = loaded;
+            const after = getDetailListNeighbours(loaded, path);
+            target = after?.next ?? null;
+            canLoadMore = after?.canLoadMore ?? false;
+          }
+        } finally {
+          loadingMore = false;
+        }
       }
       if (!target) return;
       const targetPath = getDetailPath(base, target.id);
       writeDetailListContext({ ...base, currentPath: targetPath });
       armDetailListNav(path, targetPath);
       // Back from here returns to the list at the item viewed last.
-      setListReturnAnchor(base.listKey, targetPath);
-      refocus = { direction, until: Date.now() + REFOCUS_WINDOW_MS };
-      // `reset: false` keeps focus on the button (SvelteKit 3 has no `keepFocus`); the new
-      // item still opens at the top.
-      await goto(options.hrefFor ? options.hrefFor(targetPath) : targetPath, {
-        replace: true,
-        reset: false
+      const previousAnchor = replaceListReturnAnchor(base.listKey, {
+        path: targetPath,
+        offset: null
       });
+      refocus = { direction, path: targetPath, until: Date.now() + REFOCUS_WINDOW_MS };
+      try {
+        // `reset: false` keeps focus on the button (SvelteKit 3 has no `keepFocus`); the
+        // new item still opens at the top.
+        await goto(options.hrefFor ? options.hrefFor(targetPath) : targetPath, {
+          replace: true,
+          reset: false
+        });
+      } catch {
+        // The current item stays: put the context, the list's anchor, and the arm back.
+        writeDetailListContext(base);
+        replaceListReturnAnchor(base.listKey, previousAnchor);
+        disarmDetailListNav();
+        refocus = null;
+        return;
+      }
       window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-    } catch {
-      // A failed navigation leaves the current item in place.
     } finally {
       busy = false;
     }

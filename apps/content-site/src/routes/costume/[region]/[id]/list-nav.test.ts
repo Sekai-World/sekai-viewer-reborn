@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   armDetailListNav,
   readDetailListContext,
+  resolveDetailListContext,
   writeDetailListContext,
   type DetailListContext
 } from "#lib/detail-list-nav.js";
@@ -305,14 +306,76 @@ describe("costume detail previous/next", () => {
     expect(entry?.anchor).toEqual({ path: "/costume/jp/4", offset: null });
   });
 
-  it("stays on the item when the navigation fails", async () => {
+  it("puts everything back when the navigation fails", async () => {
     kit.goto.mockRejectedValueOnce(new Error("offline"));
+    saveListReturn("/costumes/jp?rarity=rare", {
+      state: "kept",
+      spoiler: false,
+      anchor: { path: "/costume/jp/2", offset: 120 },
+      itemCount: 3
+    });
     await openFromList("2", listContext());
 
-    await fireEvent.click(button(/^Next in list/));
+    await fireEvent.click(button(/^Next in list$/));
     await tick();
 
     expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(readDetailListContext()?.currentPath).toBe("/costume/jp/2");
+    expect(takeListReturn("/costumes/jp?rarity=rare", false)?.anchor).toEqual({
+      path: "/costume/jp/2",
+      offset: 120
+    });
+    // The step's arm is gone: a link to the neighbour does not open the list.
+    expect(
+      resolveDetailListContext(listContext({ currentPath: "/costume/jp/3" }), {
+        kind: "costume",
+        type: "goto",
+        from: "/costume/jp/2",
+        path: "/costume/jp/3"
+      })
+    ).toBeNull();
     expect(button(/^Next in list$/).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("keeps loading pages, up to three, until one brings a next item", async () => {
+    const pages = [
+      // Only an item the list already has.
+      { items: [{ id: 3, name: "" }], pagination: { page: 2, hasNext: true } },
+      { items: [], pagination: { page: 3, hasNext: true } },
+      { items: [{ id: 5, name: "Outfit 5" }], pagination: { page: 4, hasNext: true } }
+    ];
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(pages.shift())));
+    vi.stubGlobal("fetch", fetchMock);
+    await openFromList("3", listContext({ currentPath: "/costume/jp/3", hasNext: true }));
+
+    await fireEvent.click(button(/^Next in list$/));
+
+    await waitFor(() =>
+      expect(kit.goto).toHaveBeenCalledWith("/costume/jp/5", { replace: true, reset: false })
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("stops after three pages without a next item", async () => {
+    const fetchMock = vi.fn(
+      async (href: string) =>
+        new Response(
+          JSON.stringify({
+            items: [],
+            pagination: {
+              page: Number(new URL(href, "http://x").searchParams.get("page")),
+              hasNext: true
+            }
+          })
+        )
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await openFromList("3", listContext({ currentPath: "/costume/jp/3", hasNext: true }));
+
+    await fireEvent.click(button(/^Next in list$/));
+    // More remains, so Next becomes available again for another try.
+    await waitFor(() => expect(button(/^Next in list$/).getAttribute("aria-disabled")).toBeNull());
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(kit.goto).not.toHaveBeenCalled();
   });
 });

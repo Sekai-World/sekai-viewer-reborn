@@ -135,6 +135,17 @@ describe("adding pages to a kept list", () => {
     expect(appendPagedState(state, null)).toBeNull();
   });
 
+  it("uses the list's own item key", () => {
+    const outfits = { items: [{ id: 1 }, { name: "no id" }], page: 1, hasNext: true };
+    const next = appendPagedState(
+      outfits,
+      { items: [{ name: "also no id" }, { id: 2 }], pagination: { page: 2, hasNext: false } },
+      (item: { id?: number }) => item.id ?? 0
+    );
+    // Both items without an id share the key 0, as PagedList keys them.
+    expect(next?.state.items).toEqual([{ id: 1 }, { name: "no id" }, { id: 2 }]);
+  });
+
   it("updates the kept entry, and forgets one grown past the limit", () => {
     saveListReturn("/cards/jp", {
       state,
@@ -193,6 +204,7 @@ describe("restoreListAnchor", () => {
     const listeners = new Map<string, Listener>();
     const view = {
       innerHeight,
+      document: { documentElement: { scrollHeight: 10_000 } },
       get scrollY() {
         return window.scrollY;
       },
@@ -297,6 +309,19 @@ describe("restoreListAnchor", () => {
     scroll();
     expect(disconnect).toHaveBeenCalled();
     expect(view.listeners.size).toBe(0);
+  });
+
+  it("keeps pinning when a shorter page clamps the scroll position at its end", () => {
+    const tops = { "/card/jp/1": 1000 };
+    const root = placeLinks(tops);
+    const view = fakeView();
+    restoreListAnchor(root, { path: "/card/jp/1", offset: 200 }, view as never);
+
+    // Content below went away: the page ends at 1200 and the browser clamps scrollY there.
+    view.document.documentElement.scrollHeight = 1200 + view.innerHeight;
+    window.scrollY = 1200;
+    view.listeners.get("scroll")?.();
+    expect(disconnect).not.toHaveBeenCalled();
   });
 
   it("works without ResizeObserver", () => {

@@ -29,7 +29,9 @@
   const t = $derived(i18n.t);
   const tf = $derived(i18n.tf);
 
-  const list = new PagedList<CostumeOutfit>((outfit) => outfit.id ?? 0);
+  // The list's item key; pages added to a kept list use it too.
+  const outfitKey = (outfit: CostumeOutfit) => outfit.id ?? 0;
+  const list = new PagedList<CostumeOutfit>(outfitKey);
 
   type CharacterOptionsState = {
     status: "loading" | "ready" | "error";
@@ -60,7 +62,7 @@
     root: () => resultsList,
     spoiler: () => false,
     appendPage: (state, payload) => {
-      const next = appendPagedState(state.list, payload);
+      const next = appendPagedState(state.list, payload, outfitKey);
       return next && { state: { ...state, list: next.state }, itemCount: next.itemCount };
     },
     detail: {

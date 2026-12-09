@@ -179,4 +179,64 @@ describe("card detail previous/next", () => {
     // At the end of the list, so it is unavailable but still focused.
     expect(moved.getAttribute("aria-disabled")).toBe("true");
   });
+
+  describe("taking focus back after a step", () => {
+    /** Opens card 1501 from the list, focuses Next, and steps to card 1502. */
+    const step = async () => {
+      vi.stubGlobal("IntersectionObserver", undefined);
+      kit.url = new URL("http://localhost/card/jp/1501");
+      writeDetailListContext(context);
+      armDetailListNav("/cards/jp", "/card/jp/1501");
+      navigationHarness.begin("link", "/card/jp/1501", "/cards/jp");
+      const view = render(CardPage, { data: pageData });
+      await tick();
+      navigationHarness.finish();
+      await screen.findByRole("tablist", { name: card.title });
+      const next = screen.getByRole("button", { name: "Next in list: After" });
+      next.focus();
+      await fireEvent.click(next);
+      return view;
+    };
+    /** Shows card 1502 still loading, after the navigation `type` from 1501 to `to`. */
+    const arrive = async (view: Awaited<ReturnType<typeof step>>, type: string, to: string) => {
+      kit.url = new URL(`http://localhost${to}`);
+      navigationHarness.begin(type, to, "/card/jp/1501");
+      navigationHarness.finish();
+      await view.rerender({
+        data: { ...pageData, cardId: "1502", cardPayload: new Promise(() => {}) }
+      });
+      await tick();
+    };
+
+    it("does so without scrolling, for the step's own navigation", async () => {
+      const focus = vi.spyOn(HTMLElement.prototype, "focus");
+      const view = await step();
+      await arrive(view, "goto", "/card/jp/1502");
+
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Next in list$/ }));
+      expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+      focus.mockRestore();
+    });
+
+    it("not after another navigation", async () => {
+      const view = await step();
+      await arrive(view, "link", "/card/jp/1502");
+
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it("not after the user pressed a key or the pointer", async () => {
+      for (const event of ["keydown", "pointerdown"] as const) {
+        const view = await step();
+        window.dispatchEvent(new Event(event));
+        await tick();
+        await arrive(view, "goto", "/card/jp/1502");
+
+        expect(document.activeElement).toBe(document.body);
+        cleanup();
+        navigationHarness.reset();
+        kit.goto.mockClear();
+      }
+    });
+  });
 });

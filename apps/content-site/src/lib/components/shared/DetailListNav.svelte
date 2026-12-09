@@ -27,7 +27,8 @@
     if (!group || !direction) return;
     const active = document.activeElement;
     if (active && active !== document.body) return;
-    group.querySelectorAll("button")[direction === "previous" ? 0 : 1]?.focus();
+    const button = group.querySelectorAll("button")[direction === "previous" ? 0 : 1];
+    button?.focus({ preventScroll: true });
   });
 </script>
 

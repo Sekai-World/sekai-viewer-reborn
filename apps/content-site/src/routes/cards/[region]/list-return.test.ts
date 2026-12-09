@@ -262,4 +262,25 @@ describe("returning to the card list", () => {
     expect(readDetailListContext()).toBeNull();
     expect(resolveDetailListContext(first, visit)).toBeNull();
   });
+
+  it("Forward from a reloaded list to an item not in it keeps the context", async () => {
+    await visitAndLeave();
+    const kept = readDetailListContext();
+
+    // The list came back afresh (its kept state expired) and shows only the first cards;
+    // Forward then returns to card 3.
+    render(CardsPage, { data: pageData(loadedPage([1, 2], 1, true)) });
+    await screen.findByRole("link", { name: /Card 2/ });
+    navigationHarness.leave("/card/jp/3", "popstate");
+
+    expect(readDetailListContext()).toEqual(kept);
+    expect(
+      resolveDetailListContext(readDetailListContext(), {
+        kind: "card",
+        type: "popstate",
+        from: "/cards/jp",
+        path: "/card/jp/3"
+      })
+    ).not.toBeNull();
+  });
 });

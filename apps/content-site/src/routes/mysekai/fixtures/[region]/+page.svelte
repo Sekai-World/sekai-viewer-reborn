@@ -28,7 +28,9 @@
   const t = $derived(i18n.t);
   const tf = $derived(i18n.tf);
 
-  const list = new PagedList<MysekaiFixture>((fixture) => fixture.id);
+  // The list's item key; pages added to a kept list use it too.
+  const fixtureKey = (fixture: MysekaiFixture) => fixture.id;
+  const list = new PagedList<MysekaiFixture>(fixtureKey);
   let filters = $state<MysekaiFixtureFilters | null>(null);
   let filtersRegion: string | null = null;
   // False until the region's filters first resolve, so the character row can hold its place.
@@ -66,7 +68,7 @@
     root: () => resultsList,
     spoiler: () => false,
     appendPage: (state, payload) => {
-      const next = appendPagedState(state.list, payload);
+      const next = appendPagedState(state.list, payload, fixtureKey);
       return next && { state: { ...state, list: next.state }, itemCount: next.itemCount };
     },
     detail: {
