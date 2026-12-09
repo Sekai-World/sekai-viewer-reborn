@@ -139,6 +139,9 @@ describe("CardListTile", () => {
     expect(placeholder).not.toBeNull();
     // Off-screen tiles keep their placeholder still.
     expect(placeholder?.classList.contains("animate-none")).toBe(true);
+    // The frame and attribute do not wait for the tile to be in view.
+    expect(container.querySelector('img[src$="/cardFrame_L_4.png"]')).not.toBeNull();
+    expect(container.querySelector('image[href*="icon_attribute_cool"]')).not.toBeNull();
     expect(container.querySelector(".card-grid-image-container")?.textContent?.trim()).toBe("");
   });
 
