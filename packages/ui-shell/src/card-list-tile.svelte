@@ -202,8 +202,10 @@
       </div>
       <!-- Compact copy: the ID line, one title line, then the character and unit badges. -->
       <div class={`archive-card-copy ${CARD_LIST_TILE_COPY_CLASS}`}>
-        <p class={LIST_CARD_ID_CLASS}>{idText}</p>
-        <h2 class={CARD_LIST_TILE_TITLE_CLASS}>{title}</h2>
+        <hgroup class="flex min-w-0 flex-col gap-1">
+          <p class={LIST_CARD_ID_CLASS}>{idText}</p>
+          <h2 class={CARD_LIST_TILE_TITLE_CLASS}>{title}</h2>
+        </hgroup>
         <p class={CARD_LIST_TILE_META_CLASS}>
           {#if characterId !== null}
             <CharacterAvatar

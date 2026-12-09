@@ -27,6 +27,7 @@ const props = {
   cardListCharacterFallback: "Character",
   cardListReleaseLabel: "Release",
   cardImageAltSuffix: "artwork",
+  supportUnitLabel: "Support unit",
   frameLabels: createCardFrameLabels(
     (key) => ({ "cardRarity.rarity_4": "4 stars", cool: "Cool" })[key] ?? key
   ),
@@ -124,7 +125,8 @@ describe("CardListCard grid copy", () => {
     const title = getByRole("heading", { level: 2, name: "Special card" });
     expect(title.className).toContain("truncate");
     expect(title.previousElementSibling?.textContent?.trim()).toBe("ID1");
-    const meta = title.nextElementSibling as HTMLElement;
+    expect(title.parentElement?.tagName).toBe("HGROUP");
+    const meta = title.parentElement?.nextElementSibling as HTMLElement;
     expect(meta.textContent?.replace(/\s+/g, " ").trim()).toBe("Toya");
     expect(meta.querySelector('[aria-hidden="true"]')).not.toBeNull();
   });
@@ -133,7 +135,8 @@ describe("CardListCard grid copy", () => {
     vi.stubGlobal("IntersectionObserver", undefined);
     const { getByRole } = render(CardListCard, { ...props, viewMode: "grid" });
 
-    const meta = getByRole("heading", { level: 2 }).nextElementSibling as HTMLElement;
+    const meta = getByRole("heading", { level: 2 }).parentElement
+      ?.nextElementSibling as HTMLElement;
     expect(meta.textContent?.replace(/\s+/g, " ").trim()).toBe("Character");
     expect(meta.querySelector('[aria-hidden="true"]')).toBeNull();
   });
@@ -149,7 +152,8 @@ describe("CardListCard unit badges", () => {
       item: { ...props.item, characterId: 12, characterName: "Toya", unit: "street" }
     });
 
-    const meta = getByRole("heading", { level: 2 }).nextElementSibling as HTMLElement;
+    const meta = getByRole("heading", { level: 2 }).parentElement
+      ?.nextElementSibling as HTMLElement;
     expect(meta.querySelectorAll('img[src*="street"]')).toHaveLength(1);
     expect(getByRole("link").getAttribute("aria-label")).toBe(
       "Special card ID1, 4 stars, Cool, Vivid BAD SQUAD"
@@ -173,7 +177,7 @@ describe("CardListCard unit badges", () => {
       expect(supportBadge.className).toContain("-end-3");
       expect(supportBadge.parentElement?.querySelector('img[src*="piapro"]')).not.toBeNull();
       expect(getByRole("link").getAttribute("aria-label")).toBe(
-        "Special card ID1, 4 stars, Cool, Piapro, Light Sound"
+        "Special card ID1, 4 stars, Cool, Piapro, Support unit: Light Sound"
       );
     }
   );

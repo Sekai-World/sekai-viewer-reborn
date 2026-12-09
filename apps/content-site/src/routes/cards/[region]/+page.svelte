@@ -42,6 +42,7 @@
   import {
     CARD_LIST_GRID_CLASS,
     CARD_LIST_TILE_COPY_CLASS,
+    CARD_LIST_TILE_META_PLACEHOLDER_CLASS,
     LIST_CARD_ID_CLASS,
     CARD_LIST_TILE_TITLE_CLASS,
     PlaceholderImage,
@@ -1297,7 +1298,7 @@
             <div class={CARD_LIST_TILE_COPY_CLASS}>
               <div class={`skeleton h-lh w-12 rounded ${LIST_CARD_ID_CLASS}`}></div>
               <div class={`skeleton h-lh w-3/4 rounded ${CARD_LIST_TILE_TITLE_CLASS}`}></div>
-              <div class="skeleton h-7 w-1/2 rounded"></div>
+              <div class={`skeleton ${CARD_LIST_TILE_META_PLACEHOLDER_CLASS}`}></div>
             </div>
           </div>
         {:else if viewMode === "agenda"}
@@ -1352,6 +1353,7 @@
           {cardListCharacterFallback}
           {cardListReleaseLabel}
           {cardImageAltSuffix}
+          supportUnitLabel={cardListFilterSupportUnitLabel}
           frameLabels={cardFrameLabels}
           getUnitLabel={getUnitOptionLabel}
           displayLocale={data.uiLocale}

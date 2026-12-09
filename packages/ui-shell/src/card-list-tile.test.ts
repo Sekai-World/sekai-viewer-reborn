@@ -221,7 +221,8 @@ describe("CardListTile", () => {
     const id = title.previousElementSibling as HTMLElement;
     expect(id.textContent?.trim()).toBe("#1");
     expect(id.className).toContain("tabular-nums");
-    const meta = title.nextElementSibling as HTMLElement;
+    expect(title.parentElement?.tagName).toBe("HGROUP");
+    const meta = title.parentElement?.nextElementSibling as HTMLElement;
     expect(meta.textContent?.replace(/\s+/g, " ").trim()).toBe("Toya");
     expect(meta.querySelector('img[src="/chr_ts/chr_ts_12_g1.png"]')).not.toBeNull();
     expect(meta.querySelectorAll('img[src*="street"]')).toHaveLength(1);
@@ -230,7 +231,8 @@ describe("CardListTile", () => {
   it("puts a virtual singer card's support unit on the unit badge's corner", async () => {
     const { getByRole } = await renderVisible({ unit: "piapro", supportUnit: "light_sound" });
 
-    const meta = getByRole("heading", { level: 2 }).nextElementSibling as HTMLElement;
+    const meta = getByRole("heading", { level: 2 }).parentElement
+      ?.nextElementSibling as HTMLElement;
     const unitImage = meta.querySelector('img[src*="piapro"]');
     const supportBadge = meta
       .querySelector('img[src*="light_sound"]')
@@ -241,12 +243,14 @@ describe("CardListTile", () => {
     expect(supportBadge.className).toContain("absolute!");
     expect(supportBadge.className).toContain("-end-3");
     expect(supportBadge.className).toContain("scale-75");
+    expect(supportBadge.className).toContain("ring-(--archive-surface-raised)");
   });
 
   it("leaves out the avatar when the character is unknown", async () => {
     const { getByRole } = await renderVisible({ characterId: null, characterName: "Character" });
 
-    const meta = getByRole("heading", { level: 2 }).nextElementSibling as HTMLElement;
+    const meta = getByRole("heading", { level: 2 }).parentElement
+      ?.nextElementSibling as HTMLElement;
     expect(meta.querySelector('img[src*="chr_ts"]')).toBeNull();
   });
 

@@ -15,6 +15,7 @@
   import {
     CARD_LIST_SUPPORT_UNIT_BADGE_CLASS,
     CARD_LIST_TILE_COPY_CLASS,
+    CARD_LIST_TILE_META_PLACEHOLDER_CLASS,
     LIST_CARD_ID_CLASS,
     CARD_LIST_TILE_TITLE_CLASS,
     CardListTile,
@@ -61,6 +62,7 @@
     cardListCharacterFallback,
     cardListReleaseLabel,
     cardImageAltSuffix,
+    supportUnitLabel,
     frameLabels,
     getUnitLabel = formatUnitFallbackLabel,
     displayLocale
@@ -74,6 +76,8 @@
     cardListCharacterFallback: string;
     cardListReleaseLabel: string;
     cardImageAltSuffix: string;
+    /** Prefixes the support unit's name in the link label ("Support unit: …"). */
+    supportUnitLabel: string;
     /** Names the rarity and attribute that the frame overlay only shows as icons. */
     frameLabels: CardFrameLabels;
     /** Names a unit code for the link label, since the unit badges are icons only. */
@@ -101,9 +105,11 @@
       : null;
   const getLinkLabel = (): string => {
     const frameLabel = getCardFrameLabel(item, frameLabels);
-    const unitLabels = [item.unit, getSupportUnit()]
-      .filter((unit): unit is string => Boolean(unit))
-      .map(getUnitLabel);
+    const supportUnit = getSupportUnit();
+    const unitLabels = [
+      item.unit ? getUnitLabel(item.unit) : null,
+      supportUnit ? `${supportUnitLabel}: ${getUnitLabel(supportUnit)}` : null
+    ];
     return [`${item.prefix} ${idLabel}${item.id}`, frameLabel, ...unitLabels]
       .filter(Boolean)
       .join(", ");
@@ -343,7 +349,7 @@
       <div class={CARD_LIST_TILE_COPY_CLASS}>
         <div class={`archive-card-sheen h-lh w-12 rounded ${LIST_CARD_ID_CLASS}`}></div>
         <div class={`archive-card-sheen h-lh w-3/4 rounded ${CARD_LIST_TILE_TITLE_CLASS}`}></div>
-        <div class="archive-card-sheen h-7 w-1/2 rounded"></div>
+        <div class={`archive-card-sheen ${CARD_LIST_TILE_META_PLACEHOLDER_CLASS}`}></div>
       </div>
     {:else}
       <div class="card-body gap-2 p-3 sm:p-4">

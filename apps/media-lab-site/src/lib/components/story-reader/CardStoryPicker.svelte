@@ -4,6 +4,7 @@
   import {
     CARD_LIST_GRID_CLASS,
     CARD_LIST_TILE_COPY_CLASS,
+    CARD_LIST_TILE_META_PLACEHOLDER_CLASS,
     LIST_CARD_ID_CLASS,
     CARD_LIST_TILE_TITLE_CLASS,
     CardListTile,
@@ -248,7 +249,7 @@
       card.rarityType ? cardRarityLabel(card.rarityType) : null,
       card.attr ? formatCardOptionLabel(card.attr) : null,
       card.unit ? unitLabel(card.unit) : null,
-      card.supportUnit ? unitLabel(card.supportUnit) : null
+      card.supportUnit ? `${labels.filterSupportUnit}: ${unitLabel(card.supportUnit)}` : null
     ]
       .filter(Boolean)
       .join(", ");
@@ -400,7 +401,7 @@
           <div class={CARD_LIST_TILE_COPY_CLASS}>
             <div class={`skeleton h-lh w-12 rounded ${LIST_CARD_ID_CLASS}`}></div>
             <div class={`skeleton h-lh w-3/4 rounded ${CARD_LIST_TILE_TITLE_CLASS}`}></div>
-            <div class="skeleton h-7 w-1/2 rounded"></div>
+            <div class={`skeleton ${CARD_LIST_TILE_META_PLACEHOLDER_CLASS}`}></div>
           </div>
         </div>
       {/each}

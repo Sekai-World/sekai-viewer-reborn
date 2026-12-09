@@ -19,10 +19,14 @@ export const CARD_LIST_TILE_TITLE_CLASS = "truncate text-sm/snug font-semibold s
 export const CARD_LIST_TILE_META_CLASS =
   "flex min-h-7 min-w-0 items-center gap-1.5 text-xs text-(--archive-text-muted)";
 
+/** A placeholder for the meta row: one 28px bar. */
+export const CARD_LIST_TILE_META_PLACEHOLDER_CLASS = "h-7 w-1/2 rounded";
+
 /**
  * A virtual singer card's support unit: a smaller `UnitIconBadge` on the lower
- * inline-end corner of the unit's badge, inside a `relative inline-flex` wrapper.
+ * inline-end corner of the unit's badge, inside a `relative inline-flex` wrapper,
+ * ringed in the card surface colour.
  * `absolute!` because the badge's own `relative` comes later in the generated CSS.
  */
 export const CARD_LIST_SUPPORT_UNIT_BADGE_CLASS =
-  "absolute! -bottom-1 -end-3 scale-75 shadow-sm ring-1 ring-base-100";
+  "absolute! -bottom-1 -end-3 scale-75 shadow-sm ring-1 ring-(--archive-surface-raised)";
