@@ -213,4 +213,20 @@ describe("CardDetailHero", () => {
     // The gallery button moves below the text.
     expect(screen.getByRole("button", { name: "Card Gallery" })).toBeTruthy();
   });
+
+  it("shows the art and the framed thumbnail that are already complete on mount", () => {
+    const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+    const width = vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(512);
+    try {
+      renderHero();
+
+      expect(backdropImage().classList).toContain("opacity-100");
+      const thumbnail = screen.getByTestId("card-detail-thumbnail");
+      expect(thumbnail.querySelector(".skeleton")).toBeNull();
+      expect(thumbnail.querySelector('img[src$="/cardFrame_S_4.png"]')).not.toBeNull();
+    } finally {
+      complete.mockRestore();
+      width.mockRestore();
+    }
+  });
 });

@@ -50,4 +50,20 @@ describe("DetailHeroStage", () => {
     // The gallery stays reachable below the text.
     expect(screen.getByRole("button", { name: "Gallery" })).toBeTruthy();
   });
+
+  it("treats art that is already complete on mount as loaded", () => {
+    const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+    const width = vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(2048);
+    try {
+      renderStage({ art: { ...art, logo: "https://assets.example.test/logo.webp" } });
+
+      const backdrop = screen.getByTestId("detail-hero-backdrop");
+      expect(backdrop.querySelector(".skeleton")).toBeNull();
+      expect(backdrop.querySelector("img")?.classList).toContain("opacity-100");
+      expect(screen.getByTestId("detail-hero-logo").classList).not.toContain("skeleton");
+    } finally {
+      complete.mockRestore();
+      width.mockRestore();
+    }
+  });
 });

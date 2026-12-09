@@ -224,4 +224,18 @@ describe("GalleryDialog", () => {
     await rerender({ open: true });
     expect(stageImage().getAttribute("src")).toBe(items[0]!.src);
   });
+
+  it("treats an image that is already complete on mount as loaded", () => {
+    const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+    const width = vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(640);
+    try {
+      renderGallery();
+
+      expect(screen.getByTestId("gallery-dialog-stage").querySelector(".skeleton")).toBeNull();
+      expect(stageImage().classList).toContain("opacity-100");
+    } finally {
+      complete.mockRestore();
+      width.mockRestore();
+    }
+  });
 });
