@@ -522,6 +522,15 @@
   // Coming back through history shows the list as it was left instead of reloading it.
   const listReturn = createListReturn<MusicListReturnState>({
     root: () => resultsField,
+    detail: {
+      kind: "music",
+      entries: () => visibleItems.map((item) => ({ id: item.id, title: item.title })),
+      detailPath: (id) => resolve("/music/[region]/[id]", { region: data.region, id }),
+      dataHref: () =>
+        `${resolve("/musics/[region]/data", { region: data.region })}?${createSearchParams(1)}`,
+      page: () => currentPage,
+      hasNext: () => hasNext
+    },
     spoiler: () => contentDisplaySettings.showSpoilerContent,
     capture: () =>
       isInitialLoading || isReloading || errorMessage

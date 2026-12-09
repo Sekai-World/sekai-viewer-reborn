@@ -257,6 +257,14 @@
   // Coming back through history shows the list as it was left instead of reloading it.
   const listReturn = createListReturn<GachaListReturnState>({
     root: () => resultsField,
+    detail: {
+      kind: "gacha",
+      entries: () => visibleItems.map((item) => ({ id: item.id, title: item.title })),
+      detailPath: (id) => resolve("/gacha/[region]/[id]", { region: data.region, id }),
+      dataHref: () => getDataHref(1),
+      page: () => currentPage,
+      hasNext: () => hasNext
+    },
     spoiler: () => contentDisplaySettings.showSpoilerContent,
     capture: () =>
       isInitialLoading || isReloadingFirstPage || errorMessage

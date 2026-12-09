@@ -553,6 +553,14 @@
   // Coming back through history shows the list as it was left instead of reloading it.
   const listReturn = createListReturn<CardListReturnState>({
     root: () => resultsField,
+    detail: {
+      kind: "card",
+      entries: () => visibleItems.map((item) => ({ id: item.id, title: item.prefix })),
+      detailPath: (id) => resolve("/card/[region]/[id]", { region: data.region, id }),
+      dataHref: () => getDataHref(1),
+      page: () => currentPage,
+      hasNext: () => hasNext
+    },
     spoiler: () => contentDisplaySettings.showSpoilerContent,
     capture: () =>
       isInitialLoading || isReloadingFirstPage || data.region !== loadedRegion || errorMessage

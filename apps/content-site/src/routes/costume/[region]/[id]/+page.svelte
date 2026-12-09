@@ -10,6 +10,8 @@
   import AssetImage from "#lib/components/shared/AssetImage.svelte";
   import CharacterAvatar from "#lib/components/shared/CharacterAvatar.svelte";
   import PageHeader from "#lib/components/shared/PageHeader.svelte";
+  import DetailListNav from "#lib/components/shared/DetailListNav.svelte";
+  import { createDetailListNav } from "#lib/detail-list-nav.svelte.js";
   import RegionBadgeSwitch from "#lib/components/shared/RegionBadgeSwitch.svelte";
   import {
     costumeRarities,
@@ -28,6 +30,7 @@
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
+  const listNav = createDetailListNav({ kind: "costume" });
   const i18n = createStreamedTranslator(() => data, ["common", "costume"]);
   const t = $derived(i18n.t);
 
@@ -120,11 +123,18 @@
   <PageHeader
     breadcrumbs={[
       { label: t("shared.shell.home"), href: resolve("/") },
-      { label: listTitle, href: resolve("/costumes/[region]", { region: data.region }) },
+      {
+        label: listTitle,
+        href: listNav.listHref(resolve("/costumes/[region]", { region: data.region }))
+      },
       { label: name }
     ]}
   >
-    {#snippet actions()}<RegionBadgeSwitch options={regions} />{/snippet}
+    {#snippet actions()}<RegionBadgeSwitch options={regions} /><DetailListNav
+        nav={listNav}
+        locale={data.uiLocale}
+        translate={t}
+      />{/snippet}
   </PageHeader>
 
   {#if !outfit}

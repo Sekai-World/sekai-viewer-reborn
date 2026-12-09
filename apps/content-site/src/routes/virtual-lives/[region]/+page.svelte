@@ -192,6 +192,14 @@
   // Coming back through history shows the list as it was left instead of reloading it.
   const listReturn = createListReturn<VirtualLiveListReturnState>({
     root: () => resultsField,
+    detail: {
+      kind: "virtualLive",
+      entries: () => visibleItems.map((item) => ({ id: item.id, title: item.name ?? "" })),
+      detailPath: (id) => resolve("/virtual-live/[region]/[id]", { region: data.region, id }),
+      dataHref: () => dataHref(1),
+      page: () => currentPage,
+      hasNext: () => hasNext
+    },
     spoiler: () => contentDisplaySettings.showSpoilerContent,
     capture: () =>
       isInitialLoading || isReplacing || errorMessage

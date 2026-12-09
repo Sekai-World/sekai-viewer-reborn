@@ -8,6 +8,8 @@
     ariaLabel = label,
     title = label,
     sortIndicatorIcon,
+    iconClass = "",
+    disabled = false,
     class: className = "",
     onclick
   }: {
@@ -17,6 +19,9 @@
     ariaLabel?: string;
     title?: string;
     sortIndicatorIcon?: string;
+    /** Extra classes for the icon, such as `rtl:-scale-x-100` for a directional icon. */
+    iconClass?: string;
+    disabled?: boolean;
     class?: string;
     onclick: (event: MouseEvent) => void;
   } = $props();
@@ -30,8 +35,8 @@
   );
 </script>
 
-<button {id} type="button" class={buttonClass} {onclick} {title} aria-label={ariaLabel}>
-  <Icon {icon} class="size-5" aria-hidden="true" />
+<button {id} type="button" class={buttonClass} {onclick} {title} {disabled} aria-label={ariaLabel}>
+  <Icon {icon} class={iconClass ? `size-5 ${iconClass}` : "size-5"} aria-hidden="true" />
   {#if sortIndicatorIcon}
     <span
       class="absolute bottom-1 right-1 grid size-3.5 place-items-center rounded-full bg-primary-content/90 text-primary"

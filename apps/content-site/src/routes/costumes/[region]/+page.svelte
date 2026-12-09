@@ -58,6 +58,15 @@
   }>({
     root: () => resultsList,
     spoiler: () => false,
+    detail: {
+      kind: "costume",
+      entries: () => list.items.map((item) => ({ id: String(item.id), title: item.name ?? "" })),
+      detailPath: (id) => resolve("/costume/[region]/[id]", { region: data.region, id }),
+      dataHref: () =>
+        `${resolve("/costumes/[region]/data", { region: data.region })}?${toCostumeSearchParams(data.query, 1).toString()}`,
+      page: () => list.page,
+      hasNext: () => list.hasNext
+    },
     capture: () => {
       const snapshot = list.snapshot();
       return snapshot

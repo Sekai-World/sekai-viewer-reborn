@@ -20,6 +20,8 @@
   import EventDebugDialog from "#lib/components/shared/EventDebugDialog.svelte";
   import Icon from "@iconify/svelte";
   import PageHeader from "#lib/components/shared/PageHeader.svelte";
+  import DetailListNav from "#lib/components/shared/DetailListNav.svelte";
+  import { createDetailListNav } from "#lib/detail-list-nav.svelte.js";
   import DetailPageSkeleton from "#lib/components/shared/DetailPageSkeleton.svelte";
   import RegionBadgeSwitch, {
     type RegionBadgeOption
@@ -42,6 +44,7 @@
   } from "#lib/styles/reward-chip.js";
 
   let { data }: { data: PageData } = $props();
+  const listNav = createDetailListNav({ kind: "virtualLive" });
   const getInitialMessages = (): Record<string, string> =>
     resolveStreamingMessages(data.i18nMessages, ["common", "virtual-live", "music", "error"]);
   let messages = $state<Record<string, string>>(getInitialMessages());
@@ -70,7 +73,7 @@
   const listHref = (): string => resolve("/virtual-lives/[region]", { region: data.region });
   const breadcrumbs = (label: string) => [
     { label: t("shared.shell.home"), href: resolve("/") },
-    { label: t("navigation.virtualLives"), href: listHref() },
+    { label: t("navigation.virtualLives"), href: listNav.listHref(listHref()) },
     { label }
   ];
   const regionOrder: SupportedRegion[] = ["jp", "en", "tw", "kr", "cn"];
@@ -271,7 +274,11 @@
       breadcrumbs={breadcrumbs(`${t("pageTitle.virtualLivePrefix")} ${data.virtualLiveId}`)}
       breadcrumbClass="md:max-w-[68%]"
     >
-      {#snippet actions()}<RegionBadgeSwitch options={currentRegionOption()} />{/snippet}
+      {#snippet actions()}<RegionBadgeSwitch options={currentRegionOption()} /><DetailListNav
+          nav={listNav}
+          locale={data.uiLocale}
+          {translate}
+        />{/snippet}
     </PageHeader>
     <DetailPageSkeleton kind="virtual-live" />
   {:then payload}
@@ -291,6 +298,7 @@
         {#await data.availableRegions then available}<RegionBadgeSwitch
             options={regionOptions(available)}
           />{/await}
+        <DetailListNav nav={listNav} locale={data.uiLocale} {translate} />
       {/snippet}
     </PageHeader>
 

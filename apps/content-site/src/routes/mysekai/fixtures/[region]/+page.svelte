@@ -64,6 +64,15 @@
   }>({
     root: () => resultsList,
     spoiler: () => false,
+    detail: {
+      kind: "mysekaiFixture",
+      entries: () => list.items.map((item) => ({ id: String(item.id), title: item.name ?? "" })),
+      detailPath: (id) => resolve("/mysekai/fixture/[region]/[id]", { region: data.region, id }),
+      dataHref: () =>
+        `${resolve("/mysekai/fixtures/[region]/data", { region: data.region })}?${toMysekaiFixtureSearchParams(data.query, 1).toString()}`,
+      page: () => list.page,
+      hasNext: () => list.hasNext
+    },
     capture: () => {
       const snapshot = list.snapshot();
       return snapshot

@@ -146,6 +146,8 @@ export default defineConfig({
         "src/lib/paged-list.svelte.ts",
         "src/lib/list-return.ts",
         "src/lib/list-return.svelte.ts",
+        "src/lib/detail-list-nav.ts",
+        "src/lib/detail-list-nav.svelte.ts",
         "src/lib/soundtrack-player.svelte.ts",
         "src/lib/deployment-update.svelte.ts",
         "src/lib/i18n/streamed-translator.svelte.ts",

@@ -9,7 +9,10 @@ vi.mock("$app/env/public", async (importOriginal) => ({
   PUBLIC_REMOTE_ASSET_BASE_URL: "https://assets.example.test"
 }));
 
-vi.mock("$app/state", () => ({ page: { data: { uiLocale: "en" } } }));
+vi.mock("$app/state", () => ({
+  navigating: { type: null, to: null, from: null },
+  page: { url: new URL("http://localhost/gacha/jp/1"), data: { uiLocale: "en" } }
+}));
 
 const messages = {
   "gachaTab.overview": "Overview",
