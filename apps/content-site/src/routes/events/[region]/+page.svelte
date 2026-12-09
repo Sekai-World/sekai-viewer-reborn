@@ -7,11 +7,19 @@
   import { orderEventsOngoingFirst } from "#lib/domain/event-list-order.js";
   import { swipeRegion } from "#lib/actions/swipe-region.js";
   import { getContentDisplaySettings } from "#lib/settings/content-display.js";
+  import { createI18nFormatter } from "#lib/i18n/formatter.js";
   import { createI18nTranslator, resolveStreamingMessages } from "#lib/i18n/runtime.js";
   import { regionLabels, supportedRegions } from "#lib/domain/regions.js";
   import { formatUnitFallbackLabel, UNIT_CODE_ORDER } from "#lib/domain/unit-profile.js";
   import Icon from "@iconify/svelte";
   import EventListCard from "#lib/components/event/EventListCard.svelte";
+  import ActiveFilterBar from "#lib/components/shared/ActiveFilterBar.svelte";
+  import {
+    buildActiveFilterChips,
+    getListResultCount,
+    withoutValue,
+    type ActiveFilterChip
+  } from "#lib/components/shared/active-filter-bar.js";
   import ListToolbarButton from "#lib/components/shared/ListToolbarButton.svelte";
   import PageHeader from "#lib/components/shared/PageHeader.svelte";
   import { UnitIconBadge } from "@platform/ui-shell";
@@ -36,12 +44,14 @@
     resolveStreamingMessages(data.i18nMessages, ["common", "event", "error"]);
   let currentMessages = $state<Record<string, string>>(getInitialMessages());
   let currentTranslate = $derived(createI18nTranslator(data.uiLocale, currentMessages));
+  const tf = $derived(createI18nFormatter(data.uiLocale, currentTranslate));
   let translationRequestId = 0;
   const getInitialI18nText = (key: string, fallback?: string): string =>
     createI18nTranslator(data.uiLocale, getInitialMessages())(key, fallback);
   let items = $state<EventListItem[]>([]);
   let currentPage = $state(1);
   let hasNext = $state(false);
+  let total = $state<number | null>(null);
   let isLoading = $state(false);
   let isInitialLoading = $state(true);
   let isReloadingFirstPage = $state(false);
@@ -91,6 +101,7 @@
   let listFilterReset = $state(getInitialI18nText("listFilterReset"));
   let listFilterApply = $state(getInitialI18nText("listFilterApply"));
   let spoilerContentLabel = $state(getInitialI18nText("spoilerContent"));
+  let clearAllLabel = $state(getInitialI18nText("listFilterClearAll"));
   const contentDisplaySettings = getContentDisplaySettings();
 
   const unitFilterValues = [...UNIT_CODE_ORDER, "mixed"] as const;
@@ -168,6 +179,7 @@
     items = [];
     currentPage = 1;
     hasNext = false;
+    total = null;
     isLoading = false;
     isInitialLoading = true;
     isReloadingFirstPage = false;
@@ -292,6 +304,7 @@
     items = result.page.items;
     currentPage = result.page.pagination.page;
     hasNext = result.page.pagination.hasNext;
+    total = result.page.pagination.total;
     errorMessage = result.loadFailed ? getInitialI18nText("eventListLoadFailed") : null;
 
     // Initialize filter/sort state from server query params once per navigation.
@@ -493,6 +506,7 @@
     listFilterReset = translate("listFilterReset");
     listFilterApply = translate("listFilterApply");
     spoilerContentLabel = translate("spoilerContent");
+    clearAllLabel = translate("listFilterClearAll");
   };
 
   const refreshPageTranslations = async (
@@ -655,11 +669,13 @@
       items = nextPage.items;
       currentPage = nextPage.pagination.page;
       hasNext = nextPage.pagination.hasNext;
+      total = nextPage.pagination.total;
       isInitialLoading = false;
       syncPageUrl();
     } catch {
       if (isCurrentListRequest(requestId, listIdentity)) {
         errorMessage = eventListLoadFailed;
+        total = null;
       }
     } finally {
       if (isCurrentListRequest(requestId, listIdentity)) {
@@ -716,6 +732,53 @@
     }
   };
 
+  const activeFilterChips = $derived(
+    buildActiveFilterChips([
+      { kind: "text", group: "name", label: eventListFilterNameLabel, value: nameFilter },
+      {
+        kind: "values",
+        group: "eventType",
+        values: eventTypeFilter,
+        label: (value) =>
+          getEventTypeOptions().find((option) => option.value === value)?.label ?? value
+      },
+      {
+        kind: "values",
+        group: "unit",
+        values: unitFilter,
+        label: formatUnitLabel,
+        icon: (value) =>
+          value === "mixed" ? { kind: "icon", icon: "mdi:puzzle" } : { kind: "unit", unit: value }
+      }
+    ])
+  );
+  const resultCount = $derived(
+    getListResultCount({
+      total,
+      loadedCount: items.length,
+      visibleCount: visibleItems.length,
+      hasNext
+    })
+  );
+
+  // Removing a chip goes through the same state, storage, and reload as Apply.
+  const removeFilterChip = (chip: ActiveFilterChip): void => {
+    if (isLoading) return;
+    if (chip.group === "name") nameFilter = "";
+    else if (chip.group === "eventType")
+      eventTypeFilter = withoutValue(eventTypeFilter, chip.value);
+    else unitFilter = withoutValue(unitFilter, chip.value);
+    syncDraftFiltersFromCurrent();
+    persistAppliedFilters();
+    void reloadFirstPage();
+  };
+
+  const clearAllFilters = (): void => {
+    if (isLoading) return;
+    resetFilterDrafts();
+    applyFilters();
+  };
+
   const getSortOrderIcon = (targetSortBy: EventListSortBy): string =>
     sortBy === targetSortBy && sortOrder === "asc" ? "mdi:arrow-up" : "mdi:arrow-down";
 
@@ -762,6 +825,7 @@
 
     <div class="archive-control-group flex items-center justify-between gap-2 sm:justify-end">
       <ListToolbarButton
+        id="list-filter-button"
         icon="mdi:funnel"
         label={listOpenFilters}
         class={hasAnyAppliedFilters() ? "btn-primary" : "btn-outline border-primary text-primary"}
@@ -769,6 +833,18 @@
       />
     </div>
   </div>
+
+  <ActiveFilterBar
+    countLabel={isInitialLoading || isReloadingFirstPage || resultCount === null
+      ? null
+      : tf("event.count", { count: resultCount })}
+    chips={activeFilterChips}
+    removeLabel={(label) => tf("listFilterRemove", { label })}
+    {clearAllLabel}
+    filterButtonId="list-filter-button"
+    onRemove={removeFilterChip}
+    onClearAll={clearAllFilters}
+  />
 
   {#if isReloadingFirstPage}
     <div

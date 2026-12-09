@@ -8,6 +8,13 @@
   import { getLocalCharacterThumbnailAssetURL } from "#lib/assets/characters.js";
   import { getContentDisplaySettings } from "#lib/settings/content-display.js";
   import { toTimestampMs } from "#lib/time/date-time.js";
+  import ActiveFilterBar from "#lib/components/shared/ActiveFilterBar.svelte";
+  import {
+    buildActiveFilterChips,
+    getListResultCount,
+    withoutValue,
+    type ActiveFilterChip
+  } from "#lib/components/shared/active-filter-bar.js";
   import CharacterAvatar from "#lib/components/shared/CharacterAvatar.svelte";
   import ListToolbarButton from "#lib/components/shared/ListToolbarButton.svelte";
   import MusicListCard from "#lib/components/music/MusicListCard.svelte";
@@ -16,6 +23,7 @@
     type RegionBadgeOption
   } from "#lib/components/shared/RegionBadgeSwitch.svelte";
   import { UnitIconBadge } from "@platform/ui-shell";
+  import { createI18nFormatter } from "#lib/i18n/formatter.js";
   import { createI18nTranslator, resolveStreamingMessages } from "#lib/i18n/runtime.js";
   import { regionLabels, supportedRegions } from "#lib/domain/regions.js";
   import {
@@ -79,6 +87,7 @@
   let items = $state<MusicListItem[]>([]);
   let currentPage = $state(1);
   let hasNext = $state(false);
+  let total = $state<number | null>(null);
   let isLoading = $state(false);
   let isInitialLoading = $state(true);
   let isReloading = $state(false);
@@ -176,6 +185,10 @@
   let listViewAgenda = $state(getInitialI18nText("listViewAgenda"));
   let musicJacketAltSuffix = $state(getInitialI18nText("musicJacketAltSuffix"));
   let spoilerContentLabel = $state(getInitialI18nText("spoilerContent"));
+  let clearAllLabel = $state(getInitialI18nText("listFilterClearAll"));
+  const tf = $derived(
+    createI18nFormatter(data.uiLocale, createI18nTranslator(data.uiLocale, currentMessages))
+  );
   const gameCharacterValues = Array.from({ length: 26 }, (_, index) => String(index + 1));
   const musicTagOptions = [
     "all",
@@ -354,6 +367,7 @@
     items = [];
     currentPage = 1;
     hasNext = false;
+    total = null;
     isLoading = false;
     isInitialLoading = true;
     isReloading = false;
@@ -434,6 +448,7 @@
     items = result.page.items;
     currentPage = result.page.pagination.page;
     hasNext = result.page.pagination.hasNext;
+    total = result.loadFailed ? null : result.page.pagination.total;
     if (result.loadFailed) {
       showListError(result.regionDataNotReady === true);
     } else {
@@ -678,6 +693,7 @@
     listViewAgenda = translate("listViewAgenda");
     musicJacketAltSuffix = translate("musicJacketAltSuffix");
     spoilerContentLabel = translate("spoilerContent");
+    clearAllLabel = translate("listFilterClearAll");
   };
 
   const refreshTranslations = async (
@@ -782,11 +798,13 @@
       items = nextPage.items;
       currentPage = 1;
       hasNext = nextPage.pagination.hasNext;
+      total = nextPage.pagination.total;
       persistFilters();
       syncUrl();
     } catch (error) {
       if (isCurrentListRequest(requestId, listIdentity)) {
         showListError(error instanceof RegionDataNotReadyError);
+        total = null;
       }
     } finally {
       if (isCurrentListRequest(requestId, listIdentity)) {
@@ -952,6 +970,100 @@
     void reloadFirstPage();
   };
 
+  const activeFilterChips = $derived(
+    buildActiveFilterChips([
+      { kind: "text", group: "name", label: musicListFilterNameLabel, value: nameFilter },
+      { kind: "values", group: "category", values: categoryFilter, label: getCategoryLabel },
+      {
+        kind: "values",
+        group: "tag",
+        values: tagFilter,
+        label: getMusicTagLabel,
+        icon: (value) =>
+          unitCodeByMusicTag[value]
+            ? { kind: "unit", unit: unitCodeByMusicTag[value] }
+            : { kind: "icon", icon: "mdi:dots-horizontal-circle-outline" }
+      },
+      {
+        kind: "values",
+        group: "vocalCharacter",
+        values: vocalCharacterFilter,
+        // The page has no character names; the avatar identifies the character.
+        label: (value) => `${musicListVocalCharacterLabel}: ${value}`,
+        icon: (value) => ({ kind: "character", characterId: value })
+      },
+      {
+        kind: "toggle",
+        group: "hasAppend",
+        label: musicListHasAppendDifficultyLabel,
+        active: hasAppendFilter
+      },
+      {
+        kind: "toggle",
+        group: "regionLimited",
+        label: musicRegionLimitedLabel,
+        active: regionLimitedFilter
+      },
+      { kind: "text", group: "level", label: musicListLevelLabel, value: levelFilter },
+      { kind: "text", group: "composer", label: musicListComposerLabel, value: composerFilter },
+      { kind: "text", group: "arranger", label: musicListArrangerLabel, value: arrangerFilter },
+      { kind: "text", group: "lyricist", label: musicListLyricistLabel, value: lyricistFilter }
+    ])
+  );
+  // Spoiler songs are hidden here, so the total may count songs the list does not show.
+  const resultCount = $derived(
+    getListResultCount({
+      total,
+      loadedCount: items.length,
+      visibleCount: visibleItems.length,
+      hasNext
+    })
+  );
+
+  // Removing a chip goes through the same state, storage, and reload as Apply.
+  const removeFilterChip = (chip: ActiveFilterChip): void => {
+    if (isLoading) return;
+    switch (chip.group) {
+      case "name":
+        nameFilter = "";
+        break;
+      case "category":
+        categoryFilter = withoutValue(categoryFilter, chip.value);
+        break;
+      case "tag":
+        tagFilter = withoutValue(tagFilter, chip.value);
+        break;
+      case "vocalCharacter":
+        vocalCharacterFilter = withoutValue(vocalCharacterFilter, chip.value);
+        break;
+      case "hasAppend":
+        hasAppendFilter = false;
+        break;
+      case "regionLimited":
+        regionLimitedFilter = false;
+        break;
+      case "level":
+        levelFilter = "";
+        break;
+      case "composer":
+        composerFilter = "";
+        break;
+      case "arranger":
+        arrangerFilter = "";
+        break;
+      default:
+        lyricistFilter = "";
+    }
+    syncDrafts();
+    void reloadFirstPage();
+  };
+
+  const clearAllFilters = (): void => {
+    if (isLoading) return;
+    resetDrafts();
+    applyFilters();
+  };
+
   const getMusicListHref = (region: string): string => {
     const params = createSearchParams(1);
     params.delete("page");
@@ -1044,6 +1156,7 @@
           />
         </div>
         <ListToolbarButton
+          id="list-filter-button"
           icon="mdi:funnel"
           label={listOpenFilters}
           class={hasFilters() ? "btn-primary" : "btn-outline border-primary text-primary"}
@@ -1052,6 +1165,18 @@
       </div>
     </div>
   </div>
+
+  <ActiveFilterBar
+    countLabel={isInitialLoading || isReloading || resultCount === null
+      ? null
+      : tf("music.count", { count: resultCount })}
+    chips={activeFilterChips}
+    removeLabel={(label) => tf("listFilterRemove", { label })}
+    {clearAllLabel}
+    filterButtonId="list-filter-button"
+    onRemove={removeFilterChip}
+    onClearAll={clearAllFilters}
+  />
 
   {#if isInitialLoading || isReloading}
     <div

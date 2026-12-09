@@ -25,6 +25,8 @@ vi.mock("$app/state", () => ({
   }
 }));
 
+import { goto } from "$app/navigation";
+import { getLocalI18nMessages } from "#lib/i18n/runtime.js";
 import CardsPage from "./+page.svelte";
 
 type PageData = ComponentProps<typeof CardsPage>["data"];
@@ -181,5 +183,140 @@ describe("card list filters", () => {
 
     expect(filters.open).toBe(true);
     expect(within(filters).queryByRole("button", { name: "Guide" })).toBeNull();
+  });
+});
+
+describe("card list active filters", () => {
+  const baseQuery = {
+    sortBy: "releaseAt",
+    sortOrder: "desc",
+    name: "",
+    unit: [] as string[],
+    character: [] as string[],
+    skill: [] as string[],
+    type: [] as string[],
+    attr: [] as string[],
+    rarity: [] as string[],
+    supportUnit: [] as string[],
+    has3dmvCutIn: false,
+    spoiler: false
+  };
+  const emptyPage = (total: number | null) => ({
+    items: [],
+    pagination: { page: 1, pageSize: 24, hasNext: false, total, totalPages: 1 }
+  });
+  let fetchMock: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.mocked(goto).mockClear();
+    fetchMock = vi.fn(async () => new Response(JSON.stringify(emptyPage(4))));
+    vi.stubGlobal("fetch", fetchMock);
+    // jsdom has no dialog methods; Clear all closes the (closed) filter dialog like Apply.
+    Object.defineProperty(HTMLDialogElement.prototype, "close", {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = false;
+      }
+    });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  });
+
+  const renderLoadedPage = (query: Partial<typeof baseQuery>, total: number | null = 12) =>
+    render(CardsPage, {
+      data: {
+        region: "jp",
+        initialPage: Promise.resolve({ page: emptyPage(total), loadFailed: false }),
+        initialQuery: { ...baseQuery, ...query },
+        filterMeta: Promise.resolve({
+          unit: [
+            { value: "piapro", label: "Virtual Singer" },
+            { value: "idol", label: "MORE MORE JUMP!" }
+          ],
+          character: [{ value: "21", label: "Hatsune Miku" }],
+          skill: [],
+          type: []
+        }),
+        uiLocale: "en",
+        i18nMessages: getLocalI18nMessages(["common", "card", "event", "error"]),
+        preferredRegion: "jp",
+        globalNotices: [],
+        siteVersion: "test",
+        sidebarCollapsed: false
+      } as unknown as PageData
+    });
+
+  const requestedParams = (): URLSearchParams =>
+    new URL(String(fetchMock.mock.calls.at(-1)?.[0]), "http://localhost").searchParams;
+
+  it("shows the count and one chip per applied filter value", async () => {
+    renderLoadedPage({
+      name: "miku",
+      unit: ["piapro"],
+      supportUnit: ["light_sound"],
+      character: ["21"],
+      attr: ["cute"],
+      rarity: ["rarity_4"],
+      has3dmvCutIn: true
+    });
+
+    expect(await screen.findByText("12 cards")).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("button", { name: /^Remove filter: / }).map((b) => b.ariaLabel)
+      ).toEqual([
+        "Remove filter: Card Name: miku",
+        "Remove filter: Virtual Singer",
+        "Remove filter: Light Sound",
+        "Remove filter: Hatsune Miku",
+        "Remove filter: Cute",
+        "Remove filter: 4*",
+        "Remove filter: 3DMV Cut-In"
+      ])
+    );
+    expect(screen.getByRole("button", { name: "Clear all" })).toBeTruthy();
+  });
+
+  it("hides the count when the API leaves the total out", async () => {
+    renderLoadedPage({ attr: ["cute"] }, null);
+
+    expect(await screen.findByRole("button", { name: "Remove filter: Cute" })).toBeTruthy();
+    expect(screen.queryByText(/cards$/)).toBeNull();
+  });
+
+  it("removing Virtual Singer also drops the support unit, then reloads like Apply", async () => {
+    renderLoadedPage({ unit: ["piapro", "idol"], supportUnit: ["light_sound"] });
+
+    await fireEvent.click(
+      await screen.findByRole("button", { name: "Remove filter: Virtual Singer" })
+    );
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    const params = requestedParams();
+    expect(params.getAll("unit")).toEqual(["idol"]);
+    expect(params.getAll("support_unit")).toEqual([]);
+    await waitFor(() => expect(goto).toHaveBeenCalled());
+    const url = String(vi.mocked(goto).mock.calls.at(-1)?.[0]);
+    expect(url).toContain("unit=idol");
+    expect(url).not.toContain("support_unit");
+    const stored = JSON.parse(window.localStorage.getItem("content-site:card-list-filters:jp")!);
+    expect(stored).toMatchObject({ unit: ["idol"], supportUnit: [] });
+    expect(await screen.findByText("4 cards")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Remove filter: Light Sound" })).toBeNull();
+  });
+
+  it("Clear all resets every filter and reloads once", async () => {
+    renderLoadedPage({ name: "miku", rarity: ["rarity_4"] });
+
+    await fireEvent.click(await screen.findByRole("button", { name: "Clear all" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    const params = requestedParams();
+    expect(params.has("name")).toBe(false);
+    expect(params.getAll("rarity")).toEqual([]);
+    await waitFor(() =>
+      expect(screen.queryAllByRole("button", { name: /^Remove filter: / })).toHaveLength(0)
+    );
   });
 });

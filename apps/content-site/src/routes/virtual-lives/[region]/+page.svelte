@@ -6,6 +6,13 @@
   import { SvelteURLSearchParams } from "svelte/reactivity";
   import Icon from "@iconify/svelte";
   import { swipeRegion } from "#lib/actions/swipe-region.js";
+  import ActiveFilterBar from "#lib/components/shared/ActiveFilterBar.svelte";
+  import {
+    buildActiveFilterChips,
+    getListResultCount,
+    withoutValue,
+    type ActiveFilterChip
+  } from "#lib/components/shared/active-filter-bar.js";
   import ListToolbarButton from "#lib/components/shared/ListToolbarButton.svelte";
   import PageHeader from "#lib/components/shared/PageHeader.svelte";
   import RegionBadgeSwitch, {
@@ -20,6 +27,7 @@
     type VirtualLiveListSortBy,
     type VirtualLiveListSortOrder
   } from "#lib/domain/virtual-live.js";
+  import { createI18nFormatter } from "#lib/i18n/formatter.js";
   import { createI18nTranslator, resolveStreamingMessages } from "#lib/i18n/runtime.js";
   import { getContentDisplaySettings } from "#lib/settings/content-display.js";
   import { toTimestampMs } from "#lib/time/date-time.js";
@@ -39,6 +47,7 @@
   let items = $state<VirtualLiveListItem[]>([]);
   let currentPage = $state(1);
   let hasNext = $state(false);
+  let total = $state<number | null>(null);
   let isInitialLoading = $state(true);
   let isLoading = $state(false);
   let errorMessage = $state<string | null>(null);
@@ -84,6 +93,8 @@
   let upcomingLabel = $state(getInitialText("virtualLiveStatus.upcoming"));
   let permanentLabel = $state(getInitialText("virtualLivePermanent"));
   let idLabel = $state(getInitialText("idLabel"));
+  let clearAllLabel = $state(getInitialText("listFilterClearAll"));
+  const tf = $derived(createI18nFormatter(data.uiLocale, translateType));
   const typeValues = [
     "normal",
     "beginner",
@@ -147,6 +158,7 @@
     upcomingLabel = translate("virtualLiveStatus.upcoming");
     permanentLabel = translate("virtualLivePermanent");
     idLabel = translate("idLabel");
+    clearAllLabel = translate("listFilterClearAll");
   };
 
   $effect(() => {
@@ -165,6 +177,7 @@
     items = [];
     currentPage = 1;
     hasNext = false;
+    total = null;
     isInitialLoading = true;
     errorMessage = null;
     const streaming = data.initialPage as unknown as Promise<{
@@ -176,6 +189,7 @@
       items = result.page.items;
       currentPage = result.page.pagination.page;
       hasNext = result.page.pagination.hasNext;
+      total = result.page.pagination.total;
       sortBy = data.initialQuery.sortBy;
       sortOrder = data.initialQuery.sortOrder;
       filterName = data.initialQuery.name;
@@ -254,9 +268,14 @@
           ];
       currentPage = next.pagination.page;
       hasNext = next.pagination.hasNext;
-      if (replace) syncUrl();
+      if (replace) {
+        total = next.pagination.total;
+        syncUrl();
+      }
     } catch {
-      if (requestId === listRequestId) errorMessage = failedLabel;
+      if (requestId !== listRequestId) return;
+      errorMessage = failedLabel;
+      if (replace) total = null;
     } finally {
       if (requestId === listRequestId) {
         isLoading = false;
@@ -296,6 +315,34 @@
   };
   const hasAppliedFilters = (): boolean =>
     appliedName.length > 0 || appliedId.length > 0 || appliedTypes.length > 0;
+  const activeFilterChips = $derived(
+    buildActiveFilterChips([
+      { kind: "text", group: "name", label: nameLabel, value: appliedName },
+      { kind: "text", group: "id", label: filterIdLabel, value: appliedId },
+      { kind: "values", group: "type", values: appliedTypes, label: typeLabel }
+    ])
+  );
+  const resultCount = $derived(
+    getListResultCount({
+      total,
+      loadedCount: items.length,
+      visibleCount: visibleItems.length,
+      hasNext
+    })
+  );
+  const removeFilterChip = (chip: ActiveFilterChip): void => {
+    if (isLoading) return;
+    if (chip.group === "name") appliedName = "";
+    else if (chip.group === "id") appliedId = "";
+    else appliedTypes = withoutValue(appliedTypes, chip.value);
+    syncDraftFiltersFromApplied();
+    void reload();
+  };
+  const clearAllFilters = (): void => {
+    if (isLoading) return;
+    resetFilterDrafts();
+    applyFilters();
+  };
   const toggleType = (value: string): void => {
     filterTypes = filterTypes.includes(value)
       ? filterTypes.filter((current) => current !== value)
@@ -341,6 +388,7 @@
     </div>
     <div class="archive-control-group flex items-center justify-between gap-2 sm:justify-end">
       <ListToolbarButton
+        id="list-filter-button"
         icon="mdi:funnel"
         label={openFiltersLabel}
         class={hasAppliedFilters() ? "btn-primary" : "btn-outline border-primary text-primary"}
@@ -348,6 +396,18 @@
       />
     </div>
   </div>
+
+  <ActiveFilterBar
+    countLabel={isInitialLoading || resultCount === null
+      ? null
+      : tf("virtualLive.count", { count: resultCount })}
+    chips={activeFilterChips}
+    removeLabel={(label) => tf("listFilterRemove", { label })}
+    {clearAllLabel}
+    filterButtonId="list-filter-button"
+    onRemove={removeFilterChip}
+    onClearAll={clearAllFilters}
+  />
 
   {#if isInitialLoading}
     <div
