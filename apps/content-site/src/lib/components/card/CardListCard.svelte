@@ -12,7 +12,15 @@
     type CardFrameLabels
   } from "#lib/components/card/card-presentation.js";
   import CharacterAvatar from "#lib/components/shared/CharacterAvatar.svelte";
-  import { CardListTile, CardThumbnail, UnitIconBadge } from "@platform/ui-shell";
+  import {
+    CARD_LIST_SUPPORT_UNIT_BADGE_CLASS,
+    CARD_LIST_TILE_COPY_CLASS,
+    LIST_CARD_ID_CLASS,
+    CARD_LIST_TILE_TITLE_CLASS,
+    CardListTile,
+    CardThumbnail,
+    UnitIconBadge
+  } from "@platform/ui-shell";
   import { resolveCardRarityCount } from "@platform/ui-shell/card-thumbnail";
   import { formatUnitFallbackLabel } from "#lib/domain/unit-profile.js";
   import {
@@ -256,7 +264,7 @@
   </div>
 {/snippet}
 
-{#snippet metaBadges(stackSupportUnit = false)}
+{#snippet metaBadges()}
   <div class="flex flex-wrap items-center gap-1.5">
     <span class="badge badge-sm border-none bg-base-200 font-semibold text-base-content">
       {idLabel}{item.id}
@@ -272,21 +280,20 @@
           decorative
         />
       {/if}
-      {#if stackSupportUnit && item.unit === "piapro" && item.supportUnit && item.supportUnit !== "none"}
-        <span class="relative inline-flex shrink-0" aria-hidden="true">
+      {@const supportUnit = getSupportUnit()}
+      {#if supportUnit}
+        <!-- The support unit sits on the unit badge's corner, as on the grid tile. -->
+        <span class="relative me-2.5 inline-flex shrink-0" aria-hidden="true">
           <UnitIconBadge unit={item.unit} variant="sm" />
           <UnitIconBadge
-            unit={item.supportUnit}
+            unit={supportUnit}
             variant="sm"
-            class="absolute -bottom-1 -right-3 scale-75 shadow-sm ring-1 ring-base-100"
+            class={CARD_LIST_SUPPORT_UNIT_BADGE_CLASS}
           />
         </span>
       {:else}
         <UnitIconBadge unit={item.unit} variant="sm" />
       {/if}
-    {/if}
-    {#if !stackSupportUnit && item.unit === "piapro" && item.supportUnit && item.supportUnit !== "none"}
-      <UnitIconBadge unit={item.supportUnit} variant="sm" />
     {/if}
   </div>
 {/snippet}
@@ -331,12 +338,19 @@
         ? "archive-card-placeholder aspect-video"
         : "archive-card-placeholder min-h-32"}
     ></div>
-    <div
-      class={viewMode === "grid" ? "card-body gap-1 p-2.5 sm:p-3" : "card-body gap-2 p-3 sm:p-4"}
-    >
-      <div class="archive-card-sheen h-5 w-3/4 rounded"></div>
-      <div class="archive-card-sheen h-7 w-1/2 rounded"></div>
-    </div>
+    {#if viewMode === "grid"}
+      <!-- The grid tile's copy: the ID line, the title, and the character row. -->
+      <div class={CARD_LIST_TILE_COPY_CLASS}>
+        <div class={`archive-card-sheen h-lh w-12 rounded ${LIST_CARD_ID_CLASS}`}></div>
+        <div class={`archive-card-sheen h-lh w-3/4 rounded ${CARD_LIST_TILE_TITLE_CLASS}`}></div>
+        <div class="archive-card-sheen h-7 w-1/2 rounded"></div>
+      </div>
+    {:else}
+      <div class="card-body gap-2 p-3 sm:p-4">
+        <div class="archive-card-sheen h-5 w-3/4 rounded"></div>
+        <div class="archive-card-sheen h-7 w-1/2 rounded"></div>
+      </div>
+    {/if}
     <div class="absolute inset-0 z-20">
       {@render spoilerOverlay()}
     </div>
@@ -371,7 +385,7 @@
           {@render placedThumbImage(true)}
         {/if}
       </div>
-      {@render metaBadges(true)}
+      {@render metaBadges()}
       <h2 class="line-clamp-2 text-sm/snug font-semibold">{getCardTitle()}</h2>
       <p class="line-clamp-1 text-xs opacity-70">{getCharacterLabel()}</p>
     </div>

@@ -213,14 +213,34 @@ describe("CardListTile", () => {
     expect(link.getAttribute("href")).toBe("/card/jp/1");
   });
 
-  it("shows the title, then the character, unit badges, and ID in one row", async () => {
-    const { getByRole } = await renderVisible({ unit: "piapro", supportUnit: "light_sound" });
+  it("shows the ID line above one title line, then the character and unit badge", async () => {
+    const { getByRole } = await renderVisible();
 
     const title = getByRole("heading", { level: 2, name: "Special card" });
+    expect(title.className).toContain("truncate");
+    const id = title.previousElementSibling as HTMLElement;
+    expect(id.textContent?.trim()).toBe("#1");
+    expect(id.className).toContain("tabular-nums");
     const meta = title.nextElementSibling as HTMLElement;
-    expect(meta.textContent?.replace(/\s+/g, " ").trim()).toBe("Toya #1");
+    expect(meta.textContent?.replace(/\s+/g, " ").trim()).toBe("Toya");
     expect(meta.querySelector('img[src="/chr_ts/chr_ts_12_g1.png"]')).not.toBeNull();
-    expect(meta.querySelectorAll('img[src*="piapro"], img[src*="light_sound"]')).toHaveLength(2);
+    expect(meta.querySelectorAll('img[src*="street"]')).toHaveLength(1);
+  });
+
+  it("puts a virtual singer card's support unit on the unit badge's corner", async () => {
+    const { getByRole } = await renderVisible({ unit: "piapro", supportUnit: "light_sound" });
+
+    const meta = getByRole("heading", { level: 2 }).nextElementSibling as HTMLElement;
+    const unitImage = meta.querySelector('img[src*="piapro"]');
+    const supportBadge = meta
+      .querySelector('img[src*="light_sound"]')
+      ?.closest(".unit-icon-frame") as HTMLElement;
+    const pair = supportBadge.parentElement as HTMLElement;
+    expect(pair.contains(unitImage)).toBe(true);
+    expect(pair.className).toContain("me-2.5");
+    expect(supportBadge.className).toContain("absolute!");
+    expect(supportBadge.className).toContain("-end-3");
+    expect(supportBadge.className).toContain("scale-75");
   });
 
   it("leaves out the avatar when the character is unknown", async () => {
