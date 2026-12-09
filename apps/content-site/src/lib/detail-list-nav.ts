@@ -1,3 +1,6 @@
+import { isEventOngoing, orderOngoingFirst } from "#lib/domain/event-list-order.js";
+import { isGachaCurrent } from "#lib/domain/gacha-schedule.js";
+import { isVirtualLiveOngoing } from "#lib/domain/virtual-live.js";
 import { toTimestampMs } from "#lib/time/date-time.js";
 
 /**
@@ -17,7 +20,8 @@ export const detailListKinds = [
 ] as const;
 export type DetailListKind = (typeof detailListKinds)[number];
 
-export type DetailListEntry = { id: string; title: string };
+/** A list item; `ongoing` marks items the list puts first under "ongoing first". */
+export type DetailListEntry = { id: string; title: string; ongoing?: boolean };
 
 export type DetailListContext = {
   kind: DetailListKind;
@@ -32,6 +36,8 @@ export type DetailListContext = {
   hasNext: boolean;
   /** Whether the list showed spoilers; later pages hide upcoming items the same way. */
   spoiler: boolean;
+  /** Whether the list put ongoing items first; later pages are ordered the same way. */
+  ongoingFirst: boolean;
   /** Detail paths are this prefix followed by the item id. */
   detailPrefix: string;
   entries: DetailListEntry[];
@@ -44,19 +50,77 @@ export const DETAIL_LIST_NAV_STORAGE_KEY = "content-site:detail-list-nav:v1";
 export const DETAIL_LIST_NAV_MAX_ENTRIES = 1000;
 
 type RawItem = Record<string, unknown>;
-type KindSpec = { title: (item: RawItem) => unknown; releaseAt?: (item: RawItem) => unknown };
+type KindSpec = {
+  /** The list page's and the detail page's path prefixes. */
+  listPrefix: string;
+  detailPrefix: string;
+  title: (item: RawItem) => unknown;
+  releaseAt?: (item: RawItem) => unknown;
+  /** The list's "ongoing first" rule, for kinds whose list offers that order. */
+  isOngoing?: (item: RawItem, now: number) => boolean;
+};
+
+const timeValue = (value: unknown): string | number | null =>
+  typeof value === "string" || typeof value === "number" ? value : null;
+const schedule = (item: RawItem) => ({
+  startAt: timeValue(item.startAt),
+  endAt: timeValue(item.endAt)
+});
 
 const kindSpecs: Record<DetailListKind, KindSpec> = {
   card: {
+    listPrefix: "/cards/",
+    detailPrefix: "/card/",
     title: (item) => item.prefix,
     releaseAt: (item) => item.releaseAt ?? item.archivePublishedAt
   },
-  music: { title: (item) => item.title, releaseAt: (item) => item.publishedAt },
-  event: { title: (item) => item.title, releaseAt: (item) => item.startAt },
-  gacha: { title: (item) => item.title, releaseAt: (item) => item.startAt },
-  virtualLive: { title: (item) => item.name, releaseAt: (item) => item.startAt },
-  costume: { title: (item) => item.name },
-  mysekaiFixture: { title: (item) => item.name }
+  music: {
+    listPrefix: "/musics/",
+    detailPrefix: "/music/",
+    title: (item) => item.title,
+    releaseAt: (item) => item.publishedAt
+  },
+  event: {
+    listPrefix: "/events/",
+    detailPrefix: "/event/",
+    title: (item) => item.title,
+    releaseAt: (item) => item.startAt,
+    isOngoing: (item, now) => isEventOngoing(schedule(item), now)
+  },
+  gacha: {
+    listPrefix: "/gachas/",
+    detailPrefix: "/gacha/",
+    title: (item) => item.title,
+    releaseAt: (item) => item.startAt,
+    isOngoing: (item, now) => isGachaCurrent(schedule(item), now)
+  },
+  virtualLive: {
+    listPrefix: "/virtual-lives/",
+    detailPrefix: "/virtual-live/",
+    title: (item) => item.name,
+    releaseAt: (item) => item.startAt,
+    isOngoing: (item) => isVirtualLiveOngoing(item)
+  },
+  costume: { listPrefix: "/costumes/", detailPrefix: "/costume/", title: (item) => item.name },
+  mysekaiFixture: {
+    listPrefix: "/mysekai/fixtures/",
+    detailPrefix: "/mysekai/fixture/",
+    title: (item) => item.name
+  }
+};
+
+const LOCAL_ORIGIN = "http://local.invalid";
+/**
+ * A same-origin path under `prefix`: stored values become links and fetches, so anything
+ * else (`javascript:`, `//host`, `/\\host`) is refused.
+ */
+const isPathUnder = (value: unknown, prefix: string): value is string => {
+  if (!isString(value) || !value.startsWith(prefix) || /[\\\s]/.test(value)) return false;
+  try {
+    return new URL(value, LOCAL_ORIGIN).origin === LOCAL_ORIGIN;
+  } catch {
+    return false;
+  }
 };
 
 const isString = (value: unknown): value is string => typeof value === "string";
@@ -84,21 +148,33 @@ const trimEntries = (context: DetailListContext): DetailListContext => {
   return { ...context, entries, hasNext: trimmedTail ? false : context.hasNext };
 };
 
+const isKind = (value: unknown): value is DetailListKind =>
+  isString(value) && (detailListKinds as readonly string[]).includes(value);
+
 const parseContext = (value: unknown): DetailListContext | null => {
   if (!isRecord(value)) return null;
   const { kind, entries } = value;
-  if (!isString(kind) || !(detailListKinds as readonly string[]).includes(kind)) return null;
+  if (!isKind(kind)) return null;
+  const spec = kindSpecs[kind];
   if (
     !isString(value.listKey) ||
-    !isString(value.listHref) ||
-    !(value.dataHref === null || isString(value.dataHref)) ||
+    !isPathUnder(value.listHref, spec.listPrefix) ||
+    !(value.dataHref === null || isPathUnder(value.dataHref, spec.listPrefix)) ||
     typeof value.page !== "number" ||
     typeof value.hasNext !== "boolean" ||
     typeof value.spoiler !== "boolean" ||
-    !isString(value.detailPrefix) ||
-    !isString(value.currentPath) ||
+    typeof value.ongoingFirst !== "boolean" ||
+    !isPathUnder(value.detailPrefix, spec.detailPrefix) ||
+    !value.detailPrefix.endsWith("/") ||
+    !isPathUnder(value.currentPath, value.detailPrefix) ||
     !Array.isArray(entries) ||
-    !entries.every((entry) => isRecord(entry) && isString(entry.id) && isString(entry.title))
+    !entries.every(
+      (entry) =>
+        isRecord(entry) &&
+        isString(entry.id) &&
+        isString(entry.title) &&
+        (entry.ongoing === undefined || typeof entry.ongoing === "boolean")
+    )
   ) {
     return null;
   }
@@ -125,6 +201,15 @@ export const readDetailListContext = (
   }
 };
 
+/** Forgets the stored context, so no detail page offers previous/next until a list sets one. */
+export const clearDetailListContext = (storage: Storage | null = getSessionStorage()): void => {
+  try {
+    storage?.removeItem(DETAIL_LIST_NAV_STORAGE_KEY);
+  } catch {
+    // Unreadable storage holds no context anyway.
+  }
+};
+
 /** Stores the context (trimmed to the size limit); storage failures are ignored. */
 export const writeDetailListContext = (
   context: DetailListContext,
@@ -147,10 +232,15 @@ export const armDetailListNav = (from: string, to: string): void => {
   armed = { from, to };
 };
 
+/** Drops the armed navigation, so the next link does not open the stored context. */
+export const disarmDetailListNav = (): void => {
+  armed = null;
+};
+
 /**
  * The stored context when it belongs to this detail page visit. A link or `goto` must be the
- * one the list (or previous/next) armed; a reload or history step only needs the context to
- * be on this page.
+ * one the list (or previous/next) armed, and it consumes the arm; a reload or history step
+ * only needs the context to be on this page.
  */
 export const resolveDetailListContext = (
   stored: DetailListContext | null,
@@ -159,7 +249,9 @@ export const resolveDetailListContext = (
   if (!stored || stored.kind !== visit.kind || stored.currentPath !== visit.path) return null;
   if (indexOfPath(stored, visit.path) < 0) return null;
   if (visit.type === "link" || visit.type === "goto" || visit.type === "form") {
-    return armed && armed.from === visit.from && armed.to === visit.path ? stored : null;
+    if (!armed || armed.from !== visit.from || armed.to !== visit.path) return null;
+    armed = null;
+    return stored;
   }
   return stored;
 };
@@ -201,7 +293,8 @@ const isUpcoming = (value: unknown, now: number): boolean => {
 
 /**
  * Adds a fetched data page to the context, in order and without repeats; upcoming items are
- * left out when the list hid spoilers. Returns null when the payload is not a list page.
+ * left out when the list hid spoilers, and under "ongoing first" the entries are ordered as
+ * the list orders its loaded items. Returns null when the payload is not a list page.
  */
 export const appendDetailListPage = (
   context: DetailListContext,
@@ -225,7 +318,13 @@ export const appendDetailListPage = (
     if (!context.spoiler && spec.releaseAt && isUpcoming(spec.releaseAt(item), now)) continue;
     seen.add(id);
     const title = spec.title(item);
-    added.push({ id, title: isString(title) ? title : "" });
+    const entry: DetailListEntry = { id, title: isString(title) ? title : "" };
+    if (context.ongoingFirst && spec.isOngoing) entry.ongoing = spec.isOngoing(item, now);
+    added.push(entry);
   }
-  return { ...context, entries: [...context.entries, ...added], page, hasNext };
+  const combined = [...context.entries, ...added];
+  const entries = context.ongoingFirst
+    ? orderOngoingFirst(combined, (entry) => entry.ongoing === true)
+    : combined;
+  return { ...context, entries, page, hasNext };
 };

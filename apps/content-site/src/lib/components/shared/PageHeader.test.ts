@@ -29,6 +29,15 @@ describe("PageHeader actions row", () => {
     expect(actions.matches(HIDDEN_ON_PHONES)).toBe(true);
   });
 
+  it("sits on the breadcrumbs' row at the inline end, wrapping under long breadcrumbs", () => {
+    const actions = renderActions("<button>Next</button>");
+    const row = actions.parentElement!;
+    expect(row.className).toContain("flex-wrap");
+    expect(row.className).toContain("justify-between");
+    expect(row.className).not.toContain("flex-col");
+    expect(actions.className).toContain("ms-auto");
+  });
+
   it("stays on phones when it holds another action, such as the dev debug button", () => {
     const actions = renderActions("<div data-region-switcher><span>JP</span></div>");
     // A raw snippet renders one element, so add the debug button beside the switch by hand.

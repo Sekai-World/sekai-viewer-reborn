@@ -9,6 +9,10 @@ export const VIRTUAL_LIVE_STATUS_VALUES: readonly VirtualLiveStatus[] = [
   "ended"
 ];
 
+/** Whether a listed live is running; the "ongoing first" order puts these first. */
+export const isVirtualLiveOngoing = (item: { status?: unknown }): boolean =>
+  item.status === "ongoing";
+
 export const deriveVirtualLiveStatus = (
   startAt: string | number | null,
   endAt: string | number | null

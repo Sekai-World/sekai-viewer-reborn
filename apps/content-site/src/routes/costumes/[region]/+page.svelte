@@ -19,6 +19,7 @@
   import { createStreamedTranslator } from "#lib/i18n/streamed-translator.svelte.js";
   import { fetchPagedResult, PagedList, type PagedListSnapshot } from "#lib/paged-list.svelte.js";
   import { createListReturn } from "#lib/list-return.svelte.js";
+  import { appendPagedState } from "#lib/list-return.js";
   import { untrack } from "svelte";
   import { createPageTitle } from "#lib/page-title.js";
   import type { PageProps } from "./$types";
@@ -58,6 +59,10 @@
   }>({
     root: () => resultsList,
     spoiler: () => false,
+    appendPage: (state, payload) => {
+      const next = appendPagedState(state.list, payload);
+      return next && { state: { ...state, list: next.state }, itemCount: next.itemCount };
+    },
     detail: {
       kind: "costume",
       entries: () => list.items.map((item) => ({ id: String(item.id), title: item.name ?? "" })),

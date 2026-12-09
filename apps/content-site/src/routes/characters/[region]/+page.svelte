@@ -77,6 +77,8 @@
           }
   });
   $effect(() => {
+    // Read before a restore can return, so a later navigation still re-runs this effect.
+    const pending = Promise.resolve(data.catalogue);
     const restored = listReturn.take();
     if (restored) {
       catalogue = restored.catalogue;
@@ -87,7 +89,7 @@
     }
     loading = true;
     catalogue = [];
-    void Promise.resolve(data.catalogue).then((result) => {
+    void pending.then((result) => {
       catalogue = result.items;
       unitProfiles =
         "unitProfiles" in result ? (result.unitProfiles as Record<string, string>) : {};

@@ -2,10 +2,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   appendDetailListPage,
   armDetailListNav,
+  clearDetailListContext,
   DETAIL_LIST_NAV_MAX_ENTRIES,
   DETAIL_LIST_NAV_STORAGE_KEY,
   getDetailListNeighbours,
   getDetailPath,
+  disarmDetailListNav,
   getNextDataHref,
   readDetailListContext,
   resolveDetailListContext,
@@ -21,6 +23,7 @@ const context = (overrides: Partial<DetailListContext> = {}): DetailListContext 
   page: 1,
   hasNext: true,
   spoiler: false,
+  ongoingFirst: false,
   detailPrefix: "/card/jp/",
   entries: [
     { id: "1", title: "One" },
@@ -33,7 +36,7 @@ const context = (overrides: Partial<DetailListContext> = {}): DetailListContext 
 
 afterEach(() => {
   sessionStorage.clear();
-  armDetailListNav("", "");
+  disarmDetailListNav();
 });
 
 describe("detail list context storage", () => {
@@ -51,12 +54,61 @@ describe("detail list context storage", () => {
       { ...context(), kind: "stamp" },
       { ...context(), page: "1" },
       { ...context(), dataHref: 3 },
-      { ...context(), entries: [{ id: 1, title: "One" }] }
+      { ...context(), entries: [{ id: 1, title: "One" }] },
+      { ...context(), entries: [{ id: "1", title: "One", ongoing: "yes" }] },
+      { ...context(), ongoingFirst: undefined }
     ]) {
       sessionStorage.setItem(DETAIL_LIST_NAV_STORAGE_KEY, JSON.stringify(value));
       expect(readDetailListContext()).toBeNull();
     }
     expect(readDetailListContext(null)).toBeNull();
+  });
+
+  it("refuses addresses that leave the site or the kind's pages", () => {
+    const stored = (overrides: Record<string, unknown>) => {
+      sessionStorage.setItem(
+        DETAIL_LIST_NAV_STORAGE_KEY,
+        JSON.stringify({ ...context(), ...overrides })
+      );
+      return readDetailListContext();
+    };
+    for (const listHref of [
+      "javascript:alert(1)",
+      "//evil.test/cards/jp",
+      "/\\evil.test/cards/jp",
+      "https://evil.test/cards/jp",
+      "/musics/jp",
+      "/cards/jp\nx"
+    ]) {
+      expect(stored({ listHref })).toBeNull();
+    }
+    expect(stored({ dataHref: "//evil.test/cards/jp/data" })).toBeNull();
+    expect(stored({ detailPrefix: "/music/jp/" })).toBeNull();
+    expect(stored({ detailPrefix: "/card/jp" })).toBeNull();
+    expect(stored({ currentPath: "/card/de/2" })).toBeNull();
+    expect(stored({ currentPath: "javascript:alert(1)" })).toBeNull();
+    expect(stored({ dataHref: null })).toEqual(context({ dataHref: null }));
+    expect(
+      stored({
+        kind: "mysekaiFixture",
+        listHref: "/mysekai/fixtures/jp",
+        dataHref: "/mysekai/fixtures/jp/data",
+        detailPrefix: "/mysekai/fixture/jp/",
+        currentPath: "/mysekai/fixture/jp/2"
+      })?.kind
+    ).toBe("mysekaiFixture");
+  });
+
+  it("forgets the context on request", () => {
+    writeDetailListContext(context());
+    clearDetailListContext();
+    expect(readDetailListContext()).toBeNull();
+    const broken = {
+      removeItem: () => {
+        throw new Error("blocked");
+      }
+    } as unknown as Storage;
+    expect(() => clearDetailListContext(broken)).not.toThrow();
   });
 
   it("ignores storage that cannot be written", () => {
@@ -94,13 +146,19 @@ describe("resolveDetailListContext", () => {
     path
   });
 
-  it("accepts a link only when the list armed it", () => {
+  it("accepts a link only when the list armed it, once", () => {
     expect(resolveDetailListContext(context(), visit("link"))).toBeNull();
     armDetailListNav("/cards/jp", "/card/jp/2");
-    expect(resolveDetailListContext(context(), visit("link"))).toEqual(context());
-    expect(resolveDetailListContext(context(), visit("goto"))).toEqual(context());
-    // The same item opened from elsewhere has no list.
+    // The same item opened from elsewhere has no list, and leaves the arm in place.
     expect(resolveDetailListContext(context(), visit("link", "/"))).toBeNull();
+    expect(resolveDetailListContext(context(), visit("link"))).toEqual(context());
+    // A later link along the same way is not the armed one any more.
+    expect(resolveDetailListContext(context(), visit("link"))).toBeNull();
+    armDetailListNav("/cards/jp", "/card/jp/2");
+    expect(resolveDetailListContext(context(), visit("goto"))).toEqual(context());
+    armDetailListNav("/cards/jp", "/card/jp/2");
+    disarmDetailListNav();
+    expect(resolveDetailListContext(context(), visit("link"))).toBeNull();
   });
 
   it("keeps the list on a reload or a history step to the same page", () => {
@@ -222,6 +280,59 @@ describe("appendDetailListPage", () => {
     expect(titleOf("virtualLive", { name: "Live", startAt: null })?.title).toBe("Live");
     expect(titleOf("costume", { name: "Outfit" })?.title).toBe("Outfit");
     expect(titleOf("mysekaiFixture", { name: "Chair" })?.title).toBe("Chair");
+  });
+
+  it("orders the entries ongoing first when the list did", () => {
+    const now = Date.UTC(2026, 5, 1);
+    const ongoingFirst = context({
+      kind: "gacha",
+      listHref: "/gachas/jp",
+      dataHref: "/gachas/jp/data?page=1",
+      detailPrefix: "/gacha/jp/",
+      currentPath: "/gacha/jp/2",
+      ongoingFirst: true,
+      entries: [
+        { id: "1", title: "Running", ongoing: true },
+        { id: "2", title: "Ended", ongoing: false }
+      ]
+    });
+    const payload = {
+      items: [
+        { id: "3", title: "Also running", startAt: now - 1000, endAt: now + 1000 },
+        { id: "4", title: "Old", startAt: now - 2000, endAt: now - 1000 }
+      ],
+      pagination: { page: 2, hasNext: false }
+    };
+    expect(
+      appendDetailListPage(ongoingFirst, payload, now)?.entries.map((entry) => entry.id)
+    ).toEqual(["1", "3", "2", "4"]);
+    // Without the order, the page goes at the end.
+    expect(
+      appendDetailListPage({ ...ongoingFirst, ongoingFirst: false }, payload, now)?.entries.map(
+        (entry) => entry.id
+      )
+    ).toEqual(["1", "2", "3", "4"]);
+
+    const event = (item: Record<string, unknown>) =>
+      appendDetailListPage(
+        { ...ongoingFirst, kind: "event", entries: [{ id: "1", title: "", ongoing: false }] },
+        { items: [{ id: "9", ...item }], pagination: { page: 2, hasNext: false } },
+        now
+      )?.entries[0]?.id;
+    expect(event({ startAt: new Date(now - 1000).toISOString(), endAt: now + 1000 })).toBe("9");
+    expect(event({ startAt: null, endAt: null })).toBe("1");
+    const live = (status: string) =>
+      appendDetailListPage(
+        {
+          ...ongoingFirst,
+          kind: "virtualLive",
+          entries: [{ id: "1", title: "", ongoing: false }]
+        },
+        { items: [{ id: "9", status }], pagination: { page: 2, hasNext: false } },
+        now
+      )?.entries[0]?.id;
+    expect(live("ongoing")).toBe("9");
+    expect(live("ended")).toBe("1");
   });
 
   it("rejects a payload that is not a list page", () => {

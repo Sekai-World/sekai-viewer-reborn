@@ -9,7 +9,8 @@
     title = label,
     sortIndicatorIcon,
     iconClass = "",
-    disabled = false,
+    inactive = false,
+    busy = false,
     class: className = "",
     onclick
   }: {
@@ -21,7 +22,13 @@
     sortIndicatorIcon?: string;
     /** Extra classes for the icon, such as `rtl:-scale-x-100` for a directional icon. */
     iconClass?: string;
-    disabled?: boolean;
+    /**
+     * Unavailable, through `aria-disabled` rather than `disabled`, so a focused button keeps
+     * focus when it becomes unavailable; clicks do nothing.
+     */
+    inactive?: boolean;
+    /** Marks the button busy (`aria-busy`) while its action is in progress. */
+    busy?: boolean;
     class?: string;
     onclick: (event: MouseEvent) => void;
   } = $props();
@@ -35,7 +42,18 @@
   );
 </script>
 
-<button {id} type="button" class={buttonClass} {onclick} {title} {disabled} aria-label={ariaLabel}>
+<button
+  {id}
+  type="button"
+  class={buttonClass}
+  onclick={(event) => {
+    if (!inactive) onclick(event);
+  }}
+  {title}
+  aria-label={ariaLabel}
+  aria-disabled={inactive ? "true" : undefined}
+  aria-busy={busy ? "true" : undefined}
+>
   <Icon {icon} class={iconClass ? `size-5 ${iconClass}` : "size-5"} aria-hidden="true" />
   {#if sortIndicatorIcon}
     <span

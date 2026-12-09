@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  appendListReturnPage,
+  appendPagedState,
   captureListAnchor,
   clearListReturns,
   findListLink,
@@ -108,6 +110,62 @@ const placeLinks = (tops: Record<string, number>, height = 100): HTMLElement => 
   return root;
 };
 
+describe("adding pages to a kept list", () => {
+  const state = { items: [{ id: "1" }, { id: "2" }], page: 1, hasNext: true, total: 4 };
+  const pageTwo = {
+    items: [{ id: "2" }, { id: 3 }, "junk", { name: "no id" }],
+    pagination: { page: 2, hasNext: false }
+  };
+
+  it("appends the page that follows, without repeats, keeping the rest of the state", () => {
+    expect(appendPagedState(state, pageTwo)).toEqual({
+      state: { items: [{ id: "1" }, { id: "2" }, { id: 3 }], page: 2, hasNext: false, total: 4 },
+      itemCount: 3
+    });
+  });
+
+  it("refuses a page that does not follow on, or is not a list page", () => {
+    expect(
+      appendPagedState(state, { ...pageTwo, pagination: { page: 3, hasNext: true } })
+    ).toBeNull();
+    expect(
+      appendPagedState(state, { ...pageTwo, pagination: { page: 2, hasNext: "no" } })
+    ).toBeNull();
+    expect(appendPagedState(state, { items: [] })).toBeNull();
+    expect(appendPagedState(state, null)).toBeNull();
+  });
+
+  it("updates the kept entry, and forgets one grown past the limit", () => {
+    saveListReturn("/cards/jp", {
+      state,
+      spoiler: false,
+      anchor: null,
+      itemCount: 2,
+      append: appendPagedState
+    });
+    expect(appendListReturnPage("/cards/jp", { items: [] })).toBe(false);
+    expect(appendListReturnPage("/cards/jp", pageTwo)).toBe(true);
+    expect(takeListReturn<typeof state>("/cards/jp", false)?.state.page).toBe(2);
+
+    const many = {
+      items: Array.from({ length: LIST_RETURN_LIMITS.maxItems }, (_, index) => ({
+        id: `x${index}`
+      })),
+      pagination: { page: 3, hasNext: true }
+    };
+    expect(appendListReturnPage("/cards/jp", many)).toBe(false);
+    expect(takeListReturn("/cards/jp", false)).toBeNull();
+  });
+
+  it("adds nothing to a missing, expired, or non-appendable entry", () => {
+    expect(appendListReturnPage("/none", pageTwo)).toBe(false);
+    saveListReturn("/plain", entry("kept"));
+    expect(appendListReturnPage("/plain", pageTwo)).toBe(false);
+    saveListReturn("/old", { ...entry("kept"), append: () => null }, 0);
+    expect(appendListReturnPage("/old", pageTwo, LIST_RETURN_LIMITS.ttlMs + 1)).toBe(false);
+  });
+});
+
 describe("list anchors", () => {
   beforeEach(() => {
     window.scrollY = 0;
@@ -135,6 +193,9 @@ describe("restoreListAnchor", () => {
     const listeners = new Map<string, Listener>();
     const view = {
       innerHeight,
+      get scrollY() {
+        return window.scrollY;
+      },
       scrollBy: vi.fn(({ top }: { top: number }) => {
         window.scrollY += top;
       }),
@@ -212,6 +273,30 @@ describe("restoreListAnchor", () => {
     expect(view.scrollBy).not.toHaveBeenCalled();
     view.expire();
     expect(disconnect).toHaveBeenCalled();
+  });
+
+  it("stops when the page is scrolled away from the anchor, but not by its own moves", () => {
+    const tops = { "/card/jp/1": 1000 };
+    const root = placeLinks(tops);
+    const view = fakeView();
+    restoreListAnchor(root, { path: "/card/jp/1", offset: 200 }, view as never);
+    const scroll = () => view.listeners.get("scroll")?.();
+
+    // The scroll pinning made itself.
+    scroll();
+    expect(disconnect).not.toHaveBeenCalled();
+
+    // The browser's scroll anchoring follows content added above: the item stays in place.
+    tops["/card/jp/1"] = 1300;
+    window.scrollY += 300;
+    scroll();
+    expect(disconnect).not.toHaveBeenCalled();
+
+    // A scrollbar drag moves the page and the item.
+    window.scrollY += 400;
+    scroll();
+    expect(disconnect).toHaveBeenCalled();
+    expect(view.listeners.size).toBe(0);
   });
 
   it("works without ResizeObserver", () => {

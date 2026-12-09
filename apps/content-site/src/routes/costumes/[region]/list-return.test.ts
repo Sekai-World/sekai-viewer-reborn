@@ -41,9 +41,9 @@ type PageData = ComponentProps<typeof CostumesPage>["data"];
 
 const outfit = (id: number): CostumeOutfit => ({ id, name: `Outfit ${id}`, rarity: "normal" });
 
-const pageData = (catalogue: Promise<unknown>) =>
+const pageData = (catalogue: Promise<unknown>, region = "jp") =>
   ({
-    region: "jp",
+    region,
     query: { name: "", rarity: "rare", characterId: null, sortOrder: "desc" },
     catalogue,
     characters: Promise.resolve([]),
@@ -129,5 +129,42 @@ describe("returning to the costume list", () => {
     renderPage(new Promise(() => {}));
     await tick();
     expect(outfitLinks()).toEqual([]);
+  });
+
+  it("still follows a region change after showing the kept list", async () => {
+    renderPage(
+      Promise.resolve({
+        items: [outfit(1), outfit(2)],
+        pagination: { page: 1, pageSize: 2, total: 2, hasNext: false }
+      })
+    );
+    await screen.findByRole("link", { name: /Outfit 2/ });
+    navigationHarness.leave("/costume/jp/2");
+    cleanup();
+    navigationHarness.reset();
+
+    navigationHarness.begin("popstate", "/costumes/jp", "/costume/jp/2");
+    const { rerender } = renderPage(new Promise(() => {}));
+    await tick();
+    expect(outfitLinks()).toEqual(["/costume/jp/1", "/costume/jp/2"]);
+    navigationHarness.finish();
+
+    navigationHarness.begin("link", "/costumes/en", "/costumes/jp");
+    kit.url = new URL("http://localhost/costumes/en");
+    await rerender({
+      data: pageData(
+        Promise.resolve({
+          items: [outfit(9)],
+          pagination: { page: 1, pageSize: 2, total: 1, hasNext: false }
+        }),
+        "en"
+      ),
+      params: { region: "en" },
+      form: null
+    });
+    navigationHarness.finish();
+    await screen.findByRole("link", { name: /Outfit 9/ });
+    expect(outfitLinks()).toEqual([]);
+    expect(document.querySelector('a[href="/costume/en/9"]')).not.toBeNull();
   });
 });

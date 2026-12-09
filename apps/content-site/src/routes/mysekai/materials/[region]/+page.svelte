@@ -37,6 +37,8 @@
         : null
   });
   $effect(() => {
+    // Read before a restore can return, so a later navigation still re-runs this effect.
+    const pending = data.materials;
     const restored = listReturn.take();
     if (restored) {
       materials = restored;
@@ -46,7 +48,7 @@
     let active = true;
     materials = null;
     status = "loading";
-    void data.materials.then((value) => {
+    void pending.then((value) => {
       if (!active) return;
       materials = value;
       status = value ? "ready" : "error";

@@ -25,7 +25,14 @@ export type ListReturnEntry<S> = {
   spoiler: boolean;
   anchor: ListAnchor | null;
   savedAt: number;
+  /** Adds a later data page to `state`; see `appendListReturnPage`. */
+  append?: ListReturnAppend<S>;
 };
+
+export type ListReturnAppend<S> = (
+  state: S,
+  payload: unknown
+) => { state: S; itemCount: number } | null;
 
 // The card list keeps its view mode in the address, but the view does not change the data.
 const PRESENTATION_PARAMS = new Set(["view", "page"]);
@@ -54,7 +61,13 @@ const entries = new Map<string, ListReturnEntry<unknown>>();
  */
 export const saveListReturn = <S>(
   key: string,
-  entry: { state: S; spoiler: boolean; anchor: ListAnchor | null; itemCount: number },
+  entry: {
+    state: S;
+    spoiler: boolean;
+    anchor: ListAnchor | null;
+    itemCount: number;
+    append?: ListReturnAppend<S>;
+  },
   now: number = Date.now()
 ): boolean => {
   entries.delete(key);
@@ -63,7 +76,8 @@ export const saveListReturn = <S>(
     state: entry.state,
     spoiler: entry.spoiler,
     anchor: entry.anchor,
-    savedAt: now
+    savedAt: now,
+    append: entry.append as ListReturnAppend<unknown> | undefined
   });
   while (entries.size > LIST_RETURN_LIMITS.maxEntries) {
     const oldest = entries.keys().next().value;
@@ -95,6 +109,58 @@ export const takeListReturn = <S>(
 export const setListReturnAnchor = (key: string, path: string): void => {
   const entry = entries.get(key);
   if (entry) entry.anchor = { path, offset: null };
+};
+
+/**
+ * Adds a data page loaded outside the list (previous/next on a detail page) to the kept
+ * list, so returning to it shows the item viewed last. Returns whether the page was added;
+ * a list grown past the item limit is forgotten.
+ */
+export const appendListReturnPage = (
+  key: string,
+  payload: unknown,
+  now: number = Date.now()
+): boolean => {
+  const entry = entries.get(key);
+  if (!entry?.append || now - entry.savedAt > LIST_RETURN_LIMITS.ttlMs) return false;
+  const next = entry.append(entry.state, payload);
+  if (!next) return false;
+  if (next.itemCount > LIST_RETURN_LIMITS.maxItems) {
+    entries.delete(key);
+    return false;
+  }
+  entry.state = next.state;
+  return true;
+};
+
+type PagedState = { items: readonly { id?: string | number }[]; page: number; hasNext: boolean };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * The kept `{ items, page, hasNext }` with a data route's next page appended the way the
+ * lists append it (by id, without repeats), or null unless the payload is the page that
+ * follows `state.page`.
+ */
+export const appendPagedState = <S extends PagedState>(
+  state: S,
+  payload: unknown
+): { state: S; itemCount: number } | null => {
+  if (!isRecord(payload) || !Array.isArray(payload.items) || !isRecord(payload.pagination)) {
+    return null;
+  }
+  const { page, hasNext } = payload.pagination;
+  if (page !== state.page + 1 || typeof hasNext !== "boolean") return null;
+  const seen = new Set(state.items.map((item) => String(item.id)));
+  const added = payload.items.filter(
+    (item: unknown) =>
+      isRecord(item) &&
+      (typeof item.id === "string" || typeof item.id === "number") &&
+      !seen.has(String(item.id))
+  );
+  const items = [...state.items, ...added] as unknown as S["items"];
+  return { state: { ...state, items, page, hasNext }, itemCount: items.length };
 };
 
 /** Forgets every kept list. */
@@ -139,7 +205,9 @@ const USER_SCROLL_EVENTS = ["wheel", "touchstart", "keydown", "pointerdown"] as 
 /**
  * Scrolls so the anchor link is back where it was (or into view when its offset is
  * unknown), and keeps it there while late images and fonts change the layout, until
- * `durationMs` passes or the user starts scrolling. Returns a function that stops early.
+ * `durationMs` passes or the user starts scrolling: input, or a scroll (such as dragging the
+ * scrollbar) that moves the page away from where pinning put it. Returns a function that
+ * stops early.
  */
 export const restoreListAnchor = (
   root: Element,
@@ -148,6 +216,8 @@ export const restoreListAnchor = (
   durationMs = 1500
 ): (() => void) => {
   let offset = anchor.offset;
+  // Where pinning last left the page; another position means someone else scrolled.
+  let pinnedY = view.scrollY;
   const place = (): void => {
     const link = findListLink(root, anchor.path);
     if (!link) return;
@@ -161,10 +231,12 @@ export const restoreListAnchor = (
         });
       }
       offset = link.getBoundingClientRect().top;
+      pinnedY = view.scrollY;
       return;
     }
     const delta = rect.top - offset;
     if (Math.abs(delta) >= 1) view.scrollBy({ top: delta, behavior: "instant" });
+    pinnedY = view.scrollY;
   };
 
   place();
@@ -178,10 +250,23 @@ export const restoreListAnchor = (
     observer?.disconnect();
     view.clearTimeout(timer);
     for (const type of USER_SCROLL_EVENTS) view.removeEventListener(type, stop);
+    view.removeEventListener("scroll", onScroll);
+  };
+  const onScroll = (): void => {
+    if (Math.abs(view.scrollY - pinnedY) < 1) return;
+    // The browser's own scroll anchoring may follow a layout change and leave the item in
+    // place; only a scroll that moves the item away is the user's.
+    const link = findListLink(root, anchor.path);
+    if (link && offset !== null && Math.abs(link.getBoundingClientRect().top - offset) < 1) {
+      pinnedY = view.scrollY;
+      return;
+    }
+    stop();
   };
   const timer = view.setTimeout(stop, durationMs);
   for (const type of USER_SCROLL_EVENTS) {
     view.addEventListener(type, stop, { passive: true });
   }
+  view.addEventListener("scroll", onScroll, { passive: true });
   return stop;
 };

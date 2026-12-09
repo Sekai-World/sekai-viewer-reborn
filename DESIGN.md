@@ -238,8 +238,9 @@ absent only when the loaded list has neither a count nor a filter to show.
 
 Going back to a list through the browser's Back or Forward shows it as it was
 left: the same items, including every page loaded so far, the same sort and
-filters, and the same item in the same place on screen, without passing through
-a loading placeholder or reloading. Arriving at a list any other way (a link,
+filters, and the same item in the same place on screen. They come back at once,
+without a loading placeholder and without loading those pages again one by one.
+Arriving at a list any other way (a link,
 the breadcrumb, the navigation) starts it afresh at the top. A list kept too
 long, too large to keep, or kept under another spoiler setting loads afresh, as
 does every list after a full reload.
@@ -248,8 +249,10 @@ A detail page opened from a list shows two icon buttons beside the region
 switcher that step to the previous and next item of that list, in its order,
 with its sort and filters. They replace the page in the browser history rather
 than adding to it, so Back still returns to the list, at the item viewed last.
-At either end the matching button is disabled, not hidden; after the last item
-loaded so far, Next loads the list's next page. Their accessible names say
+At either end the matching button is disabled, not hidden, and keeps focus;
+after the last item loaded so far, Next loads the list's next page and shows it
+is busy until the next item opens. Focus stays on the button used, and the new
+item opens at the top. Their accessible names say
 "Previous in list" and "Next in list", followed by the neighbour's name when it
 is known, and the arrows point the other way in right-to-left languages. While
 a page has its list, its breadcrumb's list link leads back to that sorted and

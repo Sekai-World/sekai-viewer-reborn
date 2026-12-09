@@ -244,4 +244,22 @@ describe("returning to the card list", () => {
 
     expect(readDetailListContext()).toBeNull();
   });
+
+  it("ends the earlier context when the item is reached by a link the list did not arm", async () => {
+    // List, then card 3, which the card page accepts.
+    await visitAndLeave();
+    const first = readDetailListContext();
+    const visit = { kind: "card" as const, type: "link", from: "/cards/jp", path: "/card/jp/3" };
+    expect(resolveDetailListContext(first, visit)).not.toBeNull();
+
+    // Back to the list, with filters that leave card 3 out; card 3 is then opened by
+    // another link (search, a related item) from the list page.
+    kit.url = new URL("http://localhost/cards/jp?attr=cool");
+    render(CardsPage, { data: pageData(loadedPage([1, 2], 1, false)) });
+    await screen.findByRole("link", { name: /Card 2/ });
+    navigationHarness.leave("/card/jp/3");
+
+    expect(readDetailListContext()).toBeNull();
+    expect(resolveDetailListContext(first, visit)).toBeNull();
+  });
 });

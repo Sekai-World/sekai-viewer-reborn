@@ -3,6 +3,8 @@ import { navigating, page } from "$app/state";
 import { onDestroy, untrack } from "svelte";
 import {
   armDetailListNav,
+  clearDetailListContext,
+  disarmDetailListNav,
   writeDetailListContext,
   type DetailListEntry,
   type DetailListKind
@@ -24,6 +26,11 @@ export type ListReturnOptions<S> = {
   /** The state to keep and how many items it holds, or null while the list is not ready. */
   capture: () => { state: S; itemCount: number } | null;
   /**
+   * Adds a data page loaded elsewhere (previous/next on a detail page) to the kept state,
+   * or returns null when it does not follow on; see `appendPagedState`.
+   */
+  appendPage?: (state: S, payload: unknown) => { state: S; itemCount: number } | null;
+  /**
    * The list as previous/next on its detail pages walks it: the shown items in order, the
    * path of an item's detail page, and how to load more (the first data page's address
    * with the list's query, or null when everything is loaded at once).
@@ -35,6 +42,8 @@ export type ListReturnOptions<S> = {
     dataHref: () => string | null;
     page: () => number;
     hasNext: () => boolean;
+    /** Whether the list shows ongoing items first (entries then mark `ongoing`). */
+    ongoingFirst?: () => boolean;
   };
 };
 
@@ -50,9 +59,13 @@ const recordDetailContext = (
 ): void => {
   const entries = detail.entries();
   const target = entries.find((entry) => detail.detailPath(entry.id) === targetPath);
-  if (!target) return;
-  const encodedId = encodeURIComponent(target.id);
-  if (!targetPath.endsWith(encodedId)) return;
+  const encodedId = target ? encodeURIComponent(target.id) : "";
+  if (!target || !targetPath.endsWith(encodedId)) {
+    // Leaving for anything but one of the shown items ends the earlier context.
+    clearDetailListContext();
+    disarmDetailListNav();
+    return;
+  }
   writeDetailListContext({
     kind: detail.kind,
     listKey: getListReturnKey(listUrl),
@@ -61,8 +74,11 @@ const recordDetailContext = (
     page: detail.page(),
     hasNext: detail.hasNext(),
     spoiler,
+    ongoingFirst: detail.ongoingFirst?.() ?? false,
     detailPrefix: targetPath.slice(0, targetPath.length - encodedId.length),
-    entries: entries.map(({ id, title }) => ({ id, title })),
+    entries: entries.map(({ id, title, ongoing }) =>
+      ongoing === undefined ? { id, title } : { id, title, ongoing }
+    ),
     currentPath: targetPath
   });
   armDetailListNav(listUrl.pathname, targetPath);
@@ -93,7 +109,8 @@ export const createListReturn = <S>(options: ListReturnOptions<S>) => {
       state: captured.state,
       spoiler: options.spoiler(),
       itemCount: captured.itemCount,
-      anchor: captureListAnchor(options.root(), navigation.to.url.pathname, window.innerHeight)
+      anchor: captureListAnchor(options.root(), navigation.to.url.pathname, window.innerHeight),
+      append: options.appendPage
     });
   });
 

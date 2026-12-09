@@ -20,8 +20,10 @@
     type RegionBadgeOption
   } from "#lib/components/shared/RegionBadgeSwitch.svelte";
   import VirtualLiveListCard from "#lib/components/virtual-live/VirtualLiveListCard.svelte";
+  import { orderOngoingFirst } from "#lib/domain/event-list-order.js";
   import { regionLabels, supportedRegions } from "#lib/domain/regions.js";
   import {
+    isVirtualLiveOngoing,
     virtualLiveTypeLabelKey,
     type VirtualLiveListItem,
     type VirtualLiveListPage,
@@ -34,6 +36,7 @@
   import { toTimestampMs } from "#lib/time/date-time.js";
   import { createPageTitle } from "#lib/page-title.js";
   import { createListReturn } from "#lib/list-return.svelte.js";
+  import { appendPagedState } from "#lib/list-return.js";
   import { untrack } from "svelte";
   import type { PageData } from "./$types";
 
@@ -130,10 +133,7 @@
       ? items
       : items.filter((item) => !isSpoiler(item));
     if (!contentDisplaySettings.ongoingFirst) return base;
-    return [
-      ...base.filter((item) => item.status === "ongoing"),
-      ...base.filter((item) => item.status !== "ongoing")
-    ];
+    return orderOngoingFirst(base, isVirtualLiveOngoing);
   });
 
   const applyTranslations = (translate: (key: string, fallback?: string) => string): void => {
@@ -192,9 +192,16 @@
   // Coming back through history shows the list as it was left instead of reloading it.
   const listReturn = createListReturn<VirtualLiveListReturnState>({
     root: () => resultsField,
+    appendPage: appendPagedState,
     detail: {
       kind: "virtualLive",
-      entries: () => visibleItems.map((item) => ({ id: item.id, title: item.name ?? "" })),
+      entries: () =>
+        visibleItems.map((item) => ({
+          id: item.id,
+          title: item.name ?? "",
+          ongoing: isVirtualLiveOngoing(item)
+        })),
+      ongoingFirst: () => contentDisplaySettings.ongoingFirst,
       detailPath: (id) => resolve("/virtual-live/[region]/[id]", { region: data.region, id }),
       dataHref: () => dataHref(1),
       page: () => currentPage,
@@ -240,6 +247,11 @@
   $effect(() => {
     const requestId = ++pageRequestId;
     const activeListRequest = ++listRequestId;
+    // Read before a restore can return, so a later navigation still re-runs this effect.
+    const streaming = data.initialPage as unknown as Promise<{
+      page: VirtualLiveListPage;
+      loadFailed: boolean;
+    }>;
     const restored = listReturn.take();
     if (restored) {
       untrack(() => applyReturnedList(restored));
@@ -251,10 +263,6 @@
     total = null;
     isInitialLoading = true;
     errorMessage = null;
-    const streaming = data.initialPage as unknown as Promise<{
-      page: VirtualLiveListPage;
-      loadFailed: boolean;
-    }>;
     streaming.then((result) => {
       if (requestId !== pageRequestId || activeListRequest !== listRequestId) return;
       items = result.page.items;

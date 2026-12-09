@@ -45,6 +45,12 @@ export const getGachaStatus = (
   nowMs: number = Date.now()
 ): GachaStatus | null => getGachaTiming(startAt, endAt, nowMs).status;
 
+/** Whether the gacha is running at `nowMs`; the "ongoing first" order puts these first. */
+export const isGachaCurrent = (
+  item: { startAt: string | number | null; endAt: string | number | null },
+  nowMs: number = Date.now()
+): boolean => getGachaStatus(item.startAt, item.endAt, nowMs) === "current";
+
 /** Whether the gacha has the game's far-future placeholder end instead of a real one. */
 export const isPermanentGacha = (endAt: string | number | null): boolean => isPermanentEnd(endAt);
 

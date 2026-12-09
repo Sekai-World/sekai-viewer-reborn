@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import { tick } from "svelte";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CardDetail } from "#lib/domain/card-detail.js";
 import {
   armDetailListNav,
@@ -103,6 +103,7 @@ const context: DetailListContext = {
   page: 1,
   hasNext: false,
   spoiler: false,
+  ongoingFirst: false,
   detailPrefix: "/card/jp/",
   entries: [
     { id: "1500", title: "Before" },
@@ -119,6 +120,10 @@ afterEach(() => {
   sessionStorage.clear();
   armDetailListNav("", "");
   kit.goto.mockClear();
+});
+
+beforeEach(() => {
+  vi.stubGlobal("scrollTo", vi.fn());
 });
 
 describe("card detail previous/next", () => {
@@ -140,6 +145,38 @@ describe("card detail previous/next", () => {
     );
 
     await fireEvent.click(screen.getByRole("button", { name: "Next in list: After" }));
-    expect(kit.goto).toHaveBeenCalledWith("/card/jp/1502?view=agenda", { replace: true });
+    expect(kit.goto).toHaveBeenCalledWith("/card/jp/1502?view=agenda", {
+      replace: true,
+      reset: false
+    });
+  });
+
+  it("gives focus back to the button when the step's loading header replaces it", async () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+    kit.url = new URL("http://localhost/card/jp/1501");
+    writeDetailListContext(context);
+    armDetailListNav("/cards/jp", "/card/jp/1501");
+    navigationHarness.begin("link", "/card/jp/1501", "/cards/jp");
+    const { rerender } = render(CardPage, { data: pageData });
+    await tick();
+    navigationHarness.finish();
+    await screen.findByRole("tablist", { name: card.title });
+
+    const next = screen.getByRole("button", { name: "Next in list: After" });
+    next.focus();
+    await fireEvent.click(next);
+
+    // The neighbour's data is still loading, so its header is a new one.
+    kit.url = new URL("http://localhost/card/jp/1502");
+    navigationHarness.begin("goto", "/card/jp/1502", "/card/jp/1501");
+    await rerender({ data: { ...pageData, cardId: "1502", cardPayload: new Promise(() => {}) } });
+    navigationHarness.finish();
+    await tick();
+
+    const moved = screen.getByRole("button", { name: /^Next in list$/ });
+    expect(moved).not.toBe(next);
+    expect(document.activeElement).toBe(moved);
+    // At the end of the list, so it is unavailable but still focused.
+    expect(moved.getAttribute("aria-disabled")).toBe("true");
   });
 });

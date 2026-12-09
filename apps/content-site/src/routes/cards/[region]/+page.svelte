@@ -51,6 +51,7 @@
   import type { CardListPage, CardListItem as CardListItemType } from "#lib/server/card-list.js";
   import { createPageTitle } from "#lib/page-title.js";
   import { createListReturn } from "#lib/list-return.svelte.js";
+  import { appendPagedState } from "#lib/list-return.js";
   import type { PageData } from "./$types";
 
   type CardListPagePayload = CardListPage;
@@ -553,6 +554,7 @@
   // Coming back through history shows the list as it was left instead of reloading it.
   const listReturn = createListReturn<CardListReturnState>({
     root: () => resultsField,
+    appendPage: appendPagedState,
     detail: {
       kind: "card",
       entries: () => visibleItems.map((item) => ({ id: item.id, title: item.prefix })),

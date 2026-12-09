@@ -15,7 +15,10 @@ import {
   type DetailListEntry,
   type DetailListKind
 } from "./detail-list-nav.js";
-import { setListReturnAnchor } from "./list-return.js";
+import { appendListReturnPage, setListReturnAnchor } from "./list-return.js";
+
+/** How long after a step a newly shown button may take focus back from the page body. */
+const REFOCUS_WINDOW_MS = 10_000;
 
 export type DetailListNav = {
   /** Whether this visit came from a list, so previous/next are shown. */
@@ -24,6 +27,13 @@ export type DetailListNav = {
   readonly next: DetailListEntry | null;
   /** Next is enabled: there is a loaded next item or a further page to load it from. */
   readonly hasNext: boolean;
+  /** The list's next page is loading for Next; both buttons wait. */
+  readonly loading: boolean;
+  /**
+   * The button used for the last step, which takes focus back when the step's new header
+   * replaces the focused one (focus fell to the page body).
+   */
+  readonly refocus: "previous" | "next" | null;
   /** The list's address with its sort and filters, or `fallback` without a list. */
   listHref(fallback: string): string;
   go(direction: "previous" | "next"): Promise<void>;
@@ -39,7 +49,12 @@ export const createDetailListNav = (options: {
 }): DetailListNav => {
   let context = $state.raw<DetailListContext | null>(null);
   let path = $state("");
-  let busy = false;
+  // A step is in progress (loading a page, then navigating); further clicks do nothing.
+  let busy = $state(false);
+  let loadingMore = $state(false);
+  let refocus = $state<{ direction: "previous" | "next"; until: number } | null>(null);
+  // The setup already read this navigation; reading it again would find its arm consumed.
+  let setupPath: string | null = null;
 
   const evaluate = (type: string | null, from: string | null, to: string): void => {
     path = to;
@@ -52,16 +67,17 @@ export const createDetailListNav = (options: {
   };
 
   if (browser) {
-    untrack(() =>
-      evaluate(
-        navigating.type ?? "enter",
-        navigating.from?.url.pathname ?? null,
-        navigating.to?.url.pathname ?? page.url.pathname
-      )
-    );
+    untrack(() => {
+      const to = navigating.to?.url.pathname ?? page.url.pathname;
+      evaluate(navigating.type ?? "enter", navigating.from?.url.pathname ?? null, to);
+      setupPath = to;
+    });
   }
   afterNavigate((navigation) => {
     if (!navigation.to) return;
+    const skip = setupPath === navigation.to.url.pathname;
+    setupPath = null;
+    if (skip) return;
     evaluate(navigation.type, navigation.from?.url.pathname ?? null, navigation.to.url.pathname);
   });
 
@@ -73,9 +89,12 @@ export const createDetailListNav = (options: {
     if (!href) return null;
     const response = await fetch(href);
     if (!response.ok) return null;
-    const next = appendDetailListPage(current, await response.json());
+    const payload: unknown = await response.json();
+    const next = appendDetailListPage(current, payload);
     // The user may have moved on while the page loaded.
     if (!next || context !== current) return null;
+    // The kept list grows too, so Back can show the item viewed last.
+    appendListReturnPage(current.listKey, payload);
     context = writeDetailListContext(next);
     return context;
   };
@@ -88,7 +107,12 @@ export const createDetailListNav = (options: {
       let target = direction === "previous" ? neighbours.previous : neighbours.next;
       let base = current;
       if (!target && direction === "next" && neighbours.canLoadMore) {
-        const loaded = await loadMore(current).catch(() => null);
+        loadingMore = true;
+        const loaded = await loadMore(current)
+          .catch(() => null)
+          .finally(() => {
+            loadingMore = false;
+          });
         if (!loaded) return;
         base = loaded;
         target = getDetailListNeighbours(loaded, path)?.next ?? null;
@@ -99,7 +123,16 @@ export const createDetailListNav = (options: {
       armDetailListNav(path, targetPath);
       // Back from here returns to the list at the item viewed last.
       setListReturnAnchor(base.listKey, targetPath);
-      await goto(options.hrefFor ? options.hrefFor(targetPath) : targetPath, { replace: true });
+      refocus = { direction, until: Date.now() + REFOCUS_WINDOW_MS };
+      // `reset: false` keeps focus on the button (SvelteKit 3 has no `keepFocus`); the new
+      // item still opens at the top.
+      await goto(options.hrefFor ? options.hrefFor(targetPath) : targetPath, {
+        replace: true,
+        reset: false
+      });
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    } catch {
+      // A failed navigation leaves the current item in place.
     } finally {
       busy = false;
     }
@@ -117,6 +150,12 @@ export const createDetailListNav = (options: {
     },
     get hasNext() {
       return neighbours !== null && (neighbours.next !== null || neighbours.canLoadMore);
+    },
+    get loading() {
+      return loadingMore;
+    },
+    get refocus() {
+      return refocus && Date.now() < refocus.until ? refocus.direction : null;
     },
     listHref(fallback: string): string {
       return context?.listHref ?? fallback;
