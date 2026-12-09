@@ -79,6 +79,8 @@ export type LatestMusicItem = {
   assetBundleName: string | null;
   composer: string | null;
   publishedAt: string | number | null;
+  /** Regions that hold the song; the jacket loads from JP when JP holds it. */
+  availableRegions: SupportedRegion[];
 };
 
 export type RegionLatestData = {
@@ -209,7 +211,10 @@ const parseLatestMusic = (raw: unknown): LatestMusicItem | null => {
     title: pickFirstString(root, ["title"]),
     assetBundleName: pickFirstString(root, ["assetbundleName", "assetBundleName"]),
     composer: pickFirstString(root, ["composer"]),
-    publishedAt: pickFirstDateValue(root, ["publishedAt"])
+    publishedAt: pickFirstDateValue(root, ["publishedAt"]),
+    availableRegions: Array.isArray(root.availableRegions)
+      ? supportedRegions.filter((region) => (root.availableRegions as unknown[]).includes(region))
+      : []
   };
 };
 

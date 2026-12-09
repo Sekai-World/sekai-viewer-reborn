@@ -12,7 +12,7 @@ import { parseRouteId } from "#lib/route-id.js";
 import { loadDiscordEmbedLabels } from "#lib/server/discord-embed-labels.js";
 import { parseMusicDetail, type MusicDetail } from "#lib/server/music-detail.js";
 import { fetchUnitProfiles, toUnitProfileMap } from "#lib/server/unit-profiles.js";
-import { getMusicJacketAssetURL } from "#lib/assets/index.js";
+import { getMusicAssetServer, getMusicJacketAssetURL } from "#lib/assets/index.js";
 import { createPageTitle } from "#lib/page-title.js";
 import {
   buildCanonicalUrl,
@@ -225,6 +225,12 @@ export const load: PageServerLoad = async ({ params, url, request, cookies, fetc
   const unitProfiles = await fetchUnitProfiles(baseUrl, region).then(toUnitProfileMap);
 
   const currentLookupPromise = fetchMusicDetail(baseUrl, region, musicId);
+  const availabilityPromise = fetchAvailability({
+    baseUrl,
+    musicId,
+    region,
+    currentLookupPromise
+  });
 
   // Server-render the link preview for link-preview crawlers (no JS execution);
   // browsers keep the streaming path. The budget guard keeps slow upstream
@@ -233,7 +239,11 @@ export const load: PageServerLoad = async ({ params, url, request, cookies, fetc
   if (isSEOCrawler(request?.headers.get("user-agent"))) {
     const labelsPromise = loadDiscordEmbedLabels(uiLocale, fetch);
     seo = await resolveSeoWithBudget(async () => {
-      const [lookup, labels] = await Promise.all([currentLookupPromise, labelsPromise]);
+      const [lookup, labels, availability] = await Promise.all([
+        currentLookupPromise,
+        labelsPromise,
+        availabilityPromise
+      ]);
       if (!lookup.music) {
         return null;
       }
@@ -260,7 +270,7 @@ export const load: PageServerLoad = async ({ params, url, request, cookies, fetc
         }),
         imageUrl: resolveEmbedImageUrl(
           music.assetBundleName,
-          (name) => getMusicJacketAssetURL(name, region),
+          (name) => getMusicJacketAssetURL(name, getMusicAssetServer(region, availability.regions)),
           url?.origin
         ),
         canonicalUrl: buildCanonicalUrl(url?.origin, url?.pathname, false),
@@ -277,12 +287,7 @@ export const load: PageServerLoad = async ({ params, url, request, cookies, fetc
     seo,
     musicUnavailableInCurrentRegionMessage,
     failedToLoadMusicDataMessage,
-    availability: fetchAvailability({
-      baseUrl,
-      musicId,
-      region,
-      currentLookupPromise
-    }),
+    availability: availabilityPromise,
     musicPayload: fetchMusicPayload({
       currentLookupPromise
     }),
