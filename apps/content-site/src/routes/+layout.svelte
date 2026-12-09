@@ -237,7 +237,7 @@
   let isOnboardingDialogOpen = $state(false);
   let showOnboardingInvitation = $state(false);
   // Also covers a dismissal that browser storage could not persist.
-  let onboardingDismissed = false;
+  let onboardingDismissed = $state(false);
   let invitationRegion: HTMLDivElement | null = null;
   let isRailLayout = $state(false);
   let isQuickNavigationLayout = $state(true);
@@ -539,7 +539,12 @@
   });
   // A newer deployment supersedes the curated notice for the version this tab runs:
   // after reloading, the curated notice describes the new version instead.
-  const showDeploymentUpdateNotice = $derived(deploymentUpdate.visible && !isOnboardingDialogOpen);
+  // A first-time visitor sees one prompt at a time: the reload prompt also waits while the
+  // getting-started invitation is pending or shown, until it is dismissed or the tour ends.
+  const isOnboardingInvitationPending = $derived(!onboardingSeenAtLoad && !onboardingDismissed);
+  const showDeploymentUpdateNotice = $derived(
+    deploymentUpdate.visible && !isOnboardingDialogOpen && !isOnboardingInvitationPending
+  );
   // The tour invitation wins: while it can still appear on this load (tour not seen),
   // the curated notice waits for a later visit, so the two never show together.
   const showSiteUpdateNotice = $derived(
@@ -1984,6 +1989,7 @@
     startLabel={layoutTranslate("onboarding.invitation.startLabel")}
     laterLabel={layoutTranslate("onboarding.invitation.laterLabel")}
     closeLabel={layoutTranslate("onboarding.invitation.closeLabel")}
+    besideBackToTop={showBackToTop}
     onStart={openOnboarding}
     onDismiss={dismissOnboardingInvitation}
   />

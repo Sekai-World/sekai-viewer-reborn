@@ -28,6 +28,11 @@
     tourOpen = false;
   };
 
+  // Whether any guide target is rendered; the page hides its Guide button otherwise.
+  export function available(): boolean {
+    return targets.some((target) => resolveTarget(target) !== null);
+  }
+
   // Only called by the guide button inside the open filter dialog; opening the
   // filters never asks about the guide.
   export function start(): void {

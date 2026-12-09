@@ -53,7 +53,8 @@
   let filterTypes = $state<string[]>([]);
   let appliedTypes = $state<string[]>([]);
   let filterDialog: HTMLDialogElement | null = $state(null);
-  let filterOnboarding: { start: () => void } | undefined = $state();
+  let filterOnboarding: { available: () => boolean; start: () => void } | undefined = $state();
+  let filterGuideAvailable = $state(false);
 
   let homeLabel = $state(getInitialText("shared.shell.home"));
   let title = $state(getInitialText("navigation.virtualLives"));
@@ -285,6 +286,7 @@
   };
   const openFilterDialog = (): void => {
     syncDraftFiltersFromApplied();
+    filterGuideAvailable = filterOnboarding?.available() ?? false;
     filterDialog?.showModal();
   };
   const resetFilterDrafts = (): void => {
@@ -431,6 +433,7 @@
         <button
           type="button"
           class="btn btn-ghost btn-sm min-h-12! px-3"
+          hidden={!filterGuideAvailable}
           onclick={() => filterOnboarding?.start()}
         >
           <Icon icon="mdi:help-circle-outline" class="size-5" aria-hidden="true" />

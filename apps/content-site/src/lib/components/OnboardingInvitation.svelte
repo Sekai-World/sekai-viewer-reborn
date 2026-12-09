@@ -11,6 +11,7 @@
     startLabel,
     laterLabel,
     closeLabel,
+    besideBackToTop = false,
     onStart,
     onDismiss
   }: {
@@ -20,11 +21,14 @@
     startLabel: string;
     laterLabel: string;
     closeLabel: string;
+    /** Narrow screens only: end the card before the back-to-top button while it shows. */
+    besideBackToTop?: boolean;
     onStart: () => void;
     onDismiss: () => void;
   } = $props();
 
   const EXIT_DURATION_MS = 180;
+  const INVITATION_ROOT_ATTRIBUTE = "data-onboarding-invitation";
   const instanceId = $props.id();
   let rendered = $state(false);
   let leaving = $state(false);
@@ -53,6 +57,15 @@
     });
   });
 
+  // While the card is on screen, narrow layouts pad the page bottom (see app.css) so the
+  // last content can scroll clear of it.
+  $effect(() => {
+    if (!rendered) return;
+    const root = document.documentElement;
+    root.setAttribute(INVITATION_ROOT_ATTRIBUTE, "");
+    return () => root.removeAttribute(INVITATION_ROOT_ATTRIBUTE);
+  });
+
   onDestroy(() => clearTimeout(exitTimer));
 </script>
 
@@ -69,18 +82,25 @@
   <section
     class="onboarding-invitation card card-border border-(--archive-border-default) bg-(--archive-surface-overlay) text-(--archive-text-default) shadow-md"
     class:onboarding-invitation-leaving={leaving}
+    class:onboarding-invitation-beside-back-to-top={besideBackToTop}
     aria-labelledby={`${instanceId}-title`}
     aria-describedby={`${instanceId}-message`}
     inert={leaving}
   >
-    <!-- Narrow screens: one compact row (text, Start, close); the close button is the
-         "later" choice. From 64rem: text and close, then Maybe later and Start. -->
-    <div class="onboarding-invitation-body card-body gap-0 p-3 lg:p-4">
+    <!-- Narrow screens: one compact row (title, Start, close); the message stays only for
+         assistive technology and the close button is the "later" choice. From 64rem: title,
+         message and close, then Maybe later and Start. -->
+    <div class="onboarding-invitation-body card-body gap-0 py-2 ps-3 pe-2 lg:p-4">
       <div class="onboarding-invitation-text min-w-0">
-        <h2 id={`${instanceId}-title`} class="wrap-break-word font-semibold">{title}</h2>
+        <h2
+          id={`${instanceId}-title`}
+          class="line-clamp-2 wrap-break-word text-sm/5 font-semibold lg:line-clamp-none lg:text-base"
+        >
+          {title}
+        </h2>
         <p
           id={`${instanceId}-message`}
-          class="mt-0.5 wrap-break-word text-sm/5 text-(--archive-text-muted) lg:mt-1"
+          class="sr-only wrap-break-word text-sm/5 text-(--archive-text-muted) lg:not-sr-only lg:mt-1"
         >
           {message}
         </p>
@@ -102,7 +122,7 @@
       </button>
       <button
         type="button"
-        class="onboarding-invitation-start btn btn-primary min-h-11 min-w-11 px-4"
+        class="onboarding-invitation-start btn btn-primary min-h-11 min-w-11 px-3 lg:px-4"
         onclick={onStart}
       >
         {startLabel}
@@ -114,13 +134,13 @@
 <style>
   /*
    * Narrow screens: a compact row just above the quick navigation bar, on the same line
-   * as the back-to-top button (3rem wide, 1.25rem from the right) and always clear of it,
-   * so neither moves when that button appears.
+   * as the back-to-top button (3rem wide, 1.25rem from the right). While that button
+   * shows, only the right inset grows to clear it; the card never moves vertically.
    * Wide screens (no bar): bottom inline-end, beside the back-to-top button.
    */
   .onboarding-invitation {
     position: fixed;
-    right: calc(1.25rem + 3rem + 0.75rem);
+    right: max(0.75rem, env(safe-area-inset-right, 0px));
     bottom: calc(
       var(--content-site-quick-nav-bottom) + var(--content-site-quick-nav-height) + 0.75rem
     );
@@ -138,7 +158,11 @@
     grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas: "text start close";
     align-items: center;
-    column-gap: 0.5rem;
+    column-gap: 0.25rem;
+  }
+
+  .onboarding-invitation-beside-back-to-top {
+    right: calc(1.25rem + 3rem + 0.75rem);
   }
 
   .onboarding-invitation-text {
@@ -171,6 +195,7 @@
         "text text close"
         ". later start";
       align-items: start;
+      column-gap: 0.5rem;
       row-gap: 0.75rem;
     }
 

@@ -102,6 +102,14 @@ describe("filter guide", () => {
     expect(window.localStorage.length).toBe(0);
   });
 
+  it("reports whether any guide target is rendered", () => {
+    const { component, name, actions } = setup();
+    expect(component.available()).toBe(true);
+    name.remove();
+    actions.remove();
+    expect(component.available()).toBe(false);
+  });
+
   it("does nothing while the filter dialog is closed", async () => {
     const { component, tour } = setup();
     component.start();

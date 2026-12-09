@@ -169,4 +169,17 @@ describe("card list filters", () => {
     expect(within(tour).getByRole("heading").textContent).toBe("filterGuide.steps.name.title");
     expect(filters.open).toBe(true);
   });
+
+  it("hides the Guide button when the dialog has no guide targets", async () => {
+    const { container } = renderLoadingPage("");
+    const filters = container.ownerDocument.querySelector<HTMLDialogElement>(
+      'dialog[aria-labelledby="list-filters-title"]'
+    )!;
+    filters.querySelectorAll("[data-filter-guide]").forEach((target) => target.remove());
+
+    await fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+
+    expect(filters.open).toBe(true);
+    expect(within(filters).queryByRole("button", { name: "Guide" })).toBeNull();
+  });
 });

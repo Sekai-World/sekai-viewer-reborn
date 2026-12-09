@@ -121,7 +121,8 @@
   let filterSupportUnitDraft = $state<string[]>([]);
   let has3dmvCutInDraft = $state(false);
   let filterDialog: HTMLDialogElement | null = $state(null);
-  let filterOnboarding: { start: () => void } | undefined = $state();
+  let filterOnboarding: { available: () => boolean; start: () => void } | undefined = $state();
+  let filterGuideAvailable = $state(false);
   const getUrlViewMode = (): CardListViewMode | null =>
     getCardListViewFromSearchParams(page.url.searchParams);
   let viewMode = $state<CardListViewMode>(getUrlViewMode() ?? DEFAULT_CARD_LIST_VIEW_MODE);
@@ -960,6 +961,7 @@
 
   const openFilterDialog = (): void => {
     syncDraftFiltersFromCurrent();
+    filterGuideAvailable = filterOnboarding?.available() ?? false;
     filterDialog?.showModal();
   };
 
@@ -1252,6 +1254,7 @@
         <button
           type="button"
           class="btn btn-ghost btn-sm min-h-12! px-3"
+          hidden={!filterGuideAvailable}
           onclick={() => filterOnboarding?.start()}
         >
           <Icon icon="mdi:help-circle-outline" class="size-5" aria-hidden="true" />
