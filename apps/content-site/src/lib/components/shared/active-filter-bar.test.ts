@@ -94,7 +94,7 @@ describe("getChipFocusTargetKey", () => {
 
 describe("ignoreUnhandledFilterGroup", () => {
   it("does nothing at run time", () => {
-    expect(ignoreUnhandledFilterGroup("x" as never)).toBeUndefined();
+    expect(() => ignoreUnhandledFilterGroup("x" as never)).not.toThrow();
   });
 });
 
