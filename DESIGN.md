@@ -290,15 +290,16 @@ scrim built from the default surface token, running from the start edge (so it
 flips in right-to-left layouts); on phones the art is a block above the text
 and the scrim fades its lower edge into the card. The text never sits on bare
 art, and contrast comes from the scrim rather than from blur, shadows on the
-text, or dimming filters. The home current-event card and the event, gacha, and
-card detail pages use the stage. Song detail uses the same card without a
-backdrop, with its large square jacket beside the text (above it on phones).
-Virtual live, character, unit, costume, and MySekai detail pages keep their
-compact heroes.
+text, or dimming filters.
 
-The stage only shows art large enough to fill it. When the art is missing, or
-still fails after the shared retries, the hero falls back to its compact layout
-(the banner at its own size beside the text), and the page stays usable. The
+The stage only shows art at least as large as the area it fills. An item
+without such art keeps a compact hero in the same card (the same radius,
+border, surface, padding, and title and chip scale) without a backdrop, and its
+own image stays at its natural size beside or above the text. When the backdrop
+art is missing, or still fails after the shared retries, the hero falls back to
+that compact layout with whatever smaller image the item has, and the page
+stays usable. A logo or other overlay that fails is simply left out; it never
+takes the backdrop with it, because the heading already names the item. The
 art reserves its frame, shows the shared loading placeholder until it arrives,
 and fades in; under low motion it appears without a fade, and it never scales
 on hover. Loading placeholders reserve the stage's geometry from the same
