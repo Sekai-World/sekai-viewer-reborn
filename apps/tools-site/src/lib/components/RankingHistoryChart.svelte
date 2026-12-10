@@ -2,6 +2,10 @@
   import { LineChart } from "layerchart";
   import type { ChartState } from "layerchart";
   import { findSnappedNameChange, findTrackerNameChanges } from "#lib/tracker-name-changes.js";
+  import {
+    getDateTimeFormatContext,
+    getDateTimeFormatter
+  } from "@platform/ui-shell/date-time-format";
 
   type RankingHistoryPoint = Readonly<{
     rank: number;
@@ -122,8 +126,9 @@
         ]
       : undefined
   );
+  const dateTimeFormat = getDateTimeFormatContext();
   const timeFormatter = $derived(
-    new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" })
+    getDateTimeFormatter(locale, dateTimeFormat, { dateStyle: "medium", timeStyle: "short" })
   );
   const scoreFormatter = $derived(new Intl.NumberFormat(locale));
   const axisScoreFormatter = $derived(

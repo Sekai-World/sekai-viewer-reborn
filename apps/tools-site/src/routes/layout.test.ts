@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/svelte";
 import { createRawSnippet, flushSync, tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_DATE_TIME_FORMAT_PREFERENCES } from "@platform/ui-shell/date-time-format";
 import { uiLocaleNameByCode } from "#lib/i18n/config.js";
 import type { SupportedUiLocale } from "#lib/i18n/region.js";
 import type { LayoutData } from "./$types";
@@ -34,13 +35,15 @@ let cookieWrites: string[] = [];
 const renderLayout = (
   uiLocale: SupportedUiLocale = "en",
   sidebarCollapsed = false,
-  preferredTrackerRegion: LayoutData["preferredTrackerRegion"] = null
+  preferredTrackerRegion: LayoutData["preferredTrackerRegion"] = null,
+  dateTimeFormat: LayoutData["dateTimeFormat"] = DEFAULT_DATE_TIME_FORMAT_PREFERENCES
 ) =>
   render(Layout, {
     data: {
       uiLocale,
       siteVersion: "0.0.0",
       sidebarCollapsed,
+      dateTimeFormat,
       preferredTrackerRegion,
       i18nMessages: {},
       globalNotices: []
@@ -349,5 +352,54 @@ describe("tools-site shared settings", () => {
       '#tools-site-desktop-settings-menu a[aria-current="page"]'
     );
     expect(current?.getAttribute("href")).toBe("/tracker/kr");
+  });
+});
+
+describe("tools-site date and time formats", () => {
+  const openSettings = async (container: HTMLElement): Promise<HTMLElement> => {
+    await fireEvent.click(
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-controls="tools-site-desktop-settings-menu"]'
+      )!
+    );
+    return container.querySelector<HTMLElement>("#tools-site-desktop-settings-menu")!;
+  };
+  const pressed = (menu: HTMLElement, label: string): string | null =>
+    [...menu.querySelectorAll("button")]
+      .find((button) => button.textContent?.trim() === label)
+      ?.getAttribute("aria-pressed") ?? null;
+
+  it("shows the server's formats and saves a change to the shared cookies", async () => {
+    const { container } = renderLayout("en", false, null, {
+      timeFormat: "24",
+      dateFormat: "dmy"
+    });
+    const menu = await openSettings(container);
+    expect(pressed(menu, "24-hour")).toBe("true");
+    expect(pressed(menu, "31/12/2026")).toBe("true");
+
+    await fireEvent.click(
+      [...menu.querySelectorAll("button")].find((b) => b.textContent?.trim() === "12-hour")!
+    );
+    await fireEvent.click(
+      [...menu.querySelectorAll("button")].find((b) => b.textContent?.trim() === "2026-12-31")!
+    );
+
+    expect(pressed(menu, "12-hour")).toBe("true");
+    expect(pressed(menu, "2026-12-31")).toBe("true");
+    expect(cookieWrites).toContain("sekai_time_format=12; Path=/; Max-Age=31536000; SameSite=Lax");
+    expect(cookieWrites).toContain("sekai_date_format=ymd; Path=/; Max-Age=31536000; SameSite=Lax");
+  });
+
+  it("renews saved formats on load", async () => {
+    vi.spyOn(document, "cookie", "get").mockReturnValue(
+      "sekai_time_format=24; sekai_date_format=mdy"
+    );
+    renderLayout("en");
+    await waitFor(() =>
+      expect(cookieWrites.map((write) => write.split(";")[0])).toEqual(
+        expect.arrayContaining(["sekai_time_format=24", "sekai_date_format=mdy"])
+      )
+    );
   });
 });
