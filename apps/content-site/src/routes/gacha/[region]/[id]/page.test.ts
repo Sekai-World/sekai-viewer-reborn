@@ -167,6 +167,84 @@ describe("gacha detail tabs", () => {
   });
 });
 
+describe("gacha detail Overview layout", () => {
+  const behavior = (gachaBehaviorType: string, priority: number) => ({
+    id: String(priority),
+    gachaBehaviorType,
+    gachaSpinnableType: "any",
+    costResourceType: "jewel",
+    costResourceQuantity: 300,
+    costResourceId: null,
+    costResourceAssetBundleName: null,
+    resourceCategory: null,
+    spinCount: 1,
+    executeLimit: null,
+    priority
+  });
+
+  const renderOverview = async () => {
+    const gacha = {
+      ...createGacha(null),
+      summary: "A limited pick-up.",
+      gachaBehaviors: [behavior("normal", 1), behavior("over_rarity_3_once", 2)]
+    } as unknown as GachaDetail;
+    render(GachaDetailPage, {
+      data: {
+        ...createData(null),
+        gachaPayload: Promise.resolve({ gacha, error: null, pickupCards: [] })
+      } as unknown as PageData
+    });
+    await screen.findByRole("tablist");
+  };
+
+  const orderOf = (element: Element | null | undefined): string | undefined =>
+    element?.className.split(" ").find((name) => /^order-\d$/.test(name));
+
+  it("puts the costs under the pick-up and the summary last in the wide column from lg", async () => {
+    await renderOverview();
+
+    const overview = screen.getByTestId("gacha-overview");
+    expect(overview.className).toContain("lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]");
+    const main = screen.getByTestId("gacha-overview-main");
+    const side = screen.getByTestId("gacha-overview-side");
+    // The columns only exist from lg; below it their children join one column.
+    expect(main.className).toContain("contents");
+    expect(main.className).toContain("lg:flex");
+    expect(side.className).toContain("contents");
+
+    const [pickup, costs, summary] = Array.from(main.children);
+    expect(costs?.querySelector('[data-testid="gacha-behavior-tiers"]')).toBeTruthy();
+    expect(summary?.textContent).toContain("A limited pick-up.");
+    expect(pickup?.querySelector('[data-testid="gacha-behavior-tiers"]')).toBeNull();
+    // The narrower column keeps the rarity rates and the info card.
+    expect(side.querySelector('[data-testid="gacha-info-list"]')).toBeTruthy();
+    expect(side.querySelector('[data-testid="gacha-behavior-tiers"]')).toBeNull();
+
+    // Below lg the order stays pick-up, summary, rates, costs, info.
+    const [rates, info] = Array.from(side.children);
+    expect([pickup, summary, rates, costs, info].map(orderOf)).toEqual([
+      "order-1",
+      "order-2",
+      "order-3",
+      "order-4",
+      "order-5"
+    ]);
+    for (const item of [pickup, summary, rates, costs, info]) {
+      expect(item?.className).toContain("lg:order-0");
+    }
+  });
+
+  it("lays the cost tiers out in two columns and the info card as compact lines from lg", async () => {
+    await renderOverview();
+
+    expect(screen.getByTestId("gacha-behavior-tiers").className).toContain("lg:grid-cols-2");
+    const row = screen.getByTestId("gacha-info-list").firstElementChild;
+    expect(row?.className).toContain("lg:flex");
+    expect(row?.className).toContain("lg:justify-between");
+    expect(row?.querySelector("dd")?.className).toContain("lg:text-end");
+  });
+});
+
 describe("gacha detail gallery", () => {
   it("opens the logo, banner, and background from the hero", async () => {
     HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {

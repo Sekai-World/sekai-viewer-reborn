@@ -206,7 +206,11 @@
         {noBehaviorsLabel}
       </div>
     {:else}
-      <div class="grid gap-2.5">
+      <!-- From lg the card sits in the wide Overview column, so the tiers take two columns. -->
+      <div
+        class={`grid gap-2.5 ${groupedBehaviors().length > 1 ? "lg:grid-cols-2" : ""}`}
+        data-testid="gacha-behavior-tiers"
+      >
         {#each groupedBehaviors() as group (group.key)}
           <div class="content-card-inset rounded-xl p-3 sm:px-4">
             <div class="flex items-center justify-between gap-2">
