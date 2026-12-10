@@ -521,7 +521,7 @@
           class="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4"
           data-testid="gacha-overview-main"
         >
-          <div class="min-w-0 order-1 lg:order-0">
+          <div class="order-1 min-w-0 lg:order-0" data-testid="gacha-overview-pickup">
             <GachaDetailPickupCard
               pickupCards={payload.pickupCards}
               region={data.region}
@@ -534,7 +534,7 @@
             />
           </div>
           {#if gacha.gachaBehaviors}
-            <div class="order-4 min-w-0 lg:order-0">
+            <div class="order-4 min-w-0 lg:order-0" data-testid="gacha-overview-costs">
               <GachaDetailBehaviorCard
                 behaviors={gacha.gachaBehaviors}
                 title={gachaBehaviorTitle}
@@ -550,7 +550,10 @@
             </div>
           {/if}
           {#if gacha.summary}
-            <article class="card order-2 content-card-shell shadow-sm lg:order-0">
+            <article
+              class="card order-2 content-card-shell shadow-sm lg:order-0"
+              data-testid="gacha-overview-summary"
+            >
               <div class="card-body gap-3 p-3 sm:p-5">
                 <p
                   class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] opacity-60"
@@ -575,7 +578,7 @@
           data-testid="gacha-overview-side"
         >
           {#if gacha.gachaCardRarityRates}
-            <div class="order-3 min-w-0 lg:order-0">
+            <div class="order-3 min-w-0 lg:order-0" data-testid="gacha-overview-rates">
               <GachaDetailRarityRateCard
                 rates={gacha.gachaCardRarityRates}
                 title={gachaRarityRateTitle}
@@ -605,7 +608,7 @@
               />
             </div>
           {/if}
-          <div class="min-w-0 order-5 lg:order-0">
+          <div class="order-5 min-w-0 lg:order-0" data-testid="gacha-overview-info">
             <GachaDetailInfoCard
               {gacha}
               uiLocale={displayLocale || data.uiLocale}

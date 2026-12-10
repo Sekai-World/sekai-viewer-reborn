@@ -325,12 +325,12 @@ card (the same radius, border, surface, padding, and title and chip scale)
 without a backdrop, and its own image stays at its natural size beside or above
 the text. When the backdrop art is missing, or still fails after the shared
 retries, the hero falls back to that compact layout with whatever smaller image
-the item has, and the page stays usable. A logo or other overlay that fails is simply left out; it never
-takes the backdrop with it, because the heading already names the item. The
-art reserves its frame, shows the shared loading placeholder until it arrives,
-and fades in; under low motion it appears without a fade, and it never scales
-on hover. Loading placeholders reserve the stage's geometry from the same
-layout values as the loaded hero.
+the item has, and the page stays usable. A logo or other overlay that fails is
+simply left out; it never takes the backdrop with it, because the heading
+already names the item. The art reserves its frame, shows the shared loading
+placeholder until it arrives, and fades in; under low motion it appears without
+a fade, and it never scales on hover. Loading placeholders reserve the stage's
+geometry from the same layout values as the loaded hero.
 
 ### Character avatars
 

@@ -31,7 +31,7 @@ const renderHero = (
   overrides: Partial<MusicDetail> = {},
   availability: {
     availableRegions?: ("jp" | "en" | "tw" | "kr" | "cn")[];
-    regionLimited?: boolean;
+    regionLimited?: boolean | null;
   } = {}
 ) =>
   render(MusicDetailHero, {
@@ -123,6 +123,11 @@ describe("MusicDetailHero", () => {
 
     const notLimited = renderHero({}, { availableRegions: ["jp", "en"], regionLimited: false });
     expect(notLimited.queryByTestId("music-region-limited")).toBeNull();
+    notLimited.unmount();
+
+    // Unknown exclusivity (JP data not ready, or the lookup failed) shows nothing either.
+    const unknown = renderHero({}, { availableRegions: ["en"], regionLimited: null });
+    expect(unknown.queryByTestId("music-region-limited")).toBeNull();
   });
 
   it("lists the known credits and release date, skipping missing ones", () => {

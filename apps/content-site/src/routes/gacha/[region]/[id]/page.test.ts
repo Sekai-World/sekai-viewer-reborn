@@ -182,11 +182,12 @@ describe("gacha detail Overview layout", () => {
     priority
   });
 
-  const renderOverview = async () => {
+  const renderOverview = async (overrides: Partial<GachaDetail> = {}) => {
     const gacha = {
       ...createGacha(null),
       summary: "A limited pick-up.",
-      gachaBehaviors: [behavior("normal", 1), behavior("over_rarity_3_once", 2)]
+      gachaBehaviors: [behavior("normal", 1), behavior("over_rarity_3_once", 2)],
+      ...overrides
     } as unknown as GachaDetail;
     render(GachaDetailPage, {
       data: {
@@ -197,8 +198,8 @@ describe("gacha detail Overview layout", () => {
     await screen.findByRole("tablist");
   };
 
-  const orderOf = (element: Element | null | undefined): string | undefined =>
-    element?.className.split(" ").find((name) => /^order-\d$/.test(name));
+  const orderOf = (element: Element): string | undefined =>
+    element.className.split(" ").find((name) => /^order-\d$/.test(name));
 
   it("puts the costs under the pick-up and the summary last in the wide column from lg", async () => {
     await renderOverview();
@@ -212,16 +213,20 @@ describe("gacha detail Overview layout", () => {
     expect(main.className).toContain("lg:flex");
     expect(side.className).toContain("contents");
 
-    const [pickup, costs, summary] = Array.from(main.children);
-    expect(costs?.querySelector('[data-testid="gacha-behavior-tiers"]')).toBeTruthy();
-    expect(summary?.textContent).toContain("A limited pick-up.");
-    expect(pickup?.querySelector('[data-testid="gacha-behavior-tiers"]')).toBeNull();
-    // The narrower column keeps the rarity rates and the info card.
-    expect(side.querySelector('[data-testid="gacha-info-list"]')).toBeTruthy();
-    expect(side.querySelector('[data-testid="gacha-behavior-tiers"]')).toBeNull();
+    const pickup = screen.getByTestId("gacha-overview-pickup");
+    const costs = screen.getByTestId("gacha-overview-costs");
+    const summary = screen.getByTestId("gacha-overview-summary");
+    const rates = screen.getByTestId("gacha-overview-rates");
+    const info = screen.getByTestId("gacha-overview-info");
+    expect(within(costs).getByTestId("gacha-behavior-tiers")).toBeTruthy();
+    expect(summary.textContent).toContain("A limited pick-up.");
+    expect(within(info).getByTestId("gacha-info-list")).toBeTruthy();
+
+    // From lg: pick-up, costs, then summary in the wide column; rates and info in the narrower one.
+    expect(Array.from(main.children)).toEqual([pickup, costs, summary]);
+    expect(Array.from(side.children)).toEqual([rates, info]);
 
     // Below lg the order stays pick-up, summary, rates, costs, info.
-    const [rates, info] = Array.from(side.children);
     expect([pickup, summary, rates, costs, info].map(orderOf)).toEqual([
       "order-1",
       "order-2",
@@ -230,8 +235,26 @@ describe("gacha detail Overview layout", () => {
       "order-5"
     ]);
     for (const item of [pickup, summary, rates, costs, info]) {
-      expect(item?.className).toContain("lg:order-0");
+      expect(item.className).toContain("lg:order-0");
     }
+  });
+
+  it("keeps the cards in their columns for a gacha without behaviours or a summary", async () => {
+    await renderOverview({ gachaBehaviors: [], summary: null });
+
+    // An empty behaviour list still shows the costs card, with its empty state.
+    expect(screen.queryByTestId("gacha-overview-summary")).toBeNull();
+    expect(screen.queryByTestId("gacha-behavior-tiers")).toBeNull();
+    const main = screen.getByTestId("gacha-overview-main");
+    const side = screen.getByTestId("gacha-overview-side");
+    expect(Array.from(main.children)).toEqual([
+      screen.getByTestId("gacha-overview-pickup"),
+      screen.getByTestId("gacha-overview-costs")
+    ]);
+    expect(Array.from(side.children)).toEqual([
+      screen.getByTestId("gacha-overview-rates"),
+      screen.getByTestId("gacha-overview-info")
+    ]);
   });
 
   it("lays the cost tiers out in two columns and the info card as compact lines from lg", async () => {
@@ -242,6 +265,12 @@ describe("gacha detail Overview layout", () => {
     expect(row?.className).toContain("lg:flex");
     expect(row?.className).toContain("lg:justify-between");
     expect(row?.querySelector("dd")?.className).toContain("lg:text-end");
+  });
+
+  it("keeps a single cost tier at full width", async () => {
+    await renderOverview({ gachaBehaviors: [behavior("normal", 1)] });
+
+    expect(screen.getByTestId("gacha-behavior-tiers").className).not.toContain("lg:grid-cols-2");
   });
 });
 
