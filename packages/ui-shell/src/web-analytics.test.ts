@@ -55,13 +55,13 @@ describe("loadCloudflareWebAnalytics", () => {
     expect(beacons()).toHaveLength(0);
   });
 
-  it("adds the deferred beacon script with the site token", () => {
+  it("adds the module beacon script with the site token", () => {
     expect(loadCloudflareWebAnalytics(TOKEN)).toBe(true);
 
     const [script, ...rest] = beacons();
     expect(rest).toHaveLength(0);
     expect(script.src).toBe(CLOUDFLARE_BEACON_SRC);
-    expect(script.defer).toBe(true);
+    expect(script.type).toBe("module");
     expect(JSON.parse(script.dataset.cfBeacon ?? "")).toEqual({ token: TOKEN });
   });
 

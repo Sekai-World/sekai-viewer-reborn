@@ -40,7 +40,8 @@ export const loadCloudflareWebAnalytics = (
   if (target.querySelector(`script[${CLOUDFLARE_BEACON_ATTRIBUTE}]`) !== null) return true;
 
   const script = target.createElement("script");
-  script.defer = true;
+  // Same shape as the snippet Cloudflare issues for manual setup.
+  script.type = "module";
   script.src = CLOUDFLARE_BEACON_SRC;
   script.setAttribute(CLOUDFLARE_BEACON_ATTRIBUTE, JSON.stringify({ token: siteToken }));
   target.head.append(script);
