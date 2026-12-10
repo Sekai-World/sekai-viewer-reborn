@@ -8,6 +8,7 @@ import {
 import {
   migrateSharedSettingCookie,
   readCookie,
+  readDocumentCookie,
   resolveSharedSetting,
   SHARED_PREFERRED_REGION_COOKIE_NAME,
   SHARED_UI_LOCALE_COOKIE_NAME,
@@ -66,7 +67,7 @@ export const persistUiLocale = (locale: SupportedUiLocale): void =>
 export const migrateUiLocaleCookie = (): void => {
   migrateSharedSettingCookie(
     SHARED_UI_LOCALE_COOKIE_NAME,
-    readCookie(document.cookie, LEGACY_UI_LOCALE_COOKIE_NAME),
+    readCookie(readDocumentCookie(), LEGACY_UI_LOCALE_COOKIE_NAME),
     findStoredUiLocale,
     PUBLIC_SHARED_COOKIE_DOMAIN
   );
@@ -104,7 +105,7 @@ export const resolvePreferredRegion = (): SupportedRegion => {
       ? null
       : migrateSharedSettingCookie(
           SHARED_PREFERRED_REGION_COOKIE_NAME,
-          readCookie(document.cookie, LEGACY_PREFERRED_REGION_COOKIE_NAME),
+          readCookie(readDocumentCookie(), LEGACY_PREFERRED_REGION_COOKIE_NAME),
           parseStoredRegion,
           PUBLIC_SHARED_COOKIE_DOMAIN
         );

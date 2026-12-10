@@ -7,6 +7,7 @@ import {
 import {
   migrateSharedSettingCookie,
   readCookie,
+  readDocumentCookie,
   SHARED_UI_LOCALE_COOKIE_NAME,
   writeSharedSettingCookie
 } from "@platform/ui-shell/shared-settings";
@@ -39,7 +40,7 @@ export const persistUiLocale = (locale: SupportedUiLocale): void =>
 export const migrateUiLocaleCookie = (): void => {
   migrateSharedSettingCookie(
     SHARED_UI_LOCALE_COOKIE_NAME,
-    readCookie(document.cookie, LEGACY_UI_LOCALE_COOKIE_NAME),
+    readCookie(readDocumentCookie(), LEGACY_UI_LOCALE_COOKIE_NAME),
     findStoredUiLocale,
     PUBLIC_SHARED_COOKIE_DOMAIN
   );

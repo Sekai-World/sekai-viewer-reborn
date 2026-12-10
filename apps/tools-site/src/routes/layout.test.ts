@@ -318,7 +318,7 @@ describe("tools-site shared settings", () => {
     expect(localStorage.getItem("tools_site_theme_name")).toBe("mint");
   });
 
-  it("applies the shared theme without rewriting it", async () => {
+  it("applies the shared theme and only renews it", async () => {
     vi.spyOn(document, "cookie", "get").mockReturnValue(
       "sekai_ui_locale=de; sekai_theme_name=sakura; sekai_theme_mode=light; tools_site_ui_locale=fr"
     );
@@ -327,7 +327,12 @@ describe("tools-site shared settings", () => {
     renderLayout("de");
 
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe("sakura"));
-    expect(cookieWrites).toEqual([]);
+    // Shared values are renewed as they are; the legacy values never replace them.
+    expect(cookieWrites.map((write) => write.split(";")[0]).sort()).toEqual([
+      "sekai_theme_mode=light",
+      "sekai_theme_name=sakura",
+      "sekai_ui_locale=de"
+    ]);
   });
 
   it("highlights the shared region off the tracker", async () => {

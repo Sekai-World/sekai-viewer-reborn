@@ -43,7 +43,7 @@ describe("media-lab-site ui locale region module", () => {
     );
   });
 
-  it("copies only a recognized legacy locale to the shared cookie", () => {
+  it("copies only a recognized legacy locale and keeps an existing shared locale", () => {
     const cookieSetter = vi.spyOn(document, "cookie", "set").mockImplementation(() => {});
     const cookieGetter = vi.spyOn(document, "cookie", "get");
 
@@ -54,8 +54,10 @@ describe("media-lab-site ui locale region module", () => {
     cookieGetter.mockReturnValue("sekai_ui_locale=fr; media_lab_site_ui_locale=de");
     migrateUiLocaleCookie();
 
+    // The legacy value is copied once; an existing shared value is only renewed, never replaced.
     expect(cookieSetter.mock.calls).toEqual([
-      ["sekai_ui_locale=ja-JP; Path=/; Max-Age=31536000; SameSite=Lax"]
+      ["sekai_ui_locale=ja-JP; Path=/; Max-Age=31536000; SameSite=Lax"],
+      ["sekai_ui_locale=fr; Path=/; Max-Age=31536000; SameSite=Lax"]
     ]);
   });
 });

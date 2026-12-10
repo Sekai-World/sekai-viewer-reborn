@@ -13,6 +13,8 @@ import {
   SHARED_THEME_MODE_COOKIE_NAME,
   SHARED_THEME_NAME_COOKIE_NAME,
   SHARED_UI_LOCALE_COOKIE_NAME,
+  readDocumentCookie,
+  resolveSharedCookieDomain,
   writeSharedSettingCookie
 } from "./shared-settings";
 
@@ -28,9 +30,9 @@ const clearCookies = (): void => {
 };
 
 afterEach(() => {
+  vi.restoreAllMocks();
   clearCookies();
   localStorage.clear();
-  vi.restoreAllMocks();
 });
 
 describe("shared setting names", () => {
@@ -78,10 +80,16 @@ describe("normalizeSharedCookieDomain", () => {
 });
 
 describe("envCookieDomain", () => {
-  it("keeps an unset or blank value optional and a hostname unchanged", () => {
+  it("keeps an unset or blank value optional and returns the normalized hostname", () => {
     expect(envCookieDomain(undefined)).toBe("");
-    expect(envCookieDomain("  ")).toBe("  ");
+    expect(envCookieDomain("  ")).toBe("");
     expect(envCookieDomain("sekai.best")).toBe("sekai.best");
+    expect(envCookieDomain(" .Sekai.Best ")).toBe("sekai.best");
+  });
+
+  it("rejects an IP address", () => {
+    expect(normalizeSharedCookieDomain("127.0.0.1")).toBeNull();
+    expect(() => envCookieDomain("10.0.0.1")).toThrow();
   });
 
   it("rejects anything but a hostname without echoing the value", () => {
@@ -136,7 +144,11 @@ describe("resolveSharedSetting", () => {
       value: "jp",
       migrate: true
     });
-    expect(resolveSharedSetting("xx", "jp", parseRegion)).toEqual({ value: "jp", migrate: true });
+  });
+
+  it("uses the legacy value but keeps a shared value it cannot parse", () => {
+    // The shared value may come from a newer release of another site.
+    expect(resolveSharedSetting("xx", "jp", parseRegion)).toEqual({ value: "jp", migrate: false });
   });
 
   it("returns null when neither value is valid", () => {
@@ -149,12 +161,50 @@ describe("resolveSharedSetting", () => {
 });
 
 describe("browser helpers", () => {
-  it("writes the cookie without Secure on plain http", () => {
+  const onHost = (hostname: string): void => {
+    vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, hostname });
+  };
+
+  it("resolves the domain only for hosts that belong to it", () => {
+    expect(resolveSharedCookieDomain("sekai.best", "tools.sekai.best")).toBe("sekai.best");
+    expect(resolveSharedCookieDomain("sekai.best", "SEKAI.best")).toBe("sekai.best");
+    expect(resolveSharedCookieDomain("sekai.best", "notsekai.best")).toBeNull();
+    expect(resolveSharedCookieDomain("sekai.best", "localhost")).toBeNull();
+    expect(resolveSharedCookieDomain("", "tools.sekai.best")).toBeNull();
+  });
+
+  it("writes the domain cookie without Secure on plain http and expires the host-only one", () => {
+    onHost("tools.sekai.best");
     const cookieSetter = vi.spyOn(document, "cookie", "set");
     writeSharedSettingCookie("sekai_ui_locale", "en", "sekai.best");
-    expect(cookieSetter).toHaveBeenCalledWith(
-      "sekai_ui_locale=en; Path=/; Max-Age=31536000; SameSite=Lax; Domain=sekai.best"
-    );
+    expect(cookieSetter.mock.calls).toEqual([
+      ["sekai_ui_locale=; Path=/; Max-Age=0; SameSite=Lax"],
+      ["sekai_ui_locale=en; Path=/; Max-Age=31536000; SameSite=Lax; Domain=sekai.best"]
+    ]);
+  });
+
+  it("keeps a host-only cookie on a host outside the configured domain", () => {
+    onHost("preview.example.net");
+    const cookieSetter = vi.spyOn(document, "cookie", "set");
+    writeSharedSettingCookie("sekai_ui_locale", "en", "sekai.best");
+    expect(cookieSetter.mock.calls).toEqual([
+      ["sekai_ui_locale=en; Path=/; Max-Age=31536000; SameSite=Lax"]
+    ]);
+  });
+
+  it("survives documents that cannot use cookies", () => {
+    const getter = vi.spyOn(document, "cookie", "get").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+    const setter = vi.spyOn(document, "cookie", "set").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+    expect(readDocumentCookie()).toBe("");
+    expect(
+      migrateSharedSettingCookie(SHARED_PREFERRED_REGION_COOKIE_NAME, "jp", parseRegion, undefined)
+    ).toBe("jp");
+    getter.mockRestore();
+    setter.mockRestore();
   });
 
   it("writes the cookie with Secure on https", () => {
@@ -169,7 +219,7 @@ describe("browser helpers", () => {
     );
   });
 
-  it("copies a legacy value to the shared cookie once and keeps the legacy value", () => {
+  it("copies a legacy value to the shared cookie and keeps the legacy value", () => {
     document.cookie = "test_site_region=jp; Path=/";
     expect(
       migrateSharedSettingCookie(SHARED_PREFERRED_REGION_COOKIE_NAME, "jp", parseRegion, undefined)
@@ -177,9 +227,21 @@ describe("browser helpers", () => {
     expect(document.cookie).toContain("sekai_preferred_region=jp");
     expect(document.cookie).toContain("test_site_region=jp");
 
+    // The shared value now wins over a different legacy value, and is renewed on read.
     const cookieSetter = vi.spyOn(document, "cookie", "set");
     expect(
       migrateSharedSettingCookie(SHARED_PREFERRED_REGION_COOKIE_NAME, "en", parseRegion, undefined)
+    ).toBe("jp");
+    expect(cookieSetter.mock.calls).toEqual([
+      ["sekai_preferred_region=jp; Path=/; Max-Age=31536000; SameSite=Lax"]
+    ]);
+  });
+
+  it("does not overwrite a shared value it cannot parse", () => {
+    document.cookie = "sekai_preferred_region=xx; Path=/";
+    const cookieSetter = vi.spyOn(document, "cookie", "set");
+    expect(
+      migrateSharedSettingCookie(SHARED_PREFERRED_REGION_COOKIE_NAME, "jp", parseRegion, undefined)
     ).toBe("jp");
     expect(cookieSetter).not.toHaveBeenCalled();
   });

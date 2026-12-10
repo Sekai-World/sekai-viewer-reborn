@@ -39,14 +39,19 @@ through the cookies `sekai_ui_locale`, `sekai_theme_name`, `sekai_theme_mode`,
 and `sekai_preferred_region` (`@platform/ui-shell/shared-settings`). They are
 written client-side with `Path=/; Max-Age=31536000; SameSite=Lax`, plus
 `Domain=<PUBLIC_SHARED_COOKIE_DOMAIN>` when that variable is set (see
-[`helm-deployments.md`](helm-deployments.md)) and `Secure` on https pages.
-Unset, the cookies are host-only. A change on one site applies on the next page
+[`helm-deployments.md`](helm-deployments.md)) and the page's host belongs to
+that domain, and `Secure` on https pages. Otherwise the cookies are host-only.
+Writing a domain cookie also removes a host-only cookie of the same name, which
+would otherwise be read first. A change on one site applies on the next page
 load of another site.
 
 A valid shared cookie wins; otherwise each site falls back to its legacy value
 (the `<site>_ui_locale` cookie, content-site's `content_site_preferred_region`
 cookie and `localStorage` key, and the `<site>_theme_name` / `<site>_theme_mode`
-`localStorage` keys) and copies it to the shared cookie once in the browser.
+`localStorage` keys) and, when no shared cookie exists, copies it to the shared
+cookie in the browser. A shared value a site cannot parse is left alone, because
+it may come from a newer release of another site. A valid shared cookie is
+written back on page load, which renews its one-year lifetime.
 Legacy values are kept, so an older release still reads them after a rollback,
 but are no longer written, except content-site's region `localStorage` key, which
 other content-site tabs follow through its `storage` event. Per-page filters,
