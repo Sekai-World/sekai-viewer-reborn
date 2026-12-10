@@ -243,7 +243,8 @@ const enrichScreenMvMusicDisplay = async (
   }
 
   // Reuse the jacket region already resolved for a setlist song; otherwise the
-  // Screen MV song needs its own lookup, as it may exist only in another region.
+  // Screen MV song needs its own lookup: its jacket bucket follows the song's own
+  // availability (JP first), not the page region.
   const setlistAssetRegion =
     detail.setlists.find((setlist) => setlist.musicId === screenMv.musicId)?.music?.assetRegion ??
     null;
