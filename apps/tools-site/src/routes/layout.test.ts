@@ -26,7 +26,18 @@ vi.mock("$app/state", () => ({
   page: appState.page
 }));
 
+// LayerChart reads matchMedia when it is imported, before beforeEach can stub it.
+vi.hoisted(() => {
+  window.matchMedia ??= ((query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {}
+  })) as unknown as typeof window.matchMedia;
+});
+
 import Layout from "./+layout.svelte";
+import LayoutWithDates from "#lib/test/layout-with-dates.svelte";
 
 const LANGUAGE_MENU_ID = "tools-site-desktop-language-menu";
 
@@ -401,5 +412,77 @@ describe("tools-site date and time formats", () => {
         expect.arrayContaining(["sekai_time_format=24", "sekai_date_format=mdy"])
       )
     );
+  });
+});
+
+describe("tools-site dates follow the format settings", () => {
+  // jsdom lays nothing out; the chart needs a size to draw its x-axis ticks.
+  const sizeProperties = ["clientWidth", "clientHeight", "offsetWidth", "offsetHeight"] as const;
+  beforeEach(() => {
+    for (const property of sizeProperties) {
+      Object.defineProperty(HTMLElement.prototype, property, {
+        configurable: true,
+        get: () => (property.endsWith("Width") ? 640 : 260)
+      });
+    }
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    );
+  });
+  afterEach(() => {
+    for (const property of sizeProperties) {
+      Reflect.deleteProperty(HTMLElement.prototype, property);
+    }
+  });
+
+  it("re-renders page dates and chart ticks at once when a format changes", async () => {
+    const value = new Date(2026, 11, 10, 15, 4).getTime();
+    const points = [0, 1, 2, 3].map((day) => ({
+      rank: 1,
+      userId: "1",
+      userName: "Player",
+      score: 1000 * (day + 1),
+      timestamp: new Date(2026, 11, 10 + day).toISOString()
+    }));
+    const { container, getByTestId } = render(LayoutWithDates, {
+      data: {
+        uiLocale: "en",
+        siteVersion: "0.0.0",
+        sidebarCollapsed: false,
+        dateTimeFormat: DEFAULT_DATE_TIME_FORMAT_PREFERENCES,
+        preferredTrackerRegion: null,
+        i18nMessages: {},
+        globalNotices: []
+      } satisfies LayoutData,
+      value,
+      points
+    });
+    const tickLabels = (): string[] =>
+      [...container.querySelectorAll(".lc-axis-tick-label")].map(
+        (label) => label.textContent?.trim() ?? ""
+      );
+
+    await waitFor(() => expect(tickLabels()).toContain("12/11"));
+    expect(getByTestId("date-consumer").textContent).toBe("12/10/2026, 03:04 PM");
+
+    await fireEvent.click(
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-controls="tools-site-desktop-settings-menu"]'
+      )!
+    );
+    const menu = container.querySelector<HTMLElement>("#tools-site-desktop-settings-menu")!;
+    const option = (label: string) =>
+      [...menu.querySelectorAll("button")].find((button) => button.textContent?.trim() === label)!;
+    await fireEvent.click(option("24-hour"));
+    await fireEvent.click(option("2026-12-31"));
+
+    expect(getByTestId("date-consumer").textContent).toBe("2026-12-10 15:04");
+    await waitFor(() => expect(tickLabels()).toContain("12-11"));
+    expect(tickLabels()).not.toContain("12/11");
   });
 });

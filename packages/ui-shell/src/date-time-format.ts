@@ -85,11 +85,9 @@ export type DateTimeFormatter = {
   readonly format: (value: Date | number) => string;
 };
 
-const hasDateFields = (options: Intl.DateTimeFormatOptions): boolean =>
-  options.dateStyle !== undefined ||
-  options.year !== undefined ||
-  options.month !== undefined ||
-  options.day !== undefined;
+/** A date style, or both month and day: the dates a numeric order can rewrite without loss. */
+const hasMonthAndDay = (options: Intl.DateTimeFormatOptions): boolean =>
+  options.dateStyle !== undefined || (options.month !== undefined && options.day !== undefined);
 
 const hasTimeFields = (options: Intl.DateTimeFormatOptions): boolean =>
   options.timeStyle !== undefined ||
@@ -110,8 +108,11 @@ const withHourCycle = (
   return timeFormat === "12" ? { ...rest, hour12: true } : { ...rest, hourCycle: "h23" };
 };
 
+// The caller's hour cycle is kept, so it still applies under an `auto` time format.
 const TIME_OPTION_KEYS = [
   "timeStyle",
+  "hour12",
+  "hourCycle",
   "hour",
   "minute",
   "second",
@@ -181,7 +182,7 @@ const createFormatter = (
   options: Intl.DateTimeFormatOptions,
   preferences: DateTimeFormatPreferences
 ): DateTimeFormatter =>
-  preferences.dateFormat !== "auto" && hasDateFields(options)
+  preferences.dateFormat !== "auto" && hasMonthAndDay(options)
     ? createNumericDateFormatter(locale, options, preferences)
     : new Intl.DateTimeFormat(locale, withHourCycle(options, preferences.timeFormat));
 

@@ -150,6 +150,23 @@ describe("formatDateTime", () => {
     );
   });
 
+  it("leaves a date without both month and day to Intl", () => {
+    const yearMonth = { ...utc, year: "numeric", month: "long" } as const;
+    expect(formatDateTime(value, "en", prefs("24", "ymd"), yearMonth)).toBe(
+      new Intl.DateTimeFormat("en", yearMonth).format(value)
+    );
+    const dayTime = { ...utc, day: "2-digit", hour: "2-digit", minute: "2-digit" } as const;
+    expect(formatDateTime(value, "en", prefs("24", "dmy"), dayTime)).toBe(
+      new Intl.DateTimeFormat("en", { ...dayTime, hourCycle: "h23" }).format(value)
+    );
+  });
+
+  it("keeps the caller's hour cycle under an auto time format", () => {
+    const options = { ...dateTime, hourCycle: "h23" } as const;
+    expect(formatDateTime(value, "en", prefs("auto", "ymd"), options)).toBe("2026-12-10 15:04");
+    expect(formatDateTime(value, "en", prefs("12", "ymd"), options)).toBe("2026-12-10 03:04 PM");
+  });
+
   it("follows the time zone option for the date parts", () => {
     const tokyo = { ...dateTime, timeZone: "Asia/Tokyo" };
     expect(formatDateTime(Date.UTC(2026, 11, 10, 20), "en", prefs("24", "ymd"), tokyo)).toBe(

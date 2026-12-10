@@ -130,6 +130,18 @@
   const timeFormatter = $derived(
     getDateTimeFormatter(locale, dateTimeFormat, { dateStyle: "medium", timeStyle: "short" })
   );
+  // The x-axis and tooltip header get our formats: LayerChart's own ignore the locale and settings.
+  const axisDayFormatter = $derived(
+    getDateTimeFormatter(locale, dateTimeFormat, { month: "2-digit", day: "2-digit" })
+  );
+  const axisTimeFormatter = $derived(
+    getDateTimeFormatter(locale, dateTimeFormat, { hour: "2-digit", minute: "2-digit" })
+  );
+  // Like a time scale's default ticks: the date at midnight, the time of day otherwise.
+  const formatAxisTick = (value: Date): string =>
+    value.getHours() === 0 && value.getMinutes() === 0
+      ? axisDayFormatter.format(value)
+      : axisTimeFormatter.format(value);
   const scoreFormatter = $derived(new Intl.NumberFormat(locale));
   const axisScoreFormatter = $derived(
     new Intl.NumberFormat(locale, {
@@ -195,6 +207,8 @@
         yNice
         padding={{ top: 18, right: 18, bottom: 36, left: 46 }}
         props={{
+          xAxis: { format: formatAxisTick },
+          tooltip: { header: { format: (value: Date) => timeFormatter.format(value) } },
           yAxis: {
             format: (value: number) => axisScoreFormatter.format(value),
             ticks: 4,
