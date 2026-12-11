@@ -15,6 +15,7 @@ import { regionLabels, supportedRegions, type SupportedRegion } from "#lib/domai
 import { getRequestUiLocale, normalizeRegion } from "#lib/i18n/region.js";
 import { getMasterApiBaseUrl } from "#lib/server/config.js";
 import { parseRouteId } from "#lib/route-id.js";
+import { readSpoilerQuery } from "#lib/spoiler-query.js";
 import {
   parseVirtualLiveDetail,
   parseVirtualLiveSetlistItems,
@@ -270,7 +271,8 @@ const enrichScreenMvMusicDisplay = async (
 const enrichSetlistMusic = async (
   detail: VirtualLiveDetail,
   baseUrl: string,
-  region: SupportedRegion
+  region: SupportedRegion,
+  spoiler: boolean
 ): Promise<VirtualLiveDetail> => {
   const musicIds = [
     ...new Set(
@@ -298,7 +300,11 @@ const enrichSetlistMusic = async (
       batch.map(async (musicId) => {
         try {
           const [detailResponse, availabilityResponse] = await Promise.all([
-            getMusicsByRegionByIdDetail({ baseUrl, path: { region, id: String(musicId) } }),
+            getMusicsByRegionByIdDetail({
+              baseUrl,
+              path: { region, id: String(musicId) },
+              query: { spoiler }
+            }),
             getMusicsRegionsByIdAvailability({ baseUrl, path: { id: String(musicId) } })
           ]);
           if (detailResponse.error) return [musicId, null] as const;
@@ -362,7 +368,8 @@ const enrichSetlistMusic = async (
 const fetchVirtualLiveAggregate = async (
   baseUrl: string,
   region: SupportedRegion,
-  virtualLiveId: string
+  virtualLiveId: string,
+  spoiler: boolean
 ): Promise<VirtualLiveAggregateLookup> => {
   try {
     const [detailResponse, schedulesResponse, setlistsResponse, unitsAggregate] = await Promise.all(
@@ -421,7 +428,12 @@ const fetchVirtualLiveAggregate = async (
     );
     const enrichedDetail = enrichVirtualLiveCharacters(mergedDetail, enrichmentMap);
 
-    const detailWithSetlistMusic = await enrichSetlistMusic(enrichedDetail, baseUrl, region);
+    const detailWithSetlistMusic = await enrichSetlistMusic(
+      enrichedDetail,
+      baseUrl,
+      region,
+      spoiler
+    );
     const detailWithMusicTitle = await enrichScreenMvMusicDisplay(
       detailWithSetlistMusic,
       baseUrl,
@@ -505,7 +517,7 @@ const fetchVirtualLivePayload = async ({
   }
 };
 
-export const load: PageServerLoad = async ({ params, cookies, fetch, request }) => {
+export const load: PageServerLoad = async ({ params, url, cookies, fetch, request }) => {
   if (parseRouteId(params.id) === null) error(404, "Not found");
   const virtualLiveId = params.id;
   const uiLocale = getRequestUiLocale({ cookies, request }).locale;
@@ -517,7 +529,12 @@ export const load: PageServerLoad = async ({ params, cookies, fetch, request }) 
 
   const region: SupportedRegion = normalizeRegion(params.region);
   const baseUrl = getMasterApiBaseUrl();
-  const aggregatePromise = fetchVirtualLiveAggregate(baseUrl, region, virtualLiveId);
+  const aggregatePromise = fetchVirtualLiveAggregate(
+    baseUrl,
+    region,
+    virtualLiveId,
+    readSpoilerQuery(url.searchParams)
+  );
 
   return {
     virtualLiveId,

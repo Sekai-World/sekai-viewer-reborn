@@ -326,8 +326,29 @@ describe("music detail page load", () => {
     expect(getMusicsByRegionByIdDetail).toHaveBeenCalledTimes(1);
     expect(getMusicsByRegionByIdDetail).toHaveBeenCalledWith({
       baseUrl: "https://master-api.test",
-      path: { region: "jp", id: "812" }
+      path: { region: "jp", id: "812" },
+      query: { spoiler: false }
     });
     expect(getGameCharactersByRegionList).not.toHaveBeenCalled();
+  });
+
+  it("passes the page's spoiler query on to the detail API", async () => {
+    getMusicsByRegionByIdDetail.mockResolvedValue({ data: {} });
+
+    const pageUrl = new URL("https://viewer.example/music/jp/812?spoiler=true");
+    const result = (await load({
+      params: { region: "jp", id: "812" },
+      url: pageUrl,
+      request: new Request(pageUrl),
+      cookies: { get: () => undefined },
+      fetch: vi.fn()
+    } as unknown as Parameters<typeof load>[0])) as { musicPayload: Promise<unknown> };
+    await result.musicPayload;
+
+    expect(getMusicsByRegionByIdDetail).toHaveBeenCalledWith({
+      baseUrl: "https://master-api.test",
+      path: { region: "jp", id: "812" },
+      query: { spoiler: true }
+    });
   });
 });
