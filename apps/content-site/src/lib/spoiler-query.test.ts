@@ -7,11 +7,24 @@ import {
 } from "./spoiler-query";
 
 describe("spoiler query", () => {
-  it("covers the music and virtual-live detail routes only", () => {
-    expect(isSpoilerQueryRoute("/music/[region]/[id]")).toBe(true);
-    expect(isSpoilerQueryRoute("/virtual-live/[region]/[id]")).toBe(true);
-    // List pages sync ?spoiler themselves.
+  it("covers the pages whose loads read the spoiler query", () => {
+    for (const routeId of [
+      "/",
+      "/character/[region]/[id]",
+      "/costume/[region]/[id]",
+      "/costumes/[region]",
+      "/music/[region]/[id]",
+      "/unit/[region]/[unit]",
+      "/virtual-live/[region]/[id]"
+    ]) {
+      expect(isSpoilerQueryRoute(routeId)).toBe(true);
+    }
+    // These lists sync ?spoiler themselves.
     expect(isSpoilerQueryRoute("/musics/[region]")).toBe(false);
+    expect(isSpoilerQueryRoute("/cards/[region]")).toBe(false);
+    // The API ignores spoiler for stamps and sound tracks, so these keep one URL.
+    expect(isSpoilerQueryRoute("/stamps/[region]")).toBe(false);
+    expect(isSpoilerQueryRoute("/mysekai/soundtracks/[region]")).toBe(false);
     expect(isSpoilerQueryRoute(null)).toBe(false);
     expect(isSpoilerQueryRoute(undefined)).toBe(false);
   });

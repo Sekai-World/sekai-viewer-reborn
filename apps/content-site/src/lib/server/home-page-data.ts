@@ -242,7 +242,8 @@ const parseLatestGacha = (raw: unknown): LatestGachaItem | null => {
 
 export const fetchLatestGachas = async (
   baseUrl: string,
-  region: SupportedRegion
+  region: SupportedRegion,
+  spoiler: boolean
 ): Promise<LatestGachaItem[]> => {
   const now = Date.now();
   const fetchGachaItems = async (
@@ -255,7 +256,7 @@ export const fetchLatestGachas = async (
       query: {
         page: 1,
         page_size: pageSize,
-        spoiler: false,
+        spoiler,
         ...(ongoing ? { ongoing: true } : {}),
         sort_by: "startAt",
         sort_order: "desc"
@@ -287,20 +288,21 @@ export const fetchLatestGachas = async (
 
 export const fetchRegionLatestData = async (
   baseUrl: string,
-  region: SupportedRegion
+  region: SupportedRegion,
+  spoiler: boolean
 ): Promise<RegionLatestData> => {
   const [cardsRes, musicsRes, gachas] = await Promise.all([
     getCardsByRegionList({
       baseUrl,
       path: { region },
-      query: { page: 1, page_size: 9, spoiler: false, sort_by: "releaseAt", sort_order: "desc" }
+      query: { page: 1, page_size: 9, spoiler, sort_by: "releaseAt", sort_order: "desc" }
     }),
     getMusicsByRegionList({
       baseUrl,
       path: { region },
-      query: { page: 1, page_size: 3, spoiler: false, sort_by: "publishedAt", sort_order: "desc" }
+      query: { page: 1, page_size: 3, spoiler, sort_by: "publishedAt", sort_order: "desc" }
     }),
-    fetchLatestGachas(baseUrl, region)
+    fetchLatestGachas(baseUrl, region, spoiler)
   ]);
 
   const cardsRoot = getObject(cardsRes.data);
@@ -454,11 +456,13 @@ export const loadHomeRegionEventCard = async ({
     createFailedRegionEventCard(region, requestFailedErrorText)
   );
 
+/** The newest cards, songs and gachas; unreleased ones are included only with spoiler. */
 export const loadHomeLatestData = async (
   baseUrl: string,
-  region: SupportedRegion
+  region: SupportedRegion,
+  spoiler: boolean
 ): Promise<RegionLatestData> =>
-  fetchRegionLatestData(baseUrl, region).catch(() => createEmptyRegionLatestData(region));
+  fetchRegionLatestData(baseUrl, region, spoiler).catch(() => createEmptyRegionLatestData(region));
 
 export const loadHomeNews = async (region: SupportedRegion): Promise<GameNewsLoadResult> =>
   loadGameNews(region).catch((): GameNewsLoadResult => ({ status: "error" }));
@@ -468,8 +472,9 @@ export const loadHomeRegionData = async ({
   region,
   unavailableErrorText,
   requestFailedErrorText,
-  noEventText
-}: LoadHomeRegionDataOptions): Promise<HomeRegionData> => {
+  noEventText,
+  spoiler
+}: LoadHomeRegionDataOptions & { spoiler: boolean }): Promise<HomeRegionData> => {
   const [card, latestData, news] = await Promise.all([
     loadHomeRegionEventCard({
       baseUrl,
@@ -478,7 +483,7 @@ export const loadHomeRegionData = async ({
       requestFailedErrorText,
       noEventText
     }),
-    loadHomeLatestData(baseUrl, region),
+    loadHomeLatestData(baseUrl, region, spoiler),
     loadHomeNews(region)
   ]);
 

@@ -64,6 +64,9 @@ type CharacterPageData = {
   availableRegions: Promise<string[]>;
 };
 
+const characterUrl = (search = ""): URL =>
+  new URL(`https://viewer.example/character/jp/7${search}`);
+
 describe("character detail page load", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -89,7 +92,7 @@ describe("character detail page load", () => {
     "answers 404 without an upstream call for the malformed id %j",
     async (id) => {
       await expect(
-        load({ params: { region: "jp", id } } as Parameters<typeof load>[0])
+        load({ params: { region: "jp", id }, url: characterUrl() } as Parameters<typeof load>[0])
       ).rejects.toSatisfy((e) => isHttpError(e, 404));
       expect(mocks.getGameCharactersByRegionById).not.toHaveBeenCalled();
       expect(mocks.getGameCharactersRegionsByIdAvailability).not.toHaveBeenCalled();
@@ -100,7 +103,8 @@ describe("character detail page load", () => {
 
   it("returns the normalized region without requiring layout i18n inputs", async () => {
     const result = (await load({
-      params: { region: "invalid", id: "7" }
+      params: { region: "invalid", id: "7" },
+      url: characterUrl()
     } as Parameters<typeof load>[0])) as CharacterPageData;
 
     expect(result.region).toBe("jp");
@@ -144,7 +148,8 @@ describe("character detail page load", () => {
     ]);
 
     const result = (await load({
-      params: { region: "jp", id: "7" }
+      params: { region: "jp", id: "7" },
+      url: characterUrl()
     } as Parameters<typeof load>[0])) as CharacterPageData;
 
     await expect(result.payload).resolves.toMatchObject({ loadFailed: false });
@@ -164,7 +169,8 @@ describe("character detail page load", () => {
     mocks.fetchCharacterRankReferences.mockRejectedValue(new Error("rank request failed"));
 
     const result = (await load({
-      params: { region: "jp", id: "7" }
+      params: { region: "jp", id: "7" },
+      url: characterUrl()
     } as Parameters<typeof load>[0])) as CharacterPageData;
 
     await expect(result.payload).resolves.toMatchObject({
@@ -182,7 +188,8 @@ describe("character detail page load", () => {
     mocks.fetchCharacterMissions.mockResolvedValue([{ id: 1001, family: "characterMissionV2s" }]);
 
     const result = (await load({
-      params: { region: "tw", id: "7" }
+      params: { region: "tw", id: "7" },
+      url: characterUrl()
     } as Parameters<typeof load>[0])) as CharacterPageData;
 
     await expect(result.characterMissions).resolves.toEqual({
@@ -197,11 +204,32 @@ describe("character detail page load", () => {
     mocks.fetchCharacterMissions.mockRejectedValue(new Error("mission request failed"));
 
     const result = (await load({
-      params: { region: "jp", id: "7" }
+      params: { region: "jp", id: "7" },
+      url: characterUrl()
     } as Parameters<typeof load>[0])) as CharacterPageData;
 
     await expect(result.payload).resolves.toMatchObject({ loadFailed: false });
     await expect(result.characterRanks).resolves.toMatchObject({ items: [], loadFailed: false });
     await expect(result.characterMissions).resolves.toEqual({ items: [], loadFailed: true });
   });
+
+  it.each([
+    ["", false],
+    ["?spoiler=true", true]
+  ] as const)(
+    "lists the character's cards with the page's spoiler query %j",
+    async (search, spoiler) => {
+      mocks.getGameCharactersByRegionById.mockResolvedValue({ data: { id: 7 } });
+
+      const result = (await load({
+        params: { region: "jp", id: "7" },
+        url: characterUrl(search)
+      } as Parameters<typeof load>[0])) as CharacterPageData;
+      await result.payload;
+
+      expect(mocks.getCardsByRegionList).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ query: expect.objectContaining({ character: "7", spoiler }) })
+      );
+    }
+  );
 });

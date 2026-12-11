@@ -21,6 +21,8 @@ vi.mock("@platform/sekai-master-api-sdk", () => ({
 
 import { load } from "./+page.server";
 
+const unitUrl = (search = ""): URL => new URL(`https://viewer.example/unit/jp/idol${search}`);
+
 describe("unit detail page load", () => {
   beforeEach(() => {
     getMasterApiBaseUrl.mockClear();
@@ -44,9 +46,10 @@ describe("unit detail page load", () => {
       data: { items: [{ gameCharacterId: 2, firstName: "Minori", unit: "idol" }] }
     });
 
-    const result = (await load({ params: { region: "JP", unit: " IDOL " } } as Parameters<
-      typeof load
-    >[0])) as {
+    const result = (await load({
+      params: { region: "JP", unit: " IDOL " },
+      url: unitUrl()
+    } as Parameters<typeof load>[0])) as {
       region: string;
       unit: string | null;
       payload: Promise<unknown>;
@@ -65,9 +68,10 @@ describe("unit detail page load", () => {
   });
 
   it("normalizes route input and returns an unavailable state for an invalid unit", async () => {
-    const result = (await load({ params: { region: "invalid", unit: "unknown" } } as Parameters<
-      typeof load
-    >[0])) as {
+    const result = (await load({
+      params: { region: "invalid", unit: "unknown" },
+      url: unitUrl()
+    } as Parameters<typeof load>[0])) as {
       region: string;
       unit: string | null;
       payload: Promise<unknown>;
@@ -85,9 +89,10 @@ describe("unit detail page load", () => {
   it("reports a load failure when the profile request rejects", async () => {
     getUnitProfilesByRegionByUnit.mockRejectedValueOnce(new Error("master api unavailable"));
 
-    const result = (await load({ params: { region: "jp", unit: "idol" } } as Parameters<
-      typeof load
-    >[0])) as {
+    const result = (await load({
+      params: { region: "jp", unit: "idol" },
+      url: unitUrl()
+    } as Parameters<typeof load>[0])) as {
       payload: Promise<{ loadFailed: boolean }>;
     };
     await expect(result.payload).resolves.toEqual({
@@ -108,9 +113,10 @@ describe("unit detail page load", () => {
       }
     });
 
-    const result = (await load({ params: { region: "en", unit: "light_sound" } } as Parameters<
-      typeof load
-    >[0])) as { songTag: string | null; songs: Promise<unknown> };
+    const result = (await load({
+      params: { region: "en", unit: "light_sound" },
+      url: unitUrl()
+    } as Parameters<typeof load>[0])) as { songTag: string | null; songs: Promise<unknown> };
 
     expect(result.songTag).toBe("light_music_club");
     await expect(result.songs).resolves.toMatchObject({
@@ -137,11 +143,27 @@ describe("unit detail page load", () => {
   it("reports a song failure without failing the profile", async () => {
     getMusicsByRegionList.mockResolvedValueOnce({ error: { message: "unavailable" } });
 
-    const result = (await load({ params: { region: "jp", unit: "piapro" } } as Parameters<
-      typeof load
-    >[0])) as { songTag: string | null; songs: Promise<unknown> };
+    const result = (await load({
+      params: { region: "jp", unit: "piapro" },
+      url: unitUrl()
+    } as Parameters<typeof load>[0])) as { songTag: string | null; songs: Promise<unknown> };
 
     expect(result.songTag).toBe("vocaloid");
     await expect(result.songs).resolves.toEqual({ items: [], loadFailed: true });
+  });
+
+  it("includes unreleased songs when the page asks for spoilers", async () => {
+    getUnitProfilesByRegionByUnit.mockResolvedValue({ data: { unit: "idol" } });
+    getUnitProfilesByRegionByUnitMembers.mockResolvedValue({ data: { items: [] } });
+
+    const result = (await load({
+      params: { region: "jp", unit: "idol" },
+      url: unitUrl("?spoiler=true")
+    } as Parameters<typeof load>[0])) as { songs: Promise<unknown> };
+    await result.songs;
+
+    expect(getMusicsByRegionList).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ query: expect.objectContaining({ spoiler: true }) })
+    );
   });
 });

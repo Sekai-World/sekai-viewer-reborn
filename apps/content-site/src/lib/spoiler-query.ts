@@ -5,7 +5,12 @@
  * shared cache keeps one variant per page.
  */
 export const SPOILER_QUERY_ROUTE_IDS: ReadonlySet<string> = new Set([
+  "/",
+  "/character/[region]/[id]",
+  "/costume/[region]/[id]",
+  "/costumes/[region]",
   "/music/[region]/[id]",
+  "/unit/[region]/[unit]",
   "/virtual-live/[region]/[id]"
 ]);
 

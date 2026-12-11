@@ -8,9 +8,11 @@ import { PREFERRED_REGION_STORAGE_KEY } from "#lib/i18n/region.js";
 import { SHARED_PREFERRED_REGION_COOKIE_NAME as PREFERRED_REGION_COOKIE_NAME } from "@platform/ui-shell/shared-settings";
 import type { GameNewsItem } from "#lib/server/game-news.js";
 import type { HomeRegionData } from "#lib/server/home-page-data.js";
+import { page } from "#lib/test/reactive-app-state.svelte.js";
 import HomePage from "./+page.svelte";
 import type { PageData } from "./$types";
 
+vi.mock("$app/state", () => import("#lib/test/reactive-app-state.svelte.js"));
 vi.mock("$app/env/public", async (importOriginal) => ({
   ...(await importOriginal<Record<string, string>>()),
   PUBLIC_REMOTE_ASSET_BASE_URL: "https://assets.example.test"
@@ -430,5 +432,60 @@ describe("homepage layout", () => {
     expect(
       screen.getByRole("rowheader", { name: "EN" }).closest("tr")?.hasAttribute("aria-current")
     ).toBe(false);
+  });
+});
+
+describe("homepage spoiler query", () => {
+  const okResponse = (region: SupportedRegion): Response =>
+    ({
+      ok: true,
+      json: vi.fn().mockResolvedValue(createRegionData(region))
+    }) as unknown as Response;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+  afterEach(() => {
+    page.url = new URL("http://localhost/");
+    document.cookie = `${PREFERRED_REGION_COOKIE_NAME}=; path=/; max-age=0`;
+    vi.restoreAllMocks();
+  });
+
+  it("asks for another region's data with the page's spoiler query", async () => {
+    page.url = new URL("http://localhost/?spoiler=true");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(okResponse("en"));
+    render(HomePage, { data: createPageData() });
+
+    await fireEvent.click(screen.getByRole("button", { name: "EN" }));
+
+    expect(fetchMock).toHaveBeenCalledWith("/api/home/en?spoiler=true", expect.any(Object));
+  });
+
+  it("drops region data fetched for the old spoiler value and fetches it again", async () => {
+    let resolveStale: ((response: Response) => void) | undefined;
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockReturnValueOnce(new Promise<Response>((resolve) => (resolveStale = resolve)))
+      .mockResolvedValueOnce(okResponse("en"));
+    render(HomePage, { data: createPageData() });
+
+    await fireEvent.click(screen.getByRole("button", { name: "EN" }));
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/home/en", expect.any(Object));
+    const staleSignal = (fetchMock.mock.calls[0]?.[1] as RequestInit).signal;
+
+    page.url = new URL("http://localhost/?spoiler=true");
+    await flushEffects();
+
+    expect(staleSignal?.aborted).toBe(true);
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/home/en?spoiler=true", expect.any(Object));
+    await waitFor(() => expect(screen.getByText("No current event data.")).toBeTruthy());
+
+    // The old request's answer arriving late neither shows nor caches its data.
+    resolveStale?.(okResponse("en"));
+    await flushEffects();
+    await fireEvent.click(screen.getByRole("button", { name: "JP" }));
+    await fireEvent.click(screen.getByRole("button", { name: "EN" }));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Failed to load current event.")).toBeNull();
   });
 });
