@@ -18,8 +18,10 @@ const sites = [
 
 const inlineThemeScript = (site: string): string => {
   const html = readFileSync(resolve(process.cwd(), `../../apps/${site}/src/app.html`), "utf8");
-  const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1];
-  if (script === undefined) throw new Error(`No inline script in ${site}/src/app.html`);
+  const script = new DOMParser()
+    .parseFromString(html, "text/html")
+    .querySelector("script:not([src])")?.textContent;
+  if (!script) throw new Error(`No inline script in ${site}/src/app.html`);
   return script;
 };
 
