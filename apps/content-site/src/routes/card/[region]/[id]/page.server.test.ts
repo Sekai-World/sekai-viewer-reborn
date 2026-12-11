@@ -167,7 +167,7 @@ describe("card detail page load", () => {
       );
 
       const pending = Promise.resolve(runLoad("jp", "1"));
-      await vi.advanceTimersByTimeAsync(1499);
+      await vi.advanceTimersByTimeAsync(499);
       let settled = false;
       void pending.then(() => (settled = true));
       await vi.advanceTimersByTimeAsync(0);
@@ -190,7 +190,7 @@ describe("card detail page load", () => {
       const pending = Promise.resolve(runLoad("jp", "1"));
       let settled = false;
       void pending.then(() => (settled = true));
-      await vi.advanceTimersByTimeAsync(149);
+      await vi.advanceTimersByTimeAsync(99);
       expect(settled).toBe(false);
 
       await vi.advanceTimersByTimeAsync(1);

@@ -100,7 +100,7 @@ Usage:
 
 The card detail route resolves its first-screen payload (the card, then the unit names
 within a short grace period) on full document requests (`!event.isDataRequest`) within a
-time budget (1500 ms), so the HTML carries the title and hero art; it is the reference
+time budget (500 ms; the upstream is an in-cluster call), so the HTML carries the title and hero art; it is the reference
 pattern for the other detail routes, which still stream everything. The skeleton is for
 client navigation and budget overruns, where the payload stays streamed. Hero art the
 server painted stays visible over its placeholder through hydration

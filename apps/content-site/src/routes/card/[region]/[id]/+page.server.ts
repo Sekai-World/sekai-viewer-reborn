@@ -210,10 +210,10 @@ const fetchCardPayload = async ({
 
 // How long a document request waits for the first-screen data before falling back to the
 // streamed skeleton, so a slow upstream never blocks the first byte for long.
-const FIRST_SCREEN_SSR_BUDGET_MS = 1500;
+const FIRST_SCREEN_SSR_BUDGET_MS = 500;
 // Once the card is in, the unit names only label it, so they get a short grace period and
 // are streamed after that rather than holding the document back.
-const UNIT_PROFILES_GRACE_MS = 150;
+const UNIT_PROFILES_GRACE_MS = 100;
 
 export const load: PageServerLoad = async ({
   params,
