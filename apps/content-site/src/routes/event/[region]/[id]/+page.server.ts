@@ -5,7 +5,8 @@ import {
   getEventsByRegionByIdHonorBonuses,
   getEventsRegionsByIdAvailability
 } from "@platform/sekai-master-api-sdk";
-import { regionLabels, supportedRegions, type SupportedRegion } from "#lib/domain/regions.js";
+import { regionLabels, type SupportedRegion } from "#lib/domain/regions.js";
+import { normalizeAvailableRegions } from "#lib/server/available-regions.js";
 import { normalizeRegion } from "#lib/i18n/region.js";
 import { getMasterApiBaseUrl } from "#lib/server/config.js";
 import { parseRouteId } from "#lib/route-id.js";
@@ -38,77 +39,6 @@ type EventPayload = {
   debugEventJson: string | null;
   /** The `server` message key of a load failure; the page translates it. */
   error: "failedToLoadEventData" | null;
-};
-
-const getObject = (value: unknown): Record<string, unknown> | null =>
-  value !== null && typeof value === "object" ? (value as Record<string, unknown>) : null;
-
-const normalizeAvailableRegions = (payload: unknown): SupportedRegion[] => {
-  const root = getObject(payload);
-
-  const toSupportedRegionList = (value: unknown): SupportedRegion[] => {
-    if (!Array.isArray(value)) {
-      return [];
-    }
-
-    return value.filter(
-      (region): region is SupportedRegion =>
-        typeof region === "string" && supportedRegions.includes(region as SupportedRegion)
-    );
-  };
-
-  const toSupportedRegionMap = (value: unknown): SupportedRegion[] => {
-    const record = getObject(value);
-    if (!record) {
-      return [];
-    }
-
-    return supportedRegions.filter((region) => {
-      const regionValue = record[region];
-
-      if (regionValue === true) {
-        return true;
-      }
-
-      const nested = getObject(regionValue);
-      return nested?.available === true || nested?.exists === true;
-    });
-  };
-
-  const fromRootArray = toSupportedRegionList(payload);
-  if (fromRootArray.length > 0) {
-    return fromRootArray;
-  }
-
-  if (!root) {
-    return [];
-  }
-
-  const candidateArrayKeys = ["availableRegions", "regions"];
-  for (const key of candidateArrayKeys) {
-    const regions = toSupportedRegionList(root[key]);
-    if (regions.length > 0) {
-      return regions;
-    }
-  }
-
-  const candidateMapKeys = ["availability", "availableRegions", "regions"];
-  for (const key of candidateMapKeys) {
-    const regions = toSupportedRegionMap(root[key]);
-    if (regions.length > 0) {
-      return regions;
-    }
-  }
-
-  const dataNode = getObject(root.data);
-  if (dataNode) {
-    const nestedRegions = normalizeAvailableRegions(dataNode);
-    if (nestedRegions.length > 0) {
-      return nestedRegions;
-    }
-  }
-
-  return [];
 };
 
 type EventAggregateLookup = {
@@ -190,7 +120,7 @@ const fetchEventAggregate = async (
       event,
       relatedData,
       loadFailed: false,
-      availableRegions: normalizeAvailableRegions(response.data),
+      availableRegions: normalizeAvailableRegions(response.data, { regionMaps: true }),
       exists: event !== null,
       rawPayloadJson: JSON.stringify(response.data, null, 2)
     };
@@ -227,7 +157,9 @@ const fetchAvailableRegions = async ({
         baseUrl,
         path: { id: eventId }
       });
-      detectedRegions = response.error ? [] : normalizeAvailableRegions(response.data);
+      detectedRegions = response.error
+        ? []
+        : normalizeAvailableRegions(response.data, { regionMaps: true });
     } catch {
       detectedRegions = [];
     }

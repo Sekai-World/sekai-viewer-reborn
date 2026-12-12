@@ -3,7 +3,6 @@ import { PUBLIC_SEKAI_I18N_BASE_URL } from "$app/env/public";
 import {
   createScopedI18nLoader,
   createRemoteI18nRuntime,
-  resolveI18nMessageBundle as resolveSharedI18nMessageBundle,
   type I18nFetcher,
   type I18nMessages,
   type I18nTranslator
@@ -72,7 +71,6 @@ export type ContentSiteServerMessageKey =
   | "shared.game.eventType.worldLink";
 
 const DEFAULT_SEKAI_I18N_BASE_URL = "https://sekai-world.github.io/sekai-i18n-reborn";
-export const I18N_BUNDLE_TIMEOUT_MS = 2_500;
 const FALLBACK_UI_LOCALE: SupportedUiLocale = "en";
 // The shared catalogue is loaded on every route, so its bundled English is always merged too.
 const ALWAYS_MERGED_NAMESPACES = ["shared", "common"] as const satisfies readonly I18nNamespace[];
@@ -93,6 +91,13 @@ export const getI18nBaseUrl = (): string => {
   return value.replace(/\/+$/, "");
 };
 
+/**
+ * The dictionary file of a namespace, relative to the locale directory. The shared catalogue
+ * lives at `<repoLocale>/shared/shared.json`, this site's namespaces at the locale root.
+ */
+export const toRemoteNamespace = (namespace: I18nNamespace): string =>
+  namespace === "shared" ? "shared/shared" : namespace;
+
 const i18nRuntime = createRemoteI18nRuntime({
   baseUrl: getI18nBaseUrl(),
   fallbackLocale: "en",
@@ -104,8 +109,7 @@ const i18nRuntime = createRemoteI18nRuntime({
 /**
  * English always resolves from the source files bundled with the app, never from
  * the remote dictionary: the bundle already holds every key of this build, so a
- * visitor downloads only their own language. The shared catalogue lives at
- * `<repoLocale>/shared/shared.json`.
+ * visitor downloads only their own language.
  */
 const loadRemoteMessagesWithLocalEnglish = (
   localeValue: string,
@@ -115,11 +119,7 @@ const loadRemoteMessagesWithLocalEnglish = (
   if (toRepoLocale(normalizeUiLocale(localeValue)) === "en") {
     return Promise.resolve(localSourceMessagesByNamespace[namespace] ?? {});
   }
-  return i18nRuntime.loadMessages(
-    localeValue,
-    namespace === "shared" ? "shared/shared" : namespace,
-    fetcher
-  );
+  return i18nRuntime.loadMessages(localeValue, toRemoteNamespace(namespace), fetcher);
 };
 
 export const isLocaleLoading = i18nRuntime.isLocaleLoading;
@@ -146,15 +146,6 @@ export const loadI18nMessageBundle = (
   namespaces: readonly I18nNamespace[],
   fetcher?: I18nFetcher
 ): Promise<I18nMessages> => scopedI18nLoader.loadMessageBundle(localeValue, namespaces, fetcher);
-
-/** Resolves a dictionary bundle within a bounded budget, falling back to the bundled English. */
-export const resolveI18nMessageBundle = async (
-  loadBundle: () => Promise<I18nMessages>,
-  namespaces: readonly I18nNamespace[],
-  timeoutMs = I18N_BUNDLE_TIMEOUT_MS
-): Promise<I18nMessages> => {
-  return resolveSharedI18nMessageBundle(loadBundle, getLocalI18nMessages(namespaces), timeoutMs);
-};
 
 export const resolveStreamingMessages = (
   messagesOrPromise: I18nMessages | Promise<I18nMessages>,

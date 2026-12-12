@@ -92,6 +92,7 @@ export default defineConfig({
         "src/lib/i18n/head-script.ts",
         "src/lib/i18n/route-namespaces.ts",
         "src/lib/server/discord-embed-labels.ts",
+        "src/lib/server/available-regions.ts",
         "src/lib/i18n/source-messages.ts",
         "src/lib/icons/mdi.ts",
         "src/lib/promise-cache.ts",

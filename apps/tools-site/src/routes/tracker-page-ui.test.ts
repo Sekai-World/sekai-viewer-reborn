@@ -933,7 +933,7 @@ describe("tracker page UI contract", () => {
     ]);
     const header = getSourceSection(source, '<header class="tracker-event-header', "</header>");
     expect(header).toContain("<EventBanner src={eventBannerUrl} />");
-    expect(header).toContain('<h2 class="tracker-event-name">');
+    expect(header).toContain('<h2 class="tracker-event-name" data-i18n-keep>');
     expect(header).toContain('<p class="tracker-event-meta">{eventMeta}</p>');
     expect(header).toContain('class="tracker-countdown"');
     expect(header).toContain("tracker.goToCurrentEvent");

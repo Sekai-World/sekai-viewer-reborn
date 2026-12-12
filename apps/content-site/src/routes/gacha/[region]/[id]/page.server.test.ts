@@ -32,12 +32,15 @@ describe("gacha detail page load", () => {
   it.each(["0", "-1", "abc", "0x10", "1e2", "012", " 1", "99999999999999999999", ""])(
     "answers 404 without an upstream call for the malformed id %j",
     async (id) => {
+      // The load is synchronous; a settled promise turns its 404 into a rejection.
       await expect(
-        load({
-          params: { region: "jp", id },
-          cookies: { get: () => undefined },
-          fetch: vi.fn()
-        } as unknown as Parameters<typeof load>[0])
+        Promise.resolve().then(() =>
+          load({
+            params: { region: "jp", id },
+            cookies: { get: () => undefined },
+            fetch: vi.fn()
+          } as unknown as Parameters<typeof load>[0])
+        )
       ).rejects.toSatisfy((e) => isHttpError(e, 404));
       expect(getGachasByRegionById).not.toHaveBeenCalled();
       expect(getGachasRegionsByIdAvailability).not.toHaveBeenCalled();

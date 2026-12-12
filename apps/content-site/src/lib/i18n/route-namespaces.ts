@@ -1,85 +1,55 @@
 import type { I18nNamespace } from "./runtime";
 
-// Pages whose load data carries `server` message keys (load-failure and no-event messages)
-// that the page translates in the browser.
-const SERVER_MESSAGE_ROUTE_PREFIXES = ["/card/", "/event/", "/music/", "/gacha/", "/virtual-live/"];
-
-const getPageI18nNamespaces = (pathname: string): readonly I18nNamespace[] => {
-  // always include "error" so +error.svelte can resolve its keys on any path
-  if (pathname.startsWith("/card/") || pathname.startsWith("/cards/")) {
-    return ["shared", "common", "card", "event", "error"];
-  }
-
-  if (pathname.startsWith("/music/") || pathname.startsWith("/musics/")) {
-    return ["shared", "common", "music", "error"];
-  }
-
-  if (pathname.startsWith("/event/") || pathname.startsWith("/events/")) {
-    return ["shared", "common", "event", "error"];
-  }
-
-  if (pathname.startsWith("/gacha/") || pathname.startsWith("/gachas/")) {
-    return ["shared", "common", "gacha", "error"];
-  }
-
-  if (pathname.startsWith("/virtual-live/") || pathname.startsWith("/virtual-lives/")) {
-    return ["shared", "common", "virtual-live", "music", "error"];
-  }
-
-  if (pathname.startsWith("/character/") || pathname.startsWith("/characters/")) {
-    return ["shared", "common", "character", "card", "error"];
-  }
-
-  if (pathname.startsWith("/unit/")) {
-    return ["shared", "common", "unit", "error"];
-  }
-
-  if (pathname.startsWith("/news/")) {
-    return ["shared", "common", "home", "error"];
-  }
-
-  if (pathname === "/support") {
-    return ["shared", "common", "home", "error"];
-  }
-
-  if (pathname.startsWith("/missions/")) {
-    return ["shared", "common", "mission", "error"];
-  }
-
-  if (pathname.startsWith("/honors/")) {
-    return ["shared", "common", "honor", "error"];
-  }
-
-  if (pathname.startsWith("/mysekai/")) {
-    return ["shared", "common", "mysekai", "error"];
-  }
-
-  if (pathname.startsWith("/stamps/")) {
-    return ["shared", "common", "stamp", "error"];
-  }
-
-  if (pathname.startsWith("/comics/")) {
-    return ["shared", "common", "comic", "error"];
-  }
-
-  if (pathname.startsWith("/costumes/") || pathname.startsWith("/costume/")) {
-    return ["shared", "common", "costume", "error"];
-  }
-
-  return pathname === "/"
-    ? ["shared", "common", "home", "event", "error"]
-    : ["shared", "common", "error"];
+type RouteNamespaces = {
+  /** Path prefixes (or, for `exact`, whole paths) the entry covers. */
+  readonly paths: readonly string[];
+  readonly exact?: boolean;
+  /** The page's own namespaces, between the shared ones and `error`. */
+  readonly namespaces: readonly I18nNamespace[];
+  /** The load data carries `server` message keys that the page translates in the browser. */
+  readonly serverMessages?: boolean;
 };
+
+// The first matching entry wins.
+const routeNamespaces: readonly RouteNamespaces[] = [
+  { paths: ["/"], exact: true, namespaces: ["home", "event"], serverMessages: true },
+  { paths: ["/card/"], namespaces: ["card", "event"], serverMessages: true },
+  { paths: ["/cards/"], namespaces: ["card", "event"] },
+  { paths: ["/music/"], namespaces: ["music"], serverMessages: true },
+  { paths: ["/musics/"], namespaces: ["music"] },
+  { paths: ["/event/"], namespaces: ["event"], serverMessages: true },
+  { paths: ["/events/"], namespaces: ["event"] },
+  { paths: ["/gacha/"], namespaces: ["gacha"], serverMessages: true },
+  { paths: ["/gachas/"], namespaces: ["gacha"] },
+  { paths: ["/virtual-live/"], namespaces: ["virtual-live", "music"], serverMessages: true },
+  { paths: ["/virtual-lives/"], namespaces: ["virtual-live", "music"] },
+  { paths: ["/character/", "/characters/"], namespaces: ["character", "card"] },
+  { paths: ["/unit/"], namespaces: ["unit"] },
+  { paths: ["/news/"], namespaces: ["home"] },
+  { paths: ["/support"], exact: true, namespaces: ["home"] },
+  { paths: ["/missions/"], namespaces: ["mission"] },
+  { paths: ["/honors/"], namespaces: ["honor"] },
+  { paths: ["/mysekai/"], namespaces: ["mysekai"] },
+  { paths: ["/stamps/"], namespaces: ["stamp"] },
+  { paths: ["/comics/"], namespaces: ["comic"] },
+  { paths: ["/costumes/", "/costume/"], namespaces: ["costume"] }
+];
+
+const matches = (pathname: string, { paths, exact }: RouteNamespaces): boolean =>
+  paths.some((path) => (exact ? pathname === path : pathname.startsWith(path)));
 
 /**
  * The dictionary namespaces a path renders with. It depends on the path only, so the server
  * can write it into the HTML for the inline head script, and the root load reads it on both
- * sides.
+ * sides. `error` is always there so `+error.svelte` can resolve its keys on any path.
  */
 export const getRouteI18nNamespaces = (pathname: string): readonly I18nNamespace[] => {
-  const namespaces = getPageI18nNamespaces(pathname);
-  return pathname === "/" ||
-    SERVER_MESSAGE_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix))
-    ? [...namespaces, "server"]
-    : namespaces;
+  const route = routeNamespaces.find((entry) => matches(pathname, entry));
+  return [
+    "shared",
+    "common",
+    ...(route?.namespaces ?? []),
+    "error",
+    ...(route?.serverMessages ? (["server"] as const) : [])
+  ];
 };

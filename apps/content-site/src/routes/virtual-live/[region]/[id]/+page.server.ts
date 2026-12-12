@@ -10,7 +10,8 @@ import {
   getVirtualLivesRegionsByIdAvailability
 } from "@platform/sekai-master-api-sdk";
 import { getMusicAssetServer } from "#lib/assets/index.js";
-import { regionLabels, supportedRegions, type SupportedRegion } from "#lib/domain/regions.js";
+import { regionLabels, type SupportedRegion } from "#lib/domain/regions.js";
+import { normalizeAvailableRegions } from "#lib/server/available-regions.js";
 import { normalizeRegion } from "#lib/i18n/region.js";
 import { getMasterApiBaseUrl } from "#lib/server/config.js";
 import { parseRouteId } from "#lib/route-id.js";
@@ -55,74 +56,6 @@ const getString = (value: unknown): string | null => {
   }
 
   return null;
-};
-
-const normalizeAvailableRegions = (payload: unknown): SupportedRegion[] => {
-  const root = getObject(payload);
-
-  const toSupportedRegionList = (value: unknown): SupportedRegion[] => {
-    if (!Array.isArray(value)) {
-      return [];
-    }
-
-    return value.filter(
-      (region): region is SupportedRegion =>
-        typeof region === "string" && supportedRegions.includes(region as SupportedRegion)
-    );
-  };
-
-  const toSupportedRegionMap = (value: unknown): SupportedRegion[] => {
-    const record = getObject(value);
-    if (!record) {
-      return [];
-    }
-
-    return supportedRegions.filter((region) => {
-      const regionValue = record[region];
-
-      if (regionValue === true) {
-        return true;
-      }
-
-      const nested = getObject(regionValue);
-      return nested?.available === true || nested?.exists === true;
-    });
-  };
-
-  const fromRootArray = toSupportedRegionList(payload);
-  if (fromRootArray.length > 0) {
-    return fromRootArray;
-  }
-
-  if (!root) {
-    return [];
-  }
-
-  const candidateArrayKeys = ["availableRegions", "regions"];
-  for (const key of candidateArrayKeys) {
-    const regions = toSupportedRegionList(root[key]);
-    if (regions.length > 0) {
-      return regions;
-    }
-  }
-
-  const candidateMapKeys = ["availability", "availableRegions", "regions"];
-  for (const key of candidateMapKeys) {
-    const regions = toSupportedRegionMap(root[key]);
-    if (regions.length > 0) {
-      return regions;
-    }
-  }
-
-  const dataNode = getObject(root.data);
-  if (dataNode) {
-    const nestedRegions = normalizeAvailableRegions(dataNode);
-    if (nestedRegions.length > 0) {
-      return nestedRegions;
-    }
-  }
-
-  return [];
 };
 
 const parseVirtualLiveSchedules = (items: unknown): VirtualLiveDetail["schedules"] => {
@@ -213,7 +146,9 @@ const fetchMusicAssetRegion = async (
       baseUrl,
       path: { id: String(musicId) }
     });
-    const availableRegions = response.error ? [] : normalizeAvailableRegions(response.data);
+    const availableRegions = response.error
+      ? []
+      : normalizeAvailableRegions(response.data, { regionMaps: true });
     return getMusicAssetServer(
       region,
       availableRegions.length > 0 ? availableRegions : [region]
@@ -312,7 +247,7 @@ const enrichSetlistMusic = async (
           if (!music) return [musicId, null] as const;
           const availableRegions = availabilityResponse.error
             ? [region]
-            : normalizeAvailableRegions(availabilityResponse.data);
+            : normalizeAvailableRegions(availabilityResponse.data, { regionMaps: true });
           return [
             musicId,
             {
@@ -444,7 +379,7 @@ const fetchVirtualLiveAggregate = async (
       region,
       virtualLive: detailWithMusicTitle,
       loadFailed: false,
-      availableRegions: normalizeAvailableRegions(detailResponse.data),
+      availableRegions: normalizeAvailableRegions(detailResponse.data, { regionMaps: true }),
       exists: true,
       rawPayloadJson: JSON.stringify(detailResponse.data, null, 2)
     };
@@ -480,7 +415,9 @@ const fetchAvailableRegions = async ({
         baseUrl,
         path: { id: virtualLiveId }
       });
-      detectedRegions = response.error ? [] : normalizeAvailableRegions(response.data);
+      detectedRegions = response.error
+        ? []
+        : normalizeAvailableRegions(response.data, { regionMaps: true });
     } catch {
       detectedRegions = [];
     }
@@ -513,7 +450,7 @@ const fetchVirtualLivePayload = async (
   }
 };
 
-export const load: PageServerLoad = async ({ params, url }) => {
+export const load: PageServerLoad = ({ params, url }) => {
   if (parseRouteId(params.id) === null) error(404, "Not found");
   const virtualLiveId = params.id;
 

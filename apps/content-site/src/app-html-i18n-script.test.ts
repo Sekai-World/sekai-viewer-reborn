@@ -3,12 +3,12 @@ import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18N_PENDING_ATTRIBUTE, resolveVisitorUiLocale } from "#lib/i18n/client-locale.js";
 import { repoLocaleByUiLocale } from "#lib/i18n/config.js";
-import { fillI18nHeadScript } from "#lib/i18n/head-script.js";
+import { createI18nHeadScriptTransform } from "#lib/i18n/head-script.js";
 import { getRouteI18nNamespaces } from "#lib/i18n/route-namespaces.js";
 import { getI18nBaseUrl } from "#lib/i18n/runtime.js";
 
-// app.html picks the UI language before first paint with an inline copy of
-// `resolveVisitorUiLocale`. These tests run that copy and hold it to the module.
+// The server writes the inline script that picks the UI language before first paint into
+// app.html. These tests run the rendered page's script and hold it to the module.
 const appHtml = readFileSync(resolve(process.cwd(), "src/app.html"), "utf8");
 
 const inlineI18nScript = (html: string): string => {
@@ -21,8 +21,11 @@ const inlineI18nScript = (html: string): string => {
   return script;
 };
 
+const renderAppHtml = (pathname: string) =>
+  createI18nHeadScriptTransform(pathname)({ html: appHtml });
+
 const runScript = (pathname = "/card/jp/1") =>
-  (new Function(inlineI18nScript(fillI18nHeadScript(appHtml, pathname))) as () => void)();
+  (new Function(inlineI18nScript(renderAppHtml(pathname))) as () => void)();
 
 const root = document.documentElement;
 const addedLinks = () =>
@@ -168,18 +171,9 @@ describe("the content-site inline language script", () => {
     }
   );
 
-  it("still hides and reveals the text when the server did not fill in the route", () => {
-    setCookie("sekai_ui_locale", "zh-TW");
-    (new Function(inlineI18nScript(appHtml)) as () => void)();
-    expect(root.lang).toBe("zh-TW");
-    expect(root.hasAttribute(I18N_PENDING_ATTRIBUTE)).toBe(true);
-    expect(addedLinks()).toEqual([]);
-    vi.advanceTimersByTime(2_500);
-    expect(root.hasAttribute(I18N_PENDING_ATTRIBUTE)).toBe(false);
-  });
-
   it("leaves the text visible without scripts: only the script sets the pending state", () => {
-    const html = new DOMParser().parseFromString(appHtml, "text/html").documentElement;
+    const html = new DOMParser().parseFromString(renderAppHtml("/"), "text/html").documentElement;
     expect(html.hasAttribute(I18N_PENDING_ATTRIBUTE)).toBe(false);
+    expect(() => inlineI18nScript(appHtml)).toThrow("No inline i18n script");
   });
 });

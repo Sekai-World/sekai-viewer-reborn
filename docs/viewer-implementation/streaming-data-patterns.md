@@ -140,7 +140,7 @@ const streaming = data.initialPage as unknown as Promise<InitialPageResult>;
 > content-site no longer streams i18n from `+layout.server.ts`: its universal
 > `+layout.ts` returns the bundled English on the server and loads the visitor's
 > dictionary in the browser (see
-> [i18n-translation-workflow.md](i18n-translation-workflow.md#content-site-language-chosen-in-the-browser)).
+> [i18n-translation-workflow.md](i18n-translation-workflow.md#language-chosen-in-the-browser)).
 > `data.i18nMessages` is therefore already resolved there, and
 > `resolveStreamingMessages` returns it unchanged. The streamed layout promise
 > described below is not used by any site now.

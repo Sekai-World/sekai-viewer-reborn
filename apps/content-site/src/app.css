@@ -2,6 +2,7 @@
 @import "@platform/ui-tokens/palettes.css";
 @import "@platform/ui-tokens/utilities.css";
 @import "@platform/ui-shell/inputs.css";
+@import "@platform/ui-shell/i18n-pending.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 html,
@@ -31,17 +32,6 @@ body {
     ),
     var(--archive-surface-canvas);
   color: var(--archive-text-default);
-}
-/* Pending UI text: the server renders the bundled English, and the inline head script in
-   app.html marks the root while another language's dictionary loads. Only the glyphs turn
-   transparent, so the English still reserves the layout and icons (currentColor), images,
-   borders and backgrounds stay. Game-data text marked `data-i18n-keep` stays visible. The
-   property is inherited, so the marked subtree gets its own color back. No transition. */
-:root[data-i18n-pending] body {
-  -webkit-text-fill-color: transparent;
-}
-:root[data-i18n-pending] [data-i18n-keep] {
-  -webkit-text-fill-color: currentcolor;
 }
 
 /* Tailwind v4 in this workspace mis-resolves package-name plugins during build.

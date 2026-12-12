@@ -1,5 +1,7 @@
 import type { Handle } from "@sveltejs/kit/hooks";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { UI_LOCALE_HEAD_SCRIPT_PLACEHOLDER } from "@platform/i18n-runtime";
+import { createI18nHeadScript } from "#lib/i18n/head-script.js";
 import { handle } from "./hooks.server";
 
 const privateEnv = vi.hoisted(() => ({ ROBOTS_NOINDEX: "" }));
@@ -63,18 +65,18 @@ describe("content-site visitor-neutral HTML", () => {
     });
   });
 
-  it("writes the route's dictionary namespaces and host into the head script", async () => {
+  it("writes the route's language script into the head once", async () => {
     const { html } = await renderPage({
       path: "/card/jp/1",
       localeCookie: "ja-JP",
       chunks: [
-        '<script>const baseUrl = "%content-site.i18n.base-url%"; const namespaces = "%content-site.i18n.namespaces%";</script>',
-        "<div>%content-site.i18n.namespaces%</div>"
+        `<head>${UI_LOCALE_HEAD_SCRIPT_PLACEHOLDER}</head>`,
+        UI_LOCALE_HEAD_SCRIPT_PLACEHOLDER
       ]
     });
 
     expect(html).toBe(
-      '<script>const baseUrl = "https://sekai-world.github.io/sekai-i18n-reborn"; const namespaces = "shared,common,card,event,error,server";</script><div>%content-site.i18n.namespaces%</div>'
+      `<head>${createI18nHeadScript("/card/jp/1")}</head>${UI_LOCALE_HEAD_SCRIPT_PLACEHOLDER}`
     );
   });
 });

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { UI_LOCALE_HEAD_SCRIPT_PLACEHOLDER } from "@platform/i18n-runtime";
 
 const publicEnv = vi.hoisted(() => ({ PUBLIC_SEKAI_I18N_BASE_URL: "" }));
 vi.mock("$app/env/public", async (importOriginal) => ({
@@ -13,52 +14,40 @@ const importHeadScript = async () => {
   return import("./head-script");
 };
 
-const template = (placeholders: {
-  I18N_BASE_URL_PLACEHOLDER: string;
-  I18N_NAMESPACES_PLACEHOLDER: string;
-}) =>
-  `<script>const baseUrl = "${placeholders.I18N_BASE_URL_PLACEHOLDER}"; const namespaces = "${placeholders.I18N_NAMESPACES_PLACEHOLDER}";</script>`;
-
 afterEach(() => {
   publicEnv.PUBLIC_SEKAI_I18N_BASE_URL = "";
 });
 
-describe("fillI18nHeadScript", () => {
-  it("writes the route's namespaces and the default dictionary host", async () => {
-    const headScript = await importHeadScript();
+describe("createI18nHeadScript", () => {
+  it("writes the site's cookies and default, the dictionary host, and the route's files", async () => {
+    const { createI18nHeadScript } = await importHeadScript();
 
-    expect(headScript.fillI18nHeadScript(template(headScript), "/gacha/jp/1")).toBe(
-      '<script>const baseUrl = "https://sekai-world.github.io/sekai-i18n-reborn"; const namespaces = "shared,common,gacha,error,server";</script>'
-    );
+    const script = createI18nHeadScript("/gacha/jp/1");
+
+    expect(script).toContain('"cookies":["sekai_ui_locale","content_site_ui_locale"]');
+    expect(script).toContain('"fallback":"zh-CN"');
+    expect(script).toContain('"baseUrl":"https://sekai-world.github.io/sekai-i18n-reborn"');
+    expect(script).toContain('"files":["shared/shared","common","gacha","error","server"]');
   });
 
-  it("writes the configured host as a safe script string", async () => {
-    publicEnv.PUBLIC_SEKAI_I18N_BASE_URL = 'https://i18n.test/a"</script>$&/ ';
-    const headScript = await importHeadScript();
+  it("writes the configured dictionary host", async () => {
+    publicEnv.PUBLIC_SEKAI_I18N_BASE_URL = " https://i18n.test/dictionaries/ ";
+    const { createI18nHeadScript } = await importHeadScript();
 
-    expect(headScript.fillI18nHeadScript(template(headScript), "/stamps/jp")).toBe(
-      String.raw`<script>const baseUrl = "https://i18n.test/a\"\u003c/script>$&"; const namespaces = "shared,common,stamp,error";</script>`
+    expect(createI18nHeadScript("/stamps/jp")).toContain(
+      '"baseUrl":"https://i18n.test/dictionaries"'
     );
-  });
-
-  it("leaves chunks without the placeholders untouched", async () => {
-    const { fillI18nHeadScript } = await importHeadScript();
-    const chunk = "<div>streamed data</div>";
-
-    expect(fillI18nHeadScript(chunk, "/")).toBe(chunk);
   });
 });
 
 describe("createI18nHeadScriptTransform", () => {
   it("fills the head script once and passes later chunks through", async () => {
-    const headScript = await importHeadScript();
-    const transform = headScript.createI18nHeadScriptTransform("/comics/jp");
-    const later = `<div>${headScript.I18N_NAMESPACES_PLACEHOLDER}</div>`;
+    const { createI18nHeadScript, createI18nHeadScriptTransform } = await importHeadScript();
+    const transform = createI18nHeadScriptTransform("/comics/jp");
+    const head = `<head>${UI_LOCALE_HEAD_SCRIPT_PLACEHOLDER}</head>`;
 
     expect(transform({ html: "<!doctype html>" })).toBe("<!doctype html>");
-    expect(transform({ html: template(headScript) })).toContain(
-      'const namespaces = "shared,common,comic,error"'
-    );
-    expect(transform({ html: later })).toBe(later);
+    expect(transform({ html: head })).toBe(`<head>${createI18nHeadScript("/comics/jp")}</head>`);
+    expect(transform({ html: head })).toBe(head);
   });
 });

@@ -73,13 +73,16 @@ type VirtualLivePageLoadResult = {
   }>;
 };
 
+// The load is synchronous; a settled promise lets every case await it the same way.
 const runLoad = (region: string, id: string, search = "") =>
-  load({
-    params: { region, id },
-    url: new URL(`https://viewer.example/virtual-live/${region}/${id}${search}`),
-    cookies: { get: () => undefined },
-    fetch: vi.fn()
-  } as unknown as Parameters<typeof load>[0]);
+  Promise.resolve().then(() =>
+    load({
+      params: { region, id },
+      url: new URL(`https://viewer.example/virtual-live/${region}/${id}${search}`),
+      cookies: { get: () => undefined },
+      fetch: vi.fn()
+    } as unknown as Parameters<typeof load>[0])
+  );
 
 describe("virtual live detail page load", () => {
   beforeEach(() => {

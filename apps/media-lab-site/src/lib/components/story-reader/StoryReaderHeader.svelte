@@ -107,6 +107,7 @@
         <h1
           id={titleId}
           class="text-2xl font-bold tracking-tight text-balance text-(--archive-text-strong) [word-break:auto-phrase] sm:text-3xl"
+          data-i18n-keep
         >
           {title}
         </h1>

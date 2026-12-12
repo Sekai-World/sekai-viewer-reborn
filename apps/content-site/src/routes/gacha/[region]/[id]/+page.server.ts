@@ -5,7 +5,8 @@ import {
   getGachasRegionsByIdAvailability
 } from "@platform/sekai-master-api-sdk";
 import { normalizeRegion } from "#lib/i18n/region.js";
-import { regionLabels, supportedRegions, type SupportedRegion } from "#lib/domain/regions.js";
+import { regionLabels, type SupportedRegion } from "#lib/domain/regions.js";
+import { normalizeAvailableRegions } from "#lib/server/available-regions.js";
 import type { GachaDetail, GachaPickup } from "#lib/domain/gacha-detail.js";
 import { parseGachaDetail } from "#lib/server/gacha-detail.js";
 import { getMasterApiBaseUrl } from "#lib/server/config.js";
@@ -31,50 +32,6 @@ type GachaPayload = {
   gacha: GachaDetail | null;
   error: string | null;
   pickupCards: GachaPickupCard[];
-};
-
-const getObject = (value: unknown): Record<string, unknown> | null =>
-  value !== null && typeof value === "object" ? (value as Record<string, unknown>) : null;
-
-const normalizeAvailableRegions = (payload: unknown): SupportedRegion[] => {
-  const root = getObject(payload);
-
-  const toSupportedRegionList = (value: unknown): SupportedRegion[] => {
-    if (!Array.isArray(value)) {
-      return [];
-    }
-
-    return value.filter(
-      (region): region is SupportedRegion =>
-        typeof region === "string" && supportedRegions.includes(region as SupportedRegion)
-    );
-  };
-
-  const fromRootArray = toSupportedRegionList(payload);
-  if (fromRootArray.length > 0) {
-    return fromRootArray;
-  }
-
-  if (!root) {
-    return [];
-  }
-
-  for (const key of ["availableRegions", "regions"]) {
-    const regions = toSupportedRegionList(root[key]);
-    if (regions.length > 0) {
-      return regions;
-    }
-  }
-
-  const dataNode = getObject(root.data);
-  if (dataNode) {
-    const nestedRegions = normalizeAvailableRegions(dataNode);
-    if (nestedRegions.length > 0) {
-      return nestedRegions;
-    }
-  }
-
-  return [];
 };
 
 const fetchRegionGacha = async (
@@ -214,7 +171,7 @@ const fetchGachaPayload = async ({
   }
 };
 
-export const load: PageServerLoad = async ({ params }) => {
+export const load: PageServerLoad = ({ params }) => {
   if (parseRouteId(params.id) === null) error(404, "Not found");
   const gachaId = params.id;
   const region: SupportedRegion = normalizeRegion(params.region);

@@ -36,6 +36,7 @@
   <h1
     id={titleId}
     class="text-2xl font-bold tracking-tight break-all text-(--archive-text-strong) sm:text-3xl"
+    data-i18n-keep
   >
     {title}
   </h1>
