@@ -317,7 +317,7 @@ describe("content-site PAGE_CACHE switch", () => {
         event,
         resolve: async (resolved) => {
           seen = resolved.locals.pageCacheEligible;
-          return htmlPage(resolved);
+          return new Response("<html>", { headers: { "content-type": "text/html" } });
         }
       });
 

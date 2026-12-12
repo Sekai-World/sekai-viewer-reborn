@@ -1,16 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import packageJson from "../../package.json";
 import { load } from "../routes/+layout.server";
 
 describe("content-site layout server load", () => {
-  it("returns the same data for every visitor and reads no cookie", async () => {
-    const cookies = { get: vi.fn(() => "kr") };
-    const fetch = vi.fn();
+  it("takes nothing from the request, so every visitor gets the same data", async () => {
+    // No event is passed: a load that read a cookie, a header or the URL would throw here.
+    const loadWithoutRequest = load as unknown as () => unknown;
 
-    expect(await load({ cookies, fetch } as unknown as Parameters<typeof load>[0])).toEqual({
-      siteVersion: packageJson.version
-    });
-    expect(cookies.get).not.toHaveBeenCalled();
-    expect(fetch).not.toHaveBeenCalled();
+    expect(load).toHaveLength(0);
+    expect(await loadWithoutRequest()).toEqual({ siteVersion: packageJson.version });
   });
 });

@@ -31,13 +31,15 @@ describe("normalizeAvailableRegions", () => {
 describe("loadAvailability", () => {
   type Built = { value: string; data: unknown } | "fallback";
   const build = vi.fn((value: string, data: unknown): Built => ({ value, data }));
+  // The lookup is made inside the test: a promise rejected while the table is built would be
+  // reported as an unhandled rejection before any test awaits it.
   const run = (
     request: () => Promise<{ data?: unknown; error?: unknown }>,
-    lookup = Promise.resolve("item")
+    makeLookup: () => Promise<string> = () => Promise.resolve("item")
   ) => {
     const onFailure = vi.fn();
     const result = loadAvailability({
-      lookup,
+      lookup: makeLookup(),
       request,
       onFailure,
       fallback: "fallback" as Built,
@@ -59,10 +61,14 @@ describe("loadAvailability", () => {
   });
 
   it.each([
-    ["the request rejects", () => Promise.reject(new Error("down")), Promise.resolve("item")],
-    ["the lookup rejects", async () => ({ data: [] }), Promise.reject(new Error("down"))]
-  ])("returns the fallback and reports a failure when %s", async (_name, request, lookup) => {
-    const { onFailure, result } = run(request, lookup);
+    ["the request rejects", () => Promise.reject(new Error("down")), () => Promise.resolve("item")],
+    [
+      "the lookup rejects",
+      async () => ({ data: [] }),
+      () => Promise.reject<string>(new Error("down"))
+    ]
+  ])("returns the fallback and reports a failure when %s", async (_name, request, makeLookup) => {
+    const { onFailure, result } = run(request, makeLookup);
     await expect(result).resolves.toBe("fallback");
     expect(onFailure).toHaveBeenCalledOnce();
   });
