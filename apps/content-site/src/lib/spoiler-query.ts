@@ -10,6 +10,7 @@ export const SPOILER_QUERY_ROUTE_IDS: ReadonlySet<string> = new Set([
   "/costume/[region]/[id]",
   "/costumes/[region]",
   "/music/[region]/[id]",
+  "/stamps/[region]",
   "/unit/[region]/[unit]",
   "/virtual-live/[region]/[id]"
 ]);

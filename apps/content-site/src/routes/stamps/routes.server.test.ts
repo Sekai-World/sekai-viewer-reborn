@@ -34,11 +34,19 @@ describe("stamp list loader", () => {
     server.fetchMissionCharacterOptions.mockResolvedValue([{ id: 1, name: "Ichika" }]);
 
     const data = loadStamps(
-      event({ region: "xx" }, "http://localhost/?category=bond&character=1&second=2") as never
+      event(
+        { region: "xx" },
+        "http://localhost/?category=bond&character=1&second=2&spoiler=true"
+      ) as never
     ) as Exclude<ReturnType<typeof loadStamps>, void | Promise<unknown>>;
 
     expect(data.region).toBe("jp");
-    expect(data.query).toMatchObject({ category: "bond", characterId: 1, secondCharacterId: 2 });
+    expect(data.query).toMatchObject({
+      category: "bond",
+      characterId: 1,
+      secondCharacterId: 2,
+      spoiler: true
+    });
     await expect(data.catalogue).resolves.toEqual(page);
     await expect(data.characters).resolves.toEqual([{ id: 1, name: "Ichika" }]);
     expect(server.fetchStampListPage).toHaveBeenCalledWith(

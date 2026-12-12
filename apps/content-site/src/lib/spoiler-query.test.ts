@@ -14,6 +14,7 @@ describe("spoiler query", () => {
       "/costume/[region]/[id]",
       "/costumes/[region]",
       "/music/[region]/[id]",
+      "/stamps/[region]",
       "/unit/[region]/[unit]",
       "/virtual-live/[region]/[id]"
     ]) {
@@ -22,8 +23,7 @@ describe("spoiler query", () => {
     // These lists sync ?spoiler themselves.
     expect(isSpoilerQueryRoute("/musics/[region]")).toBe(false);
     expect(isSpoilerQueryRoute("/cards/[region]")).toBe(false);
-    // The API ignores spoiler for stamps and sound tracks, so these keep one URL.
-    expect(isSpoilerQueryRoute("/stamps/[region]")).toBe(false);
+    // The API ignores spoiler for sound tracks, so their list keeps one URL.
     expect(isSpoilerQueryRoute("/mysekai/soundtracks/[region]")).toBe(false);
     expect(isSpoilerQueryRoute(null)).toBe(false);
     expect(isSpoilerQueryRoute(undefined)).toBe(false);
