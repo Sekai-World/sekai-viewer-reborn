@@ -1467,7 +1467,7 @@
 {#if $isLocaleLoading || localeLoadingProgress > 0}
   <div class="pointer-events-none fixed inset-x-0 top-2 z-240 flex justify-center px-4">
     <div
-      class="w-full max-w-xs rounded-xl border border-base-content/20 bg-base-100/92 px-3 py-2 shadow-lg backdrop-blur-md"
+      class="w-full max-w-xs rounded-lg border border-base-content/20 bg-base-100/92 px-3 py-2 shadow-lg backdrop-blur-md"
       role="status"
       aria-live="polite"
     >
@@ -1516,7 +1516,7 @@
     </span>
     <label
       data-onboarding-target="content-display-spoiler"
-      class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-base-content/12 bg-base-100/65 px-3 py-2"
+      class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-base-content/12 bg-base-100/65 px-3 py-2"
     >
       <span class="flex min-w-0 flex-col gap-1 whitespace-normal wrap-break-word">
         <span class="text-sm/snug font-medium">{showSpoilerContentLabel}</span>
@@ -1531,7 +1531,7 @@
     </label>
     {#if contentDisplaySettings.showSpoilerContent}
       <label
-        class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-base-content/12 bg-base-100/65 px-3 py-2"
+        class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-base-content/12 bg-base-100/65 px-3 py-2"
       >
         <span class="flex min-w-0 flex-col gap-1 whitespace-normal wrap-break-word">
           <span class="text-sm/snug font-medium">{mosaickedSpoilerContentLabel}</span>
@@ -1546,7 +1546,7 @@
       </label>
     {/if}
     <label
-      class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-base-content/12 bg-base-100/65 px-3 py-2"
+      class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-base-content/12 bg-base-100/65 px-3 py-2"
     >
       <span class="flex min-w-0 flex-col gap-1 whitespace-normal wrap-break-word">
         <span class="text-sm/snug font-medium">{lowMotionModeLabel}</span>
@@ -1560,7 +1560,7 @@
       />
     </label>
     <label
-      class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-base-content/12 bg-base-100/65 px-3 py-2"
+      class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-base-content/12 bg-base-100/65 px-3 py-2"
     >
       <span class="flex min-w-0 flex-col gap-1 whitespace-normal wrap-break-word">
         <span class="text-sm/snug font-medium">{ongoingFirstLabel}</span>
@@ -1673,7 +1673,7 @@
         <button
           bind:this={desktopSettingsButton}
           type="button"
-          class="btn btn-circle btn-sm touch-target btn-outline border-base-content/20 bg-base-100/65 hover:bg-base-100"
+          class="btn btn-square btn-sm touch-target btn-outline border-base-content/20 bg-base-100/65 hover:bg-base-100"
           aria-label={settingsLabel}
           aria-haspopup="dialog"
           aria-expanded={isDesktopSettingsMenuOpen}
@@ -1726,7 +1726,7 @@
         <button
           bind:this={desktopThemeButton}
           type="button"
-          class="btn btn-circle btn-sm touch-target btn-outline border-base-content/20 bg-base-100/65 hover:bg-base-100"
+          class="btn btn-square btn-sm touch-target btn-outline border-base-content/20 bg-base-100/65 hover:bg-base-100"
           aria-label={switchThemeAriaLabel}
           aria-haspopup="true"
           aria-expanded={isDesktopThemeMenuOpen}
@@ -1804,7 +1804,7 @@
         <button
           bind:this={localeButton}
           type="button"
-          class="btn btn-circle btn-sm touch-target btn-outline border-base-content/20 bg-base-100/65 hover:bg-base-100 disabled:opacity-75"
+          class="btn btn-square btn-sm touch-target btn-outline border-base-content/20 bg-base-100/65 hover:bg-base-100 disabled:opacity-75"
           aria-label={`${switchUiLanguageCurrentLabel}: ${uiLocale}`}
           aria-haspopup="dialog"
           aria-expanded={isLocaleMenuOpen}
@@ -1849,7 +1849,7 @@
       <button
         bind:this={mobileLanguageButton}
         type="button"
-        class="btn btn-circle btn-sm size-11! min-h-11! btn-outline border-base-content/20 bg-base-100/65 hover:bg-base-100"
+        class="btn btn-square btn-sm size-11! min-h-11! btn-outline border-base-content/20 bg-base-100/65 hover:bg-base-100"
         aria-label={`${changeLanguageLabel}: ${uiLocaleNameByCode[uiLocale]}`}
         aria-haspopup="dialog"
         aria-expanded={isLanguageDialogOpen}
@@ -1870,7 +1870,7 @@
         <button
           bind:this={mobileSettingsButton}
           type="button"
-          class="btn btn-circle btn-sm size-11! min-h-11! btn-outline border-base-content/20 bg-base-100/65 hover:bg-base-100"
+          class="btn btn-square btn-sm size-11! min-h-11! btn-outline border-base-content/20 bg-base-100/65 hover:bg-base-100"
           aria-label={settingsLabel}
           aria-haspopup="dialog"
           aria-expanded={isMobileSettingsMenuOpen}
