@@ -13,7 +13,12 @@ export const I18N_PENDING_TIMEOUT_MS = 2_500;
 /** Marks where `app.html` takes the inline language script. */
 export const UI_LOCALE_HEAD_SCRIPT_PLACEHOLDER = "<!-- %sekai.i18n.head-script% -->";
 
-export const trimTrailingSlash = (value: string): string => value.trim().replace(/\/+$/, "");
+export const trimTrailingSlash = (value: string): string => {
+  const trimmed = value.trim();
+  let end = trimmed.length;
+  while (end > 0 && trimmed[end - 1] === "/") end -= 1;
+  return trimmed.slice(0, end);
+};
 
 export type UiLocaleHeadScriptOptions = {
   /** Saved-locale cookies in precedence order: the shared cookie, then the site's legacy one. */
@@ -93,7 +98,7 @@ const headScriptSource = String.raw`(config) => {
       if (rel === "preload") link.setAttribute("as", "fetch");
       document.head.appendChild(link);
     };
-    addLink("preconnect", new URL(config.baseUrl).origin);
+    addLink("preconnect", new URL(config.baseUrl, document.baseURI).origin);
     // English is bundled with the app, so only the visitor's language is fetched.
     const repoLocale = has(config.repoLocales, locale) ? config.repoLocales[locale] : locale;
     for (const file of config.files) {

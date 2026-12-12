@@ -100,12 +100,15 @@ export const loadUiText = async (
   englishMessages: I18nMessages,
   timeoutMs?: number
 ): Promise<UiText> => {
-  const uiLocale = (browser ? activatedUiLocale : null) ?? "en";
-  return {
-    uiLocale,
-    i18nMessages:
+  const readLocale = (): SupportedUiLocale => (browser ? activatedUiLocale : null) ?? "en";
+  for (;;) {
+    const uiLocale = readLocale();
+    const i18nMessages =
       uiLocale === "en"
         ? englishMessages
-        : await resolveI18nMessageBundle(() => loadBundle(uiLocale), englishMessages, timeoutMs)
-  };
+        : await resolveI18nMessageBundle(() => loadBundle(uiLocale), englishMessages, timeoutMs);
+    // The visitor may have picked another language while the dictionary loaded; a result
+    // for the old one must not replace the text of the language now chosen.
+    if (readLocale() === uiLocale) return { uiLocale, i18nMessages };
+  }
 };

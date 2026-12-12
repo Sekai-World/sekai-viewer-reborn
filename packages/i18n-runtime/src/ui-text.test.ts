@@ -127,6 +127,22 @@ describe("loadUiText", () => {
     expect(loadBundle).toHaveBeenCalledWith("ja-JP");
   });
 
+  it("answers for the language chosen while an earlier dictionary was loading", async () => {
+    const { activateUiLocale, loadUiText } = await importUiText();
+    let finishJapanese: (messages: { greeting: string }) => void = () => {};
+    const loadBundle = vi.fn(
+      () => new Promise<{ greeting: string }>((resolve) => (finishJapanese = resolve))
+    );
+    activateUiLocale("ja-JP");
+
+    const result = loadUiText(true, loadBundle, english);
+    activateUiLocale("en");
+    finishJapanese({ greeting: "こんにちは" });
+
+    await expect(result).resolves.toEqual({ uiLocale: "en", i18nMessages: english });
+    expect(loadBundle).toHaveBeenCalledTimes(1);
+  });
+
   it("falls back to the bundled English on a failure or after the budget", async () => {
     const { activateUiLocale, loadUiText } = await importUiText();
     activateUiLocale("ko-KR");

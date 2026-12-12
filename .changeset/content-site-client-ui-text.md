@@ -3,7 +3,7 @@
 "@apps/tools-site": minor
 "@apps/media-lab-site": minor
 "@platform/i18n-runtime": minor
-"@platform/ui-shell": patch
+"@platform/ui-shell": minor
 "@apps/account-site": patch
 ---
 

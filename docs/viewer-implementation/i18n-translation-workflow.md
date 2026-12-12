@@ -143,8 +143,8 @@ picker saves one.
    the universal layout load runs again; server loads and page data are not
    reloaded.
 
-Settings that the server layout load reads from cookies (date and time format,
-sidebar state, region) are held in `$state` read once, not derived from
+The date and time format, which the server layout load reads from cookies, is
+held in `$state` read once, not derived from
 `data`, because the universal load hands the layout a new data object that
 still carries the server's first value.
 
