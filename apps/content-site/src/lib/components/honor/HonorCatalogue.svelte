@@ -5,7 +5,10 @@
   import CatalogueFrame from "#lib/components/mission/CatalogueFrame.svelte";
   import ListToolbarButton from "#lib/components/shared/ListToolbarButton.svelte";
   import HonorSummary from "./HonorSummary.svelte";
-  import HonorArtwork from "./HonorArtwork.svelte";
+  import HonorCatalogueMember, {
+    type HonorCatalogueMember as HonorCatalogueMemberData,
+    type HonorPreviewLabels
+  } from "./HonorCatalogueMember.svelte";
   import { defaultBondsHonorView, type BondsHonorView } from "#lib/domain/honor.js";
   import type { CatalogueHonorDegree } from "#lib/honor-degree.js";
   import type { HonorDegreeAssetResolver } from "@platform/ui-shell";
@@ -25,14 +28,8 @@
       /** The Virtual Singer's own outfit and the partner's unit outfit, when both exist. */
       outfit: { defaultLabel: string; unitLabel: string } | null;
     };
-    members: {
-      key: string;
-      name: string;
-      variantLabel?: string;
-      degree: CatalogueHonorDegree;
-      degreeFor?: (view: BondsHonorView) => CatalogueHonorDegree;
-      levels: { label: string; description: string | null }[];
-    }[];
+    alternateDegree?: CatalogueHonorDegree;
+    members: HonorCatalogueMemberData[];
   };
   let {
     items,
@@ -58,6 +55,7 @@
     onLoadMore,
     onRetryLoadMore,
     resolveAsset,
+    previewLabels,
     bondsViewLabels = {
       options: "Display",
       word: "Word",
@@ -76,6 +74,7 @@
     imageUnavailableLabel: string;
     levelsLabel: string;
     closeLabel?: string;
+    previewLabels: HonorPreviewLabels;
     honorTypes?: string[];
     selectedHonorType?: string | null;
     categoryLabel?: string;
@@ -97,6 +96,7 @@
   } = $props();
 
   let dialog: HTMLDialogElement | null = $state(null);
+  let variant = $state<"main" | "sub">("main");
   let activeGroupKey = $state<string | null>(null);
   let lastTrigger: HTMLButtonElement | null = null;
   let sentinel: HTMLDivElement | null = $state(null);
@@ -181,6 +181,7 @@
     lastTrigger = event.currentTarget as HTMLButtonElement;
     activeGroupKey = group.key;
     bondsView = { ...defaultBondsHonorView };
+    variant = "main";
     await tick();
     if (!dialog.open) {
       if (typeof dialog.showModal === "function") dialog.showModal();
@@ -225,6 +226,7 @@
   <HonorSummary
     name={group.name}
     degree={group.degree}
+    alternateDegree={group.alternateDegree}
     {resolveAsset}
     {imageUnavailableLabel}
     compact
@@ -275,11 +277,11 @@
 
 {#snippet bondsViewControls(options: NonNullable<HonorCatalogueGroup["bondsView"]>)}
   <fieldset
-    class="fieldset mb-4 gap-3 rounded-xl border border-(--archive-border-subtle) bg-(--archive-surface-sunken) p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
+    class="fieldset mb-4 gap-3 rounded-xl border border-(--archive-border-subtle) bg-(--archive-surface-sunken) p-3"
   >
     <legend class="fieldset-legend text-sm font-medium">{bondsViewLabels.options}</legend>
     {#if options.words.length > 0}
-      <div class="flex min-w-0 flex-col gap-1 sm:col-span-2">
+      <div class="flex min-w-0 flex-col gap-1">
         <span id={`${dialogId}-word`} class="text-sm font-medium text-(--archive-text-default)">
           {bondsViewLabels.word}
         </span>
@@ -350,61 +352,27 @@
         </div>
       </div>
     {/if}
-    <label
-      class="flex items-center gap-3 rounded-xl border border-(--archive-border-subtle) bg-(--archive-surface-raised) px-3 py-2 {options.outfit
-        ? ''
-        : 'sm:col-span-2 sm:justify-self-start'}"
-    >
-      <span class="text-sm font-medium text-(--archive-text-default)"
-        >{bondsViewLabels.swapSides}</span
-      >
-      <input
-        type="checkbox"
-        class="toggle toggle-primary shrink-0"
-        checked={bondsView.reverse}
-        onchange={(event) => {
-          bondsView = { ...bondsView, reverse: event.currentTarget.checked };
-        }}
-      />
-    </label>
   </fieldset>
 {/snippet}
 
 {#snippet members(group: HonorCatalogueGroup)}
-  <ul class="min-w-0 divide-y divide-(--archive-border-subtle)">
-    {#each group.members as member (member.key)}
-      {@const label = member.variantLabel ?? member.name}
-      <li class="min-w-0 space-y-3 py-4 first:pt-0 last:pb-0">
-        {#if group.members.length > 1 || label !== group.name}
-          <h3 class="font-semibold wrap-anywhere text-(--archive-text-strong)">{label}</h3>
-        {/if}
-        {#if group.members.length > 1}
-          <HonorArtwork
-            degree={member.degreeFor?.(bondsView) ?? member.degree}
-            {resolveAsset}
-            label={member.name}
-            {imageUnavailableLabel}
-          />
-        {/if}
-        {#if member.levels.length}
-          <dl aria-label={levelsLabel} class="space-y-3 text-sm">
-            {#each member.levels as level, index (index)}
-              <div class="grid min-w-0 gap-1 sm:grid-cols-[5rem_minmax(0,1fr)] sm:gap-3">
-                <dt class="font-semibold wrap-anywhere text-(--archive-text-default)">
-                  {level.label}
-                </dt>
-                {#if level.description}
-                  <dd class="whitespace-pre-line wrap-anywhere text-(--archive-text-muted)">
-                    {level.description}
-                  </dd>
-                {/if}
-              </div>
-            {/each}
-          </dl>
-        {/if}
-      </li>
-    {/each}
-  </ul>
+  {#key group.key}
+    <ul class="min-w-0 divide-y divide-(--archive-border-subtle)">
+      {#each group.members as member (member.key)}
+        <HonorCatalogueMember
+          {member}
+          showHeading={group.members.length > 1 ||
+            (member.variantLabel ?? member.name) !== group.name}
+          {bondsView}
+          {variant}
+          {resolveAsset}
+          {imageUnavailableLabel}
+          {levelsLabel}
+          {previewLabels}
+        />
+      {/each}
+    </ul>
+  {/key}
 {/snippet}
 
 {#snippet controls()}
@@ -550,6 +518,37 @@
             <div class="min-h-0 overflow-y-auto p-4 sm:p-5">
               {#if activeGroup.bondsView}
                 {@render bondsViewControls(activeGroup.bondsView)}
+              {/if}
+              <div class="mb-4 flex flex-wrap items-center justify-center gap-2">
+                <div class="join max-w-full">
+                  {#each ["main", "sub"] as slot (slot)}
+                    <button
+                      type="button"
+                      class="btn join-item h-auto min-h-11 min-w-0 whitespace-normal wrap-anywhere {variant ===
+                      slot
+                        ? 'btn-primary'
+                        : 'btn-ghost'}"
+                      aria-pressed={variant === slot}
+                      onclick={() => {
+                        variant = slot === "sub" ? "sub" : "main";
+                      }}>{slot === "main" ? previewLabels.main : previewLabels.sub}</button
+                    >
+                  {/each}
+                </div>
+              </div>
+              {#if activeGroup.bondsView}
+                <div class="mb-3 flex justify-center">
+                  <button
+                    type="button"
+                    class="btn min-h-11 {bondsView.reverse
+                      ? 'btn-primary'
+                      : 'btn-outline border-primary text-primary'}"
+                    aria-pressed={bondsView.reverse}
+                    onclick={() => {
+                      bondsView = { ...bondsView, reverse: !bondsView.reverse };
+                    }}>{bondsViewLabels.swapSides}</button
+                  >
+                </div>
               {/if}
               {@render members(activeGroup)}
             </div>
