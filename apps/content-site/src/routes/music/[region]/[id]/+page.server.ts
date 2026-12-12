@@ -9,6 +9,7 @@ import { regionLabels, supportedRegions, type SupportedRegion } from "#lib/domai
 import { getRequestUiLocale, normalizeRegion } from "#lib/i18n/region.js";
 import { getMasterApiBaseUrl } from "#lib/server/config.js";
 import { parseRouteId } from "#lib/route-id.js";
+import { readSpoilerQuery } from "#lib/spoiler-query.js";
 import { loadDiscordEmbedLabels } from "#lib/server/discord-embed-labels.js";
 import { parseMusicDetail, type MusicDetail } from "#lib/server/music-detail.js";
 import { fetchUnitProfiles, toUnitProfileMap } from "#lib/server/unit-profiles.js";
@@ -121,12 +122,14 @@ const normalizeAvailableRegions = (payload: unknown): SupportedRegion[] => {
 const fetchMusicDetail = async (
   baseUrl: string,
   region: SupportedRegion,
-  musicId: string
+  musicId: string,
+  spoiler: boolean
 ): Promise<RegionMusicLookup> => {
   try {
     const response = await getMusicsByRegionByIdDetail({
       baseUrl,
-      path: { region, id: musicId }
+      path: { region, id: musicId },
+      query: { spoiler }
     });
 
     if (response.error) {
@@ -234,7 +237,12 @@ export const load: PageServerLoad = async ({ params, url, request, cookies, fetc
 
   const unitProfiles = await fetchUnitProfiles(baseUrl, region).then(toUnitProfileMap);
 
-  const currentLookupPromise = fetchMusicDetail(baseUrl, region, musicId);
+  const currentLookupPromise = fetchMusicDetail(
+    baseUrl,
+    region,
+    musicId,
+    readSpoilerQuery(url.searchParams)
+  );
   const availabilityPromise = fetchAvailability({
     baseUrl,
     musicId,

@@ -81,9 +81,10 @@ type VirtualLivePageLoadResult = {
   }>;
 };
 
-const runLoad = (region: string, id: string) =>
+const runLoad = (region: string, id: string, search = "") =>
   load({
     params: { region, id },
+    url: new URL(`https://viewer.example/virtual-live/${region}/${id}${search}`),
     cookies: { get: () => undefined },
     fetch: vi.fn()
   } as unknown as Parameters<typeof load>[0]);
@@ -162,7 +163,8 @@ describe("virtual live detail page load", () => {
   );
   const loadScreenMvAssetRegion = async (
     setlistMusicId: number,
-    screenMvAvailability: () => Promise<unknown>
+    screenMvAvailability: () => Promise<unknown>,
+    search = ""
   ) => {
     getVirtualLivesByRegionById.mockResolvedValue({ data: {} });
     parseVirtualLiveDetail.mockReturnValue({
@@ -192,7 +194,7 @@ describe("virtual live detail page load", () => {
       data: { title: "Screen song", assetbundleName: "jacket_s_005" }
     });
 
-    const result = (await runLoad("en", "1")) as unknown as {
+    const result = (await runLoad("en", "1", search)) as unknown as {
       virtualLivePayload: Promise<{
         virtualLive: { screenMvMusicVocal: { musicAssetRegion: string | null } } | null;
       }>;
@@ -223,6 +225,21 @@ describe("virtual live detail page load", () => {
       expect(getMusicsRegionsByIdAvailability).toHaveBeenCalledWith({
         baseUrl: "https://master-api.test",
         path: { id: "5" }
+      });
+    }
+  );
+
+  it.each([
+    ["", false],
+    ["?spoiler=true", true]
+  ] as const)(
+    "passes the page's spoiler query %j on to the setlist song detail",
+    async (search, spoiler) => {
+      await loadScreenMvAssetRegion(5, vi.fn(), search);
+      expect(getMusicsByRegionByIdDetail).toHaveBeenCalledExactlyOnceWith({
+        baseUrl: "https://master-api.test",
+        path: { region: "en", id: "5" },
+        query: { spoiler }
       });
     }
   );

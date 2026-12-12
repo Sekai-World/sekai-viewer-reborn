@@ -93,6 +93,7 @@ export default defineConfig({
         "src/lib/promise-cache.ts",
         "src/lib/page-title.ts",
         "src/lib/route-id.ts",
+        "src/lib/spoiler-query.ts",
         "src/lib/region-routes.ts",
         "src/lib/honor-degree.ts",
         "src/lib/tools-site.ts",

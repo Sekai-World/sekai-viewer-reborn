@@ -22,6 +22,7 @@
   import { getRemoteAssetOrigin } from "#lib/assets/index.js";
   import { hydration } from "#lib/hydration.js";
   import { getCardListViewFromSearchParams, withCardListView } from "#lib/card-list-view.js";
+  import { getSpoilerQueryTarget } from "#lib/spoiler-query.js";
   import MobileQuickNavigation from "#lib/components/MobileQuickNavigation.svelte";
   import OnboardingDialog from "#lib/components/OnboardingDialog.svelte";
   import OnboardingInvitation from "#lib/components/OnboardingInvitation.svelte";
@@ -286,6 +287,8 @@
   });
 
   setContentDisplaySettings(contentDisplaySettings);
+  // The settings come from localStorage on mount; until then the defaults are not the user's.
+  let contentDisplaySettingsLoaded = $state(false);
 
   const sidebarRegion = $derived.by<SupportedRegion>(() => {
     const [first, second] = page.url.pathname.split("/").filter(Boolean);
@@ -1126,6 +1129,39 @@
     if (isOnboardingDialogOpen) handleOnboardingDismiss();
   });
 
+  // Spoiler-aware pages read ?spoiler on the server, which cannot see the setting in
+  // localStorage: a link into one carries spoiler=true while spoiler mode is on, so the
+  // page loads once with the right data. beforeNavigate does not expose a goto's options,
+  // so a goto into such a page that relies on replace, state or reset must add the
+  // parameter itself, or the re-issued navigation runs with the defaults.
+  beforeNavigate((navigation) => {
+    const { to, type, shallow, willUnload } = navigation;
+    if (!contentDisplaySettingsLoaded || shallow || willUnload) return;
+    if ((type !== "link" && type !== "goto") || !to?.url) return;
+    const target = getSpoilerQueryTarget(
+      to.url,
+      to.route.id,
+      contentDisplaySettings.showSpoilerContent
+    );
+    if (!target) return;
+    navigation.cancel();
+    void goto(target);
+  });
+
+  // A page opened directly, reached through history, or showing when the setting changes
+  // is brought in line by replacing its URL, which reruns its load. It waits for any
+  // navigation in flight, so it never replaces the page the user is leaving.
+  $effect(() => {
+    if (!contentDisplaySettingsLoaded || navigating.to !== null) return;
+    const target = getSpoilerQueryTarget(
+      page.url,
+      page.route.id,
+      contentDisplaySettings.showSpoilerContent
+    );
+    if (!target) return;
+    void goto(target, { replace: true, reset: false });
+  });
+
   const navigateToUpdates = (): void => {
     closeSettingsMenus();
     markCurrentSiteVersionSeen();
@@ -1310,6 +1346,7 @@
       preferredContentDisplaySettings.mosaickedSpoilerContent;
     contentDisplaySettings.lowMotionMode = preferredContentDisplaySettings.lowMotionMode;
     contentDisplaySettings.ongoingFirst = preferredContentDisplaySettings.ongoingFirst;
+    contentDisplaySettingsLoaded = true;
     applyMotionPreference();
     persistContentDisplaySettings();
     updateBackToTopVisibility();
