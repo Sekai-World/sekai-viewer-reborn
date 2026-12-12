@@ -275,6 +275,10 @@
   "updates.release.0.8.0.change.themes": "Six theme colors named after the Virtual Singers replace the old three: Hatsune Miku (the new default), Kagamine Rin, Kagamine Len, Megurine Luka, MEIKO, and KAITO. If you had chosen Default or Mint you now see Hatsune Miku, and Sakura becomes Megurine Luka.",
   "updates.release.0.8.0.summary": "Pick a theme color after a Virtual Singer, use a simpler settings menu on phones, and choose from five interface languages.",
   "updates.release.0.8.0.title": "Virtual Singer themes",
+  "updates.release.0.8.1.change.characterCards": "Character pages no longer show unreleased cards while spoilers are off.",
+  "updates.release.0.8.1.change.spoilerPages": "Song and virtual live pages now show a song's upcoming vocals, such as an Another Vocal announced before its release, only when \"Show Spoiler Content\" is on. The same goes for a character's latest cards, a unit's songs, the 3D costume and stamp lists, costume pages, and the latest cards, songs, and gachas on the home page.",
+  "updates.release.0.8.1.summary": "More pages follow the \"Show Spoiler Content\" setting, so content that is not out yet stays hidden until you turn it on.",
+  "updates.release.0.8.1.title": "Spoiler setting on more pages",
   "updates.title": "Update log",
   "updates.versionLabel": "Version"
 }
