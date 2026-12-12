@@ -28,8 +28,11 @@ const list = (region: string, search = "") =>
     params: { region },
     url: new URL(`https://site.test/costumes/${region}${search}`)
   } as never) as Loaded<typeof loadList>;
-const detail = (region: string, id: string) =>
-  loadDetail({ params: { region, id } } as never) as Loaded<typeof loadDetail>;
+const detail = (region: string, id: string, search = "") =>
+  loadDetail({
+    params: { region, id },
+    url: new URL(`https://site.test/costume/${region}/${id}${search}`)
+  } as never) as Loaded<typeof loadDetail>;
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -41,10 +44,16 @@ describe("costume list loader", () => {
     const page = { items: [{ id: 11 }], pagination: {} };
     server.fetchCostumeListPage.mockResolvedValueOnce(page);
 
-    const data = list("tw", "?name=star&rarity=rare&character=3");
+    const data = list("tw", "?name=star&rarity=rare&character=3&spoiler=true");
 
     expect(data.region).toBe("tw");
-    expect(data.query).toEqual({ name: "star", rarity: "rare", characterId: 3, sortOrder: "asc" });
+    expect(data.query).toEqual({
+      name: "star",
+      rarity: "rare",
+      characterId: 3,
+      sortOrder: "asc",
+      spoiler: true
+    });
     await expect(data.catalogue).resolves.toBe(page);
     await expect(data.characters).resolves.toEqual([{ id: 1, name: "Ichika" }]);
   });
@@ -77,7 +86,7 @@ describe("costume list data endpoint", () => {
     expect(server.fetchCostumeListPage).toHaveBeenCalledWith(
       "https://master-api.test",
       "kr",
-      { name: "", rarity: "normal", characterId: null, sortOrder: "asc" },
+      { name: "", rarity: "normal", characterId: null, sortOrder: "asc", spoiler: false },
       3
     );
   });
@@ -101,7 +110,21 @@ describe("costume detail loader", () => {
     expect(server.fetchCostumeOutfitDetail).toHaveBeenCalledWith(
       "https://master-api.test",
       "cn",
-      11
+      11,
+      false
+    );
+  });
+
+  it("asks for unpublished costumes when the page carries spoiler=true", async () => {
+    server.fetchCostumeOutfitDetail.mockResolvedValueOnce({ id: 11 });
+
+    await detail("jp", "11", "?spoiler=true").payload;
+
+    expect(server.fetchCostumeOutfitDetail).toHaveBeenCalledWith(
+      "https://master-api.test",
+      "jp",
+      11,
+      true
     );
   });
 

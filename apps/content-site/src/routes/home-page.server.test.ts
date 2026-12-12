@@ -73,8 +73,12 @@ const emptyListResponse = {
   }
 };
 
-const loadHomepageRegionData = async (preferredRegion?: string): Promise<HomepageRegionData> => {
+const loadHomepageRegionData = async (
+  preferredRegion?: string,
+  search = ""
+): Promise<HomepageRegionData> => {
   const result = (await load({
+    url: new URL(`https://viewer.example/${search}`),
     cookies: {
       get: (name: string) => (name === PREFERRED_REGION_COOKIE_NAME ? preferredRegion : undefined)
     },
@@ -96,6 +100,7 @@ const loadHomepageRegionData = async (preferredRegion?: string): Promise<Homepag
 
 const loadHomepagePage = async () => {
   const result = (await load({
+    url: new URL("https://viewer.example/"),
     cookies: { get: () => undefined },
     fetch: vi.fn()
   } as unknown as Parameters<typeof load>[0])) as {
@@ -393,6 +398,17 @@ describe("homepage latest gacha loading", () => {
       DEFAULT_REGION
     ]);
     expect(loadGameNews.mock.calls.map(([region]) => region)).toEqual([DEFAULT_REGION]);
+  });
+
+  it.each([
+    ["", false],
+    ["?spoiler=true", true]
+  ] as const)("loads the latest data with the page's spoiler query %j", async (search, spoiler) => {
+    await loadHomepageRegionData(undefined, search);
+
+    expect(getCardsByRegionList).toHaveBeenCalledWith(
+      expect.objectContaining({ query: expect.objectContaining({ spoiler }) })
+    );
   });
 
   it("uses the persisted cookie region for the initial SSR data load", async () => {

@@ -5,14 +5,16 @@ import { getMasterApiBaseUrl } from "#lib/server/config.js";
 import { parseRouteId } from "#lib/route-id.js";
 import { fetchCostumeOutfitDetail } from "#lib/server/costumes.js";
 import { fetchMissionCharacterOptions } from "#lib/server/mission-characters.js";
+import { readSpoilerQuery } from "#lib/spoiler-query.js";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = ({ params }) => {
+export const load: PageServerLoad = ({ params, url }) => {
   if (parseRouteId(params.id) === null) error(404, "Not found");
   const region = normalizeRegion(params.region);
   const baseUrl = getMasterApiBaseUrl();
+  const spoiler = readSpoilerQuery(url.searchParams);
   const payload = loadMysekaiDetail(params.id, (id) =>
-    fetchCostumeOutfitDetail(baseUrl, region, id)
+    fetchCostumeOutfitDetail(baseUrl, region, id, spoiler)
   );
   // Only names the outfit's characters, so the page still works without it.
   const characters = fetchMissionCharacterOptions(baseUrl, region).catch(() => null);

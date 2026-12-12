@@ -2,8 +2,9 @@
   import { getDateTimeFormatContext } from "@platform/ui-shell/date-time-format";
   import { PUBLIC_SUPPORT_PAGE_URL } from "$app/env/public";
   import { resolve } from "$app/paths";
+  import { page } from "$app/state";
   import Icon from "@iconify/svelte";
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import {
     createI18nTranslator,
@@ -26,6 +27,7 @@
     getGachaLogoAssetURL
   } from "#lib/assets/index.js";
   import { trackPromise } from "#lib/promise-cache.js";
+  import { readSpoilerQuery } from "#lib/spoiler-query.js";
   import {
     formatShortDate,
     formatShortDateRange,
@@ -138,7 +140,7 @@
     );
   }
 
-  const initialRegionData = getInitialRegionData();
+  const initialRegionData = $derived(getInitialRegionData());
 
   const selectRegion = (r: SupportedRegion): void => {
     persistPreferredRegion(r);
@@ -167,9 +169,11 @@
 
   async function fetchHomeRegionData(
     region: SupportedRegion,
+    spoiler: boolean,
     signal: AbortSignal
   ): Promise<HomeRegionData> {
-    const response = await globalThis.fetch(`/api/home/${encodeURIComponent(region)}`, { signal });
+    const path = `/api/home/${encodeURIComponent(region)}`;
+    const response = await globalThis.fetch(spoiler ? `${path}?spoiler=true` : path, { signal });
     if (!response.ok) {
       throw new Error(`Failed to load homepage data for ${region}.`);
     }
@@ -200,13 +204,15 @@
     regionDataErrors.delete(region);
     const controller = new AbortController();
     regionDataAbortControllers.set(region, controller);
-    const request = fetchHomeRegionData(region, controller.signal)
+    const request = fetchHomeRegionData(region, homeSpoiler, controller.signal)
       .then((regionData) => {
+        // A spoiler change aborts the request: what it fetched is for the old value.
+        if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
         loadedRegionData[region] = regionData;
         return regionData;
       })
       .catch((error: unknown) => {
-        regionDataErrors.set(region, error);
+        if (!controller.signal.aborted) regionDataErrors.set(region, error);
         throw error;
       })
       .finally(() => {
@@ -216,6 +222,32 @@
       });
     return trackPromise(regionDataPromises, region, request);
   }
+
+  // Other regions' data follows the page's spoiler query, which the layout keeps in step with
+  // the setting: when it changes, the data fetched for the old value is dropped.
+  const homeSpoiler = $derived(readSpoilerQuery(page.url.searchParams));
+  let regionDataSpoiler = readSpoilerQuery(page.url.searchParams);
+  $effect(() => {
+    // Leaving the page changes the URL too; only a change on the home page drops the data.
+    if (page.route.id !== "/") return;
+    const spoiler = homeSpoiler;
+    if (spoiler === regionDataSpoiler) return;
+    regionDataSpoiler = spoiler;
+    untrack(() => {
+      for (const controller of regionDataAbortControllers.values()) {
+        controller.abort();
+      }
+      regionDataAbortControllers.clear();
+      regionDataErrors.clear();
+      for (const region of supportedRegions) {
+        delete loadedRegionData[region];
+        delete regionDataPromises[region];
+      }
+      if (selectedRegion !== data.initialRegion) {
+        void ensureRegionData(selectedRegion).catch(() => {});
+      }
+    });
+  });
 
   const updateSelectedRegion = (region: SupportedRegion): void => {
     if (region === selectedRegion) {

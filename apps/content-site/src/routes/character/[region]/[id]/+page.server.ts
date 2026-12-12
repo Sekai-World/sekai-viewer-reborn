@@ -22,6 +22,7 @@ import { aggregateGameCharacterUnitsByRegion } from "#lib/server/character-pages
 import { fetchCharacterMissions, fetchCharacterRankReferences } from "#lib/server/mission-list.js";
 import { fetchUnitProfiles, getUnitName, toUnitProfileMap } from "#lib/server/unit-profiles.js";
 import type { PageServerLoad } from "./$types";
+import { readSpoilerQuery } from "#lib/spoiler-query.js";
 
 type CharacterPayload = { character: unknown; loadFailed: boolean };
 export type CharacterRanksPayload = { items: CharacterRankReference[]; loadFailed: boolean };
@@ -98,7 +99,7 @@ const resolveAvailableRegions = async ({
   }
 };
 
-export const load: PageServerLoad = async ({ params }) => {
+export const load: PageServerLoad = async ({ params, url }) => {
   const numericCharacterId = parseRouteId(params.id);
   if (numericCharacterId === null) error(404, "Not found");
   const region = normalizeRegion(params.region);
@@ -117,7 +118,7 @@ export const load: PageServerLoad = async ({ params }) => {
         page: 1,
         page_size: 12,
         character: characterId,
-        spoiler: true,
+        spoiler: readSpoilerQuery(url.searchParams),
         sort_by: "releaseAt",
         sort_order: "desc"
       }

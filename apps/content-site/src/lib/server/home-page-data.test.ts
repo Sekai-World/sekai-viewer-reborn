@@ -152,7 +152,7 @@ describe("home page data", () => {
         }
       });
 
-      const gachas = await fetchLatestGachas(BASE_URL, REGION);
+      const gachas = await fetchLatestGachas(BASE_URL, REGION, false);
 
       expect(getGachasByRegionList).toHaveBeenCalledTimes(1);
       expect(gachas.map((gacha) => gacha.id)).toEqual(["100", "older"]);
@@ -178,7 +178,7 @@ describe("home page data", () => {
         }
       });
 
-      const gachas = await fetchLatestGachas(BASE_URL, REGION);
+      const gachas = await fetchLatestGachas(BASE_URL, REGION, false);
       const requests = getGachasByRegionList.mock.calls.map(([request]) => request);
 
       expect(requests).toHaveLength(2);
@@ -191,7 +191,7 @@ describe("home page data", () => {
         .mockResolvedValueOnce({ error: { status: 503 } })
         .mockResolvedValueOnce({ data: null });
 
-      await expect(fetchLatestGachas(BASE_URL, REGION)).resolves.toEqual([]);
+      await expect(fetchLatestGachas(BASE_URL, REGION, false)).resolves.toEqual([]);
       expect(getGachasByRegionList).toHaveBeenCalledTimes(2);
     });
   });
@@ -258,7 +258,7 @@ describe("home page data", () => {
         }
       });
 
-      const result = await fetchRegionLatestData(BASE_URL, REGION);
+      const result = await fetchRegionLatestData(BASE_URL, REGION, false);
 
       expect(result).toEqual({
         region: REGION,
@@ -319,12 +319,27 @@ describe("home page data", () => {
       });
     });
 
+    it.each([false, true])("asks every latest-data list for spoiler=%s", async (spoiler) => {
+      getCardsByRegionList.mockResolvedValueOnce({ data: { items: [] } });
+      getMusicsByRegionList.mockResolvedValueOnce({ data: { items: [] } });
+      getGachasByRegionList.mockResolvedValue({ data: { items: [] } });
+
+      await fetchRegionLatestData(BASE_URL, REGION, spoiler);
+
+      for (const list of [getCardsByRegionList, getMusicsByRegionList, getGachasByRegionList]) {
+        for (const [request] of list.mock.calls) {
+          expect(request.query).toMatchObject({ spoiler });
+        }
+      }
+      expect(getGachasByRegionList).toHaveBeenCalled();
+    });
+
     it("uses empty lists for malformed list payloads and isolates request failures", async () => {
       getCardsByRegionList.mockResolvedValueOnce({ data: null });
       getMusicsByRegionList.mockResolvedValueOnce({ data: { items: "invalid" } });
       getGachasByRegionList.mockResolvedValueOnce({ data: { items: [] } });
 
-      await expect(fetchRegionLatestData(BASE_URL, REGION)).resolves.toEqual({
+      await expect(fetchRegionLatestData(BASE_URL, REGION, false)).resolves.toEqual({
         region: REGION,
         cards: [],
         musics: [],
@@ -333,7 +348,7 @@ describe("home page data", () => {
 
       getCardsByRegionList.mockRejectedValueOnce(new Error("cards unavailable"));
 
-      await expect(loadHomeLatestData(BASE_URL, REGION)).resolves.toEqual({
+      await expect(loadHomeLatestData(BASE_URL, REGION, false)).resolves.toEqual({
         region: REGION,
         cards: [],
         musics: [],
@@ -599,7 +614,7 @@ describe("home page data", () => {
         data: { id: "event", name: "Event" }
       });
 
-      const result = await loadHomeRegionData(homeRegionOptions);
+      const result = await loadHomeRegionData({ ...homeRegionOptions, spoiler: false });
 
       expect(result).toMatchObject({
         region: REGION,

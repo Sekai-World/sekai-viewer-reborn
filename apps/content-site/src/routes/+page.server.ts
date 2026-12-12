@@ -13,6 +13,7 @@ import {
   type VersionsByRegion
 } from "#lib/server/home-page-data.js";
 import { getMasterApiBaseUrl } from "#lib/server/config.js";
+import { readSpoilerQuery } from "#lib/spoiler-query.js";
 import type { PageServerLoad } from "./$types";
 
 const loadVersionsByRegion = async (baseUrl: string): Promise<VersionsByRegion> => {
@@ -28,7 +29,7 @@ const loadVersionsByRegion = async (baseUrl: string): Promise<VersionsByRegion> 
   }
 };
 
-export const load: PageServerLoad = async ({ cookies, fetch, request }) => {
+export const load: PageServerLoad = async ({ cookies, fetch, request, url }) => {
   const uiLocale = getRequestUiLocale({ cookies, request }).locale;
   const baseUrl = getMasterApiBaseUrl();
   const [
@@ -50,7 +51,11 @@ export const load: PageServerLoad = async ({ cookies, fetch, request }) => {
     requestFailedErrorText: homeEventDataRequestFailed,
     noEventText: homeEventNoneRunning
   });
-  const initialLatestData = loadHomeLatestData(baseUrl, initialRegion);
+  const initialLatestData = loadHomeLatestData(
+    baseUrl,
+    initialRegion,
+    readSpoilerQuery(url.searchParams)
+  );
   const initialNews = loadHomeNews(initialRegion);
 
   return {

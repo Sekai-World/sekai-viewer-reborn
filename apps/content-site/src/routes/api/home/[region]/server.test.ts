@@ -92,6 +92,7 @@ describe("homepage region data endpoint", () => {
   it("loads only the requested region when a region is selected", async () => {
     const response = await GET({
       params: { region: "en" },
+      url: new URL("http://localhost/api/home/en"),
       cookies: { get: () => undefined },
       fetch: vi.fn()
     } as unknown as Parameters<typeof GET>[0]);
@@ -140,6 +141,7 @@ describe("homepage region data endpoint", () => {
 
     const response = await GET({
       params: { region: "kr" },
+      url: new URL("http://localhost/api/home/kr"),
       cookies: { get: () => undefined },
       fetch: vi.fn()
     } as unknown as Parameters<typeof GET>[0]);
@@ -166,6 +168,7 @@ describe("homepage region data endpoint", () => {
 
     const response = await GET({
       params: { region: "kr" },
+      url: new URL("http://localhost/api/home/kr"),
       cookies: { get: () => undefined },
       fetch: vi.fn()
     } as unknown as Parameters<typeof GET>[0]);
@@ -191,6 +194,7 @@ describe("homepage region data endpoint", () => {
     const request = (headers: Record<string, string>) =>
       GET({
         params: { region: "jp" },
+        url: new URL("http://localhost/api/home/jp"),
         cookies: {
           get: (name: string) =>
             headers.cookie && name === "content_site_ui_locale" ? headers.cookie : undefined
@@ -221,6 +225,7 @@ describe("homepage region data endpoint", () => {
   it("uses the ongoing homepage gacha request and display limits", async () => {
     await GET({
       params: { region: "tw" },
+      url: new URL("http://localhost/api/home/tw"),
       cookies: { get: () => undefined },
       fetch: vi.fn()
     } as unknown as Parameters<typeof GET>[0]);
@@ -238,5 +243,20 @@ describe("homepage region data endpoint", () => {
         sort_order: "desc"
       }
     });
+  });
+
+  it("asks for unreleased latest data when the request carries spoiler=true", async () => {
+    await GET({
+      params: { region: "jp" },
+      url: new URL("http://localhost/api/home/jp?spoiler=true"),
+      cookies: { get: () => undefined },
+      fetch: vi.fn()
+    } as unknown as Parameters<typeof GET>[0]);
+
+    for (const list of [getCardsByRegionList, getMusicsByRegionList, getGachasByRegionList]) {
+      expect(list).toHaveBeenCalledWith(
+        expect.objectContaining({ query: expect.objectContaining({ spoiler: true }) })
+      );
+    }
   });
 });
