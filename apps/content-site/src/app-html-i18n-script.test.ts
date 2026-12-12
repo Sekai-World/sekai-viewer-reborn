@@ -178,11 +178,8 @@ describe("the content-site inline language script", () => {
     expect(root.hasAttribute(I18N_PENDING_ATTRIBUTE)).toBe(false);
   });
 
-  it("reveals the text without scripts", () => {
-    const noscript = new DOMParser()
-      .parseFromString(appHtml, "text/html")
-      .querySelector("noscript")?.textContent;
-    expect(noscript).toContain(`html[${I18N_PENDING_ATTRIBUTE}]`);
-    expect(noscript).toContain("-webkit-text-fill-color: currentcolor");
+  it("leaves the text visible without scripts: only the script sets the pending state", () => {
+    const html = new DOMParser().parseFromString(appHtml, "text/html").documentElement;
+    expect(html.hasAttribute(I18N_PENDING_ATTRIBUTE)).toBe(false);
   });
 });

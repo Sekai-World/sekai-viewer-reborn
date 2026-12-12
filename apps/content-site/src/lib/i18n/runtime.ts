@@ -72,7 +72,7 @@ export type ContentSiteServerMessageKey =
   | "shared.game.eventType.worldLink";
 
 const DEFAULT_SEKAI_I18N_BASE_URL = "https://sekai-world.github.io/sekai-i18n-reborn";
-export const SERVER_I18N_BUNDLE_TIMEOUT_MS = 2_500;
+export const I18N_BUNDLE_TIMEOUT_MS = 2_500;
 const FALLBACK_UI_LOCALE: SupportedUiLocale = "en";
 // The shared catalogue is loaded on every route, so its bundled English is always merged too.
 const ALWAYS_MERGED_NAMESPACES = ["shared", "common"] as const satisfies readonly I18nNamespace[];
@@ -151,7 +151,7 @@ export const loadI18nMessageBundle = (
 export const resolveI18nMessageBundle = async (
   loadBundle: () => Promise<I18nMessages>,
   namespaces: readonly I18nNamespace[],
-  timeoutMs = SERVER_I18N_BUNDLE_TIMEOUT_MS
+  timeoutMs = I18N_BUNDLE_TIMEOUT_MS
 ): Promise<I18nMessages> => {
   return resolveSharedI18nMessageBundle(loadBundle, getLocalI18nMessages(namespaces), timeoutMs);
 };

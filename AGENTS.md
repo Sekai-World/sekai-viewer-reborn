@@ -145,7 +145,7 @@ When changing shared packages:
 ## `content-site` Region / Locale Conventions
 
 - `content-site` currently persists the UI locale preference only.
-- Locale cookie names and defaults are defined in `apps/content-site/src/lib/region.ts`.
+- Locale cookie names and defaults are defined in `apps/content-site/src/lib/i18n/region.ts`.
 - The `content-site` server never reads the locale preference: the browser resolves it through `apps/content-site/src/lib/i18n/client-locale.ts` (mirrored by the inline script in `src/app.html`), and server loads return message keys instead of translated text. Do not parse the locale cookie in loaders.
 - The home page loader (`apps/content-site/src/routes/+page.server.ts`) fetches current event cards for all supported regions.
 - The card list loader lives at `apps/content-site/src/routes/cards/[region]/+page.server.ts`.

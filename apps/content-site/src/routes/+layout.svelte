@@ -154,8 +154,11 @@
   let uiLocaleActivated = $state(false);
   const layoutTranslate = $derived(createI18nTranslator(uiLocale, currentLayoutMessages));
   // Read from the shared cookies on the server, so the first render already uses them.
-  let timeFormat = $derived<TimeFormatPreference>(data.dateTimeFormat.timeFormat);
-  let dateFormat = $derived<DateFormatPreference>(data.dateTimeFormat.dateFormat);
+  // Read once: the server layout load does not run again on navigation, so a later `data`
+  // object still carries the page-load value and must not overwrite the visitor's choice.
+  const getInitialDateTimeFormat = () => data.dateTimeFormat;
+  let timeFormat = $state<TimeFormatPreference>(getInitialDateTimeFormat().timeFormat);
+  let dateFormat = $state<DateFormatPreference>(getInitialDateTimeFormat().dateFormat);
   setDateTimeFormatContext({
     get timeFormat() {
       return timeFormat;

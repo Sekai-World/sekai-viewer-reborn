@@ -132,8 +132,9 @@ Every visitor gets the same HTML, rendered in the bundled English with
 2. While `data-i18n-pending` is set, `app.css` makes text glyphs transparent
    (`-webkit-text-fill-color`), so layout does not move. Elements marked
    `data-i18n-keep` stay visible, because game data such as card, song, event
-   and character names is not interface text. A `<noscript>` style shows all
-   text when scripts are off.
+   and character names is not interface text. Only the script sets the
+   attribute, so with scripts off all text is visible. SVG `<text>` and
+   elements that set their own text fill color are not hidden.
 3. The universal `src/routes/+layout.ts` returns the bundled English on the
    server and during hydration, so the first client render matches the server.
    After mount, `+layout.svelte` activates the visitor's locale

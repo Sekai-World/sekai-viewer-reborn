@@ -632,6 +632,39 @@ describe("settings date and time formats", () => {
     expect(document.cookie).toContain("sekai_date_format=dmy");
   });
 
+  it("keeps a changed format when a navigation hands the layout its page-load data again", async () => {
+    const pageLoadData = {
+      uiLocale: "en",
+      preferredRegion: "jp",
+      siteVersion: "0.0.2",
+      sidebarCollapsed: false,
+      dateTimeFormat: { timeFormat: "24", dateFormat: "mdy" },
+      i18nMessages: {},
+      globalNotices: []
+    } satisfies LayoutData;
+    const { button, container, rerender } = await setup(
+      1280,
+      "en",
+      false,
+      undefined,
+      pageLoadData.dateTimeFormat
+    );
+    const id = "content-site-desktop-settings-menu";
+    button(id).click();
+    await tick();
+    const panel = container.querySelector<HTMLElement>(`#${id}`)!;
+    const time = within(panel).getByRole("group", { name: "shared.settings.timeFormat" });
+    const option = (name: string) => within(time).getByRole<HTMLButtonElement>("button", { name });
+
+    option("shared.settings.formatAuto").click();
+    await tick();
+    // The universal layout load returns a new object that still holds the server's value.
+    await rerender({ data: { ...pageLoadData } });
+
+    expect(option("shared.settings.formatAuto").getAttribute("aria-pressed")).toBe("true");
+    expect(option("shared.settings.hour24").getAttribute("aria-pressed")).toBe("false");
+  });
+
   it("shows the formats as phone rows at 390px and saves a change to the shared cookies", async () => {
     const { button, container } = await setup(390, "en", false, undefined, {
       timeFormat: "24",
