@@ -34,9 +34,6 @@ vi.mock("@platform/sekai-master-api-sdk", () => ({
 
 vi.mock("#lib/server/game-news.js", () => ({ loadGameNews }));
 
-const { getServerI18nText } = vi.hoisted(() => ({ getServerI18nText: vi.fn() }));
-vi.mock("#lib/i18n/runtime.js", () => ({ getServerI18nText }));
-
 const { getMasterApiBaseUrl } = vi.hoisted(() => ({
   getMasterApiBaseUrl: vi.fn(() => "https://master-api.test")
 }));
@@ -122,7 +119,6 @@ describe("homepage latest gacha loading", () => {
     getEventsByRegionByIdBonuses.mockReset();
     getMusicsByRegionList.mockReset();
     getVersions.mockReset();
-    getServerI18nText.mockReset();
     getMasterApiBaseUrl.mockReset();
     fetchUnitProfiles.mockReset();
     toUnitProfileMap.mockReset();
@@ -132,7 +128,6 @@ describe("homepage latest gacha loading", () => {
     getEventsByRegionByIdBonuses.mockResolvedValue({ data: {} });
     getMusicsByRegionList.mockResolvedValue({ data: { items: [] } });
     getVersions.mockResolvedValue({ data: {} });
-    getServerI18nText.mockResolvedValue("translated");
     getMasterApiBaseUrl.mockReturnValue("https://master-api.test");
     fetchUnitProfiles.mockResolvedValue([]);
     toUnitProfileMap.mockReturnValue({});
@@ -437,8 +432,7 @@ describe("homepage latest gacha loading", () => {
     expect(loadGameNews.mock.calls.map(([region]) => region)).toEqual([DEFAULT_REGION]);
   });
 
-  it("streams a muted no-event state for 404 EVENT_NOT_FOUND and the error state otherwise", async () => {
-    getServerI18nText.mockImplementation(async (_locale: string, key: string) => key);
+  it("streams the message keys of the no-event state for 404 EVENT_NOT_FOUND and the error state otherwise", async () => {
     getEventsByRegionCurrent.mockResolvedValueOnce({
       error: { error: { code: "EVENT_NOT_FOUND", message: "current event not found" } },
       response: { status: 404 }
@@ -464,6 +458,24 @@ describe("homepage latest gacha loading", () => {
       error: "homeEventDataUnavailable",
       noEventMessage: null
     });
+  });
+
+  it("streams the request-failed key when the current event request rejects", async () => {
+    getEventsByRegionCurrent.mockRejectedValueOnce(new Error("network failure"));
+
+    const regionData = await loadHomepageRegionData("en");
+
+    expect(regionData.card).toMatchObject({ error: "homeEventDataRequestFailed" });
+  });
+
+  it("returns no translated text for the page to show", async () => {
+    const result = await load({
+      cookies: { get: () => "ja-JP" },
+      fetch: vi.fn(),
+      url: new URL("https://viewer.example/")
+    } as unknown as Parameters<typeof load>[0]);
+
+    expect(result).not.toHaveProperty("currentEventLoadFailedMessage");
   });
 
   it("adds the bonus attribute and cover character to the streamed initial event card", async () => {

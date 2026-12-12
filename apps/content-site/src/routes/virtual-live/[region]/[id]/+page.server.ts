@@ -10,9 +10,8 @@ import {
   getVirtualLivesRegionsByIdAvailability
 } from "@platform/sekai-master-api-sdk";
 import { getMusicAssetServer } from "#lib/assets/index.js";
-import { getServerI18nText } from "#lib/i18n/runtime.js";
 import { regionLabels, supportedRegions, type SupportedRegion } from "#lib/domain/regions.js";
-import { getRequestUiLocale, normalizeRegion } from "#lib/i18n/region.js";
+import { normalizeRegion } from "#lib/i18n/region.js";
 import { getMasterApiBaseUrl } from "#lib/server/config.js";
 import { parseRouteId } from "#lib/route-id.js";
 import { readSpoilerQuery } from "#lib/spoiler-query.js";
@@ -30,7 +29,8 @@ import type { PageServerLoad } from "./$types";
 type VirtualLivePayload = {
   virtualLive: VirtualLiveDetail | null;
   debugVirtualLiveJson: string | null;
-  error: string | null;
+  /** The `server` message key of a load failure; the page translates it. */
+  error: "failedToLoadVirtualLiveData" | null;
 };
 
 type VirtualLiveAggregateLookup = {
@@ -493,39 +493,29 @@ const fetchAvailableRegions = async ({
   return detectedRegions.includes(region) ? detectedRegions : [region, ...detectedRegions];
 };
 
-const fetchVirtualLivePayload = async ({
-  aggregatePromise,
-  failedToLoadVirtualLiveDataMessage
-}: {
-  aggregatePromise: Promise<VirtualLiveAggregateLookup>;
-  failedToLoadVirtualLiveDataMessage: string;
-}): Promise<VirtualLivePayload> => {
+const fetchVirtualLivePayload = async (
+  aggregatePromise: Promise<VirtualLiveAggregateLookup>
+): Promise<VirtualLivePayload> => {
   try {
     const aggregate = await aggregatePromise;
 
     return {
       virtualLive: aggregate.virtualLive,
       debugVirtualLiveJson: dev ? aggregate.rawPayloadJson : null,
-      error: aggregate.loadFailed ? failedToLoadVirtualLiveDataMessage : null
+      error: aggregate.loadFailed ? "failedToLoadVirtualLiveData" : null
     };
   } catch {
     return {
       virtualLive: null,
       debugVirtualLiveJson: null,
-      error: failedToLoadVirtualLiveDataMessage
+      error: "failedToLoadVirtualLiveData"
     };
   }
 };
 
-export const load: PageServerLoad = async ({ params, url, cookies, fetch, request }) => {
+export const load: PageServerLoad = async ({ params, url }) => {
   if (parseRouteId(params.id) === null) error(404, "Not found");
   const virtualLiveId = params.id;
-  const uiLocale = getRequestUiLocale({ cookies, request }).locale;
-  const [virtualLiveUnavailableInCurrentRegionMessage, failedToLoadVirtualLiveDataMessage] =
-    await Promise.all([
-      getServerI18nText(uiLocale, "virtualLiveUnavailableInCurrentRegion", fetch),
-      getServerI18nText(uiLocale, "failedToLoadVirtualLiveData", fetch)
-    ]);
 
   const region: SupportedRegion = normalizeRegion(params.region);
   const baseUrl = getMasterApiBaseUrl();
@@ -540,17 +530,12 @@ export const load: PageServerLoad = async ({ params, url, cookies, fetch, reques
     virtualLiveId,
     region,
     regionLabel: regionLabels[region],
-    virtualLiveUnavailableInCurrentRegionMessage,
-    failedToLoadVirtualLiveDataMessage,
     availableRegions: fetchAvailableRegions({
       baseUrl,
       virtualLiveId,
       region,
       aggregatePromise
     }),
-    virtualLivePayload: fetchVirtualLivePayload({
-      aggregatePromise,
-      failedToLoadVirtualLiveDataMessage
-    })
+    virtualLivePayload: fetchVirtualLivePayload(aggregatePromise)
   };
 };

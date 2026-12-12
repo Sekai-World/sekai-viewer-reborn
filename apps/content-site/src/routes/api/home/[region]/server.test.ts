@@ -25,9 +25,6 @@ vi.mock("@platform/sekai-master-api-sdk", () => ({
   getMusicsByRegionList
 }));
 
-const { getServerI18nText } = vi.hoisted(() => ({ getServerI18nText: vi.fn() }));
-vi.mock("#lib/i18n/runtime.js", () => ({ getServerI18nText }));
-
 const { getMasterApiBaseUrl } = vi.hoisted(() => ({
   getMasterApiBaseUrl: vi.fn(() => "https://master-api.test")
 }));
@@ -52,7 +49,6 @@ describe("homepage region data endpoint", () => {
     getEventsByRegionByIdBonuses.mockReset();
     getGachasByRegionList.mockReset();
     getMusicsByRegionList.mockReset();
-    getServerI18nText.mockReset();
     getMasterApiBaseUrl.mockReset();
     fetchUnitProfiles.mockReset();
     toUnitProfileMap.mockReset();
@@ -82,7 +78,6 @@ describe("homepage region data endpoint", () => {
       }
     });
     getMusicsByRegionList.mockResolvedValue({ data: { items: [] } });
-    getServerI18nText.mockResolvedValue("translated");
     getMasterApiBaseUrl.mockReturnValue("https://master-api.test");
     fetchUnitProfiles.mockResolvedValue([]);
     toUnitProfileMap.mockReturnValue({});
@@ -149,8 +144,11 @@ describe("homepage region data endpoint", () => {
       card: { event: unknown; error: unknown; noEventMessage: unknown };
     };
 
-    expect(regionData.card).toMatchObject({ event: null, error: null });
-    expect(typeof regionData.card.noEventMessage).toBe("string");
+    expect(regionData.card).toMatchObject({
+      event: null,
+      error: null,
+      noEventMessage: "homeEventNoneRunning"
+    });
   });
 
   it("adds the bonus attribute and cover character to the region-switch event card", async () => {
@@ -190,36 +188,33 @@ describe("homepage region data endpoint", () => {
     });
   });
 
-  it("varies on Accept-Language only when the locale was detected from it", async () => {
-    const request = (headers: Record<string, string>) =>
+  it("answers the same message keys for every visitor, without Vary", async () => {
+    getEventsByRegionCurrent.mockResolvedValue({
+      error: { error: { code: "INTERNAL" } },
+      response: { status: 500 }
+    });
+    const fetch = vi.fn();
+    const request = (cookie: string | undefined, acceptLanguage: string) =>
       GET({
         params: { region: "jp" },
         url: new URL("http://localhost/api/home/jp"),
-        cookies: {
-          get: (name: string) =>
-            headers.cookie && name === "content_site_ui_locale" ? headers.cookie : undefined
-        },
+        cookies: { get: () => cookie },
         request: new Request("http://localhost/api/home/jp", {
-          headers: { "accept-language": headers.acceptLanguage ?? "" }
+          headers: { "accept-language": acceptLanguage }
         }),
-        fetch: vi.fn()
+        fetch
       } as unknown as Parameters<typeof GET>[0]);
 
-    const detected = await request({ acceptLanguage: "ja-JP,ja;q=0.9" });
-    expect(detected.headers.get("vary")).toBe("Accept-Language");
-    expect(getServerI18nText).toHaveBeenCalledWith(
-      "ja-JP",
-      "homeEventDataUnavailable",
-      expect.any(Function)
-    );
+    const detected = await request(undefined, "ja-JP,ja;q=0.9");
+    const saved = await request("ko-KR", "ja-JP");
 
-    const saved = await request({ acceptLanguage: "ja-JP", cookie: "ko-KR" });
-    expect(saved.headers.get("vary")).toBeNull();
-    expect(getServerI18nText).toHaveBeenLastCalledWith(
-      "ko-KR",
-      "homeEventNoneRunning",
-      expect.any(Function)
-    );
+    for (const response of [detected, saved]) {
+      expect(response.headers.get("vary")).toBeNull();
+      await expect(response.json()).resolves.toMatchObject({
+        card: { error: "homeEventDataUnavailable", noEventMessage: null }
+      });
+    }
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("uses the ongoing homepage gacha request and display limits", async () => {

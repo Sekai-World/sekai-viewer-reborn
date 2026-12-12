@@ -4,7 +4,7 @@
   import { version as clientVersion } from "$app/env";
   import { PUBLIC_CF_WEB_ANALYTICS_TOKEN, PUBLIC_SHARED_COOKIE_DOMAIN } from "$app/env/public";
   import { asset, resolve } from "$app/paths";
-  import { beforeNavigate, goto, refreshAll } from "$app/navigation";
+  import { beforeNavigate, goto, invalidate } from "$app/navigation";
   import { navigating, page, updated } from "$app/state";
   import Icon from "@iconify/svelte";
   import {
@@ -55,6 +55,12 @@
     isLocaleLoading,
     setI18nLocale
   } from "#lib/i18n/runtime.js";
+  import {
+    activateUiLocale,
+    resolveVisitorUiLocale,
+    revealPendingUiText,
+    UI_LOCALE_DEPENDENCY
+  } from "#lib/i18n/client-locale.js";
   import {
     DEFAULT_REGION,
     DEFAULT_UI_LOCALE,
@@ -143,6 +149,9 @@
   const getInitialI18nText = (key: string): string =>
     createI18nTranslator(data.uiLocale, getInitialMessages())(key);
   let uiLocale = $derived<SupportedUiLocale>(normalizeUiLocale(data.uiLocale, DEFAULT_UI_LOCALE));
+  // False until the visitor's locale is activated after mount: until then `uiLocale` is the
+  // server's English, while the inline head script has already set the visitor's `lang`.
+  let uiLocaleActivated = $state(false);
   const layoutTranslate = $derived(createI18nTranslator(uiLocale, currentLayoutMessages));
   // Read from the shared cookies on the server, so the first render already uses them.
   let timeFormat = $derived<TimeFormatPreference>(data.dateTimeFormat.timeFormat);
@@ -643,6 +652,7 @@
 
   $effect(() => {
     const locale = uiLocale;
+    if (!uiLocaleActivated) return;
     document.documentElement.lang = locale;
     document.documentElement.dir = getUiLocaleDirection(locale);
   });
@@ -1220,15 +1230,36 @@
     return false;
   };
 
+  // Re-runs the root load (`+layout.ts`) for `locale`; it fetches that locale's dictionary.
+  const applyUiLocale = async (locale: SupportedUiLocale): Promise<void> => {
+    activateUiLocale(locale);
+    uiLocale = locale;
+    uiLocaleActivated = true;
+    if (data.uiLocale !== locale) await invalidate(UI_LOCALE_DEPENDENCY);
+  };
+
+  // The server and the hydrating render use English; this switches to the visitor's
+  // language and then shows the UI text the head script hid, also when loading failed.
+  const activateVisitorUiLocale = async (): Promise<void> => {
+    try {
+      await applyUiLocale(resolveVisitorUiLocale());
+      await tick();
+    } catch (error: unknown) {
+      console.error("content-site: failed to load the interface language", error);
+    } finally {
+      // Page translations settle in microtasks after the update; reveal before the next paint.
+      requestAnimationFrame(revealPendingUiText);
+    }
+  };
+
   const setUiLocale = async (localeValue: string): Promise<void> => {
     const nextLocale = normalizeUiLocale(localeValue, DEFAULT_UI_LOCALE);
     if (nextLocale === uiLocale) {
       return;
     }
 
-    uiLocale = nextLocale;
     persistUiLocale(nextLocale);
-    await refreshAll();
+    await applyUiLocale(nextLocale);
   };
 
   // Reports a failed switch instead of rejecting into the event handler.
@@ -1323,6 +1354,7 @@
     systemThemeMediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
     systemThemeMediaQuery.addEventListener("change", handleSystemThemeChange);
     migrateUiLocaleCookie();
+    void activateVisitorUiLocale();
     loadCloudflareWebAnalytics(PUBLIC_CF_WEB_ANALYTICS_TOKEN);
     renewDateTimeFormatCookies(PUBLIC_SHARED_COOKIE_DOMAIN);
     const { name: preferredThemeName, mode: preferredThemeMode } = loadSharedTheme(

@@ -10,9 +10,6 @@ vi.mock("@platform/sekai-master-api-sdk", () => ({
   getCardsRegionsByIdAvailability
 }));
 
-const { getServerI18nText } = vi.hoisted(() => ({ getServerI18nText: vi.fn() }));
-vi.mock("#lib/i18n/runtime.js", () => ({ getServerI18nText }));
-
 const { getMasterApiBaseUrl } = vi.hoisted(() => ({
   getMasterApiBaseUrl: vi.fn(() => "https://master-api.test")
 }));
@@ -27,11 +24,6 @@ vi.mock("#lib/server/unit-profiles.js", () => ({ fetchUnitProfiles, toUnitProfil
 vi.mock("$app/env/public", () => ({ PUBLIC_REMOTE_ASSET_BASE_URL: "https://assets.example.test" }));
 
 import { load } from "./+page.server";
-
-const messages = {
-  cardUnavailableInCurrentRegion: "Card unavailable",
-  failedToLoadCardData: "Failed to load card data"
-} as const;
 
 type CardPayload = {
   card: { title: string } | null;
@@ -58,10 +50,6 @@ describe("card detail page load", () => {
     getCardsByRegionByIdDetail.mockReset();
     getCardsRegionsByIdAvailability.mockReset();
     getCardsRegionsByIdAvailability.mockResolvedValue({ data: ["jp"] });
-    getServerI18nText.mockReset();
-    getServerI18nText.mockImplementation((_locale, key) =>
-      Promise.resolve(messages[key as keyof typeof messages] ?? `t:${key}`)
-    );
     getMasterApiBaseUrl.mockReset();
     getMasterApiBaseUrl.mockReturnValue("https://master-api.test");
     fetchUnitProfiles.mockReset();
@@ -93,7 +81,7 @@ describe("card detail page load", () => {
     { failureMode: "error response", isDataRequest: false },
     { failureMode: "request rejection", isDataRequest: false }
   ] as const)(
-    "returns the failed-load message after a detail API $failureMode (data request: $isDataRequest)",
+    "returns the failed-load message key after a detail API $failureMode (data request: $isDataRequest)",
     async ({ failureMode, isDataRequest }) => {
       if (failureMode === "error response") {
         getCardsByRegionByIdDetail.mockResolvedValue({ error: new Error("upstream failure") });
@@ -108,7 +96,7 @@ describe("card detail page load", () => {
       expect(await result.cardPayload).toEqual({
         card: null,
         debugCardJson: null,
-        error: messages.failedToLoadCardData
+        error: "failedToLoadCardData"
       });
       expect(getCardsByRegionByIdDetail).toHaveBeenCalledWith({
         baseUrl: "https://master-api.test",
@@ -309,14 +297,21 @@ describe("card detail page load", () => {
         }
       });
 
-    const runCrawlerLoad = async (userAgent: string, search = ""): Promise<EmbedResult> => {
+    const fetch = vi.fn();
+    const runCrawlerLoad = async (
+      userAgent: string,
+      search = "",
+      localeCookie?: string
+    ): Promise<EmbedResult> => {
       const pageUrl = new URL(`https://viewer.example/card/jp/1${search}`);
       return (await load({
         params: { region: "jp", id: "1" },
         url: pageUrl,
-        request: new Request(pageUrl, { headers: { "user-agent": userAgent } }),
-        cookies: { get: () => undefined },
-        fetch: vi.fn()
+        request: new Request(pageUrl, {
+          headers: { "user-agent": userAgent, "accept-language": "ko-KR" }
+        }),
+        cookies: { get: () => localeCookie },
+        fetch
       } as unknown as Parameters<typeof load>[0])) as EmbedResult;
     };
 
@@ -372,17 +367,18 @@ describe("card detail page load", () => {
       expect(result.seo?.canonicalUrl).toBe(
         `https://viewer.example/card/jp/1${trained ? "?trained=true" : ""}`
       );
-      expect(metaLineOf(result).includes("t:discordEmbedTrained")).toBe(trained);
-      expect(metaLineOf(result)).toContain("t:discordEmbedAttrCool");
+      expect(metaLineOf(result).includes("Trained")).toBe(trained);
+      expect(metaLineOf(result)).toContain("Cool");
     });
 
-    it("uses localized labels for the title context and the open button", async () => {
+    it("uses the bundled English labels whatever the visitor's language", async () => {
       mockCard("rarity_4");
 
-      const result = await runCrawlerLoad(DISCORD_UA);
+      const result = await runCrawlerLoad(DISCORD_UA, "", "ja-JP");
 
-      expect(result.seo?.pageTitle).toContain("t:discordEmbedTitleCards");
-      expect(result.seo?.componentJson).toContain('"label":"t:discordEmbedOpen"');
+      expect(result.seo?.pageTitle).toContain("Cards");
+      expect(result.seo?.componentJson).toContain('"label":"Open"');
+      expect(fetch).not.toHaveBeenCalled();
     });
 
     it("gives other link-preview crawlers OG data without the Discord component", async () => {

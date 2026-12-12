@@ -4,6 +4,7 @@ import {
   normalizeUiLocale,
   createRequestUiLocaleReader,
   findStoredUiLocale,
+  resolveBrowserUiLocale,
   resolveRequestUiLocale,
   resolveUiLocaleFromAcceptLanguage,
   varyOnDetectedUiLocale
@@ -179,6 +180,25 @@ describe("findStoredUiLocale", () => {
       expect(findStoredUiLocale(value)).toBeNull();
     }
     expect(findStoredUiLocale(undefined)).toBeNull();
+  });
+});
+
+describe("resolveBrowserUiLocale", () => {
+  it("reads the first recognized saved value before the browser languages", () => {
+    expect(resolveBrowserUiLocale([undefined, "nope", "ko_kr", "ja"], ["zh-TW"], "zh-CN")).toBe(
+      "ko-KR"
+    );
+  });
+
+  it("takes the first supported browser language in order", () => {
+    expect(resolveBrowserUiLocale([null], ["sw", "zh-HK", "en-US"], "en")).toBe("zh-TW");
+    expect(resolveBrowserUiLocale([], ["fr-FR", "ja-JP"], "zh-CN")).toBe("ja-JP");
+  });
+
+  it("uses the fallback when nothing is recognized", () => {
+    expect(resolveBrowserUiLocale(["pt-BR"], ["fr"], "zh-CN")).toBe("zh-CN");
+    expect(resolveBrowserUiLocale([], undefined)).toBe("en");
+    expect(resolveBrowserUiLocale([], null, "ja-JP")).toBe("ja-JP");
   });
 });
 

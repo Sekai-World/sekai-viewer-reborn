@@ -4,13 +4,12 @@ import {
   getMusicsByRegionByIdDetail,
   getMusicsRegionsByIdAvailability
 } from "@platform/sekai-master-api-sdk";
-import { getServerI18nText } from "#lib/i18n/runtime.js";
 import { regionLabels, supportedRegions, type SupportedRegion } from "#lib/domain/regions.js";
-import { getRequestUiLocale, normalizeRegion } from "#lib/i18n/region.js";
+import { normalizeRegion } from "#lib/i18n/region.js";
 import { getMasterApiBaseUrl } from "#lib/server/config.js";
 import { parseRouteId } from "#lib/route-id.js";
 import { readSpoilerQuery } from "#lib/spoiler-query.js";
-import { loadDiscordEmbedLabels } from "#lib/server/discord-embed-labels.js";
+import { discordEmbedLabels as labels } from "#lib/server/discord-embed-labels.js";
 import { parseMusicDetail, type MusicDetail } from "#lib/server/music-detail.js";
 import { fetchUnitProfiles, toUnitProfileMap } from "#lib/server/unit-profiles.js";
 import { getMusicAssetServer, getMusicJacketAssetURL } from "#lib/assets/index.js";
@@ -223,14 +222,9 @@ const fetchMusicPayload = async ({
   }
 };
 
-export const load: PageServerLoad = async ({ params, url, request, cookies, fetch }) => {
+export const load: PageServerLoad = async ({ params, url, request }) => {
   if (parseRouteId(params.id) === null) error(404, "Not found");
   const musicId = params.id;
-  const uiLocale = getRequestUiLocale({ cookies, request }).locale;
-  const [musicUnavailableInCurrentRegionMessage, failedToLoadMusicDataMessage] = await Promise.all([
-    getServerI18nText(uiLocale, "musicUnavailableInCurrentRegion", fetch),
-    getServerI18nText(uiLocale, "failedToLoadMusicData", fetch)
-  ]);
 
   const region: SupportedRegion = normalizeRegion(params.region);
   const baseUrl = getMasterApiBaseUrl();
@@ -250,12 +244,11 @@ export const load: PageServerLoad = async ({ params, url, request, cookies, fetc
     currentLookupPromise
   });
 
-  // Server-render the link preview for link-preview crawlers (no JS execution);
+  // Server-render the link preview, in the bundled English, for link-preview crawlers (no JS execution);
   // browsers keep the streaming path. The budget guard keeps slow upstream
   // responses from blowing Discord's 10s unfurl window.
   let seo: DiscordEmbedSeo | null = null;
   if (isSEOCrawler(request?.headers.get("user-agent"))) {
-    const labelsPromise = loadDiscordEmbedLabels(uiLocale, fetch);
     // Availability only picks the jacket's bucket: a slow answer falls back to the current
     // region instead of dropping the whole preview.
     let availabilityTimer: ReturnType<typeof setTimeout> | undefined;
@@ -266,11 +259,7 @@ export const load: PageServerLoad = async ({ params, url, request, cookies, fetc
       })
     ]).finally(() => clearTimeout(availabilityTimer));
     seo = await resolveSeoWithBudget(async () => {
-      const [lookup, labels, imageRegions] = await Promise.all([
-        currentLookupPromise,
-        labelsPromise,
-        imageRegionsPromise
-      ]);
+      const [lookup, imageRegions] = await Promise.all([currentLookupPromise, imageRegionsPromise]);
       if (!lookup.music) {
         return null;
       }
@@ -312,8 +301,6 @@ export const load: PageServerLoad = async ({ params, url, request, cookies, fetc
     region,
     regionLabel: regionLabels[region],
     seo,
-    musicUnavailableInCurrentRegionMessage,
-    failedToLoadMusicDataMessage,
     availability: availabilityPromise,
     musicPayload: fetchMusicPayload({
       currentLookupPromise

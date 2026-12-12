@@ -4,8 +4,7 @@ import {
   getGachasByRegionById,
   getGachasRegionsByIdAvailability
 } from "@platform/sekai-master-api-sdk";
-import { getServerI18nText } from "#lib/i18n/runtime.js";
-import { getRequestUiLocale, normalizeRegion } from "#lib/i18n/region.js";
+import { normalizeRegion } from "#lib/i18n/region.js";
 import { regionLabels, supportedRegions, type SupportedRegion } from "#lib/domain/regions.js";
 import type { GachaDetail, GachaPickup } from "#lib/domain/gacha-detail.js";
 import { parseGachaDetail } from "#lib/server/gacha-detail.js";
@@ -215,14 +214,9 @@ const fetchGachaPayload = async ({
   }
 };
 
-export const load: PageServerLoad = async ({ params, cookies, fetch, request }) => {
+export const load: PageServerLoad = async ({ params }) => {
   if (parseRouteId(params.id) === null) error(404, "Not found");
   const gachaId = params.id;
-  const uiLocale = getRequestUiLocale({ cookies, request }).locale;
-  const [gachaUnavailableInCurrentRegionMessage, failedToLoadGachaDataMessage] = await Promise.all([
-    getServerI18nText(uiLocale, "gachaUnavailableInCurrentRegion", fetch),
-    getServerI18nText(uiLocale, "failedToLoadGachaData", fetch)
-  ]);
   const region: SupportedRegion = normalizeRegion(params.region);
   const baseUrl = getMasterApiBaseUrl();
   const currentLookupPromise = fetchRegionGacha(baseUrl, region, gachaId);
@@ -231,8 +225,6 @@ export const load: PageServerLoad = async ({ params, cookies, fetch, request }) 
     gachaId,
     region,
     regionLabel: regionLabels[region],
-    gachaUnavailableInCurrentRegionMessage,
-    failedToLoadGachaDataMessage,
     availableRegions: fetchAvailableRegions({
       baseUrl,
       gachaId,

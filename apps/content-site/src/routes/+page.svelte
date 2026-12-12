@@ -62,7 +62,7 @@
 
   const dateTimeFormat = getDateTimeFormatContext();
 
-  const HOME_I18N_NAMESPACES = ["common", "home", "event", "error"] as const;
+  const HOME_I18N_NAMESPACES = ["common", "home", "event", "error", "server"] as const;
 
   let { data }: { data: PageData } = $props();
   const getSiteUpdateNotice = getHomeSiteUpdateNotice();
@@ -606,15 +606,16 @@
           labels={currentEventLabels}
         />
       {:else}
+        {@const messageKey = card.error ?? card.noEventMessage}
         <p
           class={`${STAGE_MESSAGE_CLASS} ${card.error ? "text-error" : "text-(--archive-text-muted)"}`}
         >
-          {card.error || card.noEventMessage || noEventLabel}
+          {messageKey ? currentTranslate(messageKey) : noEventLabel}
         </p>
       {/if}
     {:catch _}
       <p class={`${STAGE_MESSAGE_CLASS} text-error`}>
-        {data.currentEventLoadFailedMessage}
+        {currentTranslate("homeEventDataRequestFailed")}
       </p>
     {/await}
   </section>

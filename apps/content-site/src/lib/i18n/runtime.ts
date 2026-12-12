@@ -1,4 +1,4 @@
-import { browser, dev } from "$app/env";
+import { browser } from "$app/env";
 import { PUBLIC_SEKAI_I18N_BASE_URL } from "$app/env/public";
 import {
   createScopedI18nLoader,
@@ -87,7 +87,8 @@ const LEGACY_COMMON_COMPAT_NAMESPACES = new Set<I18nNamespace>([
   "error"
 ]);
 
-const getI18nBaseUrl = (): string => {
+/** The dictionary host and path, without a trailing slash. */
+export const getI18nBaseUrl = (): string => {
   const value = PUBLIC_SEKAI_I18N_BASE_URL?.trim() || DEFAULT_SEKAI_I18N_BASE_URL;
   return value.replace(/\/+$/, "");
 };
@@ -101,16 +102,17 @@ const i18nRuntime = createRemoteI18nRuntime({
 });
 
 /**
- * In dev, English resolves from the local source files instead of the remote
- * dictionary so source edits show up without waiting for a dictionary sync.
- * The shared catalogue lives at `<repoLocale>/shared/shared.json`.
+ * English always resolves from the source files bundled with the app, never from
+ * the remote dictionary: the bundle already holds every key of this build, so a
+ * visitor downloads only their own language. The shared catalogue lives at
+ * `<repoLocale>/shared/shared.json`.
  */
-const loadRemoteMessagesWithDevLocalEnglish = (
+const loadRemoteMessagesWithLocalEnglish = (
   localeValue: string,
   namespace: I18nNamespace,
   fetcher?: I18nFetcher
 ): Promise<I18nMessages> => {
-  if (dev && toRepoLocale(normalizeUiLocale(localeValue)) === "en") {
+  if (toRepoLocale(normalizeUiLocale(localeValue)) === "en") {
     return Promise.resolve(localSourceMessagesByNamespace[namespace] ?? {});
   }
   return i18nRuntime.loadMessages(
@@ -128,7 +130,7 @@ const scopedI18nLoader = createScopedI18nLoader<I18nNamespace>({
   fallbackLocale: FALLBACK_UI_LOCALE,
   legacyCommonCompatNamespaces: LEGACY_COMMON_COMPAT_NAMESPACES,
   localSourceMessagesByNamespace,
-  loadRemoteMessages: loadRemoteMessagesWithDevLocalEnglish,
+  loadRemoteMessages: loadRemoteMessagesWithLocalEnglish,
   normalizeLocale: (localeValue) => normalizeUiLocale(localeValue),
   toRemoteLocale: (localeValue) => toRepoLocale(normalizeUiLocale(localeValue))
 });
@@ -145,7 +147,7 @@ export const loadI18nMessageBundle = (
   fetcher?: I18nFetcher
 ): Promise<I18nMessages> => scopedI18nLoader.loadMessageBundle(localeValue, namespaces, fetcher);
 
-/** Resolves a server bundle within a bounded SSR/navigation budget. */
+/** Resolves a dictionary bundle within a bounded budget, falling back to the bundled English. */
 export const resolveI18nMessageBundle = async (
   loadBundle: () => Promise<I18nMessages>,
   namespaces: readonly I18nNamespace[],
@@ -179,19 +181,6 @@ export const createI18nTranslator = (
 ): ContentSiteTranslator => i18nRuntime.createPureTranslator(localeValue, messages);
 export const requestI18nLocale = (): ReturnType<typeof i18nRuntime.requestLocale> =>
   i18nRuntime.requestLocale();
-
-export const getServerI18nText = async (
-  localeValue: string,
-  key: ContentSiteServerMessageKey,
-  fetcher?: I18nFetcher
-): Promise<string> => {
-  const messages = await scopedI18nLoader.loadMessageBundle(
-    localeValue,
-    ["shared", "server"],
-    fetcher
-  );
-  return messages[key] ?? key;
-};
 
 export const setI18nLocale = (
   localeValue: string,

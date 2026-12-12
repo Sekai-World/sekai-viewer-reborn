@@ -16,9 +16,6 @@ vi.mock("@platform/sekai-master-api-sdk", () => ({
   getMusicsRegionsByIdAvailability
 }));
 
-const { getServerI18nText } = vi.hoisted(() => ({ getServerI18nText: vi.fn() }));
-vi.mock("#lib/i18n/runtime.js", () => ({ getServerI18nText }));
-
 const { getMasterApiBaseUrl } = vi.hoisted(() => ({
   getMasterApiBaseUrl: vi.fn(() => "https://master-api.test")
 }));
@@ -34,21 +31,12 @@ vi.mock("$app/env/public", () => ({ PUBLIC_REMOTE_ASSET_BASE_URL: "https://asset
 
 import { load } from "./+page.server";
 
-const messages = {
-  musicUnavailableInCurrentRegion: "Music unavailable",
-  failedToLoadMusicData: "Failed to load music data"
-} as const;
-
 describe("music detail page load", () => {
   beforeEach(() => {
     getGameCharactersByRegionList.mockReset();
     getMusicsByRegionByIdDetail.mockReset();
     getMusicsRegionsByIdAvailability.mockReset();
     getMusicsRegionsByIdAvailability.mockResolvedValue({ data: ["jp"] });
-    getServerI18nText.mockReset();
-    getServerI18nText.mockImplementation((_locale, key) =>
-      Promise.resolve(messages[key as keyof typeof messages] ?? `t:${key}`)
-    );
     getMasterApiBaseUrl.mockReset();
     getMasterApiBaseUrl.mockReturnValue("https://master-api.test");
     fetchUnitProfiles.mockReset();

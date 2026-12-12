@@ -13,19 +13,17 @@ import {
 const namespaces: readonly I18nNamespace[] = ["common", "event"];
 
 describe("loadI18nMessages", () => {
-  it("loads English from the remote dictionary outside dev and lets remote win over local sources", async () => {
+  it("resolves English from the bundled source without a remote fetch", async () => {
     const fetcher = vi.fn(() =>
-      Promise.resolve(
-        new Response(JSON.stringify({ "navigation.characters": "Characters (remote)" }), {
-          status: 200
-        })
-      )
+      Promise.resolve(Response.json({ "navigation.characters": "Characters (remote)" }))
     );
 
     const messages = await loadI18nMessages("en", "common", fetcher as unknown as typeof fetch);
 
-    expect(messages["navigation.characters"]).toBe("Characters (remote)");
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(messages["navigation.characters"]).toBe(
+      getLocalI18nMessages(["common"])["navigation.characters"]
+    );
+    expect(fetcher).not.toHaveBeenCalled();
   });
 });
 
@@ -50,15 +48,15 @@ describe("shared catalogue", () => {
   const requested = (fetcher: ReturnType<typeof sharedFetcher>) =>
     fetcher.mock.calls.map(([url]) => new URL(url).pathname.replace(/^.*?\/(?=[a-z]{2}\/)/, "/"));
 
-  it("loads shared/shared.json for the locale over remote and bundled English", async () => {
+  it("loads shared/shared.json for the locale over the bundled English", async () => {
     const { loadI18nMessages } = await importRuntime();
     const fetcher = sharedFetcher();
 
     const messages = await loadI18nMessages("ja", "shared", fetcher as unknown as typeof fetch);
 
-    expect(requested(fetcher).sort()).toEqual(["/en/shared/shared.json", "/ja/shared/shared.json"]);
+    expect(requested(fetcher)).toEqual(["/ja/shared/shared.json"]);
     expect(messages["shared.shell.home"]).toBe("ホーム");
-    expect(messages["shared.action.close"]).toBe("Done");
+    expect(messages["shared.action.close"]).toBe(sharedMessages["shared.action.close"]);
     expect(messages["shared.settings.title"]).toBe(sharedMessages["shared.settings.title"]);
   });
 
@@ -72,12 +70,7 @@ describe("shared catalogue", () => {
       fetcher as unknown as typeof fetch
     );
 
-    expect(requested(fetcher).sort()).toEqual([
-      "/en/common.json",
-      "/en/shared/shared.json",
-      "/ja/common.json",
-      "/ja/shared/shared.json"
-    ]);
+    expect(requested(fetcher).sort()).toEqual(["/ja/common.json", "/ja/shared/shared.json"]);
     expect(messages["shared.shell.home"]).toBe("ホーム");
     expect(messages.breadcrumbLabel).toBe(getLocalI18nMessages(["common"]).breadcrumbLabel);
   });
@@ -92,16 +85,21 @@ describe("shared catalogue", () => {
     expect(tCommon("en", "shared.action.close")).toBe("Close");
   });
 
-  it("falls back to the bundled shared English in server text when the remote 404s", async () => {
-    const { getServerI18nText } = await importRuntime();
+  it("falls back to the bundled shared English in a bundle when the remote 404s", async () => {
+    const { loadI18nMessageBundle } = await importRuntime();
     const fetcher = vi.fn(() => Promise.resolve(new Response("Not found", { status: 404 })));
 
-    await expect(
-      getServerI18nText("en", "shared.game.eventType.marathon", fetcher as unknown as typeof fetch)
-    ).resolves.toBe(sharedMessages["shared.game.eventType.marathon"]);
+    const messages = await loadI18nMessageBundle(
+      "ja",
+      ["shared", "server"],
+      fetcher as unknown as typeof fetch
+    );
+    expect(messages["shared.game.eventType.marathon"]).toBe(
+      sharedMessages["shared.game.eventType.marathon"]
+    );
     expect(requested(fetcher as never).sort()).toEqual([
-      "/en/server.json",
-      "/en/shared/shared.json"
+      "/ja/server.json",
+      "/ja/shared/shared.json"
     ]);
   });
 });

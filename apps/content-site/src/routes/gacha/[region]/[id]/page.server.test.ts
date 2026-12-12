@@ -14,9 +14,6 @@ vi.mock("@platform/sekai-master-api-sdk", () => ({
   getGachasRegionsByIdAvailability
 }));
 
-const { getServerI18nText } = vi.hoisted(() => ({ getServerI18nText: vi.fn() }));
-vi.mock("#lib/i18n/runtime.js", () => ({ getServerI18nText }));
-
 const { getMasterApiBaseUrl } = vi.hoisted(() => ({
   getMasterApiBaseUrl: vi.fn(() => "https://master-api.test")
 }));
@@ -29,7 +26,6 @@ describe("gacha detail page load", () => {
     getCardsByRegionById.mockReset();
     getGachasByRegionById.mockReset();
     getGachasRegionsByIdAvailability.mockReset();
-    getServerI18nText.mockResolvedValue("translated");
     getMasterApiBaseUrl.mockReturnValue("https://master-api.test");
   });
 
@@ -84,5 +80,26 @@ describe("gacha detail page load", () => {
     expect(payload.pickupCards).toEqual([
       expect.objectContaining({ cardId: "card-1", initialSpecialTrainingStatus: "done" })
     ]);
+  });
+
+  it("sends no translated text: the page translates its messages itself", async () => {
+    getGachasByRegionById.mockResolvedValue({ data: { id: "1", gachaPickups: [] } });
+    getGachasRegionsByIdAvailability.mockResolvedValue({ data: ["jp"] });
+    const fetch = vi.fn();
+
+    const result = await load({
+      params: { region: "jp", id: "1" },
+      cookies: { get: () => "ja-JP" },
+      fetch
+    } as unknown as Parameters<typeof load>[0]);
+
+    expect(Object.keys(result as object).sort()).toEqual([
+      "availableRegions",
+      "gachaId",
+      "gachaPayload",
+      "region",
+      "regionLabel"
+    ]);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

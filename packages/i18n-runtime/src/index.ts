@@ -163,6 +163,28 @@ export const resolveRequestUiLocale = (
       };
 };
 
+/**
+ * Resolves the UI locale in the browser: the first recognized saved value (for
+ * example the shared locale cookie, then a site's legacy cookie), then the first
+ * supported entry of the browser's languages (`navigator.languages`, already in
+ * preference order), then `fallback`. Values are read like `normalizeUiLocale`.
+ */
+export const resolveBrowserUiLocale = (
+  savedValues: readonly (string | null | undefined)[],
+  browserLanguages: readonly string[] | null | undefined,
+  fallback: SupportedUiLocale = DEFAULT_UI_LOCALE
+): SupportedUiLocale => {
+  for (const value of savedValues) {
+    const saved = findStoredUiLocale(value);
+    if (saved) return saved;
+  }
+  for (const tag of browserLanguages ?? []) {
+    const locale = matchUiLocale(tag);
+    if (locale) return locale;
+  }
+  return fallback;
+};
+
 /** The parts of a server request the UI locale is read from. */
 export type UiLocaleRequest = {
   cookies: { get: (name: string) => string | undefined };

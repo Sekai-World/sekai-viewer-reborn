@@ -146,7 +146,7 @@ When changing shared packages:
 
 - `content-site` currently persists the UI locale preference only.
 - Locale cookie names and defaults are defined in `apps/content-site/src/lib/region.ts`.
-- Normalize and read locale preference through `apps/content-site/src/routes/+layout.server.ts`; do not duplicate locale cookie parsing in page-level loaders.
+- The `content-site` server never reads the locale preference: the browser resolves it through `apps/content-site/src/lib/i18n/client-locale.ts` (mirrored by the inline script in `src/app.html`), and server loads return message keys instead of translated text. Do not parse the locale cookie in loaders.
 - The home page loader (`apps/content-site/src/routes/+page.server.ts`) fetches current event cards for all supported regions.
 - The card list loader lives at `apps/content-site/src/routes/cards/[region]/+page.server.ts`.
 - The music list loader lives at `apps/content-site/src/routes/musics/[region]/+page.server.ts`.
@@ -181,10 +181,10 @@ When changing shared packages:
 
 - Keep `content-site` user-facing strings in the external `sekai-i18n-reborn` dictionaries.
 - `apps/content-site/src/lib/i18n.ts` configures `@platform/i18n-runtime` to load scoped namespace files from `PUBLIC_SEKAI_I18N_BASE_URL`.
-- New `content-site` source strings must be added to the matching `packages/i18n-source/content-site/*.json` namespace; use `common.json` only for labels shared across multiple scopes and `server.json` for server-only messages.
+- New `content-site` source strings must be added to the matching `packages/i18n-source/content-site/*.json` namespace; use `common.json` only for labels shared across multiple scopes and `server.json` for message keys returned by server loads.
 - `pnpm i18n:check` verifies referenced keys are present in the source files.
 - `.github/workflows/i18n-sync.yml` syncs the English source files of every site to `Sekai-World/sekai-i18n-reborn` and opens a PR for Weblate ingestion. `content-site` syncs to `en/`; `tools-site` and `media-lab-site` sync to `en/<site>/`.
-- Reuse `createI18nTranslator`, `setI18nLocale`, `tCommon`, and `getServerI18nText` instead of adding local dictionary files.
+- Reuse `createI18nTranslator`, `setI18nLocale`, and `tCommon` instead of adding local dictionary files.
 - Avoid introducing new hardcoded user-facing strings directly in `apps/content-site` when they should be localized.
 - Locale and region metadata live in `apps/content-site/src/lib/i18n-config.ts` and `apps/content-site/src/lib/regions.ts`.
 
