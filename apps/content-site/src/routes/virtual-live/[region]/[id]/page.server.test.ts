@@ -31,9 +31,6 @@ vi.mock("@platform/sekai-master-api-sdk", () => ({
 const { getMusicAssetServer } = vi.hoisted(() => ({ getMusicAssetServer: vi.fn() }));
 vi.mock("#lib/assets/index.js", () => ({ getMusicAssetServer }));
 
-const { getServerI18nText } = vi.hoisted(() => ({ getServerI18nText: vi.fn() }));
-vi.mock("#lib/i18n/runtime.js", () => ({ getServerI18nText }));
-
 const { getMasterApiBaseUrl } = vi.hoisted(() => ({
   getMasterApiBaseUrl: vi.fn(() => "https://master-api.test")
 }));
@@ -67,11 +64,6 @@ vi.mock("#lib/server/music-detail.js", () => ({ parseMusicDetail }));
 
 import { load } from "./+page.server";
 
-const messages = {
-  virtualLiveUnavailableInCurrentRegion: "Virtual live unavailable",
-  failedToLoadVirtualLiveData: "Failed to load virtual live data"
-} as const;
-
 type VirtualLivePageLoadResult = {
   region: string;
   virtualLivePayload: Promise<{
@@ -81,13 +73,16 @@ type VirtualLivePageLoadResult = {
   }>;
 };
 
+// The load is synchronous; a settled promise lets every case await it the same way.
 const runLoad = (region: string, id: string, search = "") =>
-  load({
-    params: { region, id },
-    url: new URL(`https://viewer.example/virtual-live/${region}/${id}${search}`),
-    cookies: { get: () => undefined },
-    fetch: vi.fn()
-  } as unknown as Parameters<typeof load>[0]);
+  Promise.resolve().then(() =>
+    load({
+      params: { region, id },
+      url: new URL(`https://viewer.example/virtual-live/${region}/${id}${search}`),
+      cookies: { get: () => undefined },
+      fetch: vi.fn()
+    } as unknown as Parameters<typeof load>[0])
+  );
 
 describe("virtual live detail page load", () => {
   beforeEach(() => {
@@ -101,10 +96,6 @@ describe("virtual live detail page load", () => {
     getVirtualLivesByRegionByIdSchedules.mockResolvedValue({ data: { items: [] } });
     getVirtualLivesByRegionByIdSetlists.mockResolvedValue({ data: { items: [] } });
     getVirtualLivesRegionsByIdAvailability.mockResolvedValue({ data: ["jp"] });
-    getServerI18nText.mockReset();
-    getServerI18nText.mockImplementation((_locale, key) =>
-      Promise.resolve(messages[key as keyof typeof messages])
-    );
     getMasterApiBaseUrl.mockReset();
     getMasterApiBaseUrl.mockReturnValue("https://master-api.test");
     aggregateGameCharacterUnitsByRegion.mockReset();
@@ -139,7 +130,7 @@ describe("virtual live detail page load", () => {
   });
 
   it.each(["error response", "request rejection"] as const)(
-    "returns the failed-load message after a detail API %s",
+    "returns the failed-load message key after a detail API %s",
     async (failureMode) => {
       if (failureMode === "error response") {
         getVirtualLivesByRegionById.mockResolvedValue({ error: new Error("upstream failure") });
@@ -153,7 +144,7 @@ describe("virtual live detail page load", () => {
       await expect(result.virtualLivePayload).resolves.toEqual({
         virtualLive: null,
         debugVirtualLiveJson: null,
-        error: messages.failedToLoadVirtualLiveData
+        error: "failedToLoadVirtualLiveData"
       });
       expect(getVirtualLivesByRegionById).toHaveBeenCalledWith({
         baseUrl: "https://master-api.test",

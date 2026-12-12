@@ -43,6 +43,8 @@ const messages: I18nMessages = {
   "homeNews.loading": "Loading news...",
   "homeNews.title": "News",
   noCurrentEventData: "No current event data.",
+  homeEventDataRequestFailed: "Failed to load current event.",
+  homeEventNoneRunning: "No event is running right now.",
   "settings.gameContentRegion": "Preferred Content Region"
 };
 
@@ -72,7 +74,6 @@ const createPageData = (): PageData =>
     initialLatestData: Promise.resolve(createRegionData("jp").latestData),
     initialNews: Promise.resolve({ status: "empty" }),
     versionsByRegion: {},
-    currentEventLoadFailedMessage: "Failed to load current event.",
     i18nMessages: messages,
     uiLocale: "en",
     preferredRegion: "jp",
@@ -207,7 +208,7 @@ describe("homepage no running event", () => {
     const data = createPageData();
     data.initialCard = Promise.resolve({
       ...createRegionData("jp").card,
-      noEventMessage: "No event is running right now."
+      noEventMessage: "homeEventNoneRunning"
     });
     render(HomePage, { data });
 

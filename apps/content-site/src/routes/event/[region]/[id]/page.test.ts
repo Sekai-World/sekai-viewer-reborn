@@ -69,8 +69,6 @@ const createPageData = (
   return {
     region: "jp",
     regionLabel: "JP",
-    eventUnavailableInCurrentRegionMessage: "Event unavailable in this region.",
-    failedToLoadEventDataMessage: "Failed to load event.",
     eventId: "1",
     seo: null,
     eventPayload: Promise.resolve({

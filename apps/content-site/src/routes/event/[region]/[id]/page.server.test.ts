@@ -17,9 +17,6 @@ vi.mock("@platform/sekai-master-api-sdk", () => ({
   getEventsRegionsByIdAvailability
 }));
 
-const { getServerI18nText } = vi.hoisted(() => ({ getServerI18nText: vi.fn() }));
-vi.mock("#lib/i18n/runtime.js", () => ({ getServerI18nText }));
-
 const { getMasterApiBaseUrl } = vi.hoisted(() => ({
   getMasterApiBaseUrl: vi.fn(() => "https://master-api.test")
 }));
@@ -35,11 +32,6 @@ vi.mock("$app/env/public", () => ({ PUBLIC_REMOTE_ASSET_BASE_URL: "https://asset
 
 import { load } from "./+page.server";
 import { DISCORD_SEO_BUDGET_MS } from "#lib/seo/discord-embed.js";
-
-const messages = {
-  eventUnavailableInCurrentRegion: "Event unavailable",
-  failedToLoadEventData: "Failed to load event data"
-} as const;
 
 type EventPageLoadResult = {
   region: string;
@@ -64,10 +56,6 @@ describe("event detail page load", () => {
     getEventsByRegionByIdHonorBonuses.mockReset();
     getEventsRegionsByIdAvailability.mockReset();
     getEventsRegionsByIdAvailability.mockResolvedValue({ data: ["jp"] });
-    getServerI18nText.mockReset();
-    getServerI18nText.mockImplementation((_locale, key) =>
-      Promise.resolve(messages[key as keyof typeof messages] ?? `t:${key}`)
-    );
     getMasterApiBaseUrl.mockReset();
     getMasterApiBaseUrl.mockReturnValue("https://master-api.test");
     fetchUnitProfiles.mockReset();
@@ -94,7 +82,7 @@ describe("event detail page load", () => {
   });
 
   it.each(["error response", "request rejection"] as const)(
-    "returns the failed-load message after a detail API %s",
+    "returns the failed-load message key after a detail API %s",
     async (failureMode) => {
       if (failureMode === "error response") {
         getEventsByRegionByIdDetail.mockResolvedValue({ error: new Error("upstream failure") });
@@ -109,7 +97,7 @@ describe("event detail page load", () => {
         event: null,
         relatedData: null,
         debugEventJson: null,
-        error: messages.failedToLoadEventData
+        error: "failedToLoadEventData"
       });
       expect(getEventsByRegionByIdDetail).toHaveBeenCalledWith({
         baseUrl: "https://master-api.test",
@@ -422,14 +410,14 @@ describe("event detail page load", () => {
       }
     });
 
-    it("uses the localized open label and omits the component for non-Discord crawlers", async () => {
+    it("uses the bundled English labels and omits the component for non-Discord crawlers", async () => {
       getEventsByRegionByIdDetail.mockResolvedValue(eventResponse);
 
       const discord = await runCrawlerLoad("1");
       const twitter = await runCrawlerLoad("1", "Twitterbot/1.0");
 
-      expect(discord.seo?.inlineScriptHtml).toContain("t:discordEmbedOpen");
-      expect(discord.seo?.inlineScriptHtml).toContain("t:shared.game.eventType.marathon");
+      expect(discord.seo?.inlineScriptHtml).toContain('"label":"Open"');
+      expect(discord.seo?.inlineScriptHtml).toContain("Marathon");
       expect(twitter.seo).not.toBe(null);
       expect(twitter.seo?.inlineScriptHtml).toBe("");
     });

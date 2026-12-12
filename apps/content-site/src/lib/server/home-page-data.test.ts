@@ -54,10 +54,7 @@ const NOW = Date.parse("2026-09-05T12:00:00.000Z");
 
 const homeRegionOptions = {
   baseUrl: BASE_URL,
-  region: REGION,
-  unavailableErrorText: "unavailable",
-  requestFailedErrorText: "request failed",
-  noEventText: "no event"
+  region: REGION
 };
 
 describe("home page data", () => {
@@ -540,7 +537,7 @@ describe("home page data", () => {
       await expect(loadHomeRegionEventCard(homeRegionOptions)).resolves.toMatchObject({
         event: null,
         unitProfiles,
-        error: "unavailable",
+        error: "homeEventDataUnavailable",
         noEventMessage: null
       });
 
@@ -551,7 +548,7 @@ describe("home page data", () => {
         label: "JP",
         event: null,
         unitProfiles: {},
-        error: "request failed",
+        error: "homeEventDataRequestFailed",
         noEventMessage: null
       });
     });
@@ -570,7 +567,7 @@ describe("home page data", () => {
         event: null,
         unitProfiles,
         error: null,
-        noEventMessage: "no event"
+        noEventMessage: "homeEventNoneRunning"
       });
       expect(getEventsByRegionById).not.toHaveBeenCalled();
     });
@@ -582,7 +579,7 @@ describe("home page data", () => {
       });
 
       await expect(loadHomeRegionEventCard(homeRegionOptions)).resolves.toMatchObject({
-        error: "unavailable",
+        error: "homeEventDataUnavailable",
         noEventMessage: null
       });
     });

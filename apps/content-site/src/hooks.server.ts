@@ -1,7 +1,7 @@
 import { ROBOTS_NOINDEX } from "$app/env/private";
 import type { Handle } from "@sveltejs/kit/hooks";
-import { createRootHtmlLocaleTransform, varyOnDetectedUiLocale } from "@platform/i18n-runtime";
-import { getRequestUiLocale, readRequestPreferredRegion } from "#lib/i18n/region.js";
+import { createI18nHeadScriptTransform } from "#lib/i18n/head-script.js";
+import { readRequestPreferredRegion } from "#lib/i18n/region.js";
 import { getRegionListRedirect } from "#lib/server/region-list-redirect.js";
 
 const ROBOTS_NOINDEX_HEADER = "noindex, nofollow";
@@ -31,13 +31,9 @@ export const handle: Handle = async ({ event, resolve }) => {
   );
   if (regionListRedirect) return applyRobotsNoindex(regionListRedirect);
 
-  const { locale, fromAcceptLanguage } = getRequestUiLocale(event);
-
+  // The HTML is the same for every visitor: the browser picks the UI language (see app.html).
   const response = await resolve(event, {
-    transformPageChunk: createRootHtmlLocaleTransform(locale)
+    transformPageChunk: createI18nHeadScriptTransform(event.url.pathname)
   });
-  return varyOnDetectedUiLocale(applyRobotsNoindex(response), {
-    fromAcceptLanguage,
-    isDataRequest: event.isDataRequest
-  });
+  return applyRobotsNoindex(response);
 };

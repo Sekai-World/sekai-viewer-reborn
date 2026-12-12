@@ -1,9 +1,4 @@
-import { getServerI18nText } from "#lib/i18n/runtime.js";
-import {
-  DEFAULT_REGION,
-  getRequestUiLocale,
-  readRequestPreferredRegion
-} from "#lib/i18n/region.js";
+import { DEFAULT_REGION, readRequestPreferredRegion } from "#lib/i18n/region.js";
 import { getVersions } from "@platform/sekai-master-api-sdk";
 import {
   loadHomeLatestData,
@@ -29,28 +24,11 @@ const loadVersionsByRegion = async (baseUrl: string): Promise<VersionsByRegion> 
   }
 };
 
-export const load: PageServerLoad = async ({ cookies, fetch, request, url }) => {
-  const uiLocale = getRequestUiLocale({ cookies, request }).locale;
+export const load: PageServerLoad = async ({ cookies, url }) => {
   const baseUrl = getMasterApiBaseUrl();
-  const [
-    [homeEventDataUnavailable, homeEventDataRequestFailed, homeEventNoneRunning],
-    versionsByRegion
-  ] = await Promise.all([
-    Promise.all([
-      getServerI18nText(uiLocale, "homeEventDataUnavailable", fetch),
-      getServerI18nText(uiLocale, "homeEventDataRequestFailed", fetch),
-      getServerI18nText(uiLocale, "homeEventNoneRunning", fetch)
-    ]),
-    loadVersionsByRegion(baseUrl)
-  ]);
+  const versionsByRegion = await loadVersionsByRegion(baseUrl);
   const initialRegion = readRequestPreferredRegion(cookies) ?? DEFAULT_REGION;
-  const initialCard = loadHomeRegionEventCard({
-    baseUrl,
-    region: initialRegion,
-    unavailableErrorText: homeEventDataUnavailable,
-    requestFailedErrorText: homeEventDataRequestFailed,
-    noEventText: homeEventNoneRunning
-  });
+  const initialCard = loadHomeRegionEventCard({ baseUrl, region: initialRegion });
   const initialLatestData = loadHomeLatestData(
     baseUrl,
     initialRegion,
@@ -63,7 +41,6 @@ export const load: PageServerLoad = async ({ cookies, fetch, request, url }) => 
     initialCard,
     initialLatestData,
     initialNews,
-    versionsByRegion,
-    currentEventLoadFailedMessage: homeEventDataRequestFailed
+    versionsByRegion
   };
 };

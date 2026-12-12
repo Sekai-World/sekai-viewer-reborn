@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { createRawSnippet, flushSync, tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_DATE_TIME_FORMAT_PREFERENCES } from "@platform/ui-shell/date-time-format";
-import { goto, refreshAll } from "$app/navigation";
+import { goto, invalidate } from "$app/navigation";
 import Layout from "./+layout.svelte";
 import LayoutWithHomeSiteUpdateNotice from "#lib/test/LayoutWithHomeSiteUpdateNotice.svelte";
 import { PREFERRED_REGION_STORAGE_KEY } from "#lib/i18n/region.js";
@@ -82,7 +82,7 @@ vi.mock("$app/navigation", () => ({
   beforeNavigate: (callback: (navigation: NavigationDetails) => void) =>
     navigationCallbacks.push(callback),
   goto: vi.fn(async () => {}),
-  refreshAll: vi.fn()
+  invalidate: vi.fn(async () => {})
 }));
 vi.mock("$app/paths", () => ({
   asset: (path: string) => path,
@@ -246,13 +246,57 @@ const setup = async (
 const findLanguage = (host: HTMLElement, name: RegExp) =>
   within(host).getByRole("option", { name });
 
-it("sets the document language and left-to-right direction for the locale", async () => {
-  document.documentElement.dir = "rtl";
-  await setup(1440, "ko-KR");
+describe("visitor language activation", () => {
+  afterEach(() => {
+    document.cookie = "sekai_ui_locale=; Max-Age=0; Path=/";
+    document.documentElement.removeAttribute("data-i18n-pending");
+  });
 
-  await waitFor(() => {
-    expect(document.documentElement.lang).toBe("ko-KR");
-    expect(document.documentElement.dir).toBe("ltr");
+  it("activates the saved language after the English first render and reloads the text", async () => {
+    document.cookie = "sekai_ui_locale=ko-KR; Path=/";
+    document.documentElement.dir = "rtl";
+    document.documentElement.setAttribute("data-i18n-pending", "");
+    const { button } = await setup(1440);
+
+    await waitFor(() => {
+      expect(document.documentElement.lang).toBe("ko-KR");
+      expect(document.documentElement.dir).toBe("ltr");
+    });
+    expect(invalidate).toHaveBeenCalledWith("content-site:ui-locale");
+    expect(button("content-site-locale-menu").getAttribute("aria-label")).toBe(
+      "aria.switchUiLanguageCurrent: ko-KR"
+    );
+    await waitFor(() =>
+      expect(document.documentElement.hasAttribute("data-i18n-pending")).toBe(false)
+    );
+  });
+
+  it("keeps English without reloading anything", async () => {
+    vi.spyOn(navigator, "languages", "get").mockReturnValue(["en-GB"]);
+    document.documentElement.setAttribute("data-i18n-pending", "");
+    await setup(1440);
+
+    await waitFor(() => expect(document.documentElement.lang).toBe("en"));
+    expect(invalidate).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(document.documentElement.hasAttribute("data-i18n-pending")).toBe(false)
+    );
+  });
+
+  it("shows the text and reports it when the language fails to load", async () => {
+    document.cookie = "sekai_ui_locale=ja-JP; Path=/";
+    document.documentElement.setAttribute("data-i18n-pending", "");
+    vi.mocked(invalidate).mockRejectedValueOnce(new Error("offline"));
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    await setup(1440);
+
+    await waitFor(() =>
+      expect(document.documentElement.hasAttribute("data-i18n-pending")).toBe(false)
+    );
+    expect(consoleError).toHaveBeenCalledWith(
+      "content-site: failed to load the interface language",
+      expect.any(Error)
+    );
   });
 });
 
@@ -373,7 +417,7 @@ it("applies a language chosen in the desktop picker and closes it", async () => 
   const menu = container.querySelector<HTMLElement>("#content-site-locale-menu")!;
   findLanguage(menu, /日本語/).click();
 
-  await waitFor(() => expect(refreshAll).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(invalidate).toHaveBeenCalledWith("content-site:ui-locale"));
   expect(document.cookie).toContain("sekai_ui_locale=ja-JP");
   await waitFor(() => expect(container.querySelector("#content-site-locale-menu")).toBeNull());
   document.cookie = "sekai_ui_locale=; Max-Age=0; Path=/";
@@ -452,7 +496,7 @@ it("opens the mobile language dialog from one settings row and closes it on sele
   await tick();
 
   expect(dialog.open).toBe(false);
-  await waitFor(() => expect(refreshAll).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(invalidate).toHaveBeenCalledWith("content-site:ui-locale"));
   expect(container.querySelector("#content-site-mobile-settings-menu")).not.toBeNull();
   document.cookie = "sekai_ui_locale=; Max-Age=0; Path=/";
 });
@@ -536,7 +580,7 @@ it("refreshes every settings label, including ongoing-first, after a language sw
 });
 
 it("reports a failed language switch without leaving the desktop picker stuck", async () => {
-  vi.mocked(refreshAll).mockRejectedValueOnce(new Error("offline"));
+  vi.mocked(invalidate).mockRejectedValueOnce(new Error("offline"));
   const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
   const { button, container } = await setup(1440);
   button("content-site-locale-menu").click();
@@ -586,6 +630,39 @@ describe("settings date and time formats", () => {
     expect(option(date, "31/12/2026").getAttribute("aria-pressed")).toBe("true");
     expect(document.cookie).toContain("sekai_time_format=auto");
     expect(document.cookie).toContain("sekai_date_format=dmy");
+  });
+
+  it("keeps a changed format when a navigation hands the layout its page-load data again", async () => {
+    const pageLoadData = {
+      uiLocale: "en",
+      preferredRegion: "jp",
+      siteVersion: "0.0.2",
+      sidebarCollapsed: false,
+      dateTimeFormat: { timeFormat: "24", dateFormat: "mdy" },
+      i18nMessages: {},
+      globalNotices: []
+    } satisfies LayoutData;
+    const { button, container, rerender } = await setup(
+      1280,
+      "en",
+      false,
+      undefined,
+      pageLoadData.dateTimeFormat
+    );
+    const id = "content-site-desktop-settings-menu";
+    button(id).click();
+    await tick();
+    const panel = container.querySelector<HTMLElement>(`#${id}`)!;
+    const time = within(panel).getByRole("group", { name: "shared.settings.timeFormat" });
+    const option = (name: string) => within(time).getByRole<HTMLButtonElement>("button", { name });
+
+    option("shared.settings.formatAuto").click();
+    await tick();
+    // The universal layout load returns a new object that still holds the server's value.
+    await rerender({ data: { ...pageLoadData } });
+
+    expect(option("shared.settings.formatAuto").getAttribute("aria-pressed")).toBe("true");
+    expect(option("shared.settings.hour24").getAttribute("aria-pressed")).toBe("false");
   });
 
   it("shows the formats as phone rows at 390px and saves a change to the shared cookies", async () => {
