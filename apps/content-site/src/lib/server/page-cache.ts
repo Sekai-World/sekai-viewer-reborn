@@ -353,7 +353,10 @@ export const applyPageCache = (event: PageCacheEvent, response: Response): Respo
 export const DATA_CACHE_MAX_BYTES = 2 * 1024 * 1024;
 
 /** SvelteKit's data content types: one JSON document, or one followed by streamed chunks. */
-const DATA_CONTENT_TYPES = ["application/json", "text/sveltekit-data"];
+const DATA_CONTENT_TYPES: ReadonlySet<string> = new Set([
+  "application/json",
+  "text/sveltekit-data"
+]);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -382,7 +385,11 @@ export const isCompleteDataPayload = (text: string): boolean => {
   try {
     const document: unknown = JSON.parse(head);
     if (!isRecord(document) || document.type !== "data") return false;
-    if (!Array.isArray(document.nodes) || !document.nodes.every(isCompleteNode)) return false;
+    if (
+      !Array.isArray(document.nodes) ||
+      !document.nodes.every((node, index) => isCompleteNode(node, index))
+    )
+      return false;
     const ids = lines.map((line): unknown => {
       const chunk: unknown = JSON.parse(line);
       return isRecord(chunk) && chunk.type === "chunk" && "data" in chunk && !("error" in chunk)
@@ -486,9 +493,7 @@ const isDataCacheCandidate = (event: PageCacheEvent, response: Response): boolea
   response.body !== null &&
   response.headers.get("cache-control") === NO_STORE_CONTROL &&
   !response.headers.has("set-cookie") &&
-  DATA_CONTENT_TYPES.includes(
-    (response.headers.get("content-type") ?? "").split(";")[0]?.trim() ?? ""
-  );
+  DATA_CONTENT_TYPES.has((response.headers.get("content-type") ?? "").split(";")[0]?.trim() ?? "");
 
 /**
  * What is left of the request's one `PAGE_CACHE_HOLD_MS` budget, counted from

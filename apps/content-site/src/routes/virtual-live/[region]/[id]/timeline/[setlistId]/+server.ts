@@ -260,15 +260,15 @@ const readLimitedJson = async (response: Response): Promise<unknown> => {
   }
 };
 
-export const GET: RequestHandler = async (event) => {
-  const { params, fetch, locals } = event;
-  const region = params.region?.trim() ?? "";
-  const virtualLiveId = parseRouteId(params.id);
-  const setlistId = parseRouteId(params.setlistId);
-  if (!isSupportedVirtualLiveRegion(region) || virtualLiveId === null || setlistId === null) {
-    throw error(400, "Invalid timeline request");
-  }
-
+/**
+ * The timeline asset of one setlist entry. Throws the endpoint's HTTP errors: 504 when the
+ * Master API lookup times out, 502 when it fails, 404 for an unknown or unsupported entry.
+ */
+const resolveTimelineAsset = async (
+  region: string,
+  virtualLiveId: number,
+  setlistId: number
+): Promise<{ setlistType: string; bundleName: string; assetPath: string }> => {
   // Scoped abort controller for the Master API setlist lookup only. It is
   // cleared before the asset fetch so a slow setlist call cannot poison the
   // asset fetch's own timeout/abort signal.
@@ -306,6 +306,23 @@ export const GET: RequestHandler = async (event) => {
     setlistType === "mc"
       ? `virtual_live/mc/scenario/${bundleName}/${bundleName}.asset`
       : `virtual_live/mc/timeline/${bundleName}/${bundleName}.playable`;
+  return { setlistType, bundleName, assetPath };
+};
+
+export const GET: RequestHandler = async (event) => {
+  const { params, fetch, locals } = event;
+  const region = params.region?.trim() ?? "";
+  const virtualLiveId = parseRouteId(params.id);
+  const setlistId = parseRouteId(params.setlistId);
+  if (!isSupportedVirtualLiveRegion(region) || virtualLiveId === null || setlistId === null) {
+    throw error(400, "Invalid timeline request");
+  }
+
+  const { setlistType, bundleName, assetPath } = await resolveTimelineAsset(
+    region,
+    virtualLiveId,
+    setlistId
+  );
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), ASSET_FETCH_TIMEOUT_MS);
 
