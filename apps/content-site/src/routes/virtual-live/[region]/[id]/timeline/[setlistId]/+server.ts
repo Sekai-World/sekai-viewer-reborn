@@ -15,6 +15,7 @@ import type { SupportedRegion } from "#lib/domain/regions.js";
 import { formatCharacterName } from "#lib/domain/character.js";
 import { parseRouteId } from "#lib/route-id.js";
 import { getInternalRemoteAssetBaseUrl, getMasterApiBaseUrl } from "#lib/server/config.js";
+import { jsonForEdge, skipPageCache } from "#lib/server/page-cache.js";
 import {
   normalizeVirtualLiveMCScenario,
   normalizeVirtualLiveTimeline,
@@ -28,13 +29,18 @@ const FETCH_TIMEOUT_MS = 10_000;
 const ASSET_FETCH_TIMEOUT_MS = 30_000;
 // `mc` uses the old scenario asset; the other types are new-format `.playable` timelines.
 const TIMELINE_SETLIST_TYPES = new Set(["mc", "mc_timeline", "virtual_message"]);
+// Without `PAGE_CACHE`; with it, `jsonForEdge` sends the edge headers instead.
+const TIMELINE_CACHE_CONTROL =
+  "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800";
 
 type Character3DRecord = { id: number; gameCharacterId: number; unit?: string; name?: string };
 const enrichTimeline = async (
   document: VirtualLiveTimelineDocument,
   baseUrl: string,
   region: SupportedRegion,
-  bundle: string
+  bundle: string,
+  /** Called when the character names could not all be loaded. */
+  onIncomplete: () => void
 ): Promise<VirtualLiveTimelineDocument> => {
   const documentWithVoices = {
     ...document,
@@ -69,10 +75,16 @@ const enrichTimeline = async (
         signal: characterController.signal
       });
     } catch (cause) {
-      if (cause instanceof DOMException && cause.name === "AbortError") return documentWithVoices;
+      if (cause instanceof DOMException && cause.name === "AbortError") {
+        onIncomplete();
+        return documentWithVoices;
+      }
       throw cause;
     }
-    if (response.error) return documentWithVoices;
+    if (response.error) {
+      onIncomplete();
+      return documentWithVoices;
+    }
     const records = getObject(response.data)?.items;
     const byID = new Map<number, Character3DRecord>(
       (Array.isArray(records) ? records : []).flatMap((value) => {
@@ -109,7 +121,8 @@ const enrichTimeline = async (
       baseUrl,
       region,
       gameCharacterIds,
-      characterController
+      characterController,
+      onIncomplete
     );
     const displayNameFor = (record: Character3DRecord | null | undefined): string | null => {
       if (!record) return null;
@@ -149,6 +162,7 @@ const enrichTimeline = async (
       })
     };
   } catch {
+    onIncomplete();
     return documentWithVoices;
   } finally {
     clearTimeout(characterTimeout);
@@ -160,13 +174,14 @@ const enrichTimeline = async (
  * endpoint. The route `region` drives localization; the master API returns
  * localized `firstName`/`givenName` per region. Returns a map keyed by
  * `gameCharacterId`. Failures degrade to an empty map so callers fall back to
- * the (Japanese) character3d `name`.
+ * the (Japanese) character3d `name`, and call `onIncomplete`.
  */
 const resolveLocalizedGameCharacterNames = async (
   baseUrl: string,
   region: SupportedRegion,
   gameCharacterIds: number[],
-  controller: AbortController
+  controller: AbortController,
+  onIncomplete: () => void
 ): Promise<Map<number, string>> => {
   const map = new Map<number, string>();
   if (gameCharacterIds.length === 0) return map;
@@ -182,6 +197,7 @@ const resolveLocalizedGameCharacterNames = async (
       )
     )
   );
+  if (results.includes(null)) onIncomplete();
   for (const node of results) {
     if (!node) continue;
     const id = getNumber(node.id);
@@ -244,7 +260,8 @@ const readLimitedJson = async (response: Response): Promise<unknown> => {
   }
 };
 
-export const GET: RequestHandler = async ({ params, fetch }) => {
+export const GET: RequestHandler = async (event) => {
+  const { params, fetch, locals } = event;
   const region = params.region?.trim() ?? "";
   const virtualLiveId = parseRouteId(params.id);
   const setlistId = parseRouteId(params.setlistId);
@@ -307,12 +324,16 @@ export const GET: RequestHandler = async ({ params, fetch }) => {
       setlistType === "mc"
         ? normalizeVirtualLiveMCScenario(payload)
         : normalizeVirtualLiveTimeline(payload);
-    const document = await enrichTimeline(normalized, getMasterApiBaseUrl(), region, bundleName);
-    return Response.json(document, {
-      headers: {
-        "cache-control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
-        "x-content-type-options": "nosniff"
-      }
+    const document = await enrichTimeline(
+      normalized,
+      getMasterApiBaseUrl(),
+      region,
+      bundleName,
+      () => skipPageCache(locals)
+    );
+    return jsonForEdge(event, document, {
+      headers: { "x-content-type-options": "nosniff" },
+      offHeaders: { "cache-control": TIMELINE_CACHE_CONTROL }
     });
   } catch (cause) {
     if (cause instanceof VirtualLiveTimelineNormalizationError) {
