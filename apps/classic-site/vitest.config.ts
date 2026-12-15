@@ -58,6 +58,13 @@ export default defineConfig({
     environment: "jsdom",
     exclude: ["**/node_modules/**", "**/.svelte-kit/**", "**/build/**"],
     include: ["src/**/*.test.ts", "*.test.ts"],
+    // SonarCloud reads this report (`pnpm test:coverage`); `.svelte` files are outside its
+    // coverage, so only TypeScript modules are measured.
+    coverage: {
+      include: ["src/**/*.ts"],
+      exclude: ["src/**/*.test.ts", "src/lib/test/**", "src/**/*.d.ts"],
+      reporter: ["lcov", "json-summary"]
+    },
     setupFiles: [fileURLToPath(new URL("../../test/setup.js", import.meta.url))]
   }
 });

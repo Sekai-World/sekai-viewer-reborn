@@ -1,9 +1,26 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const sources = vi.hoisted(() => ({
+  getGachasByRegionList: vi.fn(),
+  loadCardIndex: vi.fn()
+}));
+vi.mock("@platform/sekai-master-api-sdk", () => ({
+  getGachasByRegionList: sources.getGachasByRegionList
+}));
+vi.mock("./master-db-raw", () => ({
+  getRawMasterTableUrl: (region: string, table: string) =>
+    `https://raw.test/${region}/${table}.json`,
+  isRawMasterRegion: (region: string) => region !== "cn"
+}));
+vi.mock("./gacha-card-index", () => ({ loadCardIndex: sources.loadCardIndex }));
 import { DEFAULT_GACHA_LIST_QUERY, type GachaListEntry } from "#classic/gacha-list-query.js";
 import {
   buildGachaFacts,
+  fetchGachaListPage,
   filterAndSortGachas,
   getGachaKind,
+  loadGachaList,
+  loadGachaPickupIndex,
   parsePickupIndex
 } from "./gacha-catalogue";
 import type { IndexedCard } from "./gacha-card-index";
@@ -143,5 +160,172 @@ describe("gacha catalogue", () => {
       now
     });
     expect(list.map((entry) => entry.id)).not.toContain(9);
+  });
+});
+
+describe("gacha catalogue edge cases", () => {
+  it("skips raw rows without an id and pick-ups without a card", () => {
+    const index = parsePickupIndex(
+      JSON.stringify([
+        { gachaType: "ceil" },
+        null,
+        { id: 3, gachaType: "", gachaPickups: [{ cardId: 1 }, {}, null] },
+        { id: 4, gachaPickups: "none" }
+      ])
+    );
+    expect([...index.entries()]).toEqual([
+      [3, { gachaType: null, pickupCardIds: [1] }],
+      [4, { gachaType: null, pickupCardIds: [] }]
+    ]);
+    expect(parsePickupIndex("{}").size).toBe(0);
+  });
+
+  it("names festival, collaboration and unit event gachas by their pick-ups", () => {
+    expect(getGachaKind("ceil", ["bloom_festival_limited"])).toBe("bloom_festival");
+    expect(getGachaKind("ceil", ["collaboration_limited"])).toBe("collaboration");
+    expect(getGachaKind("ceil", ["unit_event_limited"])).toBe("unit_event");
+  });
+
+  it("skips pick-up cards the index does not know and supply-less cards", () => {
+    const facts = buildGachaFacts(
+      new Map([[1, { gachaType: "ceil", pickupCardIds: [10, 99] }]]),
+      new Map([[10, { ...card(10, 3, "normal"), supplyType: null }]])
+    );
+    expect(facts.get(1)).toEqual({ kind: "permanent", pickupCharacters: [3] });
+  });
+
+  it("drops gachas after the end of the date range and those without facts", () => {
+    const to = new Date(now - 12 * day).toISOString().slice(0, 10);
+    const list = (
+      query = {},
+      facts: Map<number, { kind: "other"; pickupCharacters: number[] }> | null = null
+    ) =>
+      filterAndSortGachas(
+        gachas,
+        { ...DEFAULT_GACHA_LIST_QUERY, ongoingFirst: false, ...query },
+        { region: "jp", facts, now }
+      ).map((entry) => entry.id);
+    expect(list({ startTo: to })).toEqual([1]);
+    expect(list({ kinds: ["other"] })).toEqual([]);
+    expect(
+      list({ kinds: ["other"] }, new Map([[2, { kind: "other", pickupCharacters: [] }]]))
+    ).toEqual([2]);
+  });
+
+  it("hides English gachas without an end time", () => {
+    const undated = { ...gacha(8, "Undated", now - day, now), endAt: null };
+    expect(
+      filterAndSortGachas([undated], DEFAULT_GACHA_LIST_QUERY, { region: "en", facts: null, now })
+    ).toEqual([]);
+  });
+});
+
+describe("gacha catalogue sources", () => {
+  const fetchMock = vi.fn();
+  const row = (id: number, name: string) => ({
+    id,
+    name,
+    gachaType: "ceil",
+    assetbundleName: `ab_${id}`,
+    startAt: now - 2 * day,
+    endAt: now + 2 * day
+  });
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchMock);
+    fetchMock.mockReset();
+    sources.getGachasByRegionList.mockReset();
+    sources.loadCardIndex.mockReset();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("reads every page of the list and skips rows without a name", async () => {
+    sources.getGachasByRegionList
+      .mockResolvedValueOnce({
+        data: { items: [row(1, "One"), { id: 2 }], pagination: { total_pages: 2 } }
+      })
+      .mockResolvedValueOnce({ data: {} });
+    expect(await loadGachaList("https://api.test", "jp", false)).toEqual([
+      {
+        id: 1,
+        name: "One",
+        gachaType: "ceil",
+        assetbundleName: "ab_1",
+        startAt: now - 2 * day,
+        endAt: now + 2 * day
+      }
+    ]);
+    expect(sources.getGachasByRegionList).toHaveBeenLastCalledWith({
+      baseUrl: "https://api.test/api/v1",
+      path: { region: "jp" },
+      query: { page: 2, page_size: 100, spoiler: false, sort_by: "id", sort_order: "asc" }
+    });
+  });
+
+  it("rejects when the list cannot be read", async () => {
+    sources.getGachasByRegionList.mockResolvedValue({ error: "boom" });
+    await expect(loadGachaList("https://api.test", "kr", true)).rejects.toThrow(
+      "Failed to load gachas."
+    );
+  });
+
+  it("reads the pick-up index from the raw table and answers null where there is none", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify([{ id: 1, gachaType: "ceil", gachaPickups: [{ cardId: 5 }] }]))
+    );
+    const index = await loadGachaPickupIndex("tw");
+    expect(index?.get(1)).toEqual({ gachaType: "ceil", pickupCardIds: [5] });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://raw.test/tw/gachas.json",
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
+    expect(await loadGachaPickupIndex("cn")).toBeNull();
+  });
+
+  it("answers no pick-up index when the raw table fails or cannot be fetched", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 500 }));
+    expect(await loadGachaPickupIndex("en")).toBeNull();
+    fetchMock.mockRejectedValueOnce(new Error("offline"));
+    expect(await loadGachaPickupIndex("kr")).toBeNull();
+  });
+
+  it("pages the filtered list, with pick-up facts only when a filter needs them", async () => {
+    // A region no other test has loaded, so neither cache answers.
+    sources.getGachasByRegionList.mockResolvedValue({
+      data: { items: [row(1, "One"), row(2, "Two")] }
+    });
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify([{ id: 2, gachaType: "ceil", gachaPickups: [{ cardId: 5 }] }]))
+    );
+    sources.loadCardIndex.mockResolvedValue(new Map([[5, card(5, 7, "birthday")]]));
+
+    const all = await fetchGachaListPage("https://api.test", "test", DEFAULT_GACHA_LIST_QUERY);
+    // Both start together, so they keep the ascending id order.
+    expect(all.items.map((entry) => entry.id)).toEqual([1, 2]);
+    expect(all.pagination).toEqual({ page: 1, pageSize: 24, total: 2, hasNext: false });
+    expect(sources.loadCardIndex).not.toHaveBeenCalled();
+
+    const picked = await fetchGachaListPage("https://api.test", "test", {
+      ...DEFAULT_GACHA_LIST_QUERY,
+      pickupCharacters: [7]
+    });
+    expect(picked.items.map((entry) => entry.id)).toEqual([2]);
+    expect(sources.loadCardIndex).toHaveBeenCalledWith("https://api.test", "test", true);
+  });
+
+  it("rejects a pick-up filter when the pick-ups are not available", async () => {
+    sources.getGachasByRegionList.mockResolvedValue({ data: { items: [row(1, "One")] } });
+    sources.loadCardIndex.mockResolvedValue(new Map());
+    await expect(
+      fetchGachaListPage(
+        "https://api.test",
+        "cn",
+        { ...DEFAULT_GACHA_LIST_QUERY, kinds: ["gift"] },
+        2
+      )
+    ).rejects.toThrow("Gacha pick-ups are not available.");
   });
 });

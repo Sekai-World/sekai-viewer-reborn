@@ -12,19 +12,11 @@ import {
 } from "#classic/character-classic.js";
 import { aggregateGameCharacterUnitsByRegion } from "#content/lib/server/character-pages.js";
 import { fetchUnitProfiles } from "#content/lib/server/unit-profiles.js";
+import { getObject } from "#content/lib/server/catalogue-data.js";
+import { getStringLike as getString } from "#content/lib/server/response-values.js";
 import { fetchCharacterSupportUnits } from "./character-game-data";
 
-const getObject = (value: unknown): Record<string, unknown> | null =>
-  value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
-
-const getString = (value: unknown): string | null => {
-  if (typeof value === "string" && value.trim()) return value.trim();
-  if (typeof value === "number" && Number.isFinite(value)) return String(value);
-  return null;
-};
-
+/** A finite number, or a numeric string. */
 const getNumber = (value: unknown): number | null => {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string" && value.trim()) {

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { regionChangeTarget, regionSwitchTarget } from "./region-switch";
+import {
+  consumeRegionChange,
+  markRegionChanged,
+  parseRegionPath,
+  regionChangeTarget,
+  regionSwitchHref,
+  regionSwitchTarget,
+  swapRegionInPath
+} from "./region-switch";
 
 describe("regionSwitchTarget", () => {
   it("moves a reader to the same story in the new region, with the picker as fallback", () => {
@@ -89,5 +97,56 @@ describe("regionChangeTarget", () => {
       kind: "reload"
     });
     expect(change("/classic/chibi", "en", "/(classic)/chibi")).toEqual({ kind: "reload" });
+  });
+});
+
+describe("region paths", () => {
+  it("split a region route into its prefix, region and the rest", () => {
+    expect(parseRegionPath("/mysekai/fixture/jp/12")).toEqual({
+      prefix: "/mysekai/fixture",
+      region: "jp",
+      rest: ["12"]
+    });
+  });
+
+  it("are not read without a supported region segment", () => {
+    expect(parseRegionPath("/cards/xx")).toBeNull();
+    expect(parseRegionPath("/cards/")).toBeNull();
+    expect(parseRegionPath("/settings")).toBeNull();
+    expect(swapRegionInPath("/settings", "en")).toBeNull();
+  });
+});
+
+describe("regionSwitchHref", () => {
+  const href = (path: string, region: "jp" | "en", routeId: string | null) =>
+    regionSwitchHref(new URL(path, "https://viewer.example"), region, routeId, "/classic");
+
+  it("stays on a page already in the chosen region", () => {
+    expect(href("/classic/cards/jp?x=1", "jp", "/(classic)/cards/[region]")).toBeNull();
+  });
+
+  it("sets `?region=` on the home page, which Reborn keys by the query", () => {
+    const target = new URL(href("/classic/", "en", "/(classic)")!, "https://viewer.example");
+    expect(target.pathname).toBe("/classic/");
+    expect(target.searchParams.get("region")).toBe("en");
+  });
+
+  it("has nowhere to go for a page without a region", () => {
+    expect(href("/classic/settings", "en", "/(classic)/settings")).toBeNull();
+  });
+});
+
+describe("a region chosen on the Settings page", () => {
+  it("is reported once, then no longer", () => {
+    expect(consumeRegionChange()).toBeNull();
+    markRegionChanged("tw");
+    expect(consumeRegionChange()).toBe("tw");
+    expect(consumeRegionChange()).toBeNull();
+  });
+
+  it("reports only the latest choice", () => {
+    markRegionChanged("en");
+    markRegionChanged("kr");
+    expect(consumeRegionChange()).toBe("kr");
   });
 });

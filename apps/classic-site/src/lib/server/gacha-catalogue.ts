@@ -10,6 +10,7 @@ import { loadCardIndex, type IndexedCard } from "./gacha-card-index";
 import { getRawMasterTableUrl, isRawMasterRegion } from "./master-db-raw";
 import { fetchRemainingPages, readTotalPages } from "./paged-requests";
 import { createSwrCache } from "@platform/ui-classic/server/swr-cache";
+import { pageOf, sortCatalogueList } from "./event-catalogue";
 
 export const GACHA_LIST_PAGE_SIZE = 24;
 const API_PAGE_SIZE = 100;
@@ -182,8 +183,6 @@ export const buildGachaFacts = (
   return facts;
 };
 
-const compareText = new Intl.Collator(["ja", "en"], { numeric: true, sensitivity: "base" }).compare;
-
 // Open right now, permanent gachas included (the Colorful Pass and beginner gachas): the tiles
 // mark those "Ongoing" too.
 const isOngoing = (gacha: GachaListEntry, now: number): boolean =>
@@ -217,33 +216,7 @@ export const filterAndSortGachas = (
     }
     return true;
   });
-  const direction = query.sortOrder === "asc" ? 1 : -1;
-  const sorted = [...filtered].sort((a, b) => {
-    let order = a.id - b.id;
-    if (query.sortBy === "name") order = compareText(a.name, b.name);
-    else if (query.sortBy === "startAt") order = (a.startAt ?? 0) - (b.startAt ?? 0);
-    // Ties keep the ascending id order in both directions, as on the card and music lists.
-    return order * direction || a.id - b.id;
-  });
-  if (!query.ongoingFirst) return sorted;
-  const ongoing = sorted.filter((gacha) => isOngoing(gacha, now));
-  return ongoing.length > 0
-    ? [...ongoing, ...sorted.filter((gacha) => !isOngoing(gacha, now))]
-    : sorted;
-};
-
-/** One page of an already filtered and sorted list. */
-export const pageOf = <T, R>(
-  all: readonly T[],
-  page: number,
-  pageSize: number,
-  map: (item: T) => R
-): { items: R[]; pagination: MysekaiPagination } => {
-  const start = (page - 1) * pageSize;
-  return {
-    items: all.slice(start, start + pageSize).map(map),
-    pagination: { page, pageSize, total: all.length, hasNext: start + pageSize < all.length }
-  };
+  return sortCatalogueList(filtered, query, (gacha) => isOngoing(gacha, now));
 };
 
 export const fetchGachaListPage = async (

@@ -33,8 +33,21 @@ const groupFile = (segment: string): string =>
 
 const shellNames = new Set(rebornIconsFiles.flatMap((file) => iconNames(read(file))));
 const classicNames = new Set(iconNames(read(join(packagesDir, "ui-classic/src/icons.ts"))));
-const groupNames = (segment: string): Set<string> =>
-  existsSync(groupFile(segment)) ? new Set(iconNames(read(groupFile(segment)))) : new Set();
+/** A group's icons, with those of the groups it imports (`./<group>.js`). */
+const groupNames = (segment: string): Set<string> => {
+  const names = new Set<string>();
+  const visit = (file: string): void => {
+    if (!existsSync(file)) return;
+    const text = read(file);
+    for (const name of iconNames(text)) names.add(name);
+    for (const match of text.matchAll(IMPORT_SPEC)) {
+      const spec = match[1] ?? match[2] ?? match[3] ?? "";
+      if (spec.startsWith("./")) visit(join(iconsDir, "routes", spec.replace(/\.js$/, ".ts")));
+    }
+  };
+  visit(groupFile(segment));
+  return names;
+};
 const everyRegisteredName = new Set([
   ...shellNames,
   ...classicNames,

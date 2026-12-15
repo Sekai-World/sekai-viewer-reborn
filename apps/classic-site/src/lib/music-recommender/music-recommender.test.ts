@@ -609,6 +609,141 @@ describe("Multi mode (classic scoreCalc.ts, formula jp-multi-classic-v1)", () =>
   });
 });
 
+describe("Multi mode edge cases", () => {
+  const multiMeta = makeMusicMeta(1, {
+    difficulty: "master",
+    eventRate: 120,
+    baseScore: 1,
+    skillScoreMulti: [0.1, 0.1, 0.1, 0.1, 0.1, 0.2],
+    feverScore: 0.5
+  });
+  const calculateMulti = (overrides: Partial<JpSoloYieldInputs>) =>
+    calculateJpSoloYield(makeDataset([multiMeta]), {
+      ...makeInputs({ mode: "multi", deckPower: 100_000, deckBonus: 50, cardLength: 6 }),
+      ...overrides,
+      musicId: 1,
+      difficulty: "master"
+    });
+
+  it("treats a missing leader slot as no leader skill", () => {
+    // 0 + (50 + 50) / 5 = 20
+    expect(getMultiLiveSkillRate([50, 50])).toBe(20);
+  });
+
+  it("places an explicit skill sequence on its slots, as the default allocation would", () => {
+    const explicit = calculateMulti({
+      skillAllocation: {
+        strategy: "explicit",
+        skillSequence: [
+          { coefficientIndex: 5, effectiveSkillRate: 80 },
+          { coefficientIndex: 0, effectiveSkillRate: 80 },
+          { coefficientIndex: 1, effectiveSkillRate: 60 },
+          { coefficientIndex: 2, effectiveSkillRate: 80 },
+          { coefficientIndex: 3, effectiveSkillRate: 0 },
+          { coefficientIndex: 4, effectiveSkillRate: 0 }
+        ]
+      }
+    });
+    expect(explicit).toMatchObject({ status: "available", score: 902_400, eventPoints: 277 });
+  });
+
+  it("is unavailable when the result leaves the safe integer range", () => {
+    expect(
+      calculateMulti({
+        deckPower: Number.MAX_SAFE_INTEGER,
+        skillAllocation: { strategy: "default", skillEffects: [80, 60, 80, 0, 0, 80] }
+      })
+    ).toMatchObject({ status: "unavailable", reasonCode: "invalid-inputs" });
+  });
+});
+
+describe("lowest Solo score without a usable range", () => {
+  const record = makeMusicMeta(1, {
+    baseScore: 1,
+    baseScoreAuto: 0.5,
+    skillScoreSolo: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+    skillScoreAuto: [0.6, 0.5, 0.4, 0.3, 0.2, 0.1]
+  });
+  const valid = {
+    mode: "solo",
+    deckPower: 100_000,
+    cardLength: 3,
+    skillAllocation: { strategy: "default", skillEffects: [100, 50, 0] }
+  } as const;
+  type LowestInputs = Parameters<typeof calculateLowestSoloScore>[1];
+  const lowest = (overrides: Partial<Record<keyof LowestInputs, unknown>>) =>
+    calculateLowestSoloScore(record, { ...valid, ...overrides } as LowestInputs);
+
+  it("has no leader slot for a team of fewer than six", () => {
+    // Members 100, 50, 0 on coefficients 0.1, 0.2, 0.3: 1 + 0.1 + 0.1 + 0 = 1.2
+    expect(lowest({})).toBe(Math.floor(1.2 * 100_000 * 4));
+  });
+
+  it("reads the Auto base term and coefficients in Auto mode", () => {
+    // Members 100, 50, 0 on Auto coefficients 0.4, 0.5, 0.6: 0.5 + 0.4 + 0.25 + 0 = 1.15
+    expect(lowest({ mode: "auto" })).toBe(Math.floor(1.15 * 100_000 * 4));
+  });
+
+  it("reads the old Solo mode name as Solo", () => {
+    expect(lowest({ mode: "jp-solo" })).toBe(lowest({}));
+  });
+
+  it("is null for Multi, which has one combined rate", () => {
+    expect(lowest({ mode: "multi" })).toBeNull();
+  });
+
+  it("is null for a deck power the ranking would refuse", () => {
+    for (const deckPower of [null, 0, -1, 1.5]) {
+      expect(lowest({ deckPower }), String(deckPower)).toBeNull();
+    }
+  });
+
+  it("is null for a team size the ranking would refuse", () => {
+    for (const cardLength of [null, 0, 2.5]) {
+      expect(lowest({ cardLength }), String(cardLength)).toBeNull();
+    }
+  });
+
+  it("is null for an explicit or missing skill allocation", () => {
+    expect(
+      lowest({
+        skillAllocation: {
+          strategy: "explicit",
+          skillSequence: [{ coefficientIndex: 0, effectiveSkillRate: 100 }]
+        }
+      })
+    ).toBeNull();
+    expect(lowest({ skillAllocation: { strategy: "default", skillEffects: null } })).toBeNull();
+    expect(lowest({ skillAllocation: undefined })).toBeNull();
+  });
+
+  it("is null for skills that do not fit the team", () => {
+    expect(
+      lowest({ skillAllocation: { strategy: "default", skillEffects: [100, 50] } })
+    ).toBeNull();
+    expect(
+      lowest({ skillAllocation: { strategy: "default", skillEffects: [100, -5, 0] } })
+    ).toBeNull();
+    expect(
+      lowest({ skillAllocation: { strategy: "default", skillEffects: [100, Number.NaN, 0] } })
+    ).toBeNull();
+  });
+
+  it("is null when the score leaves the safe integer range", () => {
+    expect(lowest({ deckPower: Number.MAX_SAFE_INTEGER })).toBeNull();
+  });
+
+  it("orders equal coefficients and equal skills by slot", () => {
+    const flat = makeMusicMeta(2, { baseScore: 1, skillScoreSolo: [0.2, 0.2, 0.2, 0, 0, 0] });
+    const score = calculateLowestSoloScore(flat, {
+      ...valid,
+      skillAllocation: { strategy: "default", skillEffects: [50, 50, 50] }
+    });
+    // 1 + 3 x 0.2 x 0.5 = 1.3
+    expect(score).toBe(Math.floor(1.3 * 100_000 * 4));
+  });
+});
+
 describe("lowest Solo score", () => {
   const record = makeMusicMeta(1, {
     difficulty: "master",

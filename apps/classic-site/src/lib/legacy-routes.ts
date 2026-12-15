@@ -4,7 +4,7 @@
 // the reader pages; the story selectors stay at their addresses. The content addresses are in
 // `routing.ts`, which also turns these paths into redirects.
 import { isTrackerSupportedRegion, type TrackerSupportedRegion } from "#tools/lib/regions.js";
-import type { PickerStoryType } from "#media-lab/lib/story/story-picker.js";
+import { classicLeafStory, isClassicStoryCategory } from "#classic/story/classic-story.js";
 import { isSupportedRegion, type SupportedRegion } from "#media-lab/lib/region-selection.svelte.js";
 
 export const TRACKER_ENDPOINTS = [
@@ -75,7 +75,8 @@ export const getLegacyToolRedirectPath = (
   }
   if (first === "music_recommend" && second === undefined) {
     const query = search.toString();
-    return `/music-recommender${query === "" ? "" : `?${query}`}`;
+    const suffix = query === "" ? "" : `?${query}`;
+    return `/music-recommender${suffix}`;
   }
   return null;
 };
@@ -91,66 +92,13 @@ export const rerouteLegacyEndpoint = (pathname: string): string | undefined => {
     : undefined;
 };
 
-export const classicCategoryStoryType = {
-  eventStory: "event",
-  unitStory: "unit",
-  charaStory: "character",
-  cardStory: "card",
-  areaTalk: "area-talk",
-  specialStory: "special"
-} as const satisfies Record<string, PickerStoryType>;
-
-export type ClassicStoryCategory = keyof typeof classicCategoryStoryType;
-
 /** Listed but never opened. */
 const disabledCategory = "liveTalk";
-
-const isClassicStoryCategory = (value: string): value is ClassicStoryCategory =>
-  Object.hasOwn(classicCategoryStoryType, value);
-
-/** Number of path segments after the category that name one story (the leaf). */
-const leafDepth: Record<ClassicStoryCategory, number> = {
-  eventStory: 2,
-  unitStory: 3,
-  charaStory: 1,
-  cardStory: 3,
-  areaTalk: 2,
-  specialStory: 2
-};
 
 const isIndex = (value: string | undefined): value is string =>
   value !== undefined && value.length > 0 && value.length <= 9 && /^[0-9]+$/.test(value);
 
-const isSlug = (value: string | undefined): value is string =>
-  value !== undefined && value.length > 0 && value.length <= 64 && /^[a-z_]+$/.test(value);
-
-/**
- * The Reborn story id a selector leaf names (`eventStory/120/1` is event story `120-1`), or
- * `null` when the segments do not name one story of the category.
- */
-export const classicLeafStory = (
-  category: ClassicStoryCategory,
-  segments: readonly string[]
-): { storyType: PickerStoryType; storyId: string } | null => {
-  if (segments.length !== leafDepth[category]) return null;
-  const [a, b, c] = segments;
-  switch (category) {
-    case "eventStory":
-      return isIndex(a) && isIndex(b) ? { storyType: "event", storyId: `${a}-${b}` } : null;
-    case "unitStory":
-      return isSlug(a) && isIndex(b) && isIndex(c)
-        ? { storyType: "unit", storyId: `${a}-${b}-${c}` }
-        : null;
-    case "charaStory":
-      return isIndex(a) ? { storyType: "character", storyId: a } : null;
-    case "cardStory":
-      return isIndex(a) && isIndex(b) && isIndex(c) ? { storyType: "card", storyId: c } : null;
-    case "areaTalk":
-      return isIndex(a) && isIndex(b) ? { storyType: "area-talk", storyId: b } : null;
-    case "specialStory":
-      return isIndex(a) && isIndex(b) ? { storyType: "special", storyId: `${a}-${b}` } : null;
-  }
-};
+export { classicLeafStory };
 
 const isStorySegment = (value: string | undefined): value is string =>
   value !== undefined && value.length > 0 && value.length <= 64 && /^[A-Za-z0-9_-]+$/.test(value);

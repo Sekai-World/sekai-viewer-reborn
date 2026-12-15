@@ -6,7 +6,8 @@ const list = vi.hoisted(() => ({
   fetchNormalMissions: vi.fn()
 }));
 vi.mock("#content/lib/server/mission-list.js", () => list);
-vi.mock("./mission-raw", () => ({ fetchHonorMissions: vi.fn(), fetchBeginnerMissions: vi.fn() }));
+const raw = vi.hoisted(() => ({ fetchHonorMissions: vi.fn(), fetchBeginnerMissions: vi.fn() }));
+vi.mock("./mission-raw", () => raw);
 
 import {
   parseMissionListQuery,
@@ -14,7 +15,13 @@ import {
   formatMissionSentence
 } from "#classic/mission-query.js";
 import type { HonorMissionItem } from "./mission-raw";
-import { fetchCharacterMissionView, queryHonorMissions } from "./mission-classic";
+import {
+  fetchBeginnerMissionItems,
+  fetchCharacterMissionView,
+  fetchHonorMissionPage,
+  fetchNormalMissionItems,
+  queryHonorMissions
+} from "./mission-classic";
 
 const mission = (id: number, seq: number, type: string): HonorMissionItem => ({
   id,
@@ -97,5 +104,145 @@ describe("classic mission data", () => {
 
     const wait = await fetchCharacterMissionView("https://api.test", "jp", 1, "waiting_room");
     expect(wait.sentence).toBe("Wait");
+  });
+});
+
+describe("classic mission lists", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("pages the title missions, or answers null when they cannot be read", async () => {
+    const query = parseMissionListQuery(new URLSearchParams(), "honorMissions");
+    raw.fetchHonorMissions.mockResolvedValueOnce([mission(1, 1, "login")]);
+    expect(await fetchHonorMissionPage("https://api.test", "jp", query, 1)).toEqual({
+      items: [mission(1, 1, "login")],
+      pagination: expect.objectContaining({ page: 1, total: 1, hasNext: false })
+    });
+    expect(raw.fetchHonorMissions).toHaveBeenCalledWith("https://api.test", "jp");
+    raw.fetchHonorMissions.mockResolvedValueOnce(null);
+    expect(await fetchHonorMissionPage("https://api.test", "kr", query, 1)).toBeNull();
+  });
+
+  it("uses a normal mission's box items, else its own resource, else nothing", async () => {
+    const boxItem = { resourceBoxId: 9, resourceType: "jewel", resourceQuantity: 50, seq: 1 };
+    list.fetchNormalMissions.mockResolvedValue([
+      {
+        id: 1,
+        seq: 1,
+        normalMissionType: "play_live",
+        sentence: null,
+        requirement: 5,
+        rewards: [
+          { resourceBox: { details: [boxItem] } },
+          {
+            resourceBox: { details: [] },
+            resourceBoxId: 3,
+            resourceBoxPurpose: "mission_reward",
+            resourceId: 7,
+            resourceLevel: null,
+            resourceQuantity: 2,
+            resourceType: "material",
+            seq: 2
+          },
+          { resourceBox: null, resourceType: null }
+        ]
+      }
+    ]);
+    expect(await fetchNormalMissionItems("https://api.test", "jp")).toEqual([
+      {
+        id: 1,
+        seq: 1,
+        missionType: "play_live",
+        sentence: "",
+        requirement: 5,
+        rewards: [
+          boxItem,
+          {
+            resourceBoxId: 3,
+            resourceBoxPurpose: "mission_reward",
+            resourceId: 7,
+            resourceLevel: null,
+            resourceQuantity: 2,
+            resourceType: "material",
+            seq: 2
+          }
+        ]
+      }
+    ]);
+  });
+
+  it("maps beginner missions to list items, or answers null without them", async () => {
+    raw.fetchBeginnerMissions.mockResolvedValueOnce([
+      {
+        id: 3,
+        seq: 2,
+        beginnerMissionType: "read",
+        beginnerMissionCategory: null,
+        requirement: 1,
+        sentence: "Read.",
+        rewards: []
+      }
+    ]);
+    expect(await fetchBeginnerMissionItems("https://api.test", "jp")).toEqual([
+      { id: 3, seq: 2, missionType: "read", sentence: "Read.", requirement: 1, rewards: [] }
+    ]);
+    raw.fetchBeginnerMissions.mockResolvedValueOnce(null);
+    expect(await fetchBeginnerMissionItems("https://api.test", "jp")).toBeNull();
+  });
+});
+
+describe("character mission view fallbacks", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("answers an empty view for a character without missions", async () => {
+    list.fetchCharacterMissions.mockResolvedValue([]);
+    expect(await fetchCharacterMissionView("https://api.test", "jp", 3, "play_live")).toEqual({
+      characterId: 3,
+      types: [],
+      type: null,
+      sentence: null,
+      levels: []
+    });
+    expect(list.fetchMissionParameterGroupLevels).not.toHaveBeenCalled();
+  });
+
+  it("reads one page of levels for a group id without a level count, dropping repeats", async () => {
+    list.fetchCharacterMissions.mockResolvedValue([
+      { characterMissionType: null },
+      { characterMissionType: "play_live", parameterGroupId: 4 }
+    ]);
+    list.fetchMissionParameterGroupLevels.mockResolvedValue({
+      items: [{ seq: 2 }, { seq: 1 }, { seq: 2 }, { seq: null }, { seq: null }]
+    });
+    const view = await fetchCharacterMissionView("https://api.test", "jp", 3, "unknown");
+    expect(view.type).toBe("play_live");
+    expect(view.sentence).toBeNull();
+    expect(view.levels).toEqual([{ seq: null }, { seq: 1 }, { seq: 2 }]);
+    expect(list.fetchMissionParameterGroupLevels).toHaveBeenCalledWith(
+      "https://api.test",
+      "jp",
+      4,
+      1
+    );
+  });
+
+  it("keeps the embedded levels of a mission without a group", async () => {
+    list.fetchCharacterMissions.mockResolvedValue([
+      { characterMissionType: "play_live", parameterGroup: { levels: [{ seq: 1 }] } }
+    ]);
+    expect((await fetchCharacterMissionView("https://api.test", "jp", 3, null)).levels).toEqual([
+      { seq: 1 }
+    ]);
+  });
+
+  it("caps the level pages at thirty", async () => {
+    list.fetchCharacterMissions.mockResolvedValue([
+      {
+        characterMissionType: "play_live",
+        parameterGroup: { id: 1, levels: [], totalLevels: 10_000 }
+      }
+    ]);
+    list.fetchMissionParameterGroupLevels.mockResolvedValue({ items: [] });
+    await fetchCharacterMissionView("https://api.test", "jp", 3, null);
+    expect(list.fetchMissionParameterGroupLevels).toHaveBeenCalledTimes(30);
   });
 });

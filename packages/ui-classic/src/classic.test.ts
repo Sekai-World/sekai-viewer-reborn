@@ -25,6 +25,20 @@ const activeLeaf = (sections: ReturnType<typeof nav>) =>
   flatten(sections).find((item) => item.active && !item.children)?.id ?? null;
 
 describe("buildClassicNav", () => {
+  it("links the tracker of the first tracked region for a region the tracker lacks", () => {
+    const trackerOf = (region: string) =>
+      flatten(
+        buildClassicNav({
+          t: (key) => key,
+          region,
+          baseUrl: "",
+          currentUrl: new URL("/", "https://viewer.test")
+        })
+      ).find((item) => item.id === "eventTracker")?.href;
+    expect(trackerOf("cn")).toBe("/tracker/jp");
+    expect(trackerOf(" KR ")).toBe("/tracker/kr");
+  });
+
   it("keeps classic's sections and item order", () => {
     const sections = nav("/");
     expect(sections.map((section) => section.id)).toEqual([

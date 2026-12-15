@@ -213,6 +213,30 @@ export type ContentTranslationFile = Record<string, unknown>;
 export const isContentTranslationFile = (value: unknown): value is ContentTranslationFile =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
+/** How long one request to a community or extra names file may take. */
+export const CONTENT_TRANSLATION_FETCH_TIMEOUT_MS = 8_000;
+
+/** One community namespace file: a 404 is an empty namespace, any other failure `null`. */
+export const fetchContentTranslationFile = async (
+  language: string,
+  namespace: string,
+  fetcher: typeof fetch
+): Promise<ContentTranslationFile | null> => {
+  const url = `${CONTENT_TRANSLATION_BASE_URL}/${encodeURIComponent(language)}/${encodeURIComponent(namespace)}.json`;
+  try {
+    const response = await fetcher(url, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(CONTENT_TRANSLATION_FETCH_TIMEOUT_MS)
+    });
+    if (response.status === 404) return {};
+    if (!response.ok) return null;
+    const payload: unknown = await response.json();
+    return isContentTranslationFile(payload) ? payload : null;
+  } catch {
+    return null;
+  }
+};
+
 /** A string at `key`: the key itself, else a dotted path (`1.givenName`), as i18next reads it. */
 export const readTranslationKey = (file: ContentTranslationFile, key: string): string | null => {
   const direct = file[key];

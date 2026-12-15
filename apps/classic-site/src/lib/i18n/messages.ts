@@ -43,12 +43,11 @@ export const offeredClassicLocales: readonly ClassicLocale[] =
 export const getRebornRouteNamespaces = (
   pathname: string,
   app: RebornApp = rebornAppOf(pathname)
-): readonly string[] =>
-  app === "tools"
-    ? toolsI18nNamespaces
-    : app === "mediaLab"
-      ? mediaLabI18nNamespaces
-      : getRouteI18nNamespaces(pathname);
+): readonly string[] => {
+  if (app === "tools") return toolsI18nNamespaces;
+  if (app === "mediaLab") return mediaLabI18nNamespaces;
+  return getRouteI18nNamespaces(pathname);
+};
 
 /**
  * Classic namespaces a page needs beyond the ones named like its Reborn namespaces, by path

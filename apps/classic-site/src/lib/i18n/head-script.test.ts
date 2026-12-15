@@ -12,6 +12,7 @@ vi.mock("$app/env/public", async (importOriginal) => ({
 import type { SupportedRegion } from "#content/lib/domain/regions.js";
 import { getPageQueryTarget } from "#content/lib/region-query.js";
 import {
+  createClassicHeadScriptConfig,
   createClassicHeadScriptTransform,
   createClassicPageQueryScript,
   createClassicPageQueryScriptConfig
@@ -152,5 +153,42 @@ describe("the page query script", () => {
       });
       expect(result.replaced).toBe(`${ORIGIN}${BASE}/music/jp/1`);
     });
+  });
+});
+
+describe("the language script's configuration", () => {
+  it("fetches a content page's own Reborn dictionaries only", () => {
+    const { files } = createClassicHeadScriptConfig("/card/jp/4");
+    expect(files).toEqual(expect.arrayContaining(["card"]));
+    expect(files.some((file) => file.includes("-site/"))).toBe(false);
+  });
+
+  it("adds the tools app's dictionaries on a tools page", () => {
+    const { files } = createClassicHeadScriptConfig("/tracker/jp");
+    expect(files).toEqual(expect.arrayContaining(["tools-site/tracker"]));
+    expect(files.some((file) => file.startsWith("media-lab-site/"))).toBe(false);
+  });
+
+  it("adds the media lab app's dictionaries on a media lab page, once each", () => {
+    const { files } = createClassicHeadScriptConfig("/live2d");
+    expect(files).toEqual(expect.arrayContaining(["media-lab-site/live2d"]));
+    expect(new Set(files).size).toBe(files.length);
+  });
+});
+
+describe("the head script transform", () => {
+  const placeholder = "<!-- %sekai.i18n.head-script% -->";
+
+  it("leaves a chunk without the placeholder alone", () => {
+    const transform = createClassicHeadScriptTransform("/");
+    expect(transform({ html: "<body></body>" })).toBe("<body></body>");
+  });
+
+  it("fills the placeholder of the first chunk that has it, and only that one", () => {
+    const transform = createClassicHeadScriptTransform("/");
+    const first = transform({ html: `<head>${placeholder}</head>` });
+    expect(first).not.toContain(placeholder);
+    expect(first).toContain("pendingAttribute");
+    expect(transform({ html: placeholder })).toBe(placeholder);
   });
 });

@@ -140,7 +140,8 @@ export const resolveLegacyPath = (
   const params = new URLSearchParams(search);
   for (const [name, value] of Object.entries(target.query ?? {})) params.set(name, value);
   const query = params.toString();
-  return { location: `${target.path}${query ? `?${query}` : ""}`, personal: true };
+  const suffix = query ? `?${query}` : "";
+  return { location: `${target.path}${suffix}`, personal: true };
 };
 
 /**

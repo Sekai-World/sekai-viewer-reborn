@@ -1,5 +1,6 @@
 // The event bonus a card gives (Boost Cards): the event card bonus, the matching deck
 // bonus, the virtual singer bonus and the master rank range of the card's rarity.
+import { MASTER_RANK_EVENT_BONUS } from "#classic/team-builder/team-calc.js";
 
 export type BoostDeckBonus = {
   gameCharacterUnitId: number | null;
@@ -19,50 +20,6 @@ export type BoostCardInput = {
 };
 
 export type BoostResult = { minBonus: number; maxBonus: number };
-
-// Master rank bonus per rarity (ranks 0 to 5), by the last event id each table applied to.
-const MASTER_RANK_BONUS: readonly [number, Record<string, readonly number[]>][] = [
-  [
-    35,
-    {
-      rarity_1: [0, 0, 0, 0, 0, 0],
-      rarity_2: [0, 0, 0, 0, 0, 0],
-      rarity_3: [0, 0, 0, 0, 0, 0],
-      rarity_4: [0, 0, 0, 0, 0, 0],
-      rarity_birthday: [0, 0, 0, 0, 0, 0]
-    }
-  ],
-  [
-    53,
-    {
-      rarity_1: [0, 0.1, 0.2, 0.3, 0.4, 0.5],
-      rarity_2: [0, 0.2, 0.4, 0.6, 0.8, 1],
-      rarity_3: [0, 1, 2, 3, 4, 5],
-      rarity_4: [0, 2, 4, 6, 8, 10],
-      rarity_birthday: [0, 1.5, 3, 4.5, 6, 7.5]
-    }
-  ],
-  [
-    107,
-    {
-      rarity_1: [0, 0.1, 0.2, 0.3, 0.4, 0.5],
-      rarity_2: [0, 0.2, 0.4, 0.6, 0.8, 1],
-      rarity_3: [0, 1, 2, 3, 4, 5],
-      rarity_4: [0, 10, 11, 12, 13, 15],
-      rarity_birthday: [0, 5, 6, 7, 8, 10]
-    }
-  ],
-  [
-    Number.POSITIVE_INFINITY,
-    {
-      rarity_1: [0, 0.1, 0.2, 0.3, 0.4, 0.5],
-      rarity_2: [0, 0.2, 0.4, 0.6, 0.8, 1],
-      rarity_3: [0, 1, 2, 3, 4, 5],
-      rarity_4: [10, 12.5, 15, 17.5, 20, 25],
-      rarity_birthday: [5, 7, 9, 11, 13, 15]
-    }
-  ]
-];
 
 export const eventCardBonus = (
   eventId: number,
@@ -97,7 +54,7 @@ export const eventCardBonus = (
     }
   }
 
-  const table = MASTER_RANK_BONUS.find(([maxEventId]) => eventId <= maxEventId)?.[1];
+  const table = MASTER_RANK_EVENT_BONUS.find(([maxEventId]) => eventId <= maxEventId)?.[1];
   const ranks = (card.rarityType && table?.[card.rarityType]) || [0, 0, 0, 0, 0, 0];
   return { minBonus: base + ranks[0], maxBonus: base + ranks[5] };
 };

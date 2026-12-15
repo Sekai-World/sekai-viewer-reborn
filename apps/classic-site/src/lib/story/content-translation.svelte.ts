@@ -4,14 +4,13 @@
 import { getActivatedClassicLocale } from "#classic/i18n/runtime.js";
 import {
   CONTENT_TRANS_MODE_STORAGE_KEY,
-  CONTENT_TRANSLATION_BASE_URL,
   CONTENT_TRANSLATION_FALLBACK_LANGUAGE,
   CONTENT_TRANS_MODES,
   DEFAULT_CONTENT_TRANS_MODE,
   composeCharacterName,
   contentTransText,
   contentTranslationLanguage,
-  isContentTranslationFile,
+  fetchContentTranslationFile,
   readTranslationKey,
   type ContentTransMode,
   type ContentTranslationFile
@@ -65,7 +64,6 @@ export const currentContentTransMode = (): ContentTransMode => {
   return modeState.mode ?? DEFAULT_CONTENT_TRANS_MODE;
 };
 
-const FETCH_TIMEOUT_MS = 8_000;
 // Not reactive on purpose: a render that asks for a file must not write state it reads.
 let requested: Record<string, true> = {};
 // Unit tests of other pages render `ContentTrans` in jsdom; they must not reach the network, so
@@ -76,27 +74,6 @@ let communityFetch: typeof fetch | null =
 /** Replaces the fetch the community files load with; `null` loads nothing (tests). */
 export const setContentTranslationFetcher = (fetcher: typeof fetch | null): void => {
   communityFetch = fetcher;
-};
-
-/** One namespace file: a 404 is an empty namespace, any other failure `null`. */
-export const fetchContentTranslationFile = async (
-  language: string,
-  namespace: string,
-  fetcher: typeof fetch = fetch
-): Promise<ContentTranslationFile | null> => {
-  const url = `${CONTENT_TRANSLATION_BASE_URL}/${encodeURIComponent(language)}/${encodeURIComponent(namespace)}.json`;
-  try {
-    const response = await fetcher(url, {
-      headers: { accept: "application/json" },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
-    });
-    if (response.status === 404) return {};
-    if (!response.ok) return null;
-    const payload: unknown = await response.json();
-    return isContentTranslationFile(payload) ? payload : null;
-  } catch {
-    return null;
-  }
 };
 
 /**

@@ -266,6 +266,25 @@ const matchesUnits = (event: EventCatalogueEntry, query: EventListQuery): boolea
 
 const compareText = new Intl.Collator(["ja", "en"], { numeric: true, sensitivity: "base" }).compare;
 
+/** The query's sort, then the ongoing entries first when the setting asks for it. */
+export const sortCatalogueList = <T extends { id: number; name: string; startAt: number | null }>(
+  filtered: readonly T[],
+  query: Pick<EventListQuery, "sortBy" | "sortOrder" | "ongoingFirst">,
+  isOngoing: (entry: T) => boolean
+): T[] => {
+  const direction = query.sortOrder === "asc" ? 1 : -1;
+  const sorted = [...filtered].sort((a, b) => {
+    let order = a.id - b.id;
+    if (query.sortBy === "name") order = compareText(a.name, b.name);
+    else if (query.sortBy === "startAt") order = (a.startAt ?? 0) - (b.startAt ?? 0);
+    // Ties keep the ascending id order in both directions, as on the card and music lists.
+    return order * direction || a.id - b.id;
+  });
+  if (!query.ongoingFirst) return sorted;
+  const ongoing = sorted.filter(isOngoing);
+  return ongoing.length > 0 ? [...ongoing, ...sorted.filter((entry) => !isOngoing(entry))] : sorted;
+};
+
 /** The filters, then the sort, then running events first when the setting asks for it. */
 export const filterAndSortEvents = (
   catalogue: EventCatalogue,
@@ -305,19 +324,7 @@ export const filterAndSortEvents = (
     return true;
   });
 
-  const direction = query.sortOrder === "asc" ? 1 : -1;
-  const sorted = [...filtered].sort((a, b) => {
-    let order = a.id - b.id;
-    if (query.sortBy === "name") order = compareText(a.name, b.name);
-    else if (query.sortBy === "startAt") order = (a.startAt ?? 0) - (b.startAt ?? 0);
-    // Ties keep the ascending id order in both directions, as on the card and music lists.
-    return order * direction || a.id - b.id;
-  });
-  if (!query.ongoingFirst) return sorted;
-  const ongoing = sorted.filter((event) => isEventOngoing(event, now));
-  return ongoing.length > 0
-    ? [...ongoing, ...sorted.filter((event) => !isEventOngoing(event, now))]
-    : sorted;
+  return sortCatalogueList(filtered, query, (event) => isEventOngoing(event, now));
 };
 
 const toListEntry = (event: EventCatalogueEntry): EventListEntry => ({

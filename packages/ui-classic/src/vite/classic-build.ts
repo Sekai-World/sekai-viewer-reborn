@@ -4,6 +4,17 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSyn
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import type { Plugin } from "vite";
 
+/** One segment of a base path: unreserved URL characters only. */
+const BASE_PATH_SEGMENT = /^[A-Za-z0-9._~-]+$/;
+
+const isBasePath = (path: string): boolean => {
+  if (!path.startsWith("/")) return false;
+  return path
+    .slice(1)
+    .split("/")
+    .every((segment) => BASE_PATH_SEGMENT.test(segment));
+};
+
 /**
  * `CLASSIC_BASE_PATH`: the path the site is served under. Unset or empty serves it from the root
  * of its own host (old.sekai.best). A set value is one or more path segments with a leading
@@ -12,7 +23,7 @@ import type { Plugin } from "vite";
 export const readClassicBasePath = (value: string | undefined): string => {
   const trimmed = (value ?? "").trim().replace(/\/+$/, "");
   if (trimmed === "") return "";
-  if (!/^(?:\/[A-Za-z0-9._~-]+)+$/.test(trimmed)) {
+  if (!isBasePath(trimmed)) {
     throw new Error("CLASSIC_BASE_PATH must be empty or a path such as /classic.");
   }
   return trimmed;

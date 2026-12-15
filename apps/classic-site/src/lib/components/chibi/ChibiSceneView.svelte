@@ -19,7 +19,7 @@
   } from "#classic/chibi/chibi-model-groups.js";
   import {
     ChibiAssetLoadError,
-    createChibiPlayer,
+    createChibiModelLoader,
     loadModelForScene,
     ownScene,
     type ChibiScene,
@@ -124,7 +124,7 @@
   const loads = new Map<number, AbortController>();
   let stageHost = $state<HTMLDivElement | null>(null);
   const runtime = createChibiRuntimeFacade();
-  const player = createChibiPlayer(runtime);
+  const loadModel = createChibiModelLoader(runtime);
 
   let isCapture = $state(false);
   let captureMessage = $state("");
@@ -134,7 +134,7 @@
 
   const sceneOwner = ownScene<ChibiScene>(() =>
     runtime.loadSpine().then((spine) => {
-      if (!stageHost || !spine.createScene) throw new Error("Chibi stage is unavailable");
+      if (!stageHost) throw new Error("Chibi stage is unavailable");
       const scene = spine.createScene(stageHost);
       scene.resize(stageHost.clientWidth, stageHost.clientHeight);
       return scene;
@@ -177,7 +177,7 @@
     loads.set(id, controller);
     void loadModelForScene(
       sceneOwner.get(),
-      (signal) => player.loadModel(resolved.descriptor, signal),
+      (signal) => loadModel(resolved.descriptor, signal),
       controller.signal
     ).then(
       ({ scene: activeScene, model }) => {

@@ -192,3 +192,10 @@ describe("legacyRedirectLocation: tool and media addresses", () => {
     expect(locationFor("/eventtracker/%E3%83")).toBeNull();
   });
 });
+
+describe("old list-only addresses", () => {
+  it("are not redirected when they name an id", () => {
+    expect(locationFor("/stamp/12")).toBeNull();
+    expect(locationFor("/comic/3")).toBeNull();
+  });
+});

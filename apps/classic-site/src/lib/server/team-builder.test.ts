@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildRegionData,
+  buildRegionEvents,
   clearTeamBuilderCache,
+  createRawTableFetcher,
   loadTeamBuilderCards,
   loadTeamBuilderEvent,
   loadTeamBuilderIndex,
   parseCardIds,
   readCardParams,
+  readScoreUp,
   type RawTableFetcher
 } from "./team-builder.js";
 
@@ -217,5 +220,160 @@ describe("team builder server data", () => {
     expect(parseCardIds(null)).toEqual([]);
     expect(parseCardIds("1,x")).toBeNull();
     expect(parseCardIds(Array.from({ length: 30 }, (_, i) => i + 1).join(","))).toBeNull();
+  });
+});
+
+describe("createRawTableFetcher", () => {
+  it("reads a table of the region's master repository", async () => {
+    const fetcher = vi.fn(async () => Response.json([{ id: 1 }]));
+    const read = createRawTableFetcher(fetcher as unknown as typeof fetch);
+    await expect(read("tw", "cards")).resolves.toEqual([{ id: 1 }]);
+    expect(fetcher).toHaveBeenCalledWith(
+      "https://sekai-world.github.io/sekai-master-db-tc-diff/cards.json",
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
+  });
+
+  it("answers null for a missing table or an unreachable source", async () => {
+    const missing = vi.fn(async () => new Response("missing", { status: 404 }));
+    await expect(
+      createRawTableFetcher(missing as unknown as typeof fetch)("jp", "cards")
+    ).resolves.toBeNull();
+    const down = vi.fn(async () => {
+      throw new Error("down");
+    });
+    await expect(
+      createRawTableFetcher(down as unknown as typeof fetch)("jp", "cards")
+    ).resolves.toBeNull();
+  });
+});
+
+describe("team builder table reading", () => {
+  it("skips invalid parameter rows and fills level gaps with 0", () => {
+    expect(
+      readCardParams([
+        { cardLevel: 3, cardParameterType: "param1", power: 30 },
+        { cardLevel: 1, cardParameterType: "param1", power: 10 },
+        { cardLevel: 0, cardParameterType: "param1", power: 99 },
+        { cardLevel: 1, cardParameterType: "param4", power: 99 },
+        { cardLevel: 1, cardParameterType: "param2" },
+        { cardParameterType: "param3", power: 99 },
+        "row"
+      ])
+    ).toEqual([[10, 0, 30], [], []]);
+  });
+
+  it("reads the dict form's non-numbers as 0 and its missing lists as empty", () => {
+    expect(readCardParams({ param1: [1, "x"], param2: "list" })).toEqual([[1, 0], [], []]);
+    expect(readCardParams(null)).toEqual([[], [], []]);
+  });
+
+  it("reads the score-up values of the first score-up effect", () => {
+    expect(
+      readScoreUp({
+        skillEffects: [
+          { skillEffectType: "life_recovery", skillEffectDetails: [{ activateEffectValue: 5 }] },
+          {
+            skillEffectType: "score_up_condition_life",
+            skillEffectDetails: [{ activateEffectValue: 60 }, { activateEffectValue: "x" }]
+          }
+        ]
+      })
+    ).toEqual([60, 0]);
+    expect(readScoreUp({ skillEffects: [{ skillEffectDetails: [] }] })).toEqual([]);
+    expect(readScoreUp(undefined)).toEqual([]);
+  });
+
+  it("builds the region data from incomplete rows", () => {
+    const data = buildRegionData({
+      cards: [
+        { id: 7, characterId: 21, cardRarityType: "rarity_2", attr: "pure", assetbundleName: "b7" },
+        { id: 8, characterId: 21, cardRarityType: "rarity_2", attr: "pure" },
+        { characterId: 21, cardRarityType: "rarity_2", attr: "pure", assetbundleName: "b9" }
+      ],
+      skills: [
+        {
+          id: 11,
+          skillEffects: [{ skillEffectType: "score_up_condition_life" }]
+        },
+        { descriptionSpriteName: "no id" }
+      ],
+      cardEpisodes: [
+        { cardId: 7, power1BonusFixed: 100 },
+        { cardId: 7, power1BonusFixed: 200 },
+        { cardId: 7, power1BonusFixed: 300 },
+        { power1BonusFixed: 999 },
+        { cardId: 7, cardEpisodePartType: "first_part" }
+      ],
+      gameCharacters: [
+        { id: 21, givenName: "Miku" },
+        { id: 22, firstNameEnglish: "KAGAMINE", givenNameEnglish: "rin" },
+        { firstName: "No id" }
+      ]
+    });
+    expect(data?.index.cards).toEqual([
+      {
+        id: 7,
+        characterId: 21,
+        rarityType: "rarity_2",
+        attr: "pure",
+        assetbundleName: "b7",
+        skillId: 0,
+        supportUnit: "none"
+      }
+    ]);
+    expect(data?.details.get(7)).toMatchObject({
+      params: [[], [], []],
+      trainingBonus: 0,
+      episodeBonuses: [0, 200],
+      scoreUp: []
+    });
+    expect(data?.index.skills).toEqual([
+      { id: 11, descriptionSpriteName: "", perfect: false, life: true }
+    ]);
+    expect(data?.index.characters).toEqual([
+      { id: 21, name: "Miku", nameEnglish: null },
+      { id: 22, name: "#22", nameEnglish: "Rin Kagamine" }
+    ]);
+  });
+
+  it("resolves event bonuses from incomplete rows", () => {
+    const events = buildRegionEvents({
+      events: [{ id: 1 }, { name: "no id" }],
+      eventDeckBonuses: [
+        { eventId: 1, gameCharacterUnitId: 99, cardAttr: "cool" },
+        { eventId: 2, cardAttr: "cute", bonusRate: 25 },
+        { cardAttr: "cute", bonusRate: 25 }
+      ],
+      eventCards: [
+        { eventId: 1, cardId: 4, bonusRate: 20 },
+        { eventId: 1, cardId: 4, bonusRate: 10 },
+        { eventId: 1, cardId: 5 },
+        { eventId: 1, bonusRate: 10 },
+        { eventId: 3, cardId: 4, bonusRate: 10 }
+      ],
+      gameCharacterUnits: [{ id: 1, gameCharacterId: 1, unit: "light_sound" }]
+    });
+    expect([...(events?.keys() ?? [])]).toEqual([1]);
+    expect(events?.get(1)).toEqual({
+      deckBonuses: [
+        {
+          bonusRate: 0,
+          gameCharacterUnitId: null,
+          cardAttr: "cool",
+          gameCharacterId: null,
+          unit: null
+        }
+      ],
+      cardBonuses: { 4: 20, 5: 0 }
+    });
+  });
+
+  it("treats a throwing table fetcher as an unreadable table", async () => {
+    const throwing: RawTableFetcher = async (_region, table) => {
+      if (table === "skills") throw new Error("down");
+      return tables[table] ?? null;
+    };
+    expect((await loadTeamBuilderIndex("kr", throwing)).status).toBe("unavailable");
   });
 });

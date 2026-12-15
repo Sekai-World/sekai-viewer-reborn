@@ -10,6 +10,7 @@ export {
   contentTransLines,
   contentTransText,
   contentTranslationLanguage,
+  fetchContentTranslationFile,
   interpolateContentTranslation,
   isContentTranslationFile,
   readTranslationKey,

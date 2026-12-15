@@ -1,4 +1,5 @@
-// Icons the pages under `/storyreader` render beyond ../mdi.ts; mdi-routes.test.ts keeps it complete.
+// Icons the pages under `/storyreader` and `/storyreader-live2d` render beyond ../mdi.ts, and the
+// base of `/story-reader`'s; mdi-routes.test.ts keeps them complete.
 import { addIcon, type IconifyIcon } from "@iconify/svelte";
 import accountIcon from "@iconify-icons/mdi/account";
 import arrowLeft from "@iconify-icons/mdi/arrow-left";

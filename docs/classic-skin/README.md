@@ -108,10 +108,12 @@ Reborn's" below lists those.
 - Server code that only the classic site needs lives in `apps/classic-site/src/lib/server/` and
   in classic-only routes. It may import the Reborn apps' libraries (`#content/lib/*`,
   `#tools/lib/*`, `#media-lab/lib/*`) and the shared packages.
-- **Reborn's `src/` is edited in two places**: the switch, and one optional option of the
-  story player session (both listed under "What changes outside the classic folders"). If a
-  Reborn function is close but not enough, wrap or extend it on the classic side. If Reborn
-  has a real bug, fix it in its own commit with its own description.
+- **Reborn's `src/` is edited for the switch, and otherwise only so that classic need not
+  copy it**: an optional option, hook or parameter that Reborn leaves unset, or an export of a
+  helper Reborn keeps private (all listed under "What changes outside the classic folders").
+  Reborn's behaviour and tests stay the same. If a Reborn function is close but not enough,
+  wrap or extend it on the classic side; copy it only when neither works. If Reborn has a real
+  bug, fix it in its own commit with its own description.
 
 Classic routes sit in the `(classic)` route group. The group does not appear in URLs. It is
 there because `tsconfig.json` joins the classic site's and the Reborn apps' generated types
@@ -217,6 +219,15 @@ The changes outside the classic folders are small:
 - `apps/media-lab-site/src/lib/story/story-player-session.ts`: an optional `textResolver`
   option, forwarded to the player, which the classic reader uses to show a translation above
   the original line;
+- `apps/tools-site/src/lib/music-recommender.ts` and `src/lib/server/music-recommender.ts`: an
+  optional extra live mode (`ExtraYieldMode`) for the calculation and the ranking, and an
+  optional extension of `loadMusicRecommenderPageData` (that mode, and fields added to each
+  result), which the classic recommender uses for Multi, the lowest score and note counts;
+- `apps/media-lab-site/src/lib/chibi/chibi-player.ts` and `chibi-spine-runtime.ts`: loading a
+  model without a stage (`createChibiModelLoader`), split out of the player, and an optional
+  extension of the Spine runtime, which the classic multi-model scene uses;
+- `apps/media-lab-site/src/lib/live2d/catalog-route-data.ts`: two private helpers exported
+  (`toLive2dRelayModel`, `toLive2dCatalogSummaryModel`);
 - `packages/ui-shell`: the switch component, its URL helpers and their exports;
 - `packages/i18n-source/shared/shared.json` and `scripts/i18n/shared-key-map.mjs`: the three
   labels of the switch (`shared.shell.skin*`);
@@ -284,7 +295,7 @@ fails each one's dependencies and checks the response is not publicly cacheable)
 | content | `unit/[region]/[unit]`                                                 | Classic page content                                                                 |
 | content | `mysekai/fixtures`, `mysekai/soundtracks`, `honors` lists              | Classic filters                                                                      |
 | content | `missions`, `costumes` lists                                           | Reborn's load, except title missions (raw tables) and numbered pages after the first |
-| tools   | `music-recommender`                                                    | Adds Multi, the lowest score and note counts on Reborn's metadata loader             |
+| tools   | `music-recommender`                                                    | Adds Multi, the lowest score and note counts through Reborn's page loader extension  |
 
 Every other classic page with a Reborn counterpart calls Reborn's load and adds to its data.
 Pages only classic has (asset viewer, settings, event calculator, story selectors and the

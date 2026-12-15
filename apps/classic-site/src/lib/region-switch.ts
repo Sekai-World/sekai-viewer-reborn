@@ -82,6 +82,13 @@ export type RegionSwitchTarget =
  * Pages whose server load reads `?region=`: the Live2D list names characters by region, and the
  * classic story selectors list the region's stories.
  */
+/** Index of the region segment in a story reader path, or -1 on other pages. */
+const readerRegionIndex = (segments: readonly string[]): number => {
+  if (segments[0] === "story-reader") return 1;
+  if (segments[0] === "live2d") return 2;
+  return -1;
+};
+
 const readsQueryRegion = (segments: readonly string[]): boolean =>
   (segments.length === 1 && segments[0] === "live2d") ||
   segments[0] === "storyreader" ||
@@ -98,7 +105,7 @@ export const regionSwitchTarget = (
   region: SupportedRegion
 ): RegionSwitchTarget => {
   const segments = pathname.split("/").filter(Boolean);
-  const readerAt = segments[0] === "story-reader" ? 1 : segments[0] === "live2d" ? 2 : -1;
+  const readerAt = readerRegionIndex(segments);
   const isReader =
     readerAt > 0 &&
     (readerAt === 1 || segments[1] === "story-reader") &&

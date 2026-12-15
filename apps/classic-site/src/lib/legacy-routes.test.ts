@@ -249,3 +249,9 @@ describe("getLegacyMediaRedirect", () => {
     expect(getLegacyMediaRedirect("/storyreader/nope", "", () => "jp")).toBeNull();
   });
 });
+
+describe("old tool addresses without a saved-region reader", () => {
+  it("send the tracker to the default region", () => {
+    expect(getLegacyToolRedirectPath("/eventtracker", new URLSearchParams())).toBe("/tracker/jp");
+  });
+});

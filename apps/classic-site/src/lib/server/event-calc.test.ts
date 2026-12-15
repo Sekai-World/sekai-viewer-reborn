@@ -1,8 +1,47 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  getEventsByRegionList: vi.fn(),
+  getCurrentEventMetadata: vi.fn(),
+  getCachedMetadata: vi.fn(),
+  loadRegionSongs: vi.fn(),
+  loadMusicMetaCatalog: vi.fn(),
+  loadRegionBoosts: vi.fn()
+}));
+
+vi.mock("@platform/sekai-master-api-sdk", () => ({
+  getEventsByRegionList: mocks.getEventsByRegionList
+}));
+vi.mock("#tools/lib/server/config.js", () => ({
+  getMasterApiBaseUrl: () => "https://api.test"
+}));
+vi.mock("#tools/lib/server/event-catalog.js", () => ({
+  getCurrentEventMetadata: mocks.getCurrentEventMetadata
+}));
+vi.mock("#tools/lib/server/metadata-cache.js", () => ({
+  getCachedMetadata: mocks.getCachedMetadata
+}));
+vi.mock("#tools/lib/server/network.js", () => ({
+  withRequestTimeout: <T>(request: (signal: AbortSignal) => Promise<T>) =>
+    request(new AbortController().signal)
+}));
+vi.mock("#tools/lib/server/region-charts.js", () => ({ loadRegionSongs: mocks.loadRegionSongs }));
+vi.mock("#tools/lib/server/music-recommender.js", () => ({
+  loadMusicMetaCatalog: mocks.loadMusicMetaCatalog
+}));
+vi.mock("#tools/lib/server/region-boosts.js", () => ({
+  loadRegionBoosts: mocks.loadRegionBoosts
+}));
 import { defaultEventCalcInputs, type EventCalcInputs } from "#classic/event-calc/query.js";
 import type { EventCalcMusicMeta } from "#classic/event-calc/score-calc.js";
 import type { RegionSongs } from "#tools/lib/server/region-charts.js";
-import { computeEventCalcResult, type EventCalcResultDependencies } from "./event-calc";
+import {
+  computeEventCalcResult,
+  createEventCalcDependencies,
+  loadEventCalcEvents,
+  loadEventCalcOptions,
+  type EventCalcResultDependencies
+} from "./event-calc";
 
 const meta = (musicId: number, difficulty: string, eventRate = 100): EventCalcMusicMeta => ({
   musicId,
@@ -109,6 +148,21 @@ describe("event planner server result", () => {
     ).toEqual({ status: "unavailable", reason: "metas" });
   });
 
+  it("reports a song list that cannot be read", async () => {
+    expect(
+      await computeEventCalcResult(
+        inputs(),
+        deps({ loadSongs: vi.fn(async (): Promise<RegionSongs> => ({ status: "unavailable" })) })
+      )
+    ).toEqual({ status: "unavailable", reason: "songs" });
+  });
+
+  it("plans the region's first song when none is picked", async () => {
+    expect(
+      await computeEventCalcResult(inputs({ songMode: "only_one", musicId: null }), deps())
+    ).toMatchObject({ status: "target", musicId: 1, title: "Song One" });
+  });
+
   it("uses the newest event between events, as the picker shows", async () => {
     const result = await computeEventCalcResult(
       inputs(),
@@ -179,5 +233,185 @@ describe("event planner server result", () => {
         estimate: true
       });
     }
+  });
+});
+
+const eventPage = (items: unknown[], hasNext = false) => ({
+  data: { items, pagination: { has_next: hasNext } }
+});
+
+describe("event planner event list", () => {
+  beforeEach(() => {
+    mocks.getCachedMetadata.mockImplementation(
+      async (_key: string, loader: () => Promise<unknown>) => loader()
+    );
+  });
+
+  it("reads every page, newest first, and keeps only named events with a valid id", async () => {
+    mocks.getEventsByRegionList
+      .mockResolvedValueOnce(
+        eventPage(
+          [
+            { id: 12, name: "Newest", eventType: "marathon" },
+            { id: 0, name: "Bad id" },
+            { id: 1.5, name: "Fractional id" },
+            { id: "11", name: "String id" },
+            { id: 11, name: "  " },
+            "not an event"
+          ],
+          true
+        )
+      )
+      .mockResolvedValueOnce(eventPage([{ id: 10, name: "Older", eventType: 7 }]));
+    expect(await loadEventCalcEvents("jp")).toEqual([
+      { id: 12, name: "Newest", eventType: "marathon" },
+      { id: 10, name: "Older", eventType: null }
+    ]);
+    expect(mocks.getEventsByRegionList).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        baseUrl: "https://api.test",
+        path: { region: "jp" },
+        query: { page: 2, page_size: 100, sort_by: "startAt", sort_order: "desc" }
+      })
+    );
+    expect(mocks.getCachedMetadata).toHaveBeenCalledWith(
+      "event-calc-events|https://api.test|jp",
+      expect.any(Function),
+      300_000,
+      expect.any(Function)
+    );
+  });
+
+  it("caches only a non-empty list", async () => {
+    mocks.getEventsByRegionList.mockResolvedValue(eventPage([]));
+    await loadEventCalcEvents("jp");
+    const isCacheable = mocks.getCachedMetadata.mock.lastCall?.[3] as (value: unknown) => boolean;
+    expect(isCacheable(null)).toBe(false);
+    expect(isCacheable([])).toBe(false);
+    expect(isCacheable([{ id: 1, name: "One", eventType: null }])).toBe(true);
+  });
+
+  it("stops after the page cap when the API always reports a next page", async () => {
+    mocks.getEventsByRegionList.mockImplementation(async () =>
+      eventPage([{ id: 1, name: "Loop" }], true)
+    );
+    expect(await loadEventCalcEvents("jp")).toHaveLength(20);
+    expect(mocks.getEventsByRegionList).toHaveBeenCalledTimes(20);
+  });
+
+  it("answers null for an error, a malformed page or a thrown request", async () => {
+    mocks.getEventsByRegionList.mockResolvedValueOnce({ error: "boom" });
+    expect(await loadEventCalcEvents("jp")).toBeNull();
+    mocks.getEventsByRegionList.mockResolvedValueOnce(null);
+    expect(await loadEventCalcEvents("jp")).toBeNull();
+    mocks.getEventsByRegionList.mockResolvedValueOnce({ data: { items: "none" } });
+    expect(await loadEventCalcEvents("jp")).toBeNull();
+    mocks.getEventsByRegionList.mockRejectedValueOnce(new Error("offline"));
+    expect(await loadEventCalcEvents("jp")).toBeNull();
+  });
+});
+
+describe("event planner options", () => {
+  beforeEach(() => {
+    mocks.getCachedMetadata.mockImplementation(
+      async (_key: string, loader: () => Promise<unknown>) => loader()
+    );
+    mocks.getEventsByRegionList.mockResolvedValue(
+      eventPage([{ id: 10, name: "Current", eventType: "marathon" }])
+    );
+    mocks.loadRegionSongs.mockResolvedValue({
+      status: "available",
+      songs: new Map([
+        [2, { title: null, assetBundleName: null, levels: {}, availableRegions: [] }],
+        [1, { title: "Song One", assetBundleName: null, levels: {}, availableRegions: [] }]
+      ])
+    });
+    mocks.getCurrentEventMetadata.mockResolvedValue({ metadata: { id: 10 } });
+  });
+
+  it("lists the events, the songs in id order and the current event", async () => {
+    expect(await loadEventCalcOptions("jp")).toEqual({
+      status: "available",
+      events: [{ id: 10, name: "Current", eventType: "marathon" }],
+      songs: [
+        { id: 1, title: "Song One" },
+        { id: 2, title: "#2" }
+      ],
+      currentEventId: 10
+    });
+    expect(mocks.loadRegionSongs).toHaveBeenCalledWith("https://api.test", "jp");
+  });
+
+  it("is unavailable without the event list or the song list", async () => {
+    mocks.getCachedMetadata.mockRejectedValueOnce(new Error("offline"));
+    mocks.getCurrentEventMetadata.mockRejectedValueOnce(new Error("offline"));
+    expect(await loadEventCalcOptions("jp")).toMatchObject({
+      status: "unavailable",
+      events: [],
+      currentEventId: null
+    });
+    mocks.loadRegionSongs.mockRejectedValueOnce(new Error("offline"));
+    mocks.getCurrentEventMetadata.mockResolvedValueOnce({ metadata: null });
+    expect(await loadEventCalcOptions("jp")).toEqual({
+      status: "unavailable",
+      events: [{ id: 10, name: "Current", eventType: "marathon" }],
+      songs: [],
+      currentEventId: null
+    });
+  });
+});
+
+describe("event planner dependencies", () => {
+  const fetcher = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>();
+
+  beforeEach(() => {
+    mocks.getCachedMetadata.mockImplementation(
+      async (_key: string, loader: () => Promise<unknown>) => loader()
+    );
+  });
+
+  it("keeps only metas that carry the multiplayer coefficients", async () => {
+    const solo = { ...meta(2, "master"), skillScoreMulti: undefined, feverScore: undefined };
+    mocks.loadMusicMetaCatalog.mockResolvedValue({
+      status: "available",
+      items: [meta(1, "master"), solo]
+    });
+    expect(await createEventCalcDependencies("jp", fetcher).loadMetas()).toEqual([
+      meta(1, "master")
+    ]);
+    expect(mocks.loadMusicMetaCatalog).toHaveBeenCalledWith("sekai-best", fetcher);
+  });
+
+  it("answers no metas when the catalog cannot be read", async () => {
+    mocks.loadMusicMetaCatalog.mockResolvedValue({ status: "unavailable" });
+    expect(await createEventCalcDependencies("jp", fetcher).loadMetas()).toBeNull();
+  });
+
+  it("turns failed loads into unavailable or null answers", async () => {
+    mocks.loadRegionSongs.mockRejectedValue(new Error("offline"));
+    mocks.loadRegionBoosts.mockRejectedValue(new Error("offline"));
+    mocks.getCachedMetadata.mockRejectedValue(new Error("offline"));
+    mocks.getCurrentEventMetadata.mockRejectedValue(new Error("offline"));
+    const dependencies = createEventCalcDependencies("jp", fetcher);
+    expect(await dependencies.loadSongs()).toEqual({ status: "unavailable" });
+    expect(await dependencies.loadBoosts()).toEqual({ status: "unavailable" });
+    expect(await dependencies.loadEvents()).toBeNull();
+    expect(await dependencies.loadCurrentEventId()).toBeNull();
+  });
+
+  it("passes the loaded songs, boosts, events and current event through", async () => {
+    mocks.loadRegionSongs.mockResolvedValue(songs);
+    mocks.loadRegionBoosts.mockResolvedValue({ status: "available", boosts: [] });
+    mocks.getEventsByRegionList.mockResolvedValue(eventPage([{ id: 3, name: "Three" }]));
+    mocks.getCurrentEventMetadata.mockResolvedValueOnce({ metadata: { id: 3 } });
+    const dependencies = createEventCalcDependencies("en", fetcher);
+    expect(await dependencies.loadSongs()).toBe(songs);
+    expect(await dependencies.loadBoosts()).toEqual({ status: "available", boosts: [] });
+    expect(mocks.loadRegionBoosts).toHaveBeenCalledWith("https://api.test", "en");
+    expect(await dependencies.loadEvents()).toEqual([{ id: 3, name: "Three", eventType: null }]);
+    expect(await dependencies.loadCurrentEventId()).toBe(3);
+    mocks.getCurrentEventMetadata.mockResolvedValueOnce({});
+    expect(await dependencies.loadCurrentEventId()).toBeNull();
   });
 });

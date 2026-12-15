@@ -1212,6 +1212,22 @@ describe("classic result columns", () => {
     }
   });
 
+  it("labels no note counts when reading them fails", async () => {
+    const { fetcher } = makeFetcher(responseFor(JSON.stringify(makePayload())));
+    const result = await loadMusicRecommenderPageData(
+      new URLSearchParams(`${deck}&mode=jp-solo`),
+      fetcher,
+      () => NOW,
+      undefined,
+      undefined,
+      noSongs,
+      () => Promise.reject(new Error("master table unavailable"))
+    );
+    expect(result.status).toBe("available");
+    expect(result.items.length).toBeGreaterThan(0);
+    expect(result.items.every((item) => item.noteCount === null)).toBe(true);
+  });
+
   it("ranks Multi lives and leaves their lowest score out", async () => {
     const result = await load(`${deck}&mode=multi`);
     expect(result.status).toBe("available");

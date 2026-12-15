@@ -80,7 +80,7 @@ export const DEFAULT_EVENT_LIST_QUERY: EventListQuery = {
   ongoingFirst: true
 };
 
-type SearchParamsLike = {
+export type SearchParamsLike = {
   get(name: string): string | null;
   getAll(name: string): string[];
 };

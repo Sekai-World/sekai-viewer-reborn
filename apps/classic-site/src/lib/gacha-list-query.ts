@@ -1,12 +1,20 @@
 // The gacha list's filters and sort as URL query parameters, shared by the page, the loader and
 // the data endpoint.
 import { parseUrlFlag } from "./list-display-flags";
+import {
+  parseDateBound,
+  pickIds,
+  pickMany,
+  pickOne,
+  type DateBound,
+  type SearchParamsLike
+} from "./event-list-query";
+
+export { dateRangeBounds, parseDateBound, type DateBound } from "./event-list-query";
 
 export const GACHA_LIST_SORT_BY = ["id", "startAt", "name"] as const;
 export type GachaListSortBy = (typeof GACHA_LIST_SORT_BY)[number];
 export type GachaListSortOrder = "asc" | "desc";
-/** A `YYYY-MM-DD` day (UTC), or null for an open end. */
-export type DateBound = string | null;
 
 /**
  * What kind of gacha it is, from its type and its pick-up cards' supply: the festival, limited,
@@ -58,71 +66,6 @@ export const DEFAULT_GACHA_LIST_QUERY: GachaListQuery = {
 
 /** The URL parameters of the list state, for the remembered query. */
 export const GACHA_LIST_STATE_PARAMS = ["sort_by", "sort_order"] as const;
-
-type SearchParamsLike = {
-  get(name: string): string | null;
-  getAll(name: string): string[];
-};
-
-const isDigits = (value: string): boolean => {
-  if (value.length === 0) return false;
-  for (const character of value) {
-    if (character < "0" || character > "9") return false;
-  }
-  return true;
-};
-
-/** A `YYYY-MM-DD` date that exists, or null. */
-export const parseDateBound = (value: string | null): DateBound => {
-  const text = value?.trim() ?? "";
-  if (text.length !== 10 || text[4] !== "-" || text[7] !== "-") return null;
-  const [year, month, day] = [text.slice(0, 4), text.slice(5, 7), text.slice(8, 10)];
-  if (!isDigits(year) || !isDigits(month) || !isDigits(day)) return null;
-  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
-  return date.getUTCFullYear() === Number(year) &&
-    date.getUTCMonth() === Number(month) - 1 &&
-    date.getUTCDate() === Number(day)
-    ? text
-    : null;
-};
-
-/** The first and last millisecond of a start-date range; either end may be open. */
-export const dateRangeBounds = (
-  from: DateBound,
-  to: DateBound
-): { from: number | null; to: number | null } => ({
-  from: from ? Date.parse(`${from}T00:00:00Z`) : null,
-  to: to ? Date.parse(`${to}T00:00:00Z`) + 86_400_000 - 1 : null
-});
-
-const pickOne = <T extends string>(value: string | null, options: readonly T[], fallback: T): T =>
-  options.find((option) => option === value) ?? fallback;
-
-/** Values of a repeated (or comma separated) parameter that are in `options`, deduplicated. */
-const pickMany = <T extends string>(
-  params: SearchParamsLike,
-  key: string,
-  options: readonly T[]
-): T[] => {
-  const result: T[] = [];
-  for (const value of params.getAll(key).flatMap((entry) => entry.split(","))) {
-    const match = options.find((option) => option === value.trim());
-    if (match && !result.includes(match)) result.push(match);
-  }
-  return result;
-};
-
-/** Positive integer ids of a repeated (or comma separated) parameter, deduplicated. */
-const pickIds = (params: SearchParamsLike, key: string): number[] => {
-  const result: number[] = [];
-  for (const value of params.getAll(key).flatMap((entry) => entry.split(","))) {
-    const text = value.trim();
-    if (!isDigits(text)) continue;
-    const id = Number(text);
-    if (Number.isSafeInteger(id) && id > 0 && !result.includes(id)) result.push(id);
-  }
-  return result;
-};
 
 export const parseGachaListQuery = (params: SearchParamsLike): GachaListQuery => {
   const order = params.get("sort_order");

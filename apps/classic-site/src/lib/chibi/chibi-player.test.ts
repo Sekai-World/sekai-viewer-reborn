@@ -55,6 +55,22 @@ describe("loadModelForScene", () => {
     expect(modelSignal?.aborted).toBe(true);
   });
 
+  it("starts the model load cancelled when the caller already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort(new Error("left"));
+    let modelSignal: AbortSignal | undefined;
+    const loading = loadModelForScene(
+      new Promise(() => {}),
+      (signal) => {
+        modelSignal = signal;
+        return Promise.reject(signal.reason as Error);
+      },
+      controller.signal
+    );
+    await expect(loading).rejects.toThrow("left");
+    expect(modelSignal?.aborted).toBe(true);
+  });
+
   it("returns both when both load", async () => {
     const model = fakeModel();
     await expect(
@@ -97,6 +113,15 @@ describe("ownScene", () => {
     arrive(scene);
     await expect(pending).rejects.toThrow("destroyed");
     expect(scene.destroy).toHaveBeenCalledTimes(1);
+    expect(owner.current).toBeNull();
+  });
+
+  it("never creates a scene once destroyed", async () => {
+    const create = vi.fn(async () => fakeScene());
+    const owner = ownScene(create);
+    owner.destroy();
+    await expect(owner.get()).rejects.toThrow("destroyed");
+    expect(create).not.toHaveBeenCalled();
     expect(owner.current).toBeNull();
   });
 
