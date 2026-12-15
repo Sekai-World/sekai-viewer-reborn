@@ -16,6 +16,7 @@ import {
   getLiveMasterDigits,
   getLiveMasterStarCount
 } from "./honor-geometry";
+import { HONOR_BONDS_UNIT_COLORS, getHonorBondsUnitColor } from "./honor-unit-colors";
 import type { LayerSource, PictureLayer } from "./layout";
 
 const sourceName = (source: LayerSource): string => {
@@ -211,8 +212,8 @@ describe("getHonorLayout", () => {
     kind: "honor-bonds",
     region: "en",
     slot: "main",
-    left: { color: "3366cc", character: "chr_sd_21_01" },
-    right: { color: "33ccbb", character: "chr_sd_26_01" },
+    left: 21,
+    right: 26,
     word: "honorname_2126_01_03",
     rarity: 3,
     level: 3,
@@ -234,14 +235,15 @@ describe("getHonorLayout", () => {
       "honor/icon_degreeLv.png @ 66,64,16,16 fill",
       "honor/icon_degreeLv.png @ 82,64,16,16 fill"
     ]);
-    // The base takes the right side's colour, the left half the left side's.
+    // The base takes the right side's unit colour (26: #3366cc), the left half the left
+    // side's (21: #33ccbb).
     expect(layout.layers[0]).toMatchObject({
       slice: { left: 52, right: 52 },
-      tint: { r: 0x33, g: 0xcc, b: 0xbb, alpha: 1 }
+      tint: { r: 0x33, g: 0x66, b: 0xcc, alpha: 1 }
     });
     expect(layout.layers[1]).toMatchObject({
       slice: { left: 59, right: 7 },
-      tint: { r: 0x33, g: 0x66, b: 0xcc, alpha: 1 }
+      tint: { r: 0x33, g: 0xcc, b: 0xbb, alpha: 1 }
     });
     // In the main slot only the outer mask cuts the characters.
     expect(layout.layers[3]?.masks).toEqual([
@@ -325,5 +327,35 @@ describe("honor geometry", () => {
     expect(isHonorRankMatchBundleName("common/tier_3")).toBe(true);
     expect(isHonorRankMatchBundleName("a/b/c")).toBe(false);
     expect(isHonorRankMatchBundleName("../x")).toBe(false);
+  });
+});
+
+describe("bonds unit colours", () => {
+  it("has the colour of every character unit, a Virtual Singer's in every unit", () => {
+    expect(Object.keys(HONOR_BONDS_UNIT_COLORS).map(Number)).toEqual(
+      Array.from({ length: 56 }, (_, index) => index + 1)
+    );
+    expect(
+      Object.values(HONOR_BONDS_UNIT_COLORS).every((color) => /^[0-9a-f]{6}$/.test(color))
+    ).toBe(true);
+    expect([1, 21, 26].map(getHonorBondsUnitColor)).toEqual(["33aaee", "33ccbb", "3366cc"]);
+    // Miku (21) in each unit's outfit (27–31) keeps her colour.
+    expect([27, 28, 29, 30, 31].map(getHonorBondsUnitColor)).toEqual(Array(5).fill("33ccbb"));
+    expect([0, 57, 1.5].map(getHonorBondsUnitColor)).toEqual([null, null, null]);
+  });
+
+  it("refuses to draw a side without a colour", () => {
+    const spec: HonorBondsSpec = {
+      kind: "honor-bonds",
+      region: "jp",
+      slot: "main",
+      left: 1,
+      right: 57,
+      word: null,
+      rarity: null,
+      level: null,
+      medal: null
+    };
+    expect(() => getHonorLayout(spec)).toThrow("No colour");
   });
 });

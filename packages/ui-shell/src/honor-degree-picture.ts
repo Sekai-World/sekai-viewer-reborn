@@ -1,10 +1,9 @@
 import {
-  HONOR_MAX_CLEAR_COUNT,
-  HONOR_MAX_LEVEL,
+  getHonorBondsUnitColor,
   isHonorBundleName,
   isHonorRankMatchBundleName,
   isPictureRegion,
-  type HonorBondsSide,
+  toCanonicalHonorSpec,
   type HonorMedalTier,
   type HonorPictureSpec,
   type HonorRarity,
@@ -65,12 +64,27 @@ const toColor = (value: string | null | undefined): string | null => {
   return hex === undefined ? null : hex.toLowerCase();
 };
 
+/**
+ * The character unit a bonds side's `chr_sd_{id:02}_01` art belongs to, when the picture's
+ * colour table has the unit and its colour is the one the side is tinted with; otherwise null.
+ */
+const toBondsUnit = (
+  character: HonorDegreeAsset | null | undefined,
+  color: string | null | undefined
+): number | null => {
+  const name = character ? resourceOf(character, "bonds_honor/character") : null;
+  const id = name === null ? undefined : /^chr_sd_(\d{2})_01$/.exec(name)?.[1];
+  if (id === undefined) return null;
+  const unit = Number(id);
+  const unitColor = getHonorBondsUnitColor(unit);
+  return unitColor !== null && unitColor === toColor(color) ? unit : null;
+};
+
 const toNormalSpec = (honor: NormalHonor, base: Base): HonorPictureSpec | null => {
   const main = base.slot === "main";
   const rarity = toRarity(honor.rarity);
   if (rarity === null || (honor.liveMasterParts?.length ?? 0) > 0) return null;
   const level = toLevel(honor.level);
-  if (level !== null && level > HONOR_MAX_LEVEL) return null;
   const frame = getNormalHonorFrameBundlePath(honor);
   const groupFrame = bundleOf(
     frame === null ? null : { bundlePath: frame, resourceName: "" },
@@ -125,8 +139,7 @@ const toNormalSpec = (honor: NormalHonor, base: Base): HonorPictureSpec | null =
         body === null ||
         !defaultFrame ||
         scroll !== body ||
-        honor.liveMaster?.scroll?.resourceName !== "scroll.png" ||
-        (count !== null && count > HONOR_MAX_CLEAR_COUNT)
+        honor.liveMaster?.scroll?.resourceName !== "scroll.png"
       ) {
         return null;
       }
@@ -165,24 +178,17 @@ const toRankMatchSpec = (honor: RankMatchHonor, base: Base): HonorPictureSpec | 
 };
 
 const toBondsSpec = (honor: BondsHonor, base: Base): HonorPictureSpec | null => {
-  const sides = [0, 1].map((index): HonorBondsSide | null => {
-    const color = toColor(honor.colors[index]);
-    const character = honor.characters[index]
-      ? resourceOf(honor.characters[index], "bonds_honor/character")
-      : null;
-    return color === null || character === null ? null : { color, character };
-  });
-  const [first, second] = honor.reverse ? [sides[1], sides[0]] : [sides[0], sides[1]];
+  const sides = [0, 1].map((index) => toBondsUnit(honor.characters[index], honor.colors[index]));
+  const [first = null, second = null] = honor.reverse ? [sides[1], sides[0]] : sides;
   const word =
     base.slot === "main" && honor.word ? resourceOf(honor.word, "bonds_honor/word") : null;
   const medal = toMedal(honor.medal);
   const level = toLevel(honor.level);
   if (
-    !first ||
-    !second ||
+    first === null ||
+    second === null ||
     medal === null ||
-    (base.slot === "main" && honor.word && word === null) ||
-    (level !== null && level > HONOR_MAX_LEVEL)
+    (base.slot === "main" && honor.word && word === null)
   ) {
     return null;
   }
@@ -201,8 +207,10 @@ const toBondsSpec = (honor: BondsHonor, base: Base): HonorPictureSpec | null => 
 /**
  * The composed picture of an honor as `HonorDegree` draws it in `slot`, or null when the picture
  * cannot show it the same way (an empty slot, a missing or unnameable source, caller-placed Live
- * MASTER parts): callers then keep the layered SVG. Every source is taken from the input as it
- * is; no master-data rule is applied here.
+ * MASTER parts, a bonds side whose character unit or colour is not in the picture's colour
+ * table): callers then keep the layered SVG. Every source is taken from the input as it is; no
+ * master-data rule is applied here. Levels and clear counts come back canonical
+ * (`toCanonicalHonorSpec`), the numbers the picture URL names.
  */
 export const toHonorPictureSpec = (
   honor: HonorDegreeInput | null | undefined,
@@ -211,14 +219,20 @@ export const toHonorPictureSpec = (
 ): HonorPictureSpec | null => {
   if (!honor || !isPictureRegion(region)) return null;
   const base: Base = { region, slot: slot === "main" ? "main" : "sub" };
+  let spec: HonorPictureSpec | null;
   switch (honor.kind) {
     case "normal":
-      return toNormalSpec(honor, base);
+      spec = toNormalSpec(honor, base);
+      break;
     case "rank-match":
-      return toRankMatchSpec(honor, base);
+      spec = toRankMatchSpec(honor, base);
+      break;
     case "bonds":
-      return toBondsSpec(honor, base);
+      spec = toBondsSpec(honor, base);
+      break;
     case "empty":
-      return null;
+      spec = null;
+      break;
   }
+  return spec === null ? null : toCanonicalHonorSpec(spec);
 };

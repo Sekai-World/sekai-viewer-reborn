@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { UI_LOCALE_HEAD_SCRIPT_PLACEHOLDER } from "@platform/i18n-runtime";
 import { createI18nHeadScript } from "#lib/i18n/head-script.js";
 import { createComposedImageHandler } from "#lib/server/composed-image.js";
-import { getImageCacheHeaders } from "#lib/server/page-cache.js";
+import { getImageCacheHeaders, getPartialImageCacheHeaders } from "#lib/server/page-cache.js";
 import { handle } from "./hooks.server";
 
 const privateEnv = vi.hoisted(() => ({ ROBOTS_NOINDEX: "", PAGE_CACHE: "" }));
@@ -389,7 +389,8 @@ describe("content-site PAGE_CACHE switch", () => {
         render: async () => ({
           body: new Uint8Array([1, 2, 3]),
           etag: '"etag"',
-          contentType: "image/webp"
+          contentType: "image/webp",
+          complete: true
         })
       },
       allowedReferers: "example.test",
@@ -401,7 +402,8 @@ describe("content-site PAGE_CACHE switch", () => {
       return imageHandler({
         request: event.request,
         url: event.url,
-        cacheHeaders: getImageCacheHeaders()
+        cacheHeaders: getImageCacheHeaders(),
+        partialCacheHeaders: getPartialImageCacheHeaders()
       });
     });
 

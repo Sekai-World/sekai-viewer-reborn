@@ -1,7 +1,6 @@
 import sharp, { type OverlayOptions, type Sharp } from "sharp";
 import {
   getSliceColumns,
-  type DropShadow,
   type LayerColor,
   type LayerMask,
   type LayerSlice,
@@ -12,10 +11,33 @@ import {
 } from "../layout";
 import { readStaticLayer } from "./static-layers";
 
-/** Reads one remote layer from one region's bucket: its bytes, or null when it is not there. */
+/**
+ * Reads one remote layer from one region's bucket: its bytes, or null when it is not there.
+ * `optional` is set for a layer the picture may leave out, so the fetcher can be stricter about
+ * what counts as "not there"; `signal`, when given, aborts the read once the render is given up.
+ */
 export type RemoteLayerFetcher = (
-  request: Readonly<{ key: string; region: PictureRegion }>
+  request: Readonly<{
+    key: string;
+    region: PictureRegion;
+    optional?: boolean;
+    signal?: AbortSignal;
+  }>
 ) => Promise<Uint8Array | null>;
+
+export type RenderPictureOptions = Readonly<{
+  /** Aborts the remote reads still to come or under way; the render then rejects. */
+  signal?: AbortSignal;
+}>;
+
+export type RenderedLayout = Readonly<{
+  body: Uint8Array<ArrayBuffer>;
+  /**
+   * False when an `optional` remote layer was in none of its regions and was left out: the
+   * picture may change once the layer appears, so it must not be cached as final.
+   */
+  complete: boolean;
+}>;
 
 /** A remote layer is in none of its regions: the picture does not exist. */
 export class PictureSourceMissingError extends Error {
@@ -47,15 +69,25 @@ type RemoteReader = (
   source: Extract<LayerSource, { kind: "remote" }>
 ) => Promise<Uint8Array | null>;
 
-const createRemoteReader = (fetchRemoteLayer: RemoteLayerFetcher): RemoteReader => {
+const createRemoteReader = (
+  fetchRemoteLayer: RemoteLayerFetcher,
+  signal: AbortSignal | undefined
+): RemoteReader => {
   const reads = new Map<string, Promise<Uint8Array | null>>();
   return (source) => {
-    const id = `${source.regions.join(",")}|${source.key}`;
+    const optional = source.optional === true;
+    const id = `${optional ? "?" : ""}${source.regions.join(",")}|${source.key}`;
     let read = reads.get(id);
     if (read === undefined) {
       read = (async () => {
         for (const region of source.regions) {
-          const bytes = await fetchRemoteLayer({ key: source.key, region });
+          signal?.throwIfAborted();
+          const bytes = await fetchRemoteLayer({
+            key: source.key,
+            region,
+            ...(optional ? { optional } : {}),
+            ...(signal === undefined ? {} : { signal })
+          });
           if (bytes !== null) return bytes;
         }
         return null;
@@ -127,6 +159,10 @@ const drawSliced = async (
     const left = Math.round(column.x * scale);
     const columnWidth = Math.round((column.x + column.width) * scale) - left;
     if (columnWidth <= 0) continue;
+    // A centre-less source's seam column starts half a pixel early (`getSliceColumns`); flooring
+    // it stretches the whole pixel left of the seam instead of a blend of the two either side.
+    // Harmless: the only bundled sprite without a centre, `degree_bgBase` (52 + 52), has columns
+    // 51 and 52 within 1/255 of each other in every channel.
     const sourceX = Math.min(sourceWidth - 1, Math.max(0, Math.floor(column.sourceX)));
     const part = await toRawImage(
       decodeSource(bytes)
@@ -327,20 +363,6 @@ const clipToCanvas = (placed: PlacedImage, width: number, height: number): Place
   return { image: clipped, left: clipLeft, top: clipTop };
 };
 
-const getShadowPadding = (shadow: DropShadow): number => Math.ceil(shadow.sigma * 3);
-
-/** Room around the canvas for shadows that fall outside their layer's box. */
-const getCanvasMargin = (layout: PictureLayout): number =>
-  Math.max(
-    0,
-    ...layout.layers.flatMap((layer) =>
-      layer.shadows.map(
-        (shadow) =>
-          getShadowPadding(shadow) + Math.ceil(Math.max(Math.abs(shadow.dx), Math.abs(shadow.dy)))
-      )
-    )
-  );
-
 const toOverlay = (image: RawImage, left: number, top: number): OverlayOptions => ({
   input: image.data,
   raw: { width: image.width, height: image.height, channels: CHANNELS },
@@ -348,44 +370,14 @@ const toOverlay = (image: RawImage, left: number, top: number): OverlayOptions =
   top
 });
 
-/** A black copy of the image's alpha at `opacity`, blurred like CSS `drop-shadow()`. */
-const drawShadow = async (
-  image: RawImage,
-  shadow: DropShadow,
-  left: number,
-  top: number
-): Promise<OverlayOptions> => {
-  const silhouette = Buffer.alloc(image.data.length);
-  for (let index = CHANNELS - 1; index < image.data.length; index += CHANNELS) {
-    silhouette[index] = Math.round(image.data[index]! * shadow.opacity);
-  }
-  const padding = getShadowPadding(shadow);
-  const blurred = await toRawImage(
-    sharp(silhouette, { raw: { width: image.width, height: image.height, channels: CHANNELS } })
-      .extend({
-        top: padding,
-        bottom: padding,
-        left: padding,
-        right: padding,
-        background: TRANSPARENT
-      })
-      .blur(shadow.sigma)
-  );
-  return toOverlay(
-    blurred,
-    Math.round(left - padding + shadow.dx),
-    Math.round(top - padding + shadow.dy)
-  );
-};
-
+/** The layer's overlay, null when it falls outside the canvas, or "omitted" for a missing optional layer. */
 const drawLayer = async (
   layer: PictureLayer,
   layout: PictureLayout,
-  margin: number,
   readRemote: RemoteReader
-): Promise<OverlayOptions[]> => {
+): Promise<OverlayOptions | null | "omitted"> => {
   const drawn = await drawLayerImage(layer, readRemote);
-  if (drawn === null) return [];
+  if (drawn === null) return "omitted";
   if (layer.masks !== undefined && layer.masks.length > 0) {
     applyMasks(
       drawn,
@@ -394,50 +386,58 @@ const drawLayer = async (
       layout.height
     );
   }
-  const placed = clipToCanvas(
-    { image: drawn.image, left: drawn.left + margin, top: drawn.top + margin },
-    layout.width + margin * 2,
-    layout.height + margin * 2
-  );
-  if (placed === null) return [];
-  const shadows = await Promise.all(
-    layer.shadows.map((shadow) => drawShadow(placed.image, shadow, placed.left, placed.top))
-  );
-  return [...shadows, toOverlay(placed.image, placed.left, placed.top)];
+  const placed = clipToCanvas(drawn, layout.width, layout.height);
+  return placed === null ? null : toOverlay(placed.image, placed.left, placed.top);
 };
 
 /**
+ * What an `opaque` layout's encoder puts under any pixel that is not fully opaque. The opaque
+ * layouts (landscape, deck, slim deck, gacha result) cover every canvas pixel with art that is
+ * cover-fitted to the whole canvas under a frame with opaque corners (the render tests check
+ * full coverage), so with opaque art nothing shows through. Some `member_cutout` art is RGBA
+ * with an alpha of 235 or more, though: such a pixel moves up to 20/255 (8 %) toward this
+ * colour. White, because the art is bright illustration: lifting it toward white is barely
+ * visible, while black would dim it to a muddy grey.
+ */
+const OPAQUE_BACKGROUND = { r: 255, g: 255, b: 255 } as const;
+
+/**
  * Draws a layout, bottom layer first, and encodes it as lossy WebP, with alpha unless the layout
- * is `opaque` (then any pixel left transparent becomes black). Layers are read and resized
- * concurrently; a remote layer is read from its regions in order, once however many layers draw
- * it.
+ * is `opaque` (then any pixel not fully opaque is flattened onto `OPAQUE_BACKGROUND`). Layers are
+ * read and resized concurrently; a remote layer is read from its regions in order, once however
+ * many layers draw it. `complete` is false when an optional layer was left out.
  */
 export const renderPicture = async (
   layout: PictureLayout,
-  fetchRemoteLayer: RemoteLayerFetcher
-): Promise<Uint8Array<ArrayBuffer>> => {
-  const margin = getCanvasMargin(layout);
-  const readRemote = createRemoteReader(fetchRemoteLayer);
-  const layers = await Promise.all(
-    layout.layers.map((layer) => drawLayer(layer, layout, margin, readRemote))
+  fetchRemoteLayer: RemoteLayerFetcher,
+  { signal }: RenderPictureOptions = {}
+): Promise<RenderedLayout> => {
+  const readRemote = createRemoteReader(fetchRemoteLayer, signal);
+  const drawn = await Promise.all(
+    layout.layers.map((layer) => drawLayer(layer, layout, readRemote))
   );
+  signal?.throwIfAborted();
+  // Composited to raw pixels first: in one sharp pipeline `flatten` would apply to the empty
+  // input, before the composite.
   const canvas = await toRawImage(
     sharp({
       create: {
-        width: layout.width + margin * 2,
-        height: layout.height + margin * 2,
+        width: layout.width,
+        height: layout.height,
         channels: CHANNELS,
         background: TRANSPARENT
       }
-    }).composite(layers.flat())
+    }).composite(
+      drawn.filter(
+        (overlay): overlay is OverlayOptions => overlay !== null && overlay !== "omitted"
+      )
+    )
   );
-  const picture = sharp(canvas.data, {
-    raw: { width: canvas.width, height: canvas.height, channels: CHANNELS }
-  }).extract({ left: margin, top: margin, width: layout.width, height: layout.height });
-  const body = await (
+  const picture = fromRaw(canvas);
+  const encoded = await (
     layout.opaque === true
-      ? picture.flatten({ background: { r: 0, g: 0, b: 0 } }).webp(OPAQUE_WEBP_OPTIONS)
+      ? picture.flatten({ background: OPAQUE_BACKGROUND }).webp(OPAQUE_WEBP_OPTIONS)
       : picture.webp(WEBP_OPTIONS)
   ).toBuffer();
-  return new Uint8Array(body);
+  return { body: new Uint8Array(encoded), complete: !drawn.includes("omitted") };
 };

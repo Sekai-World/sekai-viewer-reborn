@@ -1,22 +1,25 @@
 import {
+  HONOR_BIRTHDAY_MAX_LEVEL,
   HONOR_MAX_CLEAR_COUNT,
   HONOR_MAX_LEVEL,
   HONOR_SLOTS,
   isHonorBundleName,
-  isHonorColor,
   isHonorRankMatchBundleName,
+  toCanonicalHonorSpec,
   type HonorPictureSpec,
   type HonorRarity,
   type HonorSlot
 } from "./honor";
 import type { HonorMedalTier } from "./honor-geometry";
+import { getHonorBondsUnitColor } from "./honor-unit-colors";
 import { isPictureRegion } from "./layout";
 
 /**
  * The URLs of composed honors: `honor/{variant}/{region}/{main|sub}.webp?{query}`, where the
  * query names each layer's source in one fixed order per variant and ends in `v`. Bundle names
- * match a strict pattern, numbers have no leading zeros and colours are six lower-case hex
- * digits, so nothing needs escaping and every picture has exactly one URL.
+ * match a strict pattern, numbers have no leading zeros and are canonical (`toCanonicalHonorSpec`:
+ * a number that draws the same as a smaller one is refused), and bonds sides are character unit
+ * ids from a closed table, so nothing needs escaping and every picture has exactly one URL.
  */
 
 type HonorKind = HonorPictureSpec["kind"];
@@ -35,7 +38,7 @@ type Params = readonly (readonly [string, string])[];
 const optional = (key: string, value: string | number | null): Params =>
   value === null ? [] : [[key, String(value)]];
 
-/** The query parameters of a spec, in their canonical order, without `v`. */
+/** The query parameters of a canonical spec, in their canonical order, without `v`. */
 const getHonorParams = (spec: HonorPictureSpec): Params => {
   switch (spec.kind) {
     case "honor-regular":
@@ -71,10 +74,8 @@ const getHonorParams = (spec: HonorPictureSpec): Params => {
       return [["b", spec.body], ["t", spec.tier], ...optional("r", spec.rarity)];
     case "honor-bonds":
       return [
-        ["c1", spec.left.color],
-        ["ch1", spec.left.character],
-        ["c2", spec.right.color],
-        ["ch2", spec.right.character],
+        ["u1", String(spec.left)],
+        ["u2", String(spec.right)],
         ...optional("w", spec.word),
         ...optional("r", spec.rarity),
         ...optional("lv", spec.level),
@@ -83,8 +84,9 @@ const getHonorParams = (spec: HonorPictureSpec): Params => {
   }
 };
 
+/** The query of the spec's picture: its numbers are made canonical first. */
 export const getHonorQuery = (spec: HonorPictureSpec, version: number): string =>
-  `?${[...getHonorParams(spec), ["v", String(version)]]
+  `?${[...getHonorParams(toCanonicalHonorSpec(spec)), ["v", String(version)]]
     .map(([key, value]) => `${key}=${value}`)
     .join("&")}`;
 
@@ -98,7 +100,7 @@ const HONOR_KIND_PARAMETERS: Readonly<Record<HonorKind, readonly string[]>> = {
   "honor-birthday": ["b", "f", "r", "lv", "v"],
   "honor-live-master": ["b", "r", "lv", "cc", "v"],
   "honor-rank-match": ["b", "t", "r", "v"],
-  "honor-bonds": ["c1", "ch1", "c2", "ch2", "w", "r", "lv", "md", "v"]
+  "honor-bonds": ["u1", "u2", "w", "r", "lv", "md", "v"]
 };
 
 const RARITY_PATTERN = /^[1-4]$/;
@@ -112,16 +114,23 @@ const readRarity: Reader<HonorRarity> = (value) =>
   RARITY_PATTERN.test(value) ? (Number(value) as HonorRarity) : null;
 const readMedal: Reader<HonorMedalTier> = (value) =>
   MEDAL_PATTERN.test(value) ? (Number(value) as HonorMedalTier) : null;
-const readLevel: Reader<number> = (value) =>
-  COUNT_PATTERN.test(value) && Number(value) >= 1 && Number(value) <= HONOR_MAX_LEVEL
-    ? Number(value)
-    : null;
-const readClearCount: Reader<number> = (value) =>
-  COUNT_PATTERN.test(value) && Number(value) <= HONOR_MAX_CLEAR_COUNT ? Number(value) : null;
+/** A number without leading zeros from `min` to `max`. */
+const readCount =
+  (min: number, max: number): Reader<number> =>
+  (value) =>
+    COUNT_PATTERN.test(value) && Number(value) >= min && Number(value) <= max
+      ? Number(value)
+      : null;
+const readLevel = readCount(1, HONOR_MAX_LEVEL);
+const readBirthdayLevel = readCount(1, HONOR_BIRTHDAY_MAX_LEVEL);
+const readClearCount = readCount(0, HONOR_MAX_CLEAR_COUNT);
+const readUnit: Reader<number> = (value) => {
+  const id = readCount(1, Number.MAX_SAFE_INTEGER)(value);
+  return id !== null && getHonorBondsUnitColor(id) !== null ? id : null;
+};
 const readName: Reader<string> = (value) => (isHonorBundleName(value) ? value : null);
 const readRankMatchName: Reader<string> = (value) =>
   isHonorRankMatchBundleName(value) ? value : null;
-const readColor: Reader<string> = (value) => (isHonorColor(value) ? value : null);
 
 class HonorQueryError extends Error {}
 
@@ -187,7 +196,7 @@ const parseHonorSpec = (
         body: require("b", readName),
         frame: require("f", readName),
         rarity: require("r", readRarity),
-        level: read("lv", readLevel)
+        level: read("lv", readBirthdayLevel)
       };
     case "honor-live-master":
       return {
@@ -210,8 +219,8 @@ const parseHonorSpec = (
       return {
         kind,
         ...base,
-        left: { color: require("c1", readColor), character: require("ch1", readName) },
-        right: { color: require("c2", readColor), character: require("ch2", readName) },
+        left: require("u1", readUnit),
+        right: require("u2", readUnit),
         word: mainOnly("w", readName),
         rarity: read("r", readRarity),
         level: read("lv", readLevel),

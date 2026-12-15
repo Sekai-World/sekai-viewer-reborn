@@ -9,8 +9,11 @@ import {
   endpointCachePolicies,
   getEndpointCacheHeaders,
   getImageCacheHeaders,
+  getPartialImageCacheHeaders,
   IMAGE_BROWSER_CACHE_CONTROL,
   IMAGE_EDGE_CACHE_CONTROL,
+  IMAGE_PARTIAL_BROWSER_CACHE_CONTROL,
+  IMAGE_PARTIAL_EDGE_CACHE_CONTROL,
   isCompleteDataPayload,
   jsonForEdge,
   failedLoadFallback,
@@ -136,6 +139,19 @@ describe("getImageCacheHeaders", () => {
     });
     privateEnv.PAGE_CACHE = "";
     expect(getImageCacheHeaders()).toEqual({ "cache-control": IMAGE_BROWSER_CACHE_CONTROL });
+  });
+
+  it("keeps a picture without an optional layer five minutes, not immutable", () => {
+    expect(IMAGE_PARTIAL_BROWSER_CACHE_CONTROL).toBe("public, max-age=300");
+    expect(IMAGE_PARTIAL_EDGE_CACHE_CONTROL).toBe("max-age=300");
+    expect(getPartialImageCacheHeaders()).toEqual({
+      "cache-control": IMAGE_PARTIAL_BROWSER_CACHE_CONTROL,
+      "cloudflare-cdn-cache-control": IMAGE_PARTIAL_EDGE_CACHE_CONTROL
+    });
+    privateEnv.PAGE_CACHE = "";
+    expect(getPartialImageCacheHeaders()).toEqual({
+      "cache-control": IMAGE_PARTIAL_BROWSER_CACHE_CONTROL
+    });
   });
 });
 

@@ -144,7 +144,10 @@ export const getLiveMasterStarRects = (): HonorRect[] =>
 export const getLiveMasterStarCount = (level: number): number =>
   level % 10 === 0 ? 10 : level % 10;
 
-/** `NumberView.UpdateNumber` with `OutOfDigitRangeView` 2: the low three digits, no leading zeros. */
+/**
+ * `NumberView.UpdateNumber` with `OutOfDigitRangeView` 2: the low three digits. Below 1000 there
+ * are no leading zeros; from 1000 on all three digits show (1005 draws "005", 1000 "000").
+ */
 export const getLiveMasterDigits = (clearCount: number): number[] => {
   const digits: number[] = [];
   let remaining = clearCount;

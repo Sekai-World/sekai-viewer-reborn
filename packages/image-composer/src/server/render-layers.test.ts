@@ -6,6 +6,10 @@ import { PictureSourceMissingError, renderPicture } from "./index";
 import type { RemoteLayerFetcher } from "./render";
 import { readStaticLayer } from "./static-layers";
 
+/** The encoded picture alone. */
+const renderBody = async (...args: Parameters<typeof renderPicture>) =>
+  (await renderPicture(...args)).body;
+
 type Rgba = readonly [number, number, number, number];
 type Color = Readonly<{ r: number; g: number; b: number }>;
 
@@ -67,7 +71,8 @@ const render = async (
 ) => {
   const fetcher = vi.fn<RemoteLayerFetcher>(async ({ key }) => files[key] ?? null);
   const layout: PictureLayout = { width, height, layers };
-  return { picture: await decode(await renderPicture(layout, fetcher)), fetcher };
+  const { body, complete } = await renderPicture(layout, fetcher);
+  return { picture: await decode(body), complete, fetcher };
 };
 
 const remote = (
@@ -78,7 +83,6 @@ const remote = (
   source: { kind: "remote", key, regions: ["jp"] },
   ...box,
   fit: "fill",
-  shadows: [],
   ...extra
 });
 
@@ -215,19 +219,65 @@ describe("renderPicture layer options", () => {
   it("leaves out a missing optional layer and reads a shared layer once", async () => {
     const box = { x: 0, y: 0, width: 4, height: 4 };
     const optional = remote("gone", box);
-    const { picture, fetcher } = await render(
+    const optionalLayer: PictureLayer = {
+      ...optional,
+      source: { kind: "remote", key: "gone", regions: ["jp"], optional: true }
+    };
+    const { picture, complete, fetcher } = await render(
       4,
       4,
-      [
-        remote("a", box),
-        remote("a", box, { tint: { ...RED, alpha: 1 } }),
-        { ...optional, source: { kind: "remote", key: "gone", regions: ["jp"], optional: true } }
-      ],
+      [remote("a", box), remote("a", box, { tint: { ...RED, alpha: 1 } }), optionalLayer],
       { a: await plain(WHITE, 4, 4) }
     );
     expectClose(picture.at(2, 2), [255, 0, 0, 255]);
-    expect(fetcher.mock.calls.map(([request]) => request.key).sort()).toEqual(["a", "gone"]);
+    // The picture says it left a layer out, so it is not cached as final.
+    expect(complete).toBe(false);
+    expect(
+      fetcher.mock.calls.map(([request]) => request).sort((a, b) => (a.key < b.key ? -1 : 1))
+    ).toEqual([
+      { key: "a", region: "jp" },
+      { key: "gone", region: "jp", optional: true }
+    ]);
     await expect(render(4, 4, [optional], {})).rejects.toBeInstanceOf(PictureSourceMissingError);
+
+    const found = await render(4, 4, [optionalLayer], { gone: await plain(RED, 4, 4) });
+    expect(found.complete).toBe(true);
+    expectClose(found.picture.at(2, 2), [255, 0, 0, 255]);
+  });
+
+  it("is complete when it draws every layer", async () => {
+    const { complete } = await render(4, 4, [remote("a", { x: 0, y: 0, width: 4, height: 4 })], {
+      a: await plain(RED, 4, 4)
+    });
+    expect(complete).toBe(true);
+  });
+
+  it("passes its signal to the fetcher and stops reading once it is aborted", async () => {
+    const controller = new AbortController();
+    const fetcher = vi.fn<RemoteLayerFetcher>(async ({ signal }) => {
+      expect(signal).toBe(controller.signal);
+      controller.abort(new Error("given up"));
+      return null;
+    });
+    const layout: PictureLayout = {
+      width: 4,
+      height: 4,
+      layers: [
+        {
+          source: { kind: "remote", key: "a", regions: ["jp", "en"] },
+          x: 0,
+          y: 0,
+          width: 4,
+          height: 4,
+          fit: "fill"
+        }
+      ]
+    };
+    await expect(renderPicture(layout, fetcher, { signal: controller.signal })).rejects.toThrow(
+      "given up"
+    );
+    // The second region is never asked once the signal is aborted.
+    expect(fetcher).toHaveBeenCalledOnce();
   });
 });
 
@@ -236,8 +286,8 @@ describe("renderPicture of an honor", () => {
     kind: "honor-bonds",
     region: "en",
     slot: "main",
-    left: { color: "ff0000", character: "chr_sd_21_01" },
-    right: { color: "0000ff", character: "chr_sd_26_01" },
+    left: 9,
+    right: 12,
     word: null,
     rarity: 4,
     level: 2,
@@ -247,7 +297,7 @@ describe("renderPicture of an honor", () => {
   it("encodes a bonds honor as WebP with alpha from two character reads", async () => {
     const character = await plain(GREEN, 160, 136);
     const fetcher = vi.fn<RemoteLayerFetcher>(async () => character);
-    const body = await renderPicture(getHonorLayout(bonds), fetcher);
+    const body = await renderBody(getHonorLayout(bonds), fetcher);
     expect(await sharp(body).metadata()).toMatchObject({
       format: "webp",
       width: 380,
@@ -255,11 +305,11 @@ describe("renderPicture of an honor", () => {
       hasAlpha: true
     });
     expect(fetcher.mock.calls.map(([request]) => request)).toEqual([
-      { key: "bonds_honor/character/chr_sd_21_01.webp?v=2", region: "en" },
-      { key: "bonds_honor/character/chr_sd_26_01.webp?v=2", region: "en" }
+      { key: "bonds_honor/character/chr_sd_09_01.webp?v=2", region: "en" },
+      { key: "bonds_honor/character/chr_sd_12_01.webp?v=2", region: "en" }
     ]);
     const picture = await decode(body);
-    // The rounded ends are transparent; between the characters the left half is red, the right blue.
+    // The rounded ends are transparent; between the characters the left half is unit 9's pink (#ff6699), the right unit 12's blue (#0077dd).
     expect(picture.at(0, 0)[3]).toBeLessThan(16);
     const [r1, , b1] = picture.at(175, 30);
     const [r2, , b2] = picture.at(205, 30);

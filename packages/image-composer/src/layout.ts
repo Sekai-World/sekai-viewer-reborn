@@ -132,9 +132,6 @@ export type LayerSlice = Readonly<{ left: number; right: number }>;
 /** Where a `native` layer goes for a source of one width: its centre moved by (dx, dy). */
 export type NativeOffset = Readonly<{ width: number; dx: number; dy: number }>;
 
-/** A CSS `drop-shadow()` in canvas pixels: offset, Gaussian standard deviation, black opacity. */
-export type DropShadow = Readonly<{ dx: number; dy: number; sigma: number; opacity: number }>;
-
 /**
  * An image that hides the parts of a layer where it is transparent: the layer's alpha is
  * multiplied by the mask's (SVG `mask-type="alpha"`). It is drawn like a layer, in canvas
@@ -152,7 +149,7 @@ export type LayerMask = Readonly<{
 }>;
 
 /**
- * One layer: a box on the canvas, drawn after its shadows. Card layouts use integer pixel boxes;
+ * One layer: a box on the canvas. Most layouts use integer pixel boxes;
  * a fractional box is drawn at its exact sub-pixel place (4× supersampled, then averaged down).
  * What falls outside the canvas is cut off.
  */
@@ -163,7 +160,6 @@ export type PictureLayer = Readonly<{
   width: number;
   height: number;
   fit: LayerFit;
-  shadows: readonly DropShadow[];
   /** The borders of a `slice` layer. */
   slice?: LayerSlice;
   /** Where a `native` layer goes by source width; any other width stays centred. */
@@ -204,7 +200,7 @@ export const toPixelBox = (
   };
 };
 
-/** A bundled sprite fitted whole into its box, without a shadow (the game draws none). */
+/** A bundled sprite fitted whole into its box. */
 export const spriteLayer = (
   name: StaticLayerName,
   x: number,
@@ -214,8 +210,7 @@ export const spriteLayer = (
 ): PictureLayer => ({
   source: { kind: "static", name },
   ...toPixelBox(x, y, width, height),
-  fit: "contain",
-  shadows: []
+  fit: "contain"
 });
 
 /** One destination column of a sliced image and the source column stretched into it. */

@@ -42,11 +42,11 @@ describe("toHonorPictureSpec", () => {
       medal: { bundlePath: "honor_medal/medal", resourceName: "icon_degree_medal2" }
     };
     expect(url(honor, "jp")).toBe(
-      "/img/honor/regular/jp/main.webp?bg=honor_bg_style_01_21&r=3&lv=25&w=honor_word_21_01_03&md=2&v=1"
+      "/img/honor/regular/jp/main.webp?bg=honor_bg_style_01_21&r=3&lv=5&w=honor_word_21_01_03&md=2&v=1"
     );
     expect(
       url({ ...honor, characterStyle: { ...honor.characterStyle!, word: null } }, "jp", "sub1")
-    ).toBe("/img/honor/regular/jp/sub.webp?bg=honor_bg_style_01_21&r=3&lv=25&md=2&v=1");
+    ).toBe("/img/honor/regular/jp/sub.webp?bg=honor_bg_style_01_21&r=3&lv=5&md=2&v=1");
   });
 
   it("names an event honor's rank and its chapter frame", () => {
@@ -82,6 +82,8 @@ describe("toHonorPictureSpec", () => {
     expect(url(birthday)).toBe(
       "/img/honor/birthday/en/main.webp?b=honor_bg_birthday_01_03&f=honor_frame_birthday_01_03&r=3&lv=3&v=1"
     );
+    // Five flowers at most: level 8 draws what level 5 does.
+    expect(url({ ...birthday, level: 8 })).toBe(url({ ...birthday, level: 5 }));
     expect(url({ ...birthday, group: { frameName: null } })).toBeNull();
   });
 
@@ -93,14 +95,19 @@ describe("toHonorPictureSpec", () => {
       level: 13,
       liveMaster: {
         scroll: { bundlePath: "honor/honor_3009_100", resourceName: "scroll.png" },
-        clearCount: 105
+        clearCount: 2105
       }
     };
+    // Level 13 lights three stars; 2105 draws "105".
     expect(url(liveMaster)).toBe(
-      "/img/honor/live-master/en/main.webp?b=honor_3009_100&r=3&lv=13&cc=105&v=1"
+      "/img/honor/live-master/en/main.webp?b=honor_3009_100&r=3&lv=3&cc=105&v=1"
     );
     expect(url(liveMaster, "en", "sub1")).toBe(
       "/img/honor/live-master/en/sub.webp?b=honor_3009_100&r=3&cc=105&v=1"
+    );
+    // 1005 draws "005", unlike 5.
+    expect(url({ ...liveMaster, liveMaster: { ...liveMaster.liveMaster, clearCount: 3005 } })).toBe(
+      "/img/honor/live-master/en/main.webp?b=honor_3009_100&r=3&lv=3&cc=1005&v=1"
     );
     expect(
       url({
@@ -137,13 +144,13 @@ describe("toHonorPictureSpec", () => {
       ],
       units: [
         { id: 21, gameCharacterId: 21, unit: "piapro", colorCode: "#33CCBB" },
-        { id: 26, gameCharacterId: 26, unit: "piapro", colorCode: "#ee1166" }
+        { id: 26, gameCharacterId: 26, unit: "piapro", colorCode: "#3366cc" }
       ],
       configurableUnitVirtualSinger: false
     };
     const { main } = toCatalogueBondsHonorDegree(bonds);
     expect(url(main)).toBe(
-      "/img/honor/bonds/en/main.webp?c1=33ccbb&ch1=chr_sd_21_01&c2=ee1166&ch2=chr_sd_26_01&w=honorname_2126_01_03&r=3&lv=1&v=1"
+      "/img/honor/bonds/en/main.webp?u1=21&u2=26&w=honorname_2126_01_03&r=3&lv=1&v=1"
     );
     const reversed = toCatalogueBondsHonorDegree(bonds, {
       wordId: null,
@@ -151,8 +158,51 @@ describe("toHonorPictureSpec", () => {
       unitVirtualSinger: false
     });
     expect(url(reversed.sub, "en", "sub1")).toBe(
-      "/img/honor/bonds/en/sub.webp?c1=ee1166&ch1=chr_sd_26_01&c2=33ccbb&ch2=chr_sd_21_01&r=3&lv=1&v=1"
+      "/img/honor/bonds/en/sub.webp?u1=26&u2=21&r=3&lv=1&v=1"
     );
+    // Level 11 draws what level 1 does.
+    expect(url(toCatalogueBondsHonorDegree(bonds, undefined, null, 11).main)).toBe(url(main));
+  });
+
+  it("names a Virtual Singer in a partner unit's outfit by that character unit", () => {
+    const honor: HonorDegreeInput = {
+      kind: "bonds",
+      rarity: "low",
+      level: 2,
+      colors: ["#33aaee", "#33ccbb"],
+      characters: [
+        { bundlePath: "bonds_honor/character", resourceName: "chr_sd_01_01" },
+        { bundlePath: "bonds_honor/character", resourceName: "chr_sd_27_01" }
+      ]
+    };
+    expect(url(honor)).toBe("/img/honor/bonds/en/main.webp?u1=1&u2=27&r=1&lv=2&v=1");
+  });
+
+  it("leaves a bonds honor layered when a side is not in the colour table", () => {
+    const honor: HonorDegreeInput = {
+      kind: "bonds",
+      rarity: "low",
+      level: 1,
+      colors: ["#33aaee", "#ffdd44"],
+      characters: [
+        { bundlePath: "bonds_honor/character", resourceName: "chr_sd_01_01" },
+        { bundlePath: "bonds_honor/character", resourceName: "chr_sd_02_01" }
+      ]
+    };
+    expect(url(honor)).toBe("/img/honor/bonds/en/main.webp?u1=1&u2=2&r=1&lv=1&v=1");
+    const side = (resourceName: string) => ({
+      bundlePath: "bonds_honor/character",
+      resourceName
+    });
+    // A unit the table does not have.
+    expect(url({ ...honor, characters: [side("chr_sd_57_01"), side("chr_sd_02_01")] })).toBeNull();
+    // A colour other than the unit's, or none (the SVG then draws white).
+    expect(url({ ...honor, colors: ["#33aaee", "#ffdd45"] })).toBeNull();
+    expect(url({ ...honor, colors: ["#33aaee", null] })).toBeNull();
+    // Art that is not a character unit's `chr_sd_{id}_01`.
+    expect(url({ ...honor, characters: [side("chr_sd_01_02"), side("chr_sd_02_01")] })).toBeNull();
+    expect(url({ ...honor, characters: [side("chr_sd_1_01"), side("chr_sd_02_01")] })).toBeNull();
+    expect(url({ ...honor, characters: [null, side("chr_sd_02_01")] })).toBeNull();
   });
 
   it("leaves empty slots and unnameable sources to the layered SVG", () => {

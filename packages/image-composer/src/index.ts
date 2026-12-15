@@ -3,7 +3,6 @@ export {
   STATIC_LAYER_NAMES,
   getSliceColumns,
   isPictureRegion,
-  type DropShadow,
   type LayerColor,
   type LayerFit,
   type LayerMask,
@@ -119,16 +118,16 @@ export {
   type HonorSliceSource
 } from "./honor-geometry";
 export {
+  HONOR_BIRTHDAY_MAX_LEVEL,
   HONOR_MAX_CLEAR_COUNT,
   HONOR_MAX_LEVEL,
   HONOR_RARITIES,
   HONOR_SLOTS,
   getHonorLayout,
   isHonorBundleName,
-  isHonorColor,
   isHonorRankMatchBundleName,
+  toCanonicalHonorSpec,
   type HonorBirthdaySpec,
-  type HonorBondsSide,
   type HonorBondsSpec,
   type HonorEventSpec,
   type HonorLiveMasterSpec,
@@ -138,4 +137,5 @@ export {
   type HonorRegularSpec,
   type HonorSlot
 } from "./honor";
+export { HONOR_BONDS_UNIT_COLORS, getHonorBondsUnitColor } from "./honor-unit-colors";
 export { isRefererAllowed, parseRefererAllowlist } from "./referer-policy";

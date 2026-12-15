@@ -22,6 +22,7 @@ import {
   type HonorRect,
   type HonorSliceSource
 } from "./honor-geometry";
+import { getHonorBondsUnitColor } from "./honor-unit-colors";
 import type {
   LayerColor,
   LayerFit,
@@ -107,18 +108,17 @@ export type HonorRankMatchSpec = HonorBase &
     rarity: HonorRarity | null;
   }>;
 
-/** One side of a bonds honor: its unit colour (six lower-case hex digits) and `chr_sd` art. */
-export type HonorBondsSide = Readonly<{ color: string; character: string }>;
-
 /**
- * A bonds honor. `left` and `right` are the sides as drawn: the reverse view swaps them (it does
- * not mirror), so the caller passes them already swapped.
+ * A bonds honor. `left` and `right` are the `gameCharacterUnitId`s of the sides as drawn: each
+ * side shows the `bonds_honor/character/chr_sd_{id:02}_01` art and the unit's colour from
+ * `HONOR_BONDS_UNIT_COLORS`. The reverse view swaps the sides (it does not mirror), so the caller
+ * passes them already swapped.
  */
 export type HonorBondsSpec = HonorBase &
   Readonly<{
     kind: "honor-bonds";
-    left: HonorBondsSide;
-    right: HonorBondsSide;
+    left: number;
+    right: number;
     /** `bonds_honor/word/{word}`, main slot only. */
     word: string | null;
     /** Null draws no frame. */
@@ -148,13 +148,57 @@ export const isHonorRankMatchBundleName = (value: string): boolean => {
   return parts.length <= 2 && parts.every(isHonorBundleName);
 };
 
-const COLOR_PATTERN = /^[0-9a-f]{6}$/;
+/**
+ * Every honor number a picture draws has one canonical value, so each picture has one URL:
+ * - regular and bonds levels draw the same stars every ten levels: 1–10;
+ * - birthday levels draw at most five flowers: 1–5;
+ * - Live MASTER levels light `getLiveMasterStarCount` stars: 1–10;
+ * - a Live MASTER clear count draws its low three digits, with leading zeros from 1000 on
+ *   (`getLiveMasterDigits`: 1005 draws "005", 5 draws "5"). The canonical count is the smallest
+ *   that draws the same: 0–999 as they are, and 1000–1099 for "000"–"099".
+ */
+export const HONOR_MAX_LEVEL = 10;
+export const HONOR_BIRTHDAY_MAX_LEVEL = 5;
+export const HONOR_MAX_CLEAR_COUNT = 1099;
 
-export const isHonorColor = (value: string): boolean => COLOR_PATTERN.test(value);
+/** The canonical regular or bonds level (positive levels only). */
+export const toCanonicalHonorLevel = (level: number): number => ((level - 1) % 10) + 1;
 
-/** Levels and clear counts a URL may name. */
-export const HONOR_MAX_LEVEL = 999;
-export const HONOR_MAX_CLEAR_COUNT = 999_999;
+/** The canonical birthday level (positive levels only). */
+export const toCanonicalHonorBirthdayLevel = (level: number): number =>
+  Math.min(HONOR_BIRTHDAY_MAX_LEVEL, level);
+
+/** The canonical Live MASTER clear count (non-negative counts only). */
+export const toCanonicalLiveMasterClearCount = (clearCount: number): number => {
+  if (clearCount < 1000) return clearCount;
+  const low = clearCount % 1000;
+  return low >= 100 ? low : 1000 + low;
+};
+
+const mapLevel = (level: number | null, toCanonical: (level: number) => number) =>
+  level === null ? null : toCanonical(level);
+
+/**
+ * The spec with every number at its canonical value (see `HONOR_MAX_LEVEL`): it draws the same
+ * picture. The URL builder applies it, so callers may pass levels and counts as the game has them.
+ */
+export const toCanonicalHonorSpec = <T extends HonorPictureSpec>(spec: T): T => {
+  switch (spec.kind) {
+    case "honor-regular":
+    case "honor-bonds":
+      return { ...spec, level: mapLevel(spec.level, toCanonicalHonorLevel) };
+    case "honor-birthday":
+      return { ...spec, level: mapLevel(spec.level, toCanonicalHonorBirthdayLevel) };
+    case "honor-live-master":
+      return {
+        ...spec,
+        level: mapLevel(spec.level, getLiveMasterStarCount),
+        clearCount: mapLevel(spec.clearCount, toCanonicalLiveMasterClearCount)
+      };
+    default:
+      return spec;
+  }
+};
 
 const toLayerColor = (hex: string): LayerColor => ({
   r: Number.parseInt(hex.slice(0, 2), 16),
@@ -168,7 +212,7 @@ const layer = (
   rect: HonorRect,
   fit: LayerFit,
   extra: Partial<Pick<PictureLayer, "slice" | "tint" | "masks" | "nativeOffsets">> = {}
-): PictureLayer => ({ source, ...rect, fit, shadows: [], ...extra });
+): PictureLayer => ({ source, ...rect, fit, ...extra });
 
 const staticLayer = (name: StaticLayerName, rect: HonorRect, fit: LayerFit = "fill") =>
   layer({ kind: "static", name }, rect, fit);
@@ -348,6 +392,15 @@ const slicedMask = (
   ...(rotate ? { rotate: 180 as const } : {})
 });
 
+/** The tint of a bonds side; ids outside `HONOR_BONDS_UNIT_COLORS` are never drawn. */
+const unitColor = (gameCharacterUnitId: number): LayerColor => {
+  const color = getHonorBondsUnitColor(gameCharacterUnitId);
+  if (color === null) throw new Error(`No colour for the character unit ${gameCharacterUnitId}.`);
+  return toLayerColor(color);
+};
+
+const twoDigits = (value: number): string => String(value).padStart(2, "0");
+
 const getBondsLayers = (spec: HonorBondsSpec, main: boolean): PictureLayer[] => {
   const root = getHonorRootRect(main);
   const outerMask = slicedMask(
@@ -372,7 +425,7 @@ const getBondsLayers = (spec: HonorBondsSpec, main: boolean): PictureLayer[] => 
     return layer(
       {
         kind: "remote",
-        key: `bonds_honor/character/${side.character}.webp${BONDS_ART_QUERY}`,
+        key: `bonds_honor/character/chr_sd_${twoDigits(side)}_01.webp${BONDS_ART_QUERY}`,
         regions: regionOf(spec)
       },
       rect,
@@ -383,7 +436,7 @@ const getBondsLayers = (spec: HonorBondsSpec, main: boolean): PictureLayer[] => 
   return [
     layer({ kind: "static", name: "honor/bonds/degree_bgBase.png" }, root, "slice", {
       slice: bordersOf(HONOR_BONDS_SLICES.backgroundBase),
-      tint: toLayerColor(spec.right.color)
+      tint: unitColor(spec.right)
     }),
     layer(
       { kind: "static", name: "honor/bonds/degree_bgColor.png" },
@@ -391,7 +444,7 @@ const getBondsLayers = (spec: HonorBondsSpec, main: boolean): PictureLayer[] => 
       "slice",
       {
         slice: bordersOf(HONOR_BONDS_SLICES.backgroundColor),
-        tint: toLayerColor(spec.left.color)
+        tint: unitColor(spec.left)
       }
     ),
     staticLayer(`honor/bonds/degree_bgTexture_${slotSuffix(main)}.png`, root),

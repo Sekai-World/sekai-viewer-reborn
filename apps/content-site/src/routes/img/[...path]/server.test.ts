@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   PictureRendererBusyError,
+  PictureRenderTimeoutError,
   PictureSourceMissingError,
   type RenderedPicture
 } from "@platform/image-composer/server";
@@ -14,6 +15,8 @@ import {
 import {
   IMAGE_BROWSER_CACHE_CONTROL,
   IMAGE_EDGE_CACHE_CONTROL,
+  IMAGE_PARTIAL_BROWSER_CACHE_CONTROL,
+  IMAGE_PARTIAL_EDGE_CACHE_CONTROL,
   NO_STORE_CONTROL
 } from "#lib/server/page-cache.js";
 
@@ -51,13 +54,13 @@ const SLIM_PATH = "/img/card/deck-slim/en/res001_no004_normal.webp";
 const GACHA_RESULT_PATH = "/img/card/gacha-result/en/res001_no001_normal.webp";
 const HONOR_PATH = "/img/honor/regular/en/main.webp";
 const BONDS_PATH = "/img/honor/bonds/en/main.webp";
-const BONDS_QUERY =
-  "?c1=33ccbb&ch1=chr_sd_21_01&c2=ee1166&ch2=chr_sd_26_01&w=honorname_2126_01_03&r=3&lv=2&v=1";
+const BONDS_QUERY = "?u1=21&u2=26&w=honorname_2126_01_03&r=3&lv=2&v=1";
 
 const picture: RenderedPicture = {
   body: new Uint8Array([82, 73, 70, 70]),
   etag: '"picture-etag"',
-  contentType: "image/webp"
+  contentType: "image/webp",
+  complete: true
 };
 
 const fakeRenderer = (render: ComposedImageRenderer["render"] = async () => picture) => ({
@@ -83,7 +86,8 @@ const answer = (
 ) =>
   createComposedImageHandler({ renderer, allowedReferers })({
     ...request(target, headers),
-    cacheHeaders: { "cache-control": IMAGE_BROWSER_CACHE_CONTROL }
+    cacheHeaders: { "cache-control": IMAGE_BROWSER_CACHE_CONTROL },
+    partialCacheHeaders: { "cache-control": IMAGE_PARTIAL_BROWSER_CACHE_CONTROL }
   });
 
 afterEach(() => {
@@ -169,7 +173,18 @@ describe("composed image validation", () => {
     ["an honor word in a sub slot", `/img/honor/regular/en/sub.webp?b=a&r=3&w=b&v=1`, 400],
     ["honor parameters out of order", `${HONOR_PATH}?r=3&b=honor_0001&v=1`, 400],
     ["the canonical bonds honor URL", `${BONDS_PATH}${BONDS_QUERY}`, 200],
-    ["an upper-case bonds colour", `${BONDS_PATH}${BONDS_QUERY.replace("33ccbb", "33CCBB")}`, 400]
+    [
+      "free bonds colours",
+      `${BONDS_PATH}?c1=33ccbb&ch1=chr_sd_21_01&c2=3366cc&ch2=chr_sd_26_01&r=3&v=1`,
+      400
+    ],
+    ["a character unit outside the colour table", `${BONDS_PATH}?u1=21&u2=57&r=3&v=1`, 400],
+    ["an honor level drawn as a lower one", `${HONOR_PATH}?b=honor_0001&r=3&lv=17&v=1`, 400],
+    [
+      "a clear count drawn as a lower one",
+      `/img/honor/live-master/en/main.webp?b=honor_3009_100&r=4&cc=2105&v=1`,
+      400
+    ]
   ])("answers %s with %i", async (_label, target, status) => {
     const renderer = fakeRenderer();
     const response = await answer(target, { renderer });
@@ -312,6 +327,33 @@ describe("composed image answers", () => {
   it("sends the picture for another ETag", async () => {
     const response = await answer(`${PATH}${QUERY}`, { headers: { "if-none-match": '"old"' } });
     expect(response.status).toBe(200);
+  });
+
+  it("keeps a picture drawn without an optional layer briefly, 200 and 304 alike", async () => {
+    const renderer = fakeRenderer(async () => ({ ...picture, complete: false }));
+    const response = await answer(`${PATH}${QUERY}`, { renderer });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe(IMAGE_PARTIAL_BROWSER_CACHE_CONTROL);
+    expect(response.headers.get("cache-control")).not.toContain("immutable");
+    expect(response.headers.get("etag")).toBe('"picture-etag"');
+    const revalidation = await answer(`${PATH}${QUERY}`, {
+      renderer,
+      headers: { "if-none-match": '"picture-etag"' }
+    });
+    expect(revalidation.status).toBe(304);
+    expect(revalidation.headers.get("cache-control")).toBe(IMAGE_PARTIAL_BROWSER_CACHE_CONTROL);
+  });
+
+  it("answers a render past its deadline with 502", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const renderer = fakeRenderer(async () => {
+      throw new PictureRenderTimeoutError(10_000);
+    });
+    const response = await answer(`${PATH}${QUERY}`, { renderer });
+    expect(response.status).toBe(502);
+    expect(response.headers.get("cache-control")).toBe(NO_STORE_CONTROL);
+    expect(response.headers.get("etag")).toBeNull();
+    expect(error).toHaveBeenCalled();
   });
 
   it("answers art missing from every bucket with 404", async () => {
@@ -471,7 +513,7 @@ describe("GET /img/[...path]", () => {
     vi.stubGlobal("fetch", fetch);
 
     const regular = await get(
-      "/img/honor/regular/en/main.webp?bg=honor_bg_style_01_21&r=4&lv=12&md=1&v=1"
+      "/img/honor/regular/en/main.webp?bg=honor_bg_style_01_21&r=4&lv=2&md=1&v=1"
     );
     expect(regular.status).toBe(200);
     expect(fetch.mock.calls.map(([input]) => String(input)).sort()).toEqual([
@@ -495,6 +537,40 @@ describe("GET /img/[...path]", () => {
 
     // A body missing from its bucket is a missing picture.
     expect((await get(`${HONOR_PATH}?b=honor_9999&r=3&v=1`)).status).toBe(404);
+  });
+
+  it("serves an honor without its missing medal briefly, and fails on a refused medal", async () => {
+    privateEnv.PAGE_CACHE = "true";
+    const body = await sharp({
+      create: { width: 380, height: 80, channels: 4, background: "#ffffff" }
+    })
+      .png()
+      .toBuffer();
+    const medalStatus = { value: 404 };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes("/honor_medal/")
+          ? new Response("medal", { status: medalStatus.value })
+          : new Response(new Uint8Array(body))
+      )
+    );
+    const target = `${HONOR_PATH}?b=honor_0001&r=3&lv=2&md=1&v=1`;
+
+    const partial = await get(target);
+    expect(partial.status).toBe(200);
+    expect(partial.headers.get("cache-control")).toBe(IMAGE_PARTIAL_BROWSER_CACHE_CONTROL);
+    expect(partial.headers.get("cloudflare-cdn-cache-control")).toBe(
+      IMAGE_PARTIAL_EDGE_CACHE_CONTROL
+    );
+
+    // A 403 may mean the origin refuses this server, so the medal is not left out silently.
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    medalStatus.value = 403;
+    const refused = await get(target);
+    expect(refused.status).toBe(502);
+    expect(refused.headers.get("cache-control")).toBe(NO_STORE_CONTROL);
+    expect(error).toHaveBeenCalled();
   });
 
   it("answers HEAD with the headers of the picture and no body", async () => {

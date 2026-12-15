@@ -70,15 +70,18 @@ export type ComposedImageRequest = {
   url: URL;
   /** The 200 and 304 cache headers (`getImageCacheHeaders`). */
   cacheHeaders: Readonly<Record<string, string>>;
+  /** The same for a picture drawn without an optional layer (`getPartialImageCacheHeaders`). */
+  partialCacheHeaders: Readonly<Record<string, string>>;
 };
 
 /**
  * Answers a GET (or HEAD) of `/img/…`: 404 while `PUBLIC_COMPOSED_CARD_THUMBNAILS` is off, 403
  * for a refused `Referer`, 400 for a malformed URL, 404 for an unknown picture, another
  * composition version or art missing from every bucket, 502 when the art cannot be read or
- * decoded, 503 with `Retry-After` while the renderer is saturated; all of them
- * `private, no-store`. A picture is `image/webp` with a strong `ETag` and `cacheHeaders`, or a
- * 304 for a matching `If-None-Match`.
+ * decoded or the render runs past its deadline, 503 with `Retry-After` while the renderer is
+ * saturated or a request waited past its deadline; all of them `private, no-store`. A picture is
+ * `image/webp` with a strong `ETag` and `cacheHeaders` (`partialCacheHeaders` when it left an
+ * optional layer out), or a 304 for a matching `If-None-Match`.
  */
 export const createComposedImageHandler = ({
   renderer = defaultRenderer,
@@ -92,7 +95,12 @@ export const createComposedImageHandler = ({
   const allowlist = parseRefererAllowlist(allowedReferers);
   const prefix = `${COMPOSED_IMAGE_BASE}/`;
 
-  return async ({ request, url, cacheHeaders }: ComposedImageRequest): Promise<Response> => {
+  return async ({
+    request,
+    url,
+    cacheHeaders,
+    partialCacheHeaders
+  }: ComposedImageRequest): Promise<Response> => {
     if (!isEnabled()) return plainAnswer(404);
     if (!isRefererAllowed(request.headers.get("referer"), allowlist)) {
       return plainAnswer(403);
@@ -114,7 +122,10 @@ export const createComposedImageHandler = ({
       return plainAnswer(502);
     }
 
-    const headers = { etag: picture.etag, ...cacheHeaders };
+    const headers = {
+      etag: picture.etag,
+      ...(picture.complete ? cacheHeaders : partialCacheHeaders)
+    };
     if (matchesEtag(request.headers.get("if-none-match"), picture.etag)) {
       return new Response(null, { status: 304, headers });
     }
