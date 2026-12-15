@@ -43,6 +43,8 @@ import { GET } from "./+server";
 
 const PATH = "/img/card/thumbnail/en/res001_no001_normal.webp";
 const QUERY = "?r=4&a=cool&v=1";
+const LANDSCAPE_PATH = "/img/card/landscape/en/res001_no001_normal.webp";
+const LANDSCAPE_QUERY = "?r=4&a=cool&m=2&v=1";
 
 const picture: RenderedPicture = {
   body: new Uint8Array([82, 73, 70, 70]),
@@ -126,7 +128,14 @@ describe("composed image validation", () => {
     ["an unknown rarity", `${PATH}?r=5&a=cool&v=1`, 400],
     ["an unknown attribute", `${PATH}?r=4&a=fire&v=1`, 400],
     ["another parameter order", `${PATH}?a=cool&r=4&v=1`, 400],
-    ["a fragment-like value", `${PATH}?r=4&a=cool%23x&v=1`, 400]
+    ["a fragment-like value", `${PATH}?r=4&a=cool%23x&v=1`, 400],
+    ["a master rank on a thumbnail", `${PATH}?r=4&a=cool&m=2&v=1`, 400],
+    ["the canonical landscape URL", `${LANDSCAPE_PATH}${LANDSCAPE_QUERY}`, 200],
+    ["a landscape URL without a master rank", `${LANDSCAPE_PATH}?r=4&a=cool&v=1`, 200],
+    ["another landscape version", `${LANDSCAPE_PATH}?r=4&a=cool&m=2&v=2`, 404],
+    ["an unknown master rank", `${LANDSCAPE_PATH}?r=4&a=cool&m=6&v=1`, 400],
+    ["the master rank after the version", `${LANDSCAPE_PATH}?r=4&a=cool&v=1&m=2`, 400],
+    ["a repeated master rank", `${LANDSCAPE_PATH}?r=4&a=cool&m=2&m=2&v=1`, 400]
   ])("answers %s with %i", async (_label, target, status) => {
     const renderer = fakeRenderer();
     const response = await answer(target, { renderer });
@@ -150,6 +159,22 @@ describe("composed image validation", () => {
       trained: true,
       rarity: "bd",
       attr: "pure"
+    } satisfies PictureSpec);
+  });
+
+  it("renders the landscape spec the URL names", async () => {
+    const renderer = fakeRenderer();
+    await answer(`/img/card/landscape/jp/res021_no035_after_training.webp?r=3&a=happy&m=0&v=1`, {
+      renderer
+    });
+    expect(renderer.render).toHaveBeenCalledWith({
+      kind: "card-landscape",
+      region: "jp",
+      assetBundleName: "res021_no035",
+      trained: true,
+      rarity: "3",
+      attr: "happy",
+      masterRank: 0
     } satisfies PictureSpec);
   });
 });
@@ -278,6 +303,33 @@ describe("GET /img/[...path]", () => {
     expect(metadata).toMatchObject({ format: "webp", width: 152, height: 152 });
     expect(response.headers.get("cache-control")).toBe(IMAGE_BROWSER_CACHE_CONTROL);
     expect(response.headers.get("cloudflare-cdn-cache-control")).toBeNull();
+  });
+
+  it("composes a landscape card from the member_small art, under the same switch", async () => {
+    const bytes = await sharp({
+      create: { width: 1024, height: 576, channels: 3, background: "#00ff00" }
+    })
+      .webp()
+      .toBuffer();
+    const fetch = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes("/sekai-en-assets/")
+        ? new Response(new Uint8Array(bytes))
+        : new Response("missing", { status: 404 })
+    );
+    vi.stubGlobal("fetch", fetch);
+
+    const response = await get(`${LANDSCAPE_PATH}${LANDSCAPE_QUERY}`);
+    expect(response.status).toBe(200);
+    expect(fetch.mock.calls.map(([input]) => String(input))).toEqual([
+      "https://internal-assets.example.test/sekai-jp-assets/character/member_small/res001_no001/card_normal.webp",
+      "https://internal-assets.example.test/sekai-en-assets/character/member_small/res001_no001/card_normal.webp"
+    ]);
+    const metadata = await sharp(new Uint8Array(await response.arrayBuffer())).metadata();
+    expect(metadata).toMatchObject({ format: "webp", width: 940, height: 530, hasAlpha: false });
+    expect(response.headers.get("cache-control")).toBe(IMAGE_BROWSER_CACHE_CONTROL);
+
+    publicEnv.PUBLIC_COMPOSED_CARD_THUMBNAILS = "false";
+    expect((await get(`${LANDSCAPE_PATH}${LANDSCAPE_QUERY}`)).status).toBe(404);
   });
 
   it("answers HEAD with the headers of the picture and no body", async () => {

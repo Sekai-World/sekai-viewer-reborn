@@ -14,19 +14,35 @@ export const isPictureRegion = (value: string): value is PictureRegion =>
 
 /** Files shipped with this package under `src/assets` that a layout may draw. */
 export const STATIC_LAYER_NAMES = [
+  "card-frames/cardFrame_L_1.png",
+  "card-frames/cardFrame_L_2.png",
+  "card-frames/cardFrame_L_3.png",
+  "card-frames/cardFrame_L_4.png",
+  "card-frames/cardFrame_L_bd.png",
   "card-frames/cardFrame_S_1.png",
   "card-frames/cardFrame_S_2.png",
   "card-frames/cardFrame_S_3.png",
   "card-frames/cardFrame_S_4.png",
   "card-frames/cardFrame_S_bd.png",
   "card-icons/icon_attribute_cool_64.png",
+  "card-icons/icon_attribute_cool_88.png",
   "card-icons/icon_attribute_cute_64.png",
+  "card-icons/icon_attribute_cute_88.png",
   "card-icons/icon_attribute_happy_64.png",
+  "card-icons/icon_attribute_happy_88.png",
   "card-icons/icon_attribute_mysterious_64.png",
+  "card-icons/icon_attribute_mysterious_88.png",
   "card-icons/icon_attribute_pure_64.png",
+  "card-icons/icon_attribute_pure_88.png",
   "card-icons/rarity_birthday.png",
   "card-icons/rarity_star_afterTraining.png",
-  "card-icons/rarity_star_normal.png"
+  "card-icons/rarity_star_normal.png",
+  "master-rank/masterRank_L_0.png",
+  "master-rank/masterRank_L_1.png",
+  "master-rank/masterRank_L_2.png",
+  "master-rank/masterRank_L_3.png",
+  "master-rank/masterRank_L_4.png",
+  "master-rank/masterRank_L_5.png"
 ] as const;
 export type StaticLayerName = (typeof STATIC_LAYER_NAMES)[number];
 
@@ -60,4 +76,9 @@ export type PictureLayout = Readonly<{
   width: number;
   height: number;
   layers: readonly PictureLayer[];
+  /**
+   * True when opaque layers cover the whole canvas, so the picture is encoded without an alpha
+   * channel. Left out, the picture keeps its alpha.
+   */
+  opaque?: boolean;
 }>;

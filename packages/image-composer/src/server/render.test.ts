@@ -5,6 +5,7 @@ import {
   getCardThumbnailLayout,
   type CardThumbnailSpec
 } from "../card-thumbnail";
+import { getCardLandscapeLayout, type CardLandscapeSpec } from "../card-landscape";
 import { STATIC_LAYER_NAMES, type PictureLayout, type StaticLayerName } from "../layout";
 import {
   createPictureRenderer,
@@ -39,16 +40,20 @@ const decode = async (bytes: Uint8Array) => {
   return { info, at };
 };
 
-/** The colour a static layer has at (x, y) once fitted into a box of `size` pixels. */
+/**
+ * The colour a static layer has at (x, y) once fitted into a box of `size` pixels (or
+ * `size` × `height`).
+ */
 const layerPixel = async (
   name: StaticLayerName,
   size: number,
   x: number,
   y: number,
-  fit: "contain" | "fill"
+  fit: "contain" | "fill",
+  height = size
 ): Promise<Rgba> => {
   const resized = await sharp(readStaticLayer(name))
-    .resize(size, size, { fit, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .resize(size, height, { fit, background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .png()
     .toBuffer();
   return (await decode(resized)).at(x, y);
@@ -274,6 +279,88 @@ describe("renderPicture", () => {
     await expect(
       renderPicture(getCardThumbnailLayout(spec()), fetcherWith(new Uint8Array([1, 2, 3])))
     ).rejects.toThrow();
+  });
+});
+
+describe("renderPicture of a landscape card", () => {
+  const landscape = (overrides: Partial<CardLandscapeSpec> = {}): CardLandscapeSpec => ({
+    kind: "card-landscape",
+    region: "en",
+    assetBundleName: "res001_no001",
+    trained: false,
+    rarity: "2",
+    attr: "cool",
+    masterRank: null,
+    ...overrides
+  });
+
+  /** Opaque art of another size than the card, as `member_small` art may be. */
+  const wideArt = (): Promise<Buffer> =>
+    sharp({ create: { width: 1024, height: 578, channels: 3, background: GREEN } })
+      .webp({ lossless: true })
+      .toBuffer();
+
+  const render = async (spec: CardLandscapeSpec) =>
+    decode(await renderPicture(getCardLandscapeLayout(spec), fetcherWith(await wideArt())));
+
+  it("encodes a 940×530 lossy WebP without alpha", async () => {
+    const body = await renderPicture(
+      getCardLandscapeLayout(landscape()),
+      fetcherWith(await wideArt())
+    );
+    const metadata = await sharp(body).metadata();
+    expect(metadata).toMatchObject({ format: "webp", width: 940, height: 530, hasAlpha: false });
+    const riff = Buffer.from(body).toString("latin1");
+    expect(riff.slice(12, 16)).toBe("VP8 ");
+    expect(riff).not.toContain("ALPH");
+  });
+
+  it("draws the art, the frame, the attribute at the top right and the stars at the bottom left", async () => {
+    const { at } = await render(landscape());
+    // The art fills the middle of the card.
+    expectClose(at(470, 265), [0, 255, 0, 255]);
+    // The frame's opaque top border covers it.
+    const frameBorder = await layerPixel("card-frames/cardFrame_L_2.png", 940, 470, 2, "fill", 530);
+    expect(frameBorder[3]).toBe(255);
+    expectClose(at(470, 2), frameBorder);
+    // The attribute icon's 88×92 box starts at x 812.
+    const attr = await layerPixel(
+      "card-icons/icon_attribute_cool_88.png",
+      88,
+      44,
+      46,
+      "contain",
+      92
+    );
+    expect(attr[3]).toBe(255);
+    expectClose(at(812 + 44, 46), attr);
+    // Two stars in the 56-pixel boxes at y 446 and 398, none in the third slot (y 350).
+    const star = await layerPixel("card-icons/rarity_star_normal.png", 56, 28, 28, "contain");
+    expect(star[3]).toBe(255);
+    expectClose(at(24 + 28, 446 + 28), star);
+    expectClose(at(24 + 28, 398 + 28), star);
+    expectClose(at(24 + 28, 350 + 28), [0, 255, 0, 255]);
+  });
+
+  it("draws the master rank at the bottom right only when one is given", async () => {
+    const rank = await layerPixel("master-rank/masterRank_L_3.png", 104, 52, 52, "contain");
+    expect(rank[3]).toBe(255);
+    const withRank = await render(landscape({ masterRank: 3 }));
+    expectClose(withRank.at(812 + 52, 402 + 52), rank);
+    const withoutRank = await render(landscape());
+    expectClose(withoutRank.at(812 + 52, 402 + 52), [0, 255, 0, 255]);
+  });
+
+  it("reads the member_small art from JP first, then from the page's region", async () => {
+    const art = await wideArt();
+    const fetchRemoteLayer = vi.fn<RemoteLayerFetcher>(async ({ region }) =>
+      region === "en" ? art : null
+    );
+    await renderPicture(getCardLandscapeLayout(landscape({ trained: true })), fetchRemoteLayer);
+    expect(fetchRemoteLayer.mock.calls.map(([request]) => request)).toEqual([
+      { key: "character/member_small/res001_no001/card_after_training.webp", region: "jp" },
+      { key: "character/member_small/res001_no001/card_after_training.webp", region: "en" }
+    ]);
   });
 });
 

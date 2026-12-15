@@ -30,7 +30,21 @@ export {
   type CardThumbnailSpec
 } from "./card-thumbnail";
 export {
-  COMPOSITION_VERSION,
+  CARD_LANDSCAPE_ATTR_ICON,
+  CARD_LANDSCAPE_HEIGHT,
+  CARD_LANDSCAPE_MASTER_RANK,
+  CARD_LANDSCAPE_STAR,
+  CARD_LANDSCAPE_WIDTH,
+  CARD_MASTER_RANKS,
+  getCardLandscapeArtKey,
+  getCardLandscapeLayout,
+  getCardLandscapeStarY,
+  isCardMasterRank,
+  type CardLandscapeSpec,
+  type CardMasterRank
+} from "./card-landscape";
+export {
+  COMPOSITION_VERSIONS,
   buildPictureUrl,
   getPictureLayout,
   parsePictureUrl,

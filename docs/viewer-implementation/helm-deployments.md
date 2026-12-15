@@ -69,7 +69,7 @@ instead of draining every pod.
 - `ROBOTS_NOINDEX`: empty and optional; see below
 - `PAGE_CACHE`: empty and optional; see below
 - `PUBLIC_COMPOSED_CARD_THUMBNAILS`, `COMPOSED_IMAGE_ALLOWED_REFERERS`: empty
-  and optional; see [Composed card thumbnails](#composed-card-thumbnails)
+  and optional; see [Composed card pictures](#composed-card-pictures)
 
 Every app (`content-site`, `tools-site`, `media-lab-site`, `account-site`)
 declares an empty `SEKAI_API_BASE_URL` default for server-side dynamic
@@ -268,8 +268,8 @@ Before turning it on for a host, Cloudflare needs:
      `unit`, `category`, `series`, `main_genre_id`, `sub_genre_id`;
      materials and shop: `name`, `type`; photo frames: `name`
    - comics: `sort_order`, `name`
-   - composed images (`/img/`): `r`, `a`, `v`; without them every rarity and
-     attribute of one card art would share one cached picture
+   - composed images (`/img/`): `r`, `a`, `m`, `v`; without them every rarity,
+     attribute and master rank of one card art would share one cached picture
 
    One include list with all of them is simplest. Add a parameter here and in
    the endpoint table when a page or an endpoint starts reading a new one (the readers are the `parse*` functions in
@@ -282,20 +282,35 @@ Before turning it on for a host, Cloudflare needs:
    and both can be served stale for up to 7 days (the `catalogue` tier's
    `stale-while-revalidate`).
 
-### Composed card thumbnails
+### Composed card pictures
 
-`GET /img/card/thumbnail/{region}/{assetBundleName}_{normal|after_training}.webp?r={1|2|3|4|bd}&a={attr}&v={version}`
-answers, while `PUBLIC_COMPOSED_CARD_THUMBNAILS` is `true`, a 152×152 lossy WebP
-with alpha: the card art with its square frame,
-attribute icon and rarity stars, drawn by `@platform/image-composer` the way
-ui-shell `CardThumbnail` draws its layers. The URL names every input, so the
+While `PUBLIC_COMPOSED_CARD_THUMBNAILS` is `true`, `/img/` answers two kinds of
+picture, both drawn by `@platform/image-composer`:
+
+- `GET /img/card/thumbnail/{region}/{assetBundleName}_{normal|after_training}.webp?r={1|2|3|4|bd}&a={attr}&v={version}`:
+  a 152×152 lossy WebP with alpha, the `thumbnail/chara` art with its square
+  frame, attribute icon and rarity stars, the way ui-shell `CardThumbnail`
+  draws its layers.
+- `GET /img/card/landscape/{region}/{assetBundleName}_{normal|after_training}.webp?r={1|2|3|4|bd}&a={attr}[&m={0-5}]&v={version}`:
+  a 940×530 lossy WebP without alpha, the in-game landscape card
+  (`UIPartsCardSmallStill`): the `character/member_small` art under the
+  `cardFrame_L` frame, the 88 attribute icon at the top right, the rarity
+  column at the bottom left and, only with `m`, the master rank diamond at the
+  bottom right. ui-shell `CardFrameOverlay` draws the same geometry over
+  separately loaded art; no page loads this picture yet.
+
+The URL names every input, so the
 endpoint never calls master-api: it reads the art from the JP bucket, then the
 region's, of `SEKAI_REMOTE_ASSET_BASE_URL` (else `PUBLIC_REMOTE_ASSET_BASE_URL`),
-5 s and 1 MiB per read; frames and icons are bundled into the server build.
+5 s and 4 MiB per read, decoding at most 2048×2048 pixels (the size of
+`member_small` art has not been measured); frames and icons are bundled into
+the server build.
 Only the canonical URL is accepted: a malformed path or query, other or repeated
-parameters, another parameter order or any percent-encoding answer 400; an
-unknown picture kind and another composition version (`v`, now `1`) answer 404,
-and so does art missing from every bucket. An unreadable or undecodable art read
+parameters, another parameter order (`m`, when present, comes before `v`), a
+master rank outside 0–5, a master rank on a thumbnail, or any percent-encoding
+answer 400; an unknown picture kind and another composition version (`v`, now
+`1` for each kind; each kind has its own) answer 404, and so does art missing
+from every bucket. An unreadable or undecodable art read
 answers 502, and so does a redirect from the asset origin; the first 403 from
 it is logged once, since a 403 can also mean the origin refuses the server.
 Each process renders at most 4 different pictures at once (concurrent requests
@@ -314,7 +329,8 @@ gets a 304. Both always carry `Cache-Control: public, max-age=31536000, immutabl
 Every other answer is `private, no-store`. The route is listed in
 `endpointCachePolicies` as `{ image: true }`.
 
-`PUBLIC_COMPOSED_CARD_THUMBNAILS` (`true` or `false`, default off) makes
+`PUBLIC_COMPOSED_CARD_THUMBNAILS` (`true` or `false`, default off) turns the
+endpoint on for both kinds and makes
 content-site's framed square thumbnails (card list agenda and comfy views, card
 detail, gacha, event and character pages) load this one picture instead of the
 art under separately drawn frame and icon layers; a picture that fails to load

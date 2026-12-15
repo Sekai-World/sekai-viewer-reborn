@@ -8,9 +8,9 @@
 
 ## Composed thumbnails
 
-- `@platform/image-composer` (`packages/image-composer`) owns the square frames and the attribute and rarity icons (`src/assets`), which ui-shell imports, and the 152×152 layout of a framed thumbnail (`src/card-thumbnail.ts`, the `CardThumbnail` geometry scaled from its 100-unit view box). Its `./server` entry draws that layout with sharp into a lossy WebP with alpha.
-- `buildPictureUrl` / `parsePictureUrl` (`src/picture-url.ts`) are the one URL contract: `/img/card/thumbnail/{region}/{assetBundleName}_{normal|after_training}.webp?r=&a=&v=`. Bump `COMPOSITION_VERSION` whenever the drawn picture changes, so cached copies are not reused.
-- With `PUBLIC_COMPOSED_CARD_THUMBNAILS` on, content-site passes `composedSrc` (`src/lib/composed-image.ts`) and `CardThumbnail` shows that one image while it shows both frame and icons; on failure it falls back to the layered thumbnail. Endpoint, caching and Referer rules: [helm-deployments.md](helm-deployments.md#composed-card-thumbnails).
+- `@platform/image-composer` (`packages/image-composer`) owns the square and landscape frames, the attribute, rarity and master rank icons (`src/assets`), which ui-shell imports, and two layouts: the 152×152 framed thumbnail (`src/card-thumbnail.ts`, the `CardThumbnail` geometry scaled from its 100-unit view box) and the 940×530 in-game landscape card (`src/card-landscape.ts`, game coordinates that ui-shell `CardFrameOverlay` also draws from). Its `./server` entry draws a layout with sharp into a lossy WebP (the thumbnail with alpha, the opaque landscape card without).
+- `buildPictureUrl` / `parsePictureUrl` (`src/picture-url.ts`) are the one URL contract: `/img/card/thumbnail/{region}/{assetBundleName}_{normal|after_training}.webp?r=&a=&v=` and `/img/card/landscape/…?r=&a=[&m=]&v=`. Bump that kind's entry in `COMPOSITION_VERSIONS` whenever its drawn picture changes, so cached copies are not reused; the other kind's URLs stay as they are.
+- With `PUBLIC_COMPOSED_CARD_THUMBNAILS` on, content-site passes `composedSrc` (`src/lib/composed-image.ts`) and `CardThumbnail` shows that one image while it shows both frame and icons; on failure it falls back to the layered thumbnail. Landscape cards (`CardListTile`, home latest cards) still draw `CardFrameOverlay` over separately loaded art. Endpoint, caching and Referer rules: [helm-deployments.md](helm-deployments.md#composed-card-pictures).
 
 ## Sequence numbers are internal-only
 

@@ -126,13 +126,14 @@ const iconLayer = (name: StaticLayerName, x: number, y: number, size: number): P
 export const getCardThumbnailArtKey = (assetBundleName: string, trained: boolean): string =>
   `thumbnail/chara/${assetBundleName}_${trained ? "after_training" : "normal"}.webp`;
 
-const getStarLayerName = (rarity: CardRarity, trained: boolean): StaticLayerName => {
+/** The star of a rarity: the birthday icon, else the trained or normal star. */
+export const getStarLayerName = (rarity: CardRarity, trained: boolean): StaticLayerName => {
   if (rarity === "bd") return "card-icons/rarity_birthday.png";
   return trained ? "card-icons/rarity_star_afterTraining.png" : "card-icons/rarity_star_normal.png";
 };
 
 /** Birthday cards show one birthday icon; the others one star per level. */
-const getStarCount = (rarity: CardRarity): number => (rarity === "bd" ? 1 : Number(rarity));
+export const getStarCount = (rarity: CardRarity): number => (rarity === "bd" ? 1 : Number(rarity));
 
 export const getCardThumbnailLayout = (spec: CardThumbnailSpec): PictureLayout => {
   const full = { x: 0, y: 0, width: CARD_THUMBNAIL_SIZE, height: CARD_THUMBNAIL_SIZE };
