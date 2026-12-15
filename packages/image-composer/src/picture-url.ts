@@ -27,6 +27,13 @@ const NORMAL_SUFFIX = "_normal.webp";
 const getCardThumbnailQuery = (spec: CardThumbnailSpec, version: number): string =>
   `?r=${spec.rarity}&a=${spec.attr}&v=${version}`;
 
+/** `base` without its trailing slashes; a loop, so no input can make it slow. */
+const trimTrailingSlashes = (base: string): string => {
+  let end = base.length;
+  while (end > 0 && base[end - 1] === "/") end -= 1;
+  return base.slice(0, end);
+};
+
 /**
  * The one URL of a picture under `base` (the path the app mounts the endpoint at, such as
  * `/img`): `{base}/card/thumbnail/{region}/{assetBundleName}_{normal|after_training}.webp`
@@ -34,7 +41,7 @@ const getCardThumbnailQuery = (spec: CardThumbnailSpec, version: number): string
  * set or a strict pattern, so nothing needs escaping and the edge cache key is stable.
  */
 export const buildPictureUrl = (spec: PictureSpec, base: string): string =>
-  `${base.replace(/\/+$/, "")}/${CARD_THUMBNAIL_PATH}/${spec.region}/${spec.assetBundleName}${
+  `${trimTrailingSlashes(base)}/${CARD_THUMBNAIL_PATH}/${spec.region}/${spec.assetBundleName}${
     spec.trained ? TRAINED_SUFFIX : NORMAL_SUFFIX
   }${getCardThumbnailQuery(spec, COMPOSITION_VERSION)}`;
 
