@@ -240,14 +240,16 @@ export const createRemoteI18nRuntime = (options: RemoteI18nRuntimeOptions) => {
   ): Download => {
     const controller = typeof AbortController === "undefined" ? undefined : new AbortController();
     let limit: ReturnType<typeof setTimeout> | undefined;
-    // The executor turns a fetcher that throws into a rejection, like any failed request.
-    const fetchMessages = new Promise<Response>((resolve) =>
-      resolve(
-        fetcher(`${getBaseUrl()}/${remoteLocale}/${namespace}.json`, {
-          signal: controller?.signal
-        })
-      )
-    )
+    let request: Promise<Response>;
+    try {
+      request = fetcher(`${getBaseUrl()}/${remoteLocale}/${namespace}.json`, {
+        signal: controller?.signal
+      });
+    } catch (error: unknown) {
+      // A fetcher that throws fails like any other request.
+      request = Promise.reject(error instanceof Error ? error : new Error(String(error)));
+    }
+    const fetchMessages = request
       .then((response) => {
         if (!response.ok) {
           throw new Error(`Failed to load ${remoteLocale}/${namespace}.json: ${response.status}`);
