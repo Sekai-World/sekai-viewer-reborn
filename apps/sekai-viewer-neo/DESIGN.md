@@ -34,14 +34,15 @@ color).
 | `line2`      | `#b5ccc8` | `#2c4844` | Control borders                                      |
 | `fg`         | `#0f2724` | `#e8f4f2` | Text                                                 |
 | `muted`      | `#5a706c` | `#8fa8a4` | Secondary text, meta                                 |
-| `hi`         | `#1f7568` | `#39c5bb` | Highlight on `bg`/`surf`: icons, ticks, focus, hover |
-| `brand`      | `#237f71` | `#1b5f55` | Brand bar, the chosen option, the current entry      |
-| `hero`       | `#1d6b5f` | `#17514a` | Hero blocks                                          |
-| `brand-tint` | `#9ff0e6` |           | "VIEWER" in the wordmark, text on `brand`            |
+| `hi`         | `#008074` | `#33ccbb` | Highlight on `bg`/`surf`: icons, ticks, focus, hover |
+| `brand`      | `#008579` | `#00635a` | Brand bar, the chosen option, the current entry      |
+| `hero`       | `#00756a` | `#00544b` | Hero blocks                                          |
+| `brand-tint` | `#5decda` | `#5decda` | "VIEWER" in the wordmark, text on `brand`            |
 | `now`        | `#e6005a` |           | "Happening now" only: countdowns, ON AIR, new marks  |
 
 - The theme color is the brand. `now` is the only other strong color and means "live right now";
-  the visitor can switch it to coral (`#ff4d3d`) or amber (`#ffb224`) in settings.
+  it is rose (`#e6005a`), coral (`#ff4d3d`) or amber (`#ffb224`), never derived from the theme
+  color (see Theme color).
 - Unit and character colors appear only as ticks (a 6 px bar or a ring), never as fills
   behind text.
 - Text on `brand` is white; text never sits on `now`.
@@ -65,7 +66,12 @@ visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`
   modes, and that `src/app.css` ships the default palette.
 - The choice is this site's own (`localStorage` `neo_theme`); the derived CSS is saved too
   (`neo_theme_css`) so the head script applies it before first paint.
-- When the `now` accent is close to the theme color, its option says so; the visitor decides.
+- The `now` accent defaults to Auto: of rose, coral and amber, the one farthest from the theme
+  color (`autoAccent()`, OKLab distance), so "happening now" always stands apart from the brand.
+  For the default theme that is rose; the nearest any character gets is Akito's orange, 0.19 from
+  rose. The saved theme CSS carries the Auto accent, so the head script sets it before first
+  paint. The visitor can pin one instead (`localStorage` `neo_accent`); a pinned accent close to
+  the theme color says so in its option.
 
 ## Type
 

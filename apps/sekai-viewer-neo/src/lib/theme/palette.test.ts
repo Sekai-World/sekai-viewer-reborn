@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { contrast, normalizeHex, toneAt, rgbToOklch, hexToRgb } from "./color.js";
+import { colorDistance, contrast, normalizeHex, toneAt, rgbToOklch, hexToRgb } from "./color.js";
 import {
+  accentColors,
+  autoAccent,
   characterColor,
   characterIds,
   defaultThemeChoice,
@@ -96,5 +98,30 @@ describe("color", () => {
     const seed = "#33ccbb";
     const oklch = rgbToOklch(hexToRgb(seed));
     expect(toneAt(oklch, oklch.l)).toBe(seed);
+  });
+});
+
+describe("autoAccent", () => {
+  it("keeps every character's accent well away from its theme color", () => {
+    for (const id of characterIds) {
+      const seed = characterColor(id);
+      const picked = colorDistance(accentColors[autoAccent(seed)], seed);
+      // Clear of the 0.12 the settings call "close to your theme color" (Akito's orange is
+      // the nearest, at 0.19 from rose).
+      expect(picked, `character ${id}`).toBeGreaterThanOrEqual(0.15);
+      for (const color of Object.values(accentColors)) {
+        expect(picked).toBeGreaterThanOrEqual(colorDistance(color, seed));
+      }
+    }
+  });
+
+  it("picks rose, the default accent, for the default theme", () => {
+    expect(autoAccent(seedOf(defaultThemeChoice))).toBe("rose");
+  });
+
+  it("names the colors src/app.css gives --now", () => {
+    const css = readFileSync(new URL("../../app.css", import.meta.url), "utf8");
+    const now = [...css.matchAll(/--now:\s*(#[0-9a-f]{6});/g)].map((match) => match[1]);
+    expect(now).toEqual(Object.values(accentColors));
   });
 });

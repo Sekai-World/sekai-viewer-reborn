@@ -10,6 +10,8 @@ import {
 } from "#lib/motion/fx.js";
 import { effectOrigin } from "#lib/motion/motion-on.js";
 import {
+  autoAccent,
+  type Accent,
   chromeColor,
   derivePalette,
   paletteCss,
@@ -51,6 +53,10 @@ class PrefsState {
   scale = $derived(speedScale[this.current.speed]);
   seed = $derived(seedOf(this.current.theme));
   palette: ThemePalette = $derived(derivePalette(this.seed));
+  /** The "now" accent in use: the visitor's, or on Auto the one farthest from the theme color. */
+  accent: Accent = $derived(
+    this.current.accent === "auto" ? autoAccent(this.seed) : this.current.accent
+  );
 
   load(): void {
     this.current = readPrefs();
@@ -88,18 +94,25 @@ class PrefsState {
     root.dataset.page = attributes.page;
     root.dataset.intro = attributes.intro;
     root.style.setProperty("--motion-scale", String(this.scale));
-    if (this.current.accent === defaultPrefs.accent) delete root.dataset.accent;
-    else root.dataset.accent = this.current.accent;
+    const accent = this.accent;
+    const setAccent = () => {
+      if (accent === "rose") delete root.dataset.accent;
+      else root.dataset.accent = accent;
+    };
 
     const darkChanged = root.classList.contains("dark") !== dark;
     const themeChanged = this.#appliedCss !== css;
     if (darkChanged || themeChanged) {
+      // On Auto the accent follows the theme color, so it changes inside the same spread.
       const update = () => {
         root.classList.toggle("dark", dark);
         this.#writeTheme(css);
+        setAccent();
       };
       if (this.#applied) this.#change(root, update);
       else update();
+    } else {
+      setAccent();
     }
     this.#applied = true;
     document
@@ -127,7 +140,8 @@ class PrefsState {
       JSON.stringify({
         css,
         light: chromeColor(this.palette, false),
-        dark: chromeColor(this.palette, true)
+        dark: chromeColor(this.palette, true),
+        accent: autoAccent(this.seed)
       })
     );
   }

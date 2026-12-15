@@ -3,6 +3,7 @@ import {
   type GameCharacterColorId
 } from "@platform/ui-shell/character-colors";
 import {
+  colorDistance,
   contrast,
   hexToRgb,
   normalizeHex,
@@ -175,6 +176,24 @@ export const paletteCss = (palette: ThemePalette): string =>
 
 /** Whether two colors are close enough to be confused (the theme and the "now" accent). */
 export { colorDistance } from "./color.js";
+
+/** The "now" accents (`--now` in src/app.css), in the order the settings list them. */
+export const accentColors = { rose: "#e6005a", coral: "#ff4d3d", amber: "#ffb224" } as const;
+export type Accent = keyof typeof accentColors;
+
+/** The accent that stands out most from a theme color: the farthest of the three (first on a tie). */
+export const autoAccent = (seedHex: string): Accent => {
+  let best: Accent = "rose";
+  let bestDistance = -1;
+  for (const accent of Object.keys(accentColors) as Accent[]) {
+    const distance = colorDistance(accentColors[accent], seedHex);
+    if (distance > bestDistance) {
+      best = accent;
+      bestDistance = distance;
+    }
+  }
+  return best;
+};
 
 /** The browser chrome color (`<meta name="theme-color">`) for a palette and mode. */
 export const chromeColor = (palette: ThemePalette, dark: boolean): string =>

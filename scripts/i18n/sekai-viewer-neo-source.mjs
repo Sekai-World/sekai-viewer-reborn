@@ -27,7 +27,12 @@ const templateKeys = [
   },
   {
     pattern: /`settings\.accent\.\$\{/,
-    keys: ["settings.accent.rose", "settings.accent.coral", "settings.accent.amber"]
+    keys: [
+      "settings.accent.auto",
+      "settings.accent.rose",
+      "settings.accent.coral",
+      "settings.accent.amber"
+    ]
   },
   {
     pattern: /`settings\.motion\.\$\{/,

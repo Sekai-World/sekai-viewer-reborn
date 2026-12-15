@@ -9,18 +9,17 @@
   import { switchUiLocale, uiLocaleState } from "#lib/i18n/ui-locale.svelte.js";
   import { supportedUiLocales, uiLocaleNameByCode } from "#lib/i18n/config.js";
   import { openLayer } from "#lib/layers/controller.svelte.js";
-  import { accents, regions, themeModes } from "#lib/prefs/prefs.js";
+  import { accentChoices, regions, themeModes } from "#lib/prefs/prefs.js";
   import { fxSwitches, introModes, motionLevels, pageModes, speeds } from "#lib/motion/fx.js";
-  import { colorDistance } from "#lib/theme/color.js";
+  import { accentColors, colorDistance, type Accent } from "#lib/theme/palette.js";
   import { hit } from "#lib/motion/hit.js";
   import { prefs } from "#lib/prefs/prefs.svelte.js";
 
   const text = useText();
   const t = (key: string): string => text().t(key);
 
-  const accentColors = { rose: "#e6005a", coral: "#ff4d3d", amber: "#ffb224" } as const;
   // An accent this close to the theme color would not stand out from it.
-  const closeToTheme = (accent: keyof typeof accentColors): boolean =>
+  const closeToTheme = (accent: Accent): boolean =>
     colorDistance(accentColors[accent], prefs.seed) < 0.12;
   const speedLabels = { slow: "0.75×", normal: "1×", fast: "1.5×" } as const;
 </script>
@@ -83,7 +82,7 @@
           <span class="text-xs text-muted">{t("settings.accentHint")}</span>
         </span>
         <div role="radiogroup" aria-label={t("settings.accent")} class="flex flex-wrap gap-2">
-          {#each accents as accent (accent)}
+          {#each accentChoices as accent (accent)}
             <button
               type="button"
               role="radio"
@@ -95,9 +94,16 @@
               use:hit
               onclick={() => prefs.set("accent", accent)}
             >
-              <span class="size-3.5 rounded-full" style:background={accentColors[accent]}></span>
+              <span
+                class="size-3.5 rounded-full"
+                style:background={accentColors[accent === "auto" ? prefs.accent : accent]}
+              ></span>
               {t(`settings.accent.${accent}`)}
-              {#if closeToTheme(accent)}
+              {#if accent === "auto"}
+                <span class="text-xs font-normal text-muted">
+                  · {t(`settings.accent.${prefs.accent}`)}
+                </span>
+              {:else if closeToTheme(accent)}
                 <span class="text-xs font-normal text-muted">· {t("settings.accentClose")}</span>
               {/if}
             </button>

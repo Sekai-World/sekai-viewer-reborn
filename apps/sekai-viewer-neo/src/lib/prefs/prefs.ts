@@ -16,6 +16,7 @@ import {
 } from "#lib/motion/fx.js";
 import {
   defaultThemeChoice,
+  type Accent,
   parseThemeChoice,
   serializeThemeChoice,
   type ThemeChoice
@@ -28,8 +29,10 @@ import {
 export const themeModes = ["auto", "light", "dark"] as const;
 export type ThemeMode = (typeof themeModes)[number];
 
-export const accents = ["rose", "coral", "amber"] as const;
-export type Accent = (typeof accents)[number];
+export const accents = ["rose", "coral", "amber"] as const satisfies readonly Accent[];
+/** "auto" picks the accent farthest from the theme color (`autoAccent`). */
+export const accentChoices = ["auto", ...accents] as const;
+export type AccentChoice = (typeof accentChoices)[number];
 
 export const regions = ["jp", "en", "tw", "kr", "cn"] as const;
 export type Region = (typeof regions)[number];
@@ -48,7 +51,7 @@ export type Prefs = {
   motion: StoredMotionLevel;
   customFx: MotionFx;
   speed: Speed;
-  accent: Accent;
+  accent: AccentChoice;
   region: Region;
 };
 
@@ -58,7 +61,7 @@ export const defaultPrefs: Readonly<Prefs> = {
   motion: "auto",
   customFx: levelFx.standard,
   speed: "normal",
-  accent: "rose",
+  accent: "auto",
   region: "jp"
 };
 
@@ -95,7 +98,7 @@ export const readPrefs = (): Prefs => {
     motion: parseStoredLevel(readStorage(MOTION_STORAGE_KEY)),
     customFx: parseCustomFx(readStorage(CUSTOM_FX_STORAGE_KEY)),
     speed: pick(speeds, readStorage(SPEED_STORAGE_KEY), defaultPrefs.speed),
-    accent: pick(accents, readStorage(ACCENT_STORAGE_KEY), defaultPrefs.accent),
+    accent: pick(accentChoices, readStorage(ACCENT_STORAGE_KEY), defaultPrefs.accent),
     region: pick(
       regions,
       readCookie(cookie, SHARED_PREFERRED_REGION_COOKIE_NAME),
@@ -129,7 +132,7 @@ export const savePref = <K extends keyof Prefs>(
       writeStorage(SPEED_STORAGE_KEY, value as string);
       break;
     case "accent":
-      writeStorage(ACCENT_STORAGE_KEY, value as string);
+      writeStorage(ACCENT_STORAGE_KEY, value === "auto" ? null : (value as string));
       break;
   }
 };

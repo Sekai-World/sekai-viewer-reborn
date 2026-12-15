@@ -112,7 +112,9 @@
         root.dataset.intro = /^(off|session|load)$/.test(fx.intro) ? fx.intro : "session";
         const scale = { slow: 4 / 3, fast: 2 / 3 }[readStorage("neo_speed")] || 1;
         root.style.setProperty("--motion-scale", String(scale));
-        // Theme color: the palette the app derived and saved (src/lib/theme/palette.ts).
+        // Theme color: the palette the app derived and saved (src/lib/theme/palette.ts), with
+        // the accent Auto picks for it. The default theme saves nothing; its Auto accent is rose.
+        let autoAccent = null;
         try {
           const theme = JSON.parse(readStorage("neo_theme_css"));
           if (theme && typeof theme.css === "string") {
@@ -124,12 +126,13 @@
             if (/^#[0-9a-f]{6}$/.test(chrome)) {
               document.querySelector('meta[name="theme-color"]').content = chrome;
             }
+            autoAccent = theme.accent;
           }
         } catch {
           // A broken saved palette leaves the default one.
         }
-        const accent = readStorage("neo_accent");
-        if (accent && /^(rose|coral|amber)$/.test(accent)) root.dataset.accent = accent;
+        const accent = readStorage("neo_accent") || autoAccent;
+        if (accent && /^(coral|amber)$/.test(accent)) root.dataset.accent = accent;
       })();
     </script>
     <style>

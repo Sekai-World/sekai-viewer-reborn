@@ -54,6 +54,12 @@ describe("prefs", () => {
     expect(readPrefs()).toEqual(defaultPrefs);
   });
 
+  it("forgets the accent when set back to Auto", () => {
+    savePref("accent", "coral", "");
+    savePref("accent", "auto", "");
+    expect(localStorage.getItem(ACCENT_STORAGE_KEY)).toBeNull();
+  });
+
   it("forgets the motion level when set back to the system's", () => {
     savePref("motion", "max", "");
     savePref("motion", "auto", "");
