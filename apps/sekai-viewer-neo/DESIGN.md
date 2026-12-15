@@ -4,7 +4,7 @@ This file is the design contract of `apps/sekai-viewer-neo`. Neo code conforms t
 change needs something this file does not allow, change this file first, in the same pull
 request. The repository root `DESIGN.md` and `docs/content-site-ui-conventions.md` do not apply
 to Neo, and Neo uses neither daisyUI nor the components of `@platform/ui-shell` (only its
-non-visual helpers: `env-url`, `shared-settings`, `i18n-pending.css`).
+non-visual helpers: `env-url`, `shared-settings`, `character-colors`, `i18n-pending.css`).
 
 ## Principles
 
@@ -22,7 +22,9 @@ non-visual helpers: `env-url`, `shared-settings`, `i18n-pending.css`).
 ## Color
 
 Tokens live in `src/app.css` and switch with the `dark` class on `<html>`. Use the Tailwind
-names (`bg-surf`, `text-muted`, `border-line`…), never raw hex values in markup.
+names (`bg-surf`, `text-muted`, `border-line`…), never raw hex values in markup. The values
+below are the default theme (Hatsune Miku); every theme color derives its own (see Theme
+color).
 
 | Token        | Light     | Dark      | Use                                                  |
 | ------------ | --------- | --------- | ---------------------------------------------------- |
@@ -38,11 +40,32 @@ names (`bg-surf`, `text-muted`, `border-line`…), never raw hex values in marku
 | `brand-tint` | `#9ff0e6` |           | "VIEWER" in the wordmark, text on `brand`            |
 | `now`        | `#e6005a` |           | "Happening now" only: countdowns, ON AIR, new marks  |
 
-- Miku teal is the brand. `now` is the only other strong color and means "live right now";
+- The theme color is the brand. `now` is the only other strong color and means "live right now";
   the visitor can switch it to coral (`#ff4d3d`) or amber (`#ffb224`) in settings.
 - Unit and character colors appear only as ticks (a 6 px bar or a ring), never as fills
   behind text.
 - Text on `brand` is white; text never sits on `now`.
+
+### Theme color
+
+Settings › Appearance › Theme color: any of the 26 characters' colors (the game's own
+`colorCode`, from `@platform/ui-shell/character-colors`), grouped by unit, or a color of the
+visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`).
+
+- `derivePalette()` (`src/lib/theme/palette.ts`) makes every color token from the chosen seed,
+  in OKLCH, keeping its hue:
+  - `brand` and `hero`: the seed darkened until white text reads on it (4.5:1; dark mode 7:1),
+    so a light seed such as Len's yellow becomes a deep tone of itself.
+  - `brand-tint`: the seed's bright tone (at least its own lightness) for marks and large text
+    on `brand` (3:1).
+  - `hi`: the seed at the nearest lightness that reaches 4.5:1 on `bg` and `surf`.
+  - Neutrals keep their lightness and take the seed's hue at a low chroma (grey for a grey
+    seed).
+- `palette.test.ts` checks the contrasts for all 26 colors and extreme custom colors in both
+  modes, and that `src/app.css` ships the default palette.
+- The choice is this site's own (`localStorage` `neo_theme`); the derived CSS is saved too
+  (`neo_theme_css`) so the head script applies it before first paint.
+- When the `now` accent is close to the theme color, its option says so; the visitor decides.
 
 ## Type
 
@@ -115,7 +138,7 @@ navigating away (`src/lib/layers`).
 ## Motion
 
 Neo moves like the game: expressive, rhythmic, a little showy. The rule is cost, not taste:
-every effect must stay cheap (below), and every effect turns off with settings › Animations.
+every effect must stay cheap (below), and every effect follows settings › Animations (see Levels).
 Tokens are in `src/app.css`; effects live in `src/lib/motion`.
 
 | Token             | Value                              | Use                                              |
@@ -134,13 +157,14 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
 ### Effects
 
 - **Launch** (`src/app.html`, inline so it plays before anything else loads): once per
-  browser session (`sessionStorage` `neo_intro_seen`), with motion on. A teal panel with
+  browser session (`sessionStorage` `neo_intro_seen`) or on every load, as the level says
+  (see Levels). A panel in the theme color with
   slanted stripes fills the screen; four lanes rise and the judgment line draws; a note falls
   onto it and bursts; SEKAI and VIEWER slam in from either side; at ≈ 1 s the panel leaves to
   the left along its slanted edge, and the page's own entrance (rising blocks, wordmark
   letters), held until then, plays as it is uncovered. The page loads underneath the whole
   time. Any key or tap skips it (≈ 0.2 s). It is decoration only: `aria-hidden`, no focus.
-- **Page changes** (View Transitions API, `PageSweep.svelte`): a chamfered teal panel with
+- **Page changes** (View Transitions API, `PageSweep.svelte`): a chamfered panel in the theme color, with
   slanted stripes, bright edges and the destination's name sweeps across the content area
   toward the entry chosen (later entry: from the left; earlier entry or Back: from the
   right), in `--dur-wipe`. It covers the area for a short hold, the old page disappears and
@@ -179,12 +203,29 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
 - Check with Chrome's Performance panel at 4× CPU slowdown: page changes and layers must not
   produce tasks longer than one frame.
 
-### Reduced motion
+### Levels
 
-Settings › Animations: System / Reduced / On (default System, following
-`prefers-reduced-motion`). Reduced sets `data-motion="reduce"` on `<html>`: every duration
-drops to ~0, page transitions and every effect above are skipped, layers appear in place.
-Meaning never depends on motion.
+Settings › Animations › Level (`src/lib/motion/fx.ts`):
+
+| Level    | Effects                                                                                                                                                                                                                                               |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Off      | None: every duration drops to ~0 (`data-motion="reduce"`), layers appear in place                                                                                                                                                                     |
+| Subtle   | Layer movement, press feedback, sliding marks and a short fade between pages; no launch                                                                                                                                                               |
+| Standard | Every effect; the launch animation once per browser session (the default)                                                                                                                                                                             |
+| Max      | Every effect; the launch animation on every load                                                                                                                                                                                                      |
+| Custom   | The visitor's own: launch (off / once per visit / every load), page changes (panel / slide / fade / none) and a switch for each of tap hits, falling notes, color spread, rising content, wordmark, scroll effects, layer movement and press feedback |
+
+- Until the visitor chooses a level, it follows `prefers-reduced-motion` (Off, else
+  Standard); "Follow my device's setting" returns to that. Choosing Custom starts from the
+  effects of the level in use.
+- **Animation speed**: 0.75× / 1× / 1.5×. Every duration and delay is multiplied by
+  `--motion-scale` (4/3, 1, 2/3), in CSS and in script.
+- The head script in `src/app.html` applies all of it before first paint: `data-motion`,
+  `data-fx` (the switches that are on), `data-page`, `data-intro` and `--motion-scale` on
+  `<html>`. Its level table must equal `levelFx` (`fx.test.ts` checks). CSS keys each effect
+  to `data-fx~="…"`; script asks `fxOn()`.
+- Saved in `localStorage`: `neo_motion` (level), `neo_fx` (custom effects), `neo_speed`.
+- Meaning never depends on motion.
 
 ## Keyboard
 

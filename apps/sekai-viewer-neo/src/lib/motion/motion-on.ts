@@ -1,6 +1,12 @@
-/** Whether decorative motion may run: the visitor has not reduced motion (see prefs). */
+import type { FxSwitch } from "./fx.js";
+
+/** Whether motion runs at all: the visitor has not turned animations off (see prefs). */
 export const motionOn = (): boolean =>
   typeof document !== "undefined" && document.documentElement.dataset.motion === "full";
+
+/** Whether one effect is on (settings › Animations; `data-fx` on <html>). */
+export const fxOn = (name: FxSwitch): boolean =>
+  motionOn() && (document.documentElement.dataset.fx ?? "").split(" ").includes(name);
 
 /** The last pointer press, so an effect can start where the finger or mouse was. */
 let lastPress: { x: number; y: number; at: number } | null = null;

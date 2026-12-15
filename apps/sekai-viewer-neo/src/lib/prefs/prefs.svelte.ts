@@ -1,17 +1,35 @@
 import { PUBLIC_SHARED_COOKIE_DOMAIN } from "$app/env/public";
 import { MediaQuery } from "svelte/reactivity";
-import { effectOrigin, motionOn } from "#lib/motion/motion-on.js";
+import {
+  motionAttributes,
+  resolveFx,
+  resolveLevel,
+  speedScale,
+  type MotionFx,
+  type MotionLevel
+} from "#lib/motion/fx.js";
+import { effectOrigin } from "#lib/motion/motion-on.js";
+import {
+  chromeColor,
+  derivePalette,
+  paletteCss,
+  seedOf,
+  type ThemePalette
+} from "#lib/theme/palette.js";
 import {
   defaultPrefs,
   readPrefs,
   resolveDark,
-  resolveReducedMotion,
   savePref,
+  THEME_CSS_STORAGE_KEY,
+  writeStorage,
   type Prefs
 } from "./prefs.js";
 
 const systemDark = new MediaQuery("prefers-color-scheme: dark", false);
 const systemReduce = new MediaQuery("prefers-reduced-motion: reduce", false);
+
+const THEME_STYLE_ID = "neo-theme";
 
 /**
  * The visitor's settings as reactive state. `load()` reads them once in the browser; `set()`
@@ -19,14 +37,22 @@ const systemReduce = new MediaQuery("prefers-reduced-motion: reduce", false);
  */
 class PrefsState {
   #spreading = false;
+  #appliedCss: string | null = null;
 
   current = $state<Prefs>({ ...defaultPrefs });
 
   dark = $derived(resolveDark(this.current.themeMode, systemDark.current));
-  reducedMotion = $derived(resolveReducedMotion(this.current.motion, systemReduce.current));
+  level: MotionLevel = $derived(resolveLevel(this.current.motion, systemReduce.current));
+  fx: MotionFx = $derived(resolveFx(this.level, this.current.customFx));
+  reducedMotion = $derived(this.level === "off");
+  /** How much longer every animation takes (settings › Animation speed). */
+  scale = $derived(speedScale[this.current.speed]);
+  seed = $derived(seedOf(this.current.theme));
+  palette: ThemePalette = $derived(derivePalette(this.seed));
 
   load(): void {
     this.current = readPrefs();
+    this.#appliedCss = document.getElementById(THEME_STYLE_ID)?.textContent ?? null;
   }
 
   set<K extends keyof Prefs>(key: K, value: Prefs[K]): void {
@@ -35,33 +61,85 @@ class PrefsState {
     savePref(key, value, PUBLIC_SHARED_COOKIE_DOMAIN);
   }
 
+  /** Chooses a motion level; "custom" starts from the effects of the level in use. */
+  setLevel(level: MotionLevel | "auto"): void {
+    if (level === "custom" && this.level !== "custom") {
+      this.set("customFx", { ...this.fx });
+    }
+    this.set("motion", level);
+  }
+
+  setFx<K extends keyof MotionFx>(key: K, value: MotionFx[K]): void {
+    this.set("customFx", { ...this.current.customFx, [key]: value });
+  }
+
   /**
-   * Mirrors the settings onto <html>. A theme change spreads in a circle from where it was
-   * made (a view transition); without view transitions it cross-fades; with reduced motion it
-   * switches at once.
+   * Mirrors the settings onto <html>. A change of color mode or theme color spreads in a
+   * circle from where it was made (a view transition), when that effect is on.
    */
   apply(root: HTMLElement): void {
     const dark = this.dark;
-    if (root.classList.contains("dark") !== dark) this.#switchTheme(root, dark);
-    root.dataset.motion = this.reducedMotion ? "reduce" : "full";
+    const css = paletteCss(this.palette);
+    const attributes = motionAttributes(this.level, this.fx);
+    root.dataset.motion = attributes.motion;
+    root.dataset.fx = attributes.fx;
+    root.dataset.page = attributes.page;
+    root.dataset.intro = attributes.intro;
+    root.style.setProperty("--motion-scale", String(this.scale));
     if (this.current.accent === defaultPrefs.accent) delete root.dataset.accent;
     else root.dataset.accent = this.current.accent;
+
+    const darkChanged = root.classList.contains("dark") !== dark;
+    const themeChanged = this.#appliedCss !== css;
+    if (darkChanged || themeChanged) {
+      this.#change(root, () => {
+        root.classList.toggle("dark", dark);
+        this.#writeTheme(css);
+      });
+    }
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", dark ? "#1b5f55" : "#237f71");
+      ?.setAttribute("content", chromeColor(this.palette, dark));
   }
 
-  #switchTheme(root: HTMLElement, dark: boolean): void {
-    const toggle = (): void => {
-      root.classList.toggle("dark", dark);
-    };
-    if (this.reducedMotion || !motionOn()) {
-      toggle();
+  #writeTheme(css: string): void {
+    this.#appliedCss = css;
+    const isDefault = this.seed === seedOf(defaultPrefs.theme);
+    let style = document.getElementById(THEME_STYLE_ID);
+    if (isDefault) {
+      style?.remove();
+      writeStorage(THEME_CSS_STORAGE_KEY, null);
       return;
     }
-    if (!document.startViewTransition || this.#spreading || root.dataset.navDir) {
+    if (!style) {
+      style = document.createElement("style");
+      style.id = THEME_STYLE_ID;
+      document.head.append(style);
+    }
+    style.textContent = css;
+    writeStorage(
+      THEME_CSS_STORAGE_KEY,
+      JSON.stringify({
+        css,
+        light: chromeColor(this.palette, false),
+        dark: chromeColor(this.palette, true)
+      })
+    );
+  }
+
+  #change(root: HTMLElement, update: () => void): void {
+    if (this.reducedMotion) {
+      update();
+      return;
+    }
+    if (
+      !this.fx.spread ||
+      !document.startViewTransition ||
+      this.#spreading ||
+      root.dataset.navDir
+    ) {
       root.classList.add("theme-fading");
-      toggle();
+      update();
       window.setTimeout(() => root.classList.remove("theme-fading"), 240);
       return;
     }
@@ -72,7 +150,7 @@ class PrefsState {
     root.style.setProperty("--spread-r", `${radius}px`);
     root.dataset.themeSpread = "";
     this.#spreading = true;
-    const transition = document.startViewTransition(toggle);
+    const transition = document.startViewTransition(update);
     void transition.finished.finally(() => {
       delete root.dataset.themeSpread;
       this.#spreading = false;

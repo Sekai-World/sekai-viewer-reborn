@@ -5,16 +5,28 @@ import {
   SHARED_THEME_MODE_COOKIE_NAME,
   writeSharedSettingCookie
 } from "@platform/ui-shell/shared-settings";
+import {
+  parseCustomFx,
+  parseStoredLevel,
+  levelFx,
+  speeds,
+  type MotionFx,
+  type Speed,
+  type StoredMotionLevel
+} from "#lib/motion/fx.js";
+import {
+  defaultThemeChoice,
+  parseThemeChoice,
+  serializeThemeChoice,
+  type ThemeChoice
+} from "#lib/theme/palette.js";
 
 // The visitor's settings. Theme mode and region use the cookies shared with the other sites;
-// motion and the accent are this site's own and stay in localStorage. The inline script in
+// the theme color, motion and the accent are this site's own and stay in localStorage. The inline script in
 // src/app.html reads the same names before first paint: keep them in step.
 
 export const themeModes = ["auto", "light", "dark"] as const;
 export type ThemeMode = (typeof themeModes)[number];
-
-export const motionModes = ["auto", "reduce", "full"] as const;
-export type MotionMode = (typeof motionModes)[number];
 
 export const accents = ["rose", "coral", "amber"] as const;
 export type Accent = (typeof accents)[number];
@@ -23,18 +35,29 @@ export const regions = ["jp", "en", "tw", "kr", "cn"] as const;
 export type Region = (typeof regions)[number];
 
 export const MOTION_STORAGE_KEY = "neo_motion";
+export const CUSTOM_FX_STORAGE_KEY = "neo_fx";
+export const SPEED_STORAGE_KEY = "neo_speed";
 export const ACCENT_STORAGE_KEY = "neo_accent";
+export const THEME_STORAGE_KEY = "neo_theme";
+/** The derived palette as CSS, so the head script can apply it before first paint. */
+export const THEME_CSS_STORAGE_KEY = "neo_theme_css";
 
 export type Prefs = {
   themeMode: ThemeMode;
-  motion: MotionMode;
+  theme: ThemeChoice;
+  motion: StoredMotionLevel;
+  customFx: MotionFx;
+  speed: Speed;
   accent: Accent;
   region: Region;
 };
 
 export const defaultPrefs: Readonly<Prefs> = {
   themeMode: "auto",
+  theme: defaultThemeChoice,
   motion: "auto",
+  customFx: levelFx.standard,
+  speed: "normal",
   accent: "rose",
   region: "jp"
 };
@@ -50,9 +73,10 @@ const readStorage = (key: string): string | null => {
   }
 };
 
-const writeStorage = (key: string, value: string): void => {
+export const writeStorage = (key: string, value: string | null): void => {
   try {
-    localStorage.setItem(key, value);
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
   } catch {
     // Storage can be unavailable in privacy-restricted contexts; the setting then lasts the visit.
   }
@@ -67,7 +91,10 @@ export const readPrefs = (): Prefs => {
       readCookie(cookie, SHARED_THEME_MODE_COOKIE_NAME),
       defaultPrefs.themeMode
     ),
-    motion: pick(motionModes, readStorage(MOTION_STORAGE_KEY), defaultPrefs.motion),
+    theme: parseThemeChoice(readStorage(THEME_STORAGE_KEY)),
+    motion: parseStoredLevel(readStorage(MOTION_STORAGE_KEY)),
+    customFx: parseCustomFx(readStorage(CUSTOM_FX_STORAGE_KEY)),
+    speed: pick(speeds, readStorage(SPEED_STORAGE_KEY), defaultPrefs.speed),
     accent: pick(accents, readStorage(ACCENT_STORAGE_KEY), defaultPrefs.accent),
     region: pick(
       regions,
@@ -84,16 +111,25 @@ export const savePref = <K extends keyof Prefs>(
 ): void => {
   switch (key) {
     case "themeMode":
-      writeSharedSettingCookie(SHARED_THEME_MODE_COOKIE_NAME, value, cookieDomain);
+      writeSharedSettingCookie(SHARED_THEME_MODE_COOKIE_NAME, value as string, cookieDomain);
       break;
     case "region":
-      writeSharedSettingCookie(SHARED_PREFERRED_REGION_COOKIE_NAME, value, cookieDomain);
+      writeSharedSettingCookie(SHARED_PREFERRED_REGION_COOKIE_NAME, value as string, cookieDomain);
+      break;
+    case "theme":
+      writeStorage(THEME_STORAGE_KEY, serializeThemeChoice(value as ThemeChoice));
       break;
     case "motion":
-      writeStorage(MOTION_STORAGE_KEY, value);
+      writeStorage(MOTION_STORAGE_KEY, value === "auto" ? null : (value as string));
+      break;
+    case "customFx":
+      writeStorage(CUSTOM_FX_STORAGE_KEY, JSON.stringify(value));
+      break;
+    case "speed":
+      writeStorage(SPEED_STORAGE_KEY, value as string);
       break;
     case "accent":
-      writeStorage(ACCENT_STORAGE_KEY, value);
+      writeStorage(ACCENT_STORAGE_KEY, value as string);
       break;
   }
 };
@@ -101,7 +137,3 @@ export const savePref = <K extends keyof Prefs>(
 /** Whether the page renders dark for `mode` and the system preference. */
 export const resolveDark = (mode: ThemeMode, systemDark: boolean): boolean =>
   mode === "dark" || (mode === "auto" && systemDark);
-
-/** Whether motion is reduced for `mode` and the system preference. */
-export const resolveReducedMotion = (mode: MotionMode, systemReduce: boolean): boolean =>
-  mode === "reduce" || (mode === "auto" && systemReduce);

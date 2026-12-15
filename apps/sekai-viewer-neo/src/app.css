@@ -6,10 +6,11 @@
 
 /* Dark mode follows the `dark` class the head script sets on <html>. */
 @custom-variant dark (&:where(.dark, .dark *));
-/* Motion the visitor allows (settings › reduce motion, or the system preference). */
-@custom-variant motion-full (&:where([data-motion="full"], [data-motion="full"] *));
 
-/* ---- Tokens (DESIGN.md › Color, Type, Motion) ---- */
+/* ---- Tokens (DESIGN.md › Color, Type, Motion) ----
+   The color tokens are the palette derivePalette() (src/lib/theme/palette.ts) makes from the
+   default theme, Hatsune Miku; a test keeps them equal. Another theme overrides them with a
+   style element the head script in src/app.html adds before first paint. */
 :root {
   --bg: #f3f8f7;
   --surf: #ffffff;
@@ -18,25 +19,28 @@
   --fg: #0f2724;
   --muted: #5a706c;
   --soft: #3b524e;
-  --hi: #1f7568;
-  --brand: #237f71;
-  --hero: #1d6b5f;
+  --hi: #008074;
+  --brand: #008579;
+  --hero: #00756a;
   --brand-fg: #ffffff;
-  --brand-tint: #9ff0e6;
-  --lane: rgb(41 138 123 / 0.09);
-  --scrim: rgb(15 39 36 / 0.45);
+  --brand-tint: #5decda;
+  --lane: color-mix(in srgb, #008074 9%, transparent);
+  --scrim: color-mix(in srgb, #0f2724 45%, transparent);
   --now: #e6005a;
 
   --m-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --m-ease-in: cubic-bezier(0.4, 0, 1, 1);
   --m-ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
-  --dur-press: 110ms;
-  --dur-quick: 180ms;
-  --dur-layer: 320ms;
-  --dur-page: 280ms;
-  --dur-hit: 380ms;
-  --dur-wipe: 480ms;
-  --stagger: 40ms;
+  /* Settings › Animation speed: how much longer every animation takes (the head script sets
+     it on <html>). Every duration and delay below is multiplied by it. */
+  --motion-scale: 1;
+  --dur-press: calc(110ms * var(--motion-scale));
+  --dur-quick: calc(180ms * var(--motion-scale));
+  --dur-layer: calc(320ms * var(--motion-scale));
+  --dur-page: calc(280ms * var(--motion-scale));
+  --dur-hit: calc(380ms * var(--motion-scale));
+  --dur-wipe: calc(480ms * var(--motion-scale));
+  --stagger: calc(40ms * var(--motion-scale));
 
   /* Shell metrics: the desktop header height and navigation width; layers align to them. */
   --shell-top: 72px;
@@ -55,10 +59,12 @@
   --fg: #e8f4f2;
   --muted: #8fa8a4;
   --soft: #bcd0cc;
-  --hi: #39c5bb;
-  --brand: #1b5f55;
-  --hero: #17514a;
-  --lane: rgb(57 197 187 / 0.08);
+  --hi: #33ccbb;
+  --brand: #00635a;
+  --hero: #00544b;
+  --brand-fg: #ffffff;
+  --brand-tint: #5decda;
+  --lane: color-mix(in srgb, #33ccbb 8%, transparent);
   --scrim: rgb(0 0 0 / 0.62);
   color-scheme: dark;
 }
@@ -166,6 +172,9 @@
     transform: scale(0.96);
     transition-duration: var(--dur-press);
   }
+  :root:not([data-fx~="press"]) &:active {
+    transform: none;
+  }
 }
 
 /* The playfield lanes behind heroes. */
@@ -204,15 +213,35 @@
 :root[data-nav-dir]::view-transition-group(page) {
   animation-duration: var(--dur-wipe);
 }
-/* The old page stays until the wipe panel covers it; the new one appears under the panel. */
-:root[data-nav-dir]::view-transition-old(page) {
+/* Wipe: the old page stays until the panel covers it; the new one appears under the panel. */
+:root[data-nav-dir][data-page="wipe"]::view-transition-old(page) {
   animation: var(--dur-wipe) linear both page-out;
 }
-:root[data-nav-dir]::view-transition-new(page) {
+:root[data-nav-dir][data-page="wipe"]::view-transition-new(page) {
   animation: var(--dur-wipe) var(--m-ease-out) both page-in;
 }
-:root[data-nav-dir="back"]::view-transition-new(page) {
+:root[data-nav-dir="back"][data-page="wipe"]::view-transition-new(page) {
   animation-name: page-in-back;
+}
+/* Slide: the content slides 24 px and cross-fades toward the entry chosen. */
+:root[data-nav-dir][data-page="slide"]::view-transition-old(page) {
+  animation: var(--dur-page) var(--m-ease-in) both slide-out;
+}
+:root[data-nav-dir][data-page="slide"]::view-transition-new(page) {
+  animation: var(--dur-page) var(--m-ease-out) both slide-in;
+}
+:root[data-nav-dir="back"][data-page="slide"]::view-transition-old(page) {
+  animation-name: slide-out-back;
+}
+:root[data-nav-dir="back"][data-page="slide"]::view-transition-new(page) {
+  animation-name: slide-in-back;
+}
+/* Fade: a short cross-fade. */
+:root[data-nav-dir][data-page="fade"]::view-transition-old(page) {
+  animation: var(--dur-quick) var(--m-ease-in) both fade-out;
+}
+:root[data-nav-dir][data-page="fade"]::view-transition-new(page) {
+  animation: var(--dur-quick) var(--m-ease-out) both fade-in;
 }
 /* The wipe (PageSweep.svelte) is only in the new state and animates itself, live. */
 ::view-transition-group(wipe),
@@ -225,6 +254,40 @@
   animation-timing-function: var(--m-ease-spring);
 }
 
+@keyframes slide-out {
+  to {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes slide-out-back {
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes slide-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes page-out {
   0%,
   44% {
@@ -347,7 +410,7 @@
   view-transition-name: none !important;
 }
 :root[data-theme-spread]::view-transition-new(root) {
-  animation: 520ms var(--m-ease-out) both theme-spread;
+  animation: calc(520ms * var(--motion-scale)) var(--m-ease-out) both theme-spread;
 }
 @keyframes theme-spread {
   from {
@@ -432,8 +495,8 @@
 
 /* A label that just became current pops with a spring. */
 @utility pop-in {
-  :root[data-motion="full"] & {
-    animation: 420ms var(--m-ease-spring) both pop;
+  :root[data-fx~="hits"] & {
+    animation: calc(420ms * var(--motion-scale)) var(--m-ease-spring) both pop;
   }
 }
 @keyframes pop {
@@ -449,32 +512,32 @@
 }
 
 /* Blocks of a new page or layer rise one after another (up to 8). */
-:root[data-motion="full"] [data-reveal] > * {
-  animation: 460ms var(--m-ease-out) both rise;
+:root[data-fx~="reveal"] [data-reveal] > * {
+  animation: calc(460ms * var(--motion-scale)) var(--m-ease-out) both rise;
 }
 /* While the launch animation plays (src/app.html), the page's own entrance waits. */
 :root.intro :is([data-reveal] > *, .wordmark-letter) {
   animation-play-state: paused;
 }
-:root[data-motion="full"] [data-reveal] > :nth-child(2) {
+:root[data-fx~="reveal"] [data-reveal] > :nth-child(2) {
   animation-delay: calc(var(--stagger) * 1);
 }
-:root[data-motion="full"] [data-reveal] > :nth-child(3) {
+:root[data-fx~="reveal"] [data-reveal] > :nth-child(3) {
   animation-delay: calc(var(--stagger) * 2);
 }
-:root[data-motion="full"] [data-reveal] > :nth-child(4) {
+:root[data-fx~="reveal"] [data-reveal] > :nth-child(4) {
   animation-delay: calc(var(--stagger) * 3);
 }
-:root[data-motion="full"] [data-reveal] > :nth-child(5) {
+:root[data-fx~="reveal"] [data-reveal] > :nth-child(5) {
   animation-delay: calc(var(--stagger) * 4);
 }
-:root[data-motion="full"] [data-reveal] > :nth-child(6) {
+:root[data-fx~="reveal"] [data-reveal] > :nth-child(6) {
   animation-delay: calc(var(--stagger) * 5);
 }
-:root[data-motion="full"] [data-reveal] > :nth-child(7) {
+:root[data-fx~="reveal"] [data-reveal] > :nth-child(7) {
   animation-delay: calc(var(--stagger) * 6);
 }
-:root[data-motion="full"] [data-reveal] > :nth-child(n + 8) {
+:root[data-fx~="reveal"] [data-reveal] > :nth-child(n + 8) {
   animation-delay: calc(var(--stagger) * 7);
 }
 @keyframes rise {
@@ -493,8 +556,9 @@
   clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px);
   opacity: 0;
 }
-:root[data-motion="full"] .note {
-  animation: var(--fall, 2.2s) linear var(--delay, 0s) infinite note-fall;
+:root[data-fx~="notes"] .note {
+  animation: calc(var(--fall, 2.2s) * var(--motion-scale)) linear
+    calc(var(--delay, 0s) * var(--motion-scale)) infinite note-fall;
 }
 [data-paused] .note {
   animation-play-state: paused;
@@ -522,10 +586,10 @@
 }
 
 /* Wordmark: letters slide in on the first load; a glint crosses "VIEWER" on hover/focus. */
-:root[data-motion="full"] .wordmark-letter {
+:root[data-fx~="wordmark"] .wordmark-letter {
   display: inline-block;
-  animation: 520ms var(--m-ease-out) both letter-in;
-  animation-delay: calc(var(--i) * 28ms + 120ms);
+  animation: calc(520ms * var(--motion-scale)) var(--m-ease-out) both letter-in;
+  animation-delay: calc((var(--i) * 28ms + 120ms) * var(--motion-scale));
 }
 @keyframes letter-in {
   from {
@@ -547,8 +611,8 @@
   transform: translateX(-120%) skewX(-18deg);
   pointer-events: none;
 }
-:root[data-motion="full"] :is(a:hover, a:focus-visible) .wordmark-glint::after {
-  animation: 700ms var(--m-ease-out) glint;
+:root[data-fx~="wordmark"] :is(a:hover, a:focus-visible) .wordmark-glint::after {
+  animation: calc(700ms * var(--motion-scale)) var(--m-ease-out) glint;
 }
 @keyframes glint {
   to {
@@ -557,8 +621,9 @@
 }
 
 /* A line that draws from the left (layer tops, the search field's judgment line). */
-:root[data-motion="full"] .draw-line {
-  animation: 520ms var(--m-ease-out) 80ms both draw;
+:root[data-fx~="layers"] .draw-line {
+  animation: calc(520ms * var(--motion-scale)) var(--m-ease-out) calc(80ms * var(--motion-scale))
+    both draw;
 }
 @keyframes draw {
   from {
@@ -568,12 +633,12 @@
 
 /* Scroll-driven effects: no script; still where unsupported. */
 @supports (animation-timeline: scroll()) {
-  :root[data-motion="full"] .scroll-drift {
+  :root[data-fx~="scroll"] .scroll-drift {
     animation: brand-drift linear both;
     animation-timeline: scroll(root);
     animation-range: 0 64px;
   }
-  :root[data-motion="full"] [data-scroll-reveal] {
+  :root[data-fx~="scroll"] [data-scroll-reveal] {
     animation: rise linear both;
     animation-timeline: view();
     animation-range: entry 0% entry 60%;

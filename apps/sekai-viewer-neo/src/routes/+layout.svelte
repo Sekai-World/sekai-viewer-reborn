@@ -69,13 +69,21 @@
     document.documentElement.lang = data.uiLocale;
   });
 
-  // ---- page transitions: a wipe panel sweeps across the content area toward the entry the
-  // visitor chose, swapping the pages while it covers them (only in the new state) ----
+  // ---- page transitions (settings › Animations › Page changes): a wipe panel sweeps across
+  // the content area toward the entry the visitor chose, swapping the pages while it covers
+  // them (only in the new state), or the content slides or fades (data-page on <html>) ----
   let sweeping = $state(false);
   onNavigate((navigation) => {
     const from = navigation.from?.url.pathname;
     const to = navigation.to?.url.pathname;
-    if (prefs.reducedMotion || !document.startViewTransition || !changesPage(from, to)) return;
+    if (
+      prefs.reducedMotion ||
+      prefs.fx.page === "none" ||
+      !document.startViewTransition ||
+      !changesPage(from, to)
+    ) {
+      return;
+    }
     const root = document.documentElement;
     root.dataset.navDir = navDirection(
       from!,
@@ -84,7 +92,7 @@
     );
     return new Promise((resolve) => {
       const transition = document.startViewTransition(async () => {
-        sweeping = true;
+        sweeping = prefs.fx.page === "wipe";
         resolve();
         await navigation.complete;
       });

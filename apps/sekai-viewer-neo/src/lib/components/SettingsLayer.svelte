@@ -3,11 +3,15 @@
   import chevronRight from "@iconify-icons/mdi/chevron-right";
   import Icon from "./Icon.svelte";
   import Segmented from "./Segmented.svelte";
+  import Switch from "./Switch.svelte";
+  import ThemePicker from "./ThemePicker.svelte";
   import { useText } from "#lib/i18n/context.js";
   import { switchUiLocale, uiLocaleState } from "#lib/i18n/ui-locale.svelte.js";
   import { supportedUiLocales, uiLocaleNameByCode } from "#lib/i18n/config.js";
   import { openLayer } from "#lib/layers/controller.svelte.js";
-  import { accents, motionModes, regions, themeModes } from "#lib/prefs/prefs.js";
+  import { accents, regions, themeModes } from "#lib/prefs/prefs.js";
+  import { fxSwitches, introModes, motionLevels, pageModes, speeds } from "#lib/motion/fx.js";
+  import { colorDistance } from "#lib/theme/color.js";
   import { hit } from "#lib/motion/hit.js";
   import { prefs } from "#lib/prefs/prefs.svelte.js";
 
@@ -15,6 +19,10 @@
   const t = (key: string): string => text().t(key);
 
   const accentColors = { rose: "#e6005a", coral: "#ff4d3d", amber: "#ffb224" } as const;
+  // An accent this close to the theme color would not stand out from it.
+  const closeToTheme = (accent: keyof typeof accentColors): boolean =>
+    colorDistance(accentColors[accent], prefs.seed) < 0.12;
+  const speedLabels = { slow: "0.75×", normal: "1×", fast: "1.5×" } as const;
 </script>
 
 <div
@@ -66,12 +74,15 @@
           onchange={(value) => prefs.set("themeMode", value)}
         />
       </div>
+      <div class="bg-surf p-3">
+        <ThemePicker />
+      </div>
       <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
         <span class="flex flex-col gap-0.5">
           <span class="text-sm font-bold">{t("settings.accent")}</span>
           <span class="text-xs text-muted">{t("settings.accentHint")}</span>
         </span>
-        <div role="radiogroup" aria-label={t("settings.accent")} class="flex gap-2">
+        <div role="radiogroup" aria-label={t("settings.accent")} class="flex flex-wrap gap-2">
           {#each accents as accent (accent)}
             <button
               type="button"
@@ -86,25 +97,87 @@
             >
               <span class="size-3.5 rounded-full" style:background={accentColors[accent]}></span>
               {t(`settings.accent.${accent}`)}
+              {#if closeToTheme(accent)}
+                <span class="text-xs font-normal text-muted">· {t("settings.accentClose")}</span>
+              {/if}
             </button>
           {/each}
         </div>
       </div>
+    </div>
+  </section>
+
+  <section class="flex flex-col gap-2" aria-labelledby="settings-motion">
+    <h3 id="settings-motion" class="tick-heading text-[15px] font-black">
+      {t("settings.motion")}
+    </h3>
+    <div class="flex flex-col gap-px border border-line bg-line">
       <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
-        <span class="flex flex-col gap-0.5">
-          <span class="text-sm font-bold">{t("settings.motion")}</span>
-          <span class="text-xs text-muted">{t("settings.motionHint")}</span>
-        </span>
+        <span class="text-sm font-bold">{t("settings.motion.level")}</span>
         <Segmented
-          label={t("settings.motion")}
-          options={motionModes.map((mode) => ({
-            value: mode,
-            label: t(`settings.motion.${mode}`)
+          label={t("settings.motion.level")}
+          options={motionLevels.map((level) => ({
+            value: level,
+            label: t(`settings.motion.${level}`)
           }))}
-          value={prefs.current.motion}
-          onchange={(value) => prefs.set("motion", value)}
+          value={prefs.level}
+          onchange={(value) => prefs.setLevel(value)}
+        />
+        <span class="text-xs text-muted">{t(`settings.motion.hint.${prefs.level}`)}</span>
+        {#if prefs.current.motion === "auto"}
+          <span class="text-xs text-muted">{t("settings.motion.followingDevice")}</span>
+        {:else}
+          <button
+            type="button"
+            class="self-start text-xs font-bold text-hi underline underline-offset-2"
+            onclick={() => prefs.setLevel("auto")}>{t("settings.motion.followDevice")}</button
+          >
+        {/if}
+      </div>
+      <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
+        <span class="text-sm font-bold">{t("settings.speed")}</span>
+        <Segmented
+          label={t("settings.speed")}
+          mono
+          options={speeds.map((speed) => ({ value: speed, label: speedLabels[speed] }))}
+          value={prefs.current.speed}
+          onchange={(value) => prefs.set("speed", value)}
         />
       </div>
+      {#if prefs.level === "custom"}
+        <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
+          <span class="text-sm font-bold">{t("settings.fx.intro")}</span>
+          <Segmented
+            label={t("settings.fx.intro")}
+            options={introModes.map((mode) => ({
+              value: mode,
+              label: t(`settings.fx.intro.${mode}`)
+            }))}
+            value={prefs.current.customFx.intro}
+            onchange={(value) => prefs.setFx("intro", value)}
+          />
+        </div>
+        <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
+          <span class="text-sm font-bold">{t("settings.fx.page")}</span>
+          <Segmented
+            label={t("settings.fx.page")}
+            options={pageModes.map((mode) => ({
+              value: mode,
+              label: t(`settings.fx.page.${mode}`)
+            }))}
+            value={prefs.current.customFx.page}
+            onchange={(value) => prefs.setFx("page", value)}
+          />
+        </div>
+        {#each fxSwitches as name (name)}
+          <Switch
+            label={t(`settings.fx.${name}`)}
+            hint={t(`settings.fx.${name}.hint`)}
+            checked={prefs.current.customFx[name]}
+            onchange={(checked) => prefs.setFx(name, checked)}
+          />
+        {/each}
+      {/if}
     </div>
   </section>
 

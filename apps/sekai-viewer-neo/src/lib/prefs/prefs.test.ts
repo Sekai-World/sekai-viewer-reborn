@@ -6,7 +6,6 @@ import {
   MOTION_STORAGE_KEY,
   readPrefs,
   resolveDark,
-  resolveReducedMotion,
   savePref
 } from "./prefs.js";
 
@@ -30,12 +29,18 @@ describe("prefs", () => {
   it("round-trips every setting", () => {
     savePref("themeMode", "dark", "");
     savePref("region", "tw", "");
-    savePref("motion", "reduce", "");
+    savePref("motion", "custom", "");
+    savePref("customFx", { ...defaultPrefs.customFx, notes: false, page: "slide" }, "");
+    savePref("speed", "fast", "");
+    savePref("theme", { kind: "custom", hex: "#123456" }, "");
     savePref("accent", "amber", "");
     expect(readPrefs()).toEqual({
       themeMode: "dark",
       region: "tw",
-      motion: "reduce",
+      theme: { kind: "custom", hex: "#123456" },
+      motion: "custom",
+      customFx: { ...defaultPrefs.customFx, notes: false, page: "slide" },
+      speed: "fast",
       accent: "amber"
     });
   });
@@ -43,15 +48,20 @@ describe("prefs", () => {
   it("ignores values it does not know", () => {
     document.cookie = "sekai_theme_mode=sepia; Path=/";
     localStorage.setItem(MOTION_STORAGE_KEY, "fast");
+    localStorage.setItem("neo_speed", "warp");
+    localStorage.setItem("neo_theme", "99");
     localStorage.setItem(ACCENT_STORAGE_KEY, "teal");
     expect(readPrefs()).toEqual(defaultPrefs);
+  });
+
+  it("forgets the motion level when set back to the system's", () => {
+    savePref("motion", "max", "");
+    savePref("motion", "auto", "");
+    expect(localStorage.getItem(MOTION_STORAGE_KEY)).toBeNull();
   });
 
   it("resolves auto from the system", () => {
     expect(resolveDark("auto", true)).toBe(true);
     expect(resolveDark("light", true)).toBe(false);
-    expect(resolveReducedMotion("auto", true)).toBe(true);
-    expect(resolveReducedMotion("full", true)).toBe(false);
-    expect(resolveReducedMotion("reduce", false)).toBe(true);
   });
 });

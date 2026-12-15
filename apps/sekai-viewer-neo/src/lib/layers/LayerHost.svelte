@@ -14,7 +14,7 @@
   const text = useText();
   const desktopQuery = new MediaQuery("min-width: 64rem", true);
   const desktop = $derived(desktopQuery.current);
-  const reduced = $derived(prefs.reducedMotion);
+  const reduced = $derived(prefs.reducedMotion || !prefs.fx.layers);
 
   const titleOf = (entry: LayerEntry): string => text().t(layerRegistry[entry.id].titleKey);
   const crumbsFor = (index: number) => [
@@ -55,7 +55,7 @@
     style:z-index={40 + 2 * (stack.length - 1)}
     aria-hidden="true"
     onclick={closeTopLayer}
-    transition:fade={{ duration: reduced ? 0 : 200 }}
+    transition:fade={{ duration: reduced ? 0 : 200 * prefs.scale }}
   ></div>
 {/if}
 
@@ -69,6 +69,7 @@
     top={index === stack.length - 1}
     {desktop}
     {reduced}
+    scale={prefs.scale}
     onclose={() => closeLayersTo(index)}
     oncrumb={closeLayersTo}
   >

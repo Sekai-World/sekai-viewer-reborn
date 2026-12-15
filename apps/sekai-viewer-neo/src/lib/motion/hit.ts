@@ -1,4 +1,4 @@
-import { motionOn } from "./motion-on.js";
+import { fxOn } from "./motion-on.js";
 
 // Tap hits (DESIGN.md › Motion): a ring and four diamond shards burst from the point of
 // contact, like hitting a note. They draw in one fixed layer above the page, so a chamfered
@@ -20,7 +20,7 @@ const hitLayer = (): HTMLElement => {
 
 /** Bursts at (x, y) in viewport pixels. */
 export const burst = (x: number, y: number, tone: "hi" | "light" = "hi"): void => {
-  if (!motionOn()) return;
+  if (!fxOn("hits")) return;
   const host = hitLayer();
   while (host.childElementCount >= MAX_HITS) host.firstElementChild?.remove();
   const hit = document.createElement("span");

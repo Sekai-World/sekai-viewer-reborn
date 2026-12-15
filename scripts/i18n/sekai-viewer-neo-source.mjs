@@ -17,6 +17,9 @@ const keyPatterns = [
 ];
 
 // Keys built from a template, with every value the template can take.
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
+const fxSwitches = ["hits", "notes", "spread", "reveal", "wordmark", "scroll", "layers", "press"];
+const motionLevels = ["off", "subtle", "standard", "max", "custom"];
 const templateKeys = [
   {
     pattern: /`shared\.theme\.\$\{/,
@@ -28,7 +31,31 @@ const templateKeys = [
   },
   {
     pattern: /`settings\.motion\.\$\{/,
-    keys: ["settings.motion.auto", "settings.motion.reduce", "settings.motion.full"]
+    keys: motionLevels.map((level) => `settings.motion.${level}`)
+  },
+  {
+    pattern: /`settings\.motion\.hint\.\$\{/,
+    keys: motionLevels.map((level) => `settings.motion.hint.${level}`)
+  },
+  {
+    pattern: /`settings\.fx\.intro\.\$\{/,
+    keys: ["off", "session", "load"].map((mode) => `settings.fx.intro.${mode}`)
+  },
+  {
+    pattern: /`settings\.fx\.page\.\$\{/,
+    keys: ["wipe", "slide", "fade", "none"].map((mode) => `settings.fx.page.${mode}`)
+  },
+  {
+    pattern: /`settings\.fx\.\$\{name\}/,
+    keys: fxSwitches.flatMap((name) => [`settings.fx.${name}`, `settings.fx.${name}.hint`])
+  },
+  {
+    pattern: /`unit\.\$\{/,
+    keys: ["piapro", "leoneed", "mmj", "vbs", "wxs", "n25"].map((unit) => `unit.${unit}`)
+  },
+  {
+    pattern: /`character\.\$\{/,
+    keys: range(1, 26).map((id) => `character.${id}`)
   }
 ];
 

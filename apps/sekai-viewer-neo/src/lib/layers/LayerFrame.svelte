@@ -17,6 +17,7 @@
     top,
     desktop,
     reduced,
+    scale,
     onclose,
     oncrumb,
     children
@@ -30,6 +31,8 @@
     top: boolean;
     desktop: boolean;
     reduced: boolean;
+    /** How much longer animations take (settings › Animation speed). */
+    scale: number;
     onclose: () => void;
     oncrumb: (depth: number) => void;
     children: Snippet;
@@ -76,7 +79,7 @@
     };
   });
 
-  const motion = $derived({ presentation, desktop, reduced, dragOffset: () => offset });
+  const motion = $derived({ presentation, desktop, reduced, scale, dragOffset: () => offset });
   const coveredClass = $derived(
     top
       ? ""
