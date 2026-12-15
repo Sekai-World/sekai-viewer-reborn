@@ -1,12 +1,19 @@
 <script lang="ts">
-  // The judgment line that sweeps across the content area during a page change. It is shown
-  // only inside the view transition's new state; app.css animates its snapshot.
-  let { active }: { active: boolean } = $props();
+  // The page-change wipe (DESIGN.md › Motion): a chamfered teal panel carrying the destination's
+  // name sweeps across the content area, covering the old page and uncovering the new one. It
+  // exists only in the view transition's new state, whose image stays live, so its own CSS
+  // animation shows through; the content area clips it.
+  let { active, label }: { active: boolean; label: string } = $props();
 </script>
 
 {#if active}
   <div
-    class="sweep-band pointer-events-none fixed inset-y-0 left-0 z-35 w-[max(32vw,160px)] lg:top-(--shell-top) lg:left-(--shell-left)"
+    class="wipe pointer-events-none fixed inset-x-0 top-0 bottom-(--dock-space) z-35 overflow-hidden lg:top-(--shell-top) lg:bottom-0 lg:left-(--shell-left)"
     aria-hidden="true"
-  ></div>
+  >
+    <div class="wipe-panel">
+      <span class="wipe-stripes"></span>
+      <span class="wipe-label">{label}</span>
+    </div>
+  </div>
 {/if}

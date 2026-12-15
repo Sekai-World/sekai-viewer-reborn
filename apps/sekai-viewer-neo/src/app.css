@@ -35,6 +35,7 @@
   --dur-layer: 320ms;
   --dur-page: 280ms;
   --dur-hit: 380ms;
+  --dur-wipe: 480ms;
   --stagger: 40ms;
 
   /* Shell metrics: the desktop header height and navigation width; layers align to them. */
@@ -75,6 +76,7 @@
   --dur-layer: 1ms;
   --dur-page: 1ms;
   --dur-hit: 1ms;
+  --dur-wipe: 1ms;
   --stagger: 0ms;
 }
 
@@ -200,19 +202,22 @@
 }
 
 :root[data-nav-dir]::view-transition-group(page) {
-  animation-duration: var(--dur-page);
+  animation-duration: var(--dur-wipe);
 }
+/* The old page stays until the wipe panel covers it; the new one appears under the panel. */
 :root[data-nav-dir]::view-transition-old(page) {
-  animation: var(--dur-page) var(--m-ease-in) both page-out;
+  animation: var(--dur-wipe) linear both page-out;
 }
 :root[data-nav-dir]::view-transition-new(page) {
-  animation: var(--dur-page) var(--m-ease-out) both page-in;
-}
-:root[data-nav-dir="back"]::view-transition-old(page) {
-  animation-name: page-out-back;
+  animation: var(--dur-wipe) var(--m-ease-out) both page-in;
 }
 :root[data-nav-dir="back"]::view-transition-new(page) {
   animation-name: page-in-back;
+}
+/* The wipe (PageSweep.svelte) is only in the new state and animates itself, live. */
+::view-transition-group(wipe),
+::view-transition-new(wipe) {
+  animation: none;
 }
 ::view-transition-group(nav-pill),
 ::view-transition-group(dock-pill) {
@@ -220,69 +225,120 @@
   animation-timing-function: var(--m-ease-spring);
 }
 
-/* The judgment line: a slanted band sweeps across the content area with the page change. It
-   exists only in the new state (PageSweep.svelte), so only its "new" image animates. */
-::view-transition-old(sweep) {
-  display: none;
-}
-::view-transition-group(sweep) {
-  animation: none;
-}
-::view-transition-new(sweep) {
-  animation: 460ms cubic-bezier(0.45, 0, 0.2, 1) both sweep-forward;
-}
-:root[data-nav-dir="back"]::view-transition-new(sweep) {
-  animation-name: sweep-back;
-}
-
 @keyframes page-out {
-  to {
+  0%,
+  44% {
+    opacity: 1;
+  }
+  45%,
+  100% {
     opacity: 0;
-    transform: translateX(-24px);
   }
 }
 @keyframes page-in {
-  from {
+  0%,
+  48% {
     opacity: 0;
-    transform: translateX(24px);
+    transform: translateX(28px);
   }
-}
-@keyframes page-out-back {
-  to {
-    opacity: 0;
-    transform: translateX(24px);
+  49% {
+    opacity: 1;
+    transform: translateX(28px);
   }
 }
 @keyframes page-in-back {
-  from {
+  0%,
+  48% {
     opacity: 0;
-    transform: translateX(-24px);
+    transform: translateX(-28px);
+  }
+  49% {
+    opacity: 1;
+    transform: translateX(-28px);
   }
 }
-@keyframes sweep-forward {
-  from {
-    transform: translateX(-45vw) skewX(-14deg);
-    opacity: 1;
+
+/* ---- Page wipe panel (src/lib/components/PageSweep.svelte) ---- */
+.wipe {
+  view-transition-name: wipe;
+  container-type: size;
+}
+.wipe-panel {
+  /* The slant of the panel's edges, from the content area's height. */
+  --slant: 24cqh;
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% + var(--slant) * 2);
+  display: grid;
+  place-items: center;
+  background: var(--brand-tint);
+  clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+  animation: var(--dur-wipe) linear both wipe-forward;
+}
+:root[data-nav-dir="back"] .wipe-panel {
+  animation-name: wipe-back;
+}
+/* The panel's own color shows only as bright judgment lines along its slanted edges. */
+.wipe-stripes {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(104deg, transparent 0 26px, rgb(255 255 255 / 0.06) 26px 30px),
+    var(--brand);
+  clip-path: polygon(
+    calc(var(--slant) + 6px) 0,
+    calc(100% - 6px) 0,
+    calc(100% - var(--slant) - 6px) 100%,
+    6px 100%
+  );
+}
+.wipe-label {
+  position: relative;
+  color: var(--brand-fg);
+  font-family: var(--font-display);
+  font-size: clamp(40px, 9cqw, 96px);
+  font-weight: 900;
+  font-stretch: 62%;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: skewX(-12deg);
+}
+/* Fast in, a short hold while the pages swap underneath, fast out. The panel is off one side
+   at 0% and off the other at 100%; between 40% and 58% it covers the whole area. */
+@keyframes wipe-forward {
+  0% {
+    transform: translateX(-100%);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1);
   }
-  80% {
-    opacity: 1;
+  40% {
+    transform: translateX(calc(var(--slant) * -1));
+    animation-timing-function: linear;
   }
-  to {
-    transform: translateX(110vw) skewX(-14deg);
-    opacity: 0;
+  58% {
+    transform: translateX(0);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.7, 0.2);
+  }
+  100% {
+    transform: translateX(calc(100% - var(--slant) * 2));
   }
 }
-@keyframes sweep-back {
-  from {
-    transform: translateX(110vw) skewX(-14deg);
-    opacity: 1;
+@keyframes wipe-back {
+  0% {
+    transform: translateX(calc(100% - var(--slant) * 2));
+    animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1);
   }
-  80% {
-    opacity: 1;
+  40% {
+    transform: translateX(0);
+    animation-timing-function: linear;
   }
-  to {
-    transform: translateX(-45vw) skewX(-14deg);
-    opacity: 0;
+  58% {
+    transform: translateX(calc(var(--slant) * -1));
+    animation-timing-function: cubic-bezier(0.4, 0, 0.7, 0.2);
+  }
+  100% {
+    transform: translateX(-100%);
   }
 }
 
@@ -395,6 +451,10 @@
 /* Blocks of a new page or layer rise one after another (up to 8). */
 :root[data-motion="full"] [data-reveal] > * {
   animation: 460ms var(--m-ease-out) both rise;
+}
+/* While the launch animation plays (src/app.html), the page's own entrance waits. */
+:root.intro :is([data-reveal] > *, .wordmark-letter) {
+  animation-play-state: paused;
 }
 :root[data-motion="full"] [data-reveal] > :nth-child(2) {
   animation-delay: calc(var(--stagger) * 1);
@@ -524,19 +584,4 @@
     transform: translateY(18px);
     opacity: 0.35;
   }
-}
-
-/* The judgment-line band itself (PageSweep.svelte). */
-.sweep-band {
-  view-transition-name: sweep;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--hi) 18%, transparent) 38%,
-    var(--brand-tint) 49%,
-    var(--hi) 50%,
-    var(--brand-tint) 51%,
-    color-mix(in srgb, var(--hi) 18%, transparent) 62%,
-    transparent
-  );
 }

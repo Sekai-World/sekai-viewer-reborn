@@ -69,8 +69,8 @@
     document.documentElement.lang = data.uiLocale;
   });
 
-  // ---- page transitions: the content slides toward the entry the visitor chose, and the
-  // judgment line sweeps across it (only in the transition's new state) ----
+  // ---- page transitions: a wipe panel sweeps across the content area toward the entry the
+  // visitor chose, swapping the pages while it covers them (only in the new state) ----
   let sweeping = $state(false);
   onNavigate((navigation) => {
     const from = navigation.from?.url.pathname;
@@ -157,6 +157,6 @@
 
 <div class="contents" inert={layers.length > 0}><Dock /></div>
 
-<PageSweep active={sweeping} />
+<PageSweep active={sweeping} label={pageLabel} />
 
 <LayerHost stack={layers} {pageLabel} />

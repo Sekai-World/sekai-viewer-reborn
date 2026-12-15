@@ -125,6 +125,7 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
 | `--dur-layer`     | 320 ms                             | Layer movement, sliding marks                    |
 | `--dur-page`      | 280 ms                             | Page transitions                                 |
 | `--dur-hit`       | 380 ms                             | Tap hit effects                                  |
+| `--dur-wipe`      | 480 ms                             | Page-change wipe                                 |
 | `--stagger`       | 40 ms                              | Delay between items revealed one after another   |
 | `--m-ease-out`    | `cubic-bezier(0.2, 0.8, 0.2, 1)`   | Things arriving                                  |
 | `--m-ease-in`     | `cubic-bezier(0.4, 0, 1, 1)`       | Things leaving                                   |
@@ -132,12 +133,22 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
 
 ### Effects
 
-- **Page changes** (View Transitions API): the content slides 24 px and cross-fades toward
-  the entry chosen (later entry: from the right; earlier entry or Back: from the left). A
-  slanted, chamfered teal band — the judgment line — sweeps across the content area the same
-  way, and the new page's blocks (`data-reveal`) rise one after another (`--stagger`, at most
-  8). The header, navigation and dock stay; the current-entry mark glides to its new place
-  and its label pops with a spring.
+- **Launch** (`src/app.html`, inline so it plays before anything else loads): once per
+  browser session (`sessionStorage` `neo_intro_seen`), with motion on. A teal panel with
+  slanted stripes fills the screen; four lanes rise and the judgment line draws; a note falls
+  onto it and bursts; SEKAI and VIEWER slam in from either side; at ≈ 1 s the panel leaves to
+  the left along its slanted edge, and the page's own entrance (rising blocks, wordmark
+  letters), held until then, plays as it is uncovered. The page loads underneath the whole
+  time. Any key or tap skips it (≈ 0.2 s). It is decoration only: `aria-hidden`, no focus.
+- **Page changes** (View Transitions API, `PageSweep.svelte`): a chamfered teal panel with
+  slanted stripes, bright edges and the destination's name sweeps across the content area
+  toward the entry chosen (later entry: from the left; earlier entry or Back: from the
+  right), in `--dur-wipe`. It covers the area for a short hold, the old page disappears and
+  the new one appears beneath it, then it sweeps off and the new page's blocks
+  (`data-reveal`) rise one after another (`--stagger`, at most 8). A new navigation cuts a
+  running one short. The header, navigation and dock stay; the current-entry mark glides to
+  its new place and its label pops with a spring. Opening or closing a layer is not a page
+  change.
 - **Tap hits** (`hit` action): pressing a navigation entry, a choice or a primary button
   bursts a ring and four diamond shards from the point of contact, like hitting a note. One
   short-lived element per tap, at most 6 at once.
