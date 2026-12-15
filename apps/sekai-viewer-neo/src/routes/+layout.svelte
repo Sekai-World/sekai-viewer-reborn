@@ -1,0 +1,151 @@
+<script lang="ts">
+  import "../app.css";
+  import { goto, onNavigate } from "$app/navigation";
+  import { page } from "$app/state";
+  import { revealPendingUiText } from "@platform/i18n-runtime";
+  import { onMount, tick, type Snippet } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
+  import AppHeader from "#lib/components/AppHeader.svelte";
+  import Dock from "#lib/components/Dock.svelte";
+  import SideNav from "#lib/components/SideNav.svelte";
+  import { resolveVisitorUiLocale } from "#lib/i18n/client-locale.js";
+  import { setTextContext } from "#lib/i18n/context.js";
+  import { createNeoText } from "#lib/i18n/runtime.js";
+  import { showUiLocale } from "#lib/i18n/ui-locale.svelte.js";
+  import { createShortcutMatcher, isTypingTarget } from "#lib/keyboard/shortcuts.js";
+  import LayerHost from "#lib/layers/LayerHost.svelte";
+  import { currentLayers, openLayer } from "#lib/layers/controller.svelte.js";
+  import { layerRegistry } from "#lib/layers/layers.js";
+  import { changesPage, navDirection } from "#lib/motion/page-transition.js";
+  import { findNavEntry, navEntries } from "#lib/nav.js";
+  import { prefs } from "#lib/prefs/prefs.svelte.js";
+  import { requestSearchFocus } from "#lib/search-focus.js";
+  import type { LayoutData } from "./$types";
+
+  let { data, children }: { data: LayoutData; children: Snippet } = $props();
+
+  const text = $derived(createNeoText(data.uiLocale, data.i18nMessages));
+  setTextContext(() => text);
+
+  const layers = $derived(currentLayers());
+  const desktop = new MediaQuery("min-width: 64rem", true);
+  const pageLabel = $derived.by(() => {
+    const entry = findNavEntry(page.url.pathname);
+    return entry ? text.t(entry.labelKey) : text.t("nav.now");
+  });
+
+  // A desktop full layer keeps the header and the navigation usable; sheets and every phone
+  // layer make the rest of the page inert.
+  const modal = $derived(
+    layers.length > 0 &&
+      (!desktop.current || layers.some((entry) => layerRegistry[entry.id].presentation === "sheet"))
+  );
+
+  let headerSearch = $state<HTMLInputElement>();
+
+  // ---- settings and language, in the browser only ----
+  onMount(() => {
+    prefs.load();
+    void (async () => {
+      try {
+        await showUiLocale(resolveVisitorUiLocale());
+        await tick();
+      } catch (error: unknown) {
+        console.error("sekai-viewer-neo: failed to load the interface language", error);
+      } finally {
+        requestAnimationFrame(revealPendingUiText);
+      }
+    })();
+  });
+
+  $effect(() => {
+    prefs.apply(document.documentElement);
+  });
+
+  $effect(() => {
+    document.documentElement.lang = data.uiLocale;
+  });
+
+  // ---- page transitions: the content slides toward the entry the visitor chose ----
+  onNavigate((navigation) => {
+    const from = navigation.from?.url.pathname;
+    const to = navigation.to?.url.pathname;
+    if (prefs.reducedMotion || !document.startViewTransition || !changesPage(from, to)) return;
+    const root = document.documentElement;
+    root.dataset.navDir = navDirection(
+      from!,
+      to!,
+      navigation.type === "popstate" ? navigation.delta : undefined
+    );
+    return new Promise((resolve) => {
+      const transition = document.startViewTransition(async () => {
+        resolve();
+        await navigation.complete;
+      });
+      void transition.finished.finally(() => delete root.dataset.navDir);
+    });
+  });
+
+  // ---- keyboard shortcuts (DESIGN.md › Keyboard) ----
+  const matcher = createShortcutMatcher();
+  const focusSearch = (): void => {
+    if (desktop.current && headerSearch) {
+      headerSearch.focus();
+      headerSearch.select();
+    } else if (page.url.pathname === "/find") {
+      document.querySelector<HTMLInputElement>("#find-query")?.focus();
+    } else {
+      requestSearchFocus();
+      void goto("/find");
+    }
+  };
+
+  const onkeydown = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || event.isComposing || layers.length > 0) return;
+    const action = matcher.match(
+      {
+        key: event.key,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        altKey: event.altKey,
+        typing: isTypingTarget(event.target)
+      },
+      event.timeStamp
+    );
+    if (action === null) return;
+    event.preventDefault();
+    if (action.type === "focus-search") focusSearch();
+    else if (action.type === "open-layer") openLayer(action.id);
+    else {
+      const entry = navEntries.find((candidate) => candidate.id === action.id);
+      if (entry) void goto(entry.href);
+    }
+  };
+</script>
+
+<svelte:window {onkeydown} />
+
+<a
+  href="#main"
+  class="fixed top-2 left-2 z-50 -translate-y-20 bg-fg px-4 py-3 font-bold text-bg transition-transform focus:translate-y-0"
+  >{text.t("shared.shell.skipToMain")}</a
+>
+
+<div class="flex min-h-dvh flex-col" inert={modal}>
+  <AppHeader bind:searchInput={headerSearch} />
+  <div class="flex flex-1">
+    <SideNav />
+    <main
+      id="main"
+      tabindex="-1"
+      class="min-w-0 flex-1 pb-(--dock-space) outline-none [view-transition-name:page] lg:pb-0"
+      inert={layers.length > 0}
+    >
+      {@render children()}
+    </main>
+  </div>
+</div>
+
+<div class="contents" inert={layers.length > 0}><Dock /></div>
+
+<LayerHost stack={layers} {pageLabel} />

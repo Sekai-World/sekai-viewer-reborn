@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#237f71" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      (() => {
+        // Before first paint: theme mode (cookie shared with the other sites), motion and the
+        // "now" accent (this site's local settings). Keep in step with src/lib/prefs.
+        const root = document.documentElement;
+        const readCookie = (name) => {
+          try {
+            const match = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
+            return match ? decodeURIComponent(match[1]) : null;
+          } catch {
+            return null;
+          }
+        };
+        const readStorage = (key) => {
+          try {
+            return localStorage.getItem(key);
+          } catch {
+            return null;
+          }
+        };
+        const media = (query) => {
+          try {
+            return window.matchMedia(query).matches;
+          } catch {
+            return false;
+          }
+        };
+        const mode = readCookie("sekai_theme_mode");
+        const dark = mode === "dark" || (mode !== "light" && media("(prefers-color-scheme: dark)"));
+        root.classList.toggle("dark", dark);
+        const motion = readStorage("neo_motion");
+        const reduce =
+          motion === "reduce" || (motion !== "full" && media("(prefers-reduced-motion: reduce)"));
+        root.dataset.motion = reduce ? "reduce" : "full";
+        const accent = readStorage("neo_accent");
+        if (accent && /^(rose|coral|amber)$/.test(accent)) root.dataset.accent = accent;
+      })();
+    </script>
+    <!-- %sekai.i18n.head-script% -->
+    %sveltekit.head%
+  </head>
+  <body data-sveltekit-preload-data="hover" data-sveltekit-preload-code="hover">
+    <div style="display: contents">%sveltekit.body%</div>
+  </body>
+</html>

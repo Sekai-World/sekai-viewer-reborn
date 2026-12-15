@@ -1,0 +1,240 @@
+@import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/archivo/wdth-italic.css";
+@import "@fontsource-variable/jetbrains-mono/index.css";
+@import "@platform/ui-shell/i18n-pending.css";
+
+/* Dark mode follows the `dark` class the head script sets on <html>. */
+@custom-variant dark (&:where(.dark, .dark *));
+/* Motion the visitor allows (settings › reduce motion, or the system preference). */
+@custom-variant motion-full (&:where([data-motion="full"], [data-motion="full"] *));
+
+/* ---- Tokens (DESIGN.md › Color, Type, Motion) ---- */
+:root {
+  --bg: #f3f8f7;
+  --surf: #ffffff;
+  --line: #d6e4e1;
+  --line2: #b5ccc8;
+  --fg: #0f2724;
+  --muted: #5a706c;
+  --soft: #3b524e;
+  --hi: #1f7568;
+  --brand: #237f71;
+  --hero: #1d6b5f;
+  --brand-fg: #ffffff;
+  --brand-tint: #9ff0e6;
+  --lane: rgb(41 138 123 / 0.09);
+  --scrim: rgb(15 39 36 / 0.45);
+  --now: #e6005a;
+
+  --m-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --m-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --m-ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
+  --dur-press: 110ms;
+  --dur-quick: 180ms;
+  --dur-layer: 320ms;
+  --dur-page: 280ms;
+
+  /* Shell metrics: the desktop header height and navigation width; layers align to them. */
+  --shell-top: 72px;
+  --shell-left: 200px;
+  /* Room the phone dock takes at the bottom (search row + entries + safe area). */
+  --dock-space: calc(132px + env(safe-area-inset-bottom));
+
+  color-scheme: light;
+}
+
+:root.dark {
+  --bg: #0b1413;
+  --surf: #12201e;
+  --line: #1e3431;
+  --line2: #2c4844;
+  --fg: #e8f4f2;
+  --muted: #8fa8a4;
+  --soft: #bcd0cc;
+  --hi: #39c5bb;
+  --brand: #1b5f55;
+  --hero: #17514a;
+  --lane: rgb(57 197 187 / 0.08);
+  --scrim: rgb(0 0 0 / 0.62);
+  color-scheme: dark;
+}
+
+:root[data-accent="coral"] {
+  --now: #ff4d3d;
+}
+:root[data-accent="amber"] {
+  --now: #ffb224;
+}
+
+:root[data-motion="reduce"] {
+  --dur-press: 0ms;
+  --dur-quick: 1ms;
+  --dur-layer: 1ms;
+  --dur-page: 1ms;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surf: var(--surf);
+  --color-line: var(--line);
+  --color-line2: var(--line2);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-soft: var(--soft);
+  --color-hi: var(--hi);
+  --color-brand: var(--brand);
+  --color-hero: var(--hero);
+  --color-brand-fg: var(--brand-fg);
+  --color-brand-tint: var(--brand-tint);
+  --color-scrim: var(--scrim);
+  --color-now: var(--now);
+
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Hiragino Sans", "Noto Sans CJK SC",
+    "Microsoft YaHei", sans-serif;
+  --font-display: "Archivo Variable", var(--font-sans);
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", monospace;
+}
+
+/* ---- Base (in the base layer, so utilities such as outline-none still win) ---- */
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
+  }
+
+  /* One focus ring for keyboard users; pointer clicks never show it. */
+  :focus-visible {
+    outline: 2px solid var(--hi);
+    outline-offset: 2px;
+  }
+
+  /* Theme changes cross-fade the colors that change; nothing else animates with them. */
+  :root[data-motion="full"].theme-fading,
+  :root[data-motion="full"].theme-fading * {
+    transition:
+      background-color var(--dur-quick) linear,
+      border-color var(--dur-quick) linear,
+      color var(--dur-quick) linear !important;
+  }
+}
+
+/* ---- Shapes and interaction (DESIGN.md › Shape, Interaction) ---- */
+
+/* The symmetric chamfer: top-left and bottom-right corners cut. Tappable elements only. A
+   clip-path clips an outline, so chamfered elements draw their focus ring inside. */
+@utility chamfer {
+  --cut: 7px;
+  clip-path: polygon(
+    var(--cut) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+  &:focus-visible {
+    outline: none;
+    box-shadow:
+      inset 0 0 0 2px var(--fg),
+      inset 0 0 0 4px var(--bg);
+  }
+}
+
+/* Press feedback: a quick shrink while held, released with a small spring. */
+@utility press {
+  transition:
+    transform var(--dur-quick) var(--m-ease-spring),
+    background-color var(--dur-quick) var(--m-ease-out),
+    color var(--dur-quick) var(--m-ease-out);
+  &:active {
+    transform: scale(0.96);
+    transition-duration: var(--dur-press);
+  }
+}
+
+/* The playfield lanes behind heroes. */
+@utility lanes {
+  background-image: repeating-linear-gradient(90deg, var(--lane) 0 1px, transparent 1px 48px);
+}
+
+/* Section heading tick. */
+@utility tick-heading {
+  &::before {
+    content: "";
+    display: inline-block;
+    width: 5px;
+    height: 1.1em;
+    margin-right: 10px;
+    background: var(--hi);
+    vertical-align: -0.18em;
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* ---- Page transitions (src/lib/motion/page-transition.ts) ---- */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(page) {
+  animation-duration: var(--dur-page);
+}
+::view-transition-old(page) {
+  animation: var(--dur-page) var(--m-ease-in) both page-out;
+}
+::view-transition-new(page) {
+  animation: var(--dur-page) var(--m-ease-out) both page-in;
+}
+:root[data-nav-dir="back"]::view-transition-old(page) {
+  animation-name: page-out-back;
+}
+:root[data-nav-dir="back"]::view-transition-new(page) {
+  animation-name: page-in-back;
+}
+::view-transition-group(nav-pill),
+::view-transition-group(dock-pill) {
+  animation-duration: var(--dur-page);
+  animation-timing-function: var(--m-ease-spring);
+}
+
+@keyframes page-out {
+  to {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes page-out-back {
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes page-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}

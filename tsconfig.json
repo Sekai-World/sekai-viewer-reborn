@@ -10,6 +10,7 @@
     { "path": "./apps/account-site" },
     { "path": "./apps/content-site" },
     { "path": "./apps/media-lab-site" },
+    { "path": "./apps/sekai-viewer-neo" },
     { "path": "./apps/tools-site" },
     { "path": "./packages/auth-client" },
     { "path": "./packages/i18n-runtime" },

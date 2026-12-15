@@ -30,6 +30,7 @@
     "./media-lab-site/home.json": "./media-lab-site/home.json",
     "./media-lab-site/live2d.json": "./media-lab-site/live2d.json",
     "./media-lab-site/story-reader.json": "./media-lab-site/story-reader.json",
+    "./sekai-viewer-neo/common.json": "./sekai-viewer-neo/common.json",
     "./shared/shared.json": "./shared/shared.json"
   }
 }
