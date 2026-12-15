@@ -1,11 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { createShortcutMatcher, isTypingTarget, SEQUENCE_TIMEOUT_MS } from "./shortcuts.js";
+import { isTypingTarget, matchShortcut, type ShortcutKey } from "./shortcuts.js";
 
-const press = (
-  key: string,
-  extra: Partial<Parameters<ReturnType<typeof createShortcutMatcher>["match"]>[0]> = {}
-) => ({
+const press = (key: string, extra: Partial<ShortcutKey> = {}): ShortcutKey => ({
   key,
   ctrlKey: false,
   metaKey: false,
@@ -14,35 +11,37 @@ const press = (
   ...extra
 });
 
-describe("createShortcutMatcher", () => {
-  it("maps single keys", () => {
-    const { match } = createShortcutMatcher();
-    expect(match(press("/"), 0)).toEqual({ type: "focus-search" });
-    expect(match(press(","), 0)).toEqual({ type: "open-layer", id: "settings" });
-    expect(match(press("?"), 0)).toEqual({ type: "open-layer", id: "shortcuts" });
+const on = { singleKeys: true };
+
+describe("matchShortcut", () => {
+  it("maps the single keys", () => {
+    expect(matchShortcut(press("/"), on)).toEqual({ type: "focus-search" });
+    expect(matchShortcut(press("?"), on)).toEqual({ type: "open-layer", id: "shortcuts" });
+    expect(matchShortcut(press(","), on)).toBeNull();
   });
 
-  it("goes to an entry with g and its letter", () => {
-    const { match } = createShortcutMatcher();
-    expect(match(press("g"), 0)).toBeNull();
-    expect(match(press("L"), 500)).toEqual({ type: "go", id: "library" });
+  it("goes to the entries by their order", () => {
+    expect(matchShortcut(press("1"), on)).toEqual({ type: "go", id: "now" });
+    expect(matchShortcut(press("4"), on)).toEqual({ type: "go", id: "library" });
+    expect(matchShortcut(press("5"), on)).toEqual({ type: "go", id: "me" });
+    expect(matchShortcut(press("6"), on)).toBeNull();
   });
 
-  it("forgets g after the timeout or another key", () => {
-    const { match } = createShortcutMatcher();
-    match(press("g"), 0);
-    expect(match(press("f"), SEQUENCE_TIMEOUT_MS + 1)).toBeNull();
-    match(press("g"), 0);
-    expect(match(press("x"), 10)).toBeNull();
-    expect(match(press("f"), 20)).toBeNull();
+  it("focuses search with Ctrl K or ⌘K, even while typing or with single keys off", () => {
+    const off = { singleKeys: false };
+    expect(matchShortcut(press("k", { ctrlKey: true }), off)).toEqual({ type: "focus-search" });
+    expect(matchShortcut(press("K", { metaKey: true, typing: true }), on)).toEqual({
+      type: "focus-search"
+    });
+    expect(matchShortcut(press("k", { ctrlKey: true, shiftKey: true }), on)).toBeNull();
   });
 
-  it("leaves keys alone while typing or with a modifier", () => {
-    const { match } = createShortcutMatcher();
-    expect(match(press("/", { typing: true }), 0)).toBeNull();
-    expect(match(press(",", { metaKey: true }), 0)).toBeNull();
-    match(press("g"), 0);
-    expect(match(press("n", { ctrlKey: true }), 1)).toBeNull();
+  it("leaves single keys alone while typing, with a modifier or when turned off", () => {
+    expect(matchShortcut(press("/", { typing: true }), on)).toBeNull();
+    expect(matchShortcut(press("1", { altKey: true }), on)).toBeNull();
+    expect(matchShortcut(press("2", { metaKey: true }), on)).toBeNull();
+    expect(matchShortcut(press("/"), { singleKeys: false })).toBeNull();
+    expect(matchShortcut(press("?"), { singleKeys: false })).toBeNull();
   });
 });
 

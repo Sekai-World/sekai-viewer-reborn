@@ -34,6 +34,7 @@ describe("prefs", () => {
     savePref("speed", "fast", "");
     savePref("theme", { kind: "custom", hex: "#123456" }, "");
     savePref("accent", "amber", "");
+    savePref("shortcuts", false, "");
     expect(readPrefs()).toEqual({
       themeMode: "dark",
       region: "tw",
@@ -41,7 +42,8 @@ describe("prefs", () => {
       motion: "custom",
       customFx: { ...defaultPrefs.customFx, notes: false, page: "slide" },
       speed: "fast",
-      accent: "amber"
+      accent: "amber",
+      shortcuts: false
     });
   });
 

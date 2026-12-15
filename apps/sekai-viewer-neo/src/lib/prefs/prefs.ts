@@ -41,6 +41,7 @@ export const MOTION_STORAGE_KEY = "neo_motion";
 export const CUSTOM_FX_STORAGE_KEY = "neo_fx";
 export const SPEED_STORAGE_KEY = "neo_speed";
 export const ACCENT_STORAGE_KEY = "neo_accent";
+export const SHORTCUTS_STORAGE_KEY = "neo_shortcuts";
 export const THEME_STORAGE_KEY = "neo_theme";
 /** The derived palette as CSS, so the head script can apply it before first paint. */
 export const THEME_CSS_STORAGE_KEY = "neo_theme_css";
@@ -52,6 +53,8 @@ export type Prefs = {
   customFx: MotionFx;
   speed: Speed;
   accent: AccentChoice;
+  /** Single-key shortcuts (settings › Keyboard); Ctrl K / ⌘K and Esc work either way. */
+  shortcuts: boolean;
   region: Region;
 };
 
@@ -62,6 +65,7 @@ export const defaultPrefs: Readonly<Prefs> = {
   customFx: levelFx.standard,
   speed: "normal",
   accent: "auto",
+  shortcuts: true,
   region: "jp"
 };
 
@@ -99,6 +103,7 @@ export const readPrefs = (): Prefs => {
     customFx: parseCustomFx(readStorage(CUSTOM_FX_STORAGE_KEY)),
     speed: pick(speeds, readStorage(SPEED_STORAGE_KEY), defaultPrefs.speed),
     accent: pick(accentChoices, readStorage(ACCENT_STORAGE_KEY), defaultPrefs.accent),
+    shortcuts: readStorage(SHORTCUTS_STORAGE_KEY) !== "off",
     region: pick(
       regions,
       readCookie(cookie, SHARED_PREFERRED_REGION_COOKIE_NAME),
@@ -130,6 +135,9 @@ export const savePref = <K extends keyof Prefs>(
       break;
     case "speed":
       writeStorage(SPEED_STORAGE_KEY, value as string);
+      break;
+    case "shortcuts":
+      writeStorage(SHORTCUTS_STORAGE_KEY, value === false ? "off" : null);
       break;
     case "accent":
       writeStorage(ACCENT_STORAGE_KEY, value === "auto" ? null : (value as string));

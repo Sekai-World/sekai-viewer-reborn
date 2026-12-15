@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { navigate } from "#lib/navigate.js";
   import magnify from "@iconify-icons/mdi/magnify";
   import cogOutline from "@iconify-icons/mdi/cog-outline";
-  import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import Icon from "./Icon.svelte";
   import Wordmark from "./Wordmark.svelte";
@@ -25,14 +25,14 @@
   const submit = (event: SubmitEvent): void => {
     event.preventDefault();
     const q = query.trim();
-    void goto(q ? `/find?q=${encodeURIComponent(q)}` : "/find", { reset: false });
+    navigate(q ? `/find?q=${encodeURIComponent(q)}` : "/find", { reset: false });
   };
 
   // Typing on the find page updates its results in place (no new history entry per key).
   const oninput = (): void => {
     if (!onFind) return;
     const q = query.trim();
-    void goto(q ? `/find?q=${encodeURIComponent(q)}` : "/find", { replace: true, reset: false });
+    navigate(q ? `/find?q=${encodeURIComponent(q)}` : "/find", { replace: true, reset: false });
   };
 
   const regionLabel = $derived(

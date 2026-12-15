@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { navigate } from "#lib/navigate.js";
   import "../app.css";
-  import { goto, onNavigate } from "$app/navigation";
+  import { onNavigate } from "$app/navigation";
   import { page } from "$app/state";
   import { revealPendingUiText } from "@platform/i18n-runtime";
   import { onMount, tick, type Snippet } from "svelte";
@@ -14,7 +15,7 @@
   import { setTextContext } from "#lib/i18n/context.js";
   import { createNeoText } from "#lib/i18n/runtime.js";
   import { showUiLocale } from "#lib/i18n/ui-locale.svelte.js";
-  import { createShortcutMatcher, isTypingTarget } from "#lib/keyboard/shortcuts.js";
+  import { isTypingTarget, matchShortcut } from "#lib/keyboard/shortcuts.js";
   import LayerHost from "#lib/layers/LayerHost.svelte";
   import { currentLayers, openLayer } from "#lib/layers/controller.svelte.js";
   import { layerRegistry } from "#lib/layers/layers.js";
@@ -106,7 +107,6 @@
   });
 
   // ---- keyboard shortcuts (DESIGN.md › Keyboard) ----
-  const matcher = createShortcutMatcher();
   const focusSearch = (): void => {
     if (desktop.current && headerSearch) {
       headerSearch.focus();
@@ -115,21 +115,22 @@
       document.querySelector<HTMLInputElement>("#find-query")?.focus();
     } else {
       requestSearchFocus();
-      void goto("/find");
+      navigate("/find");
     }
   };
 
   const onkeydown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || event.isComposing || layers.length > 0) return;
-    const action = matcher.match(
+    const action = matchShortcut(
       {
         key: event.key,
         ctrlKey: event.ctrlKey,
         metaKey: event.metaKey,
         altKey: event.altKey,
+        shiftKey: event.shiftKey,
         typing: isTypingTarget(event.target)
       },
-      event.timeStamp
+      { singleKeys: prefs.current.shortcuts }
     );
     if (action === null) return;
     event.preventDefault();
@@ -137,7 +138,7 @@
     else if (action.type === "open-layer") openLayer(action.id);
     else {
       const entry = navEntries.find((candidate) => candidate.id === action.id);
-      if (entry) void goto(entry.href);
+      if (entry) navigate(entry.href);
     }
   };
 </script>

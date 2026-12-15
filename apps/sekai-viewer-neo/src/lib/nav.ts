@@ -1,10 +1,10 @@
-/** The five entries of the site, in navigation order (DESIGN.md › Navigation). */
+/** The five entries of the site, in navigation order (DESIGN.md › Navigation); keys 1–5 follow it. */
 export const navEntries = [
-  { id: "now", href: "/", key: "n", labelKey: "nav.now" },
-  { id: "find", href: "/find", key: "f", labelKey: "nav.find" },
-  { id: "characters", href: "/characters", key: "c", labelKey: "nav.characters" },
-  { id: "library", href: "/library", key: "l", labelKey: "nav.library" },
-  { id: "me", href: "/me", key: "m", labelKey: "nav.me" }
+  { id: "now", href: "/", labelKey: "nav.now" },
+  { id: "find", href: "/find", labelKey: "nav.find" },
+  { id: "characters", href: "/characters", labelKey: "nav.characters" },
+  { id: "library", href: "/library", labelKey: "nav.library" },
+  { id: "me", href: "/me", labelKey: "nav.me" }
 ] as const;
 
 export type NavEntry = (typeof navEntries)[number];

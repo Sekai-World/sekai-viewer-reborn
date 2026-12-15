@@ -240,19 +240,23 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   shown for keyboard focus only.
 - Choices among a few options are radio groups: one tab stop, arrow keys and Home/End move and
   choose (`Segmented.svelte`).
-- **Shortcuts** (desktop; single keys without modifiers, ignored while typing in a field and
-  while a layer is open):
+- **Shortcuts** (desktop). Every shortcut is an established web convention or follows a visible
+  order, so it means the same in every interface language; never a letter taken from an
+  English word. Single keys are ignored while typing in a field and while a layer is open, and
+  settings › Keyboard turns them off (WCAG 2.1.4; `localStorage` `neo_shortcuts`).
 
-  | Keys         | Action                          |
-  | ------------ | ------------------------------- |
-  | `/`          | Focus the search field          |
-  | `g` + letter | Go to an entry (see Navigation) |
-  | `,`          | Open settings                   |
-  | `?`          | Show the keyboard shortcuts     |
-  | `Esc`        | Close the top layer             |
+  | Keys            | Action                                                       | Basis                  |
+  | --------------- | ------------------------------------------------------------ | ---------------------- |
+  | `/`             | Focus the search field                                       | GitHub, YouTube        |
+  | `Ctrl K` / `⌘K` | Focus the search field (also with single keys off)           | Slack, Discord, Linear |
+  | `1`–`5`         | Go to an entry, in the order of the dock and side navigation | Visible order          |
+  | `?`             | Show the keyboard shortcuts                                  | GitHub, Gmail, YouTube |
+  | `Esc`           | Close the top layer                                          | WAI-ARIA dialog        |
 
-  The side navigation shows each entry's keys on hover and focus; the shortcut list is a layer
-  reachable from settings and Me.
+  These are all the global shortcuts. A key that only makes sense in one place works only
+  there and is listed in that place (for example `←` `→` for the previous and next item in a
+  detail layer). The side navigation shows each entry's number on hover and focus; the shortcut
+  list is a layer reachable from settings and Me.
 
 ## Touch
 

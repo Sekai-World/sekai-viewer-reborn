@@ -200,5 +200,13 @@
       <kbd class="border border-line2 px-1.5 font-mono text-xs text-muted">?</kbd>
       <Icon icon={chevronRight} class="text-muted" />
     </button>
+    <div class="border border-line">
+      <Switch
+        label={t("settings.shortcuts")}
+        hint={t("settings.shortcuts.hint")}
+        checked={prefs.current.shortcuts}
+        onchange={(checked) => prefs.set("shortcuts", checked)}
+      />
+    </div>
   </section>
 </div>

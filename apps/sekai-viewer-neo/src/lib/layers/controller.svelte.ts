@@ -1,4 +1,4 @@
-import { goto } from "$app/navigation";
+import { navigate } from "#lib/navigate.js";
 import { page } from "$app/state";
 import {
   readLayerStack,
@@ -19,7 +19,7 @@ export const openLayer = (id: LayerId): void => {
   const next = stackWithLayer(stack, id, `${id}-${Date.now()}-${nextKey++}`);
   if (next === null) return;
   if (next.length < stack.length) history.go(-(stack.length - next.length));
-  else void goto(page.url.href, { state: { layers: next }, shallow: true });
+  else navigate(page.url.href, { state: { layers: next }, shallow: true });
 };
 
 /** Closes layers until `depth` remain (0: all), by stepping back through history. */
