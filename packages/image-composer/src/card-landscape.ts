@@ -4,7 +4,7 @@ import {
   type CardAttribute,
   type CardRarity
 } from "./card-thumbnail";
-import type { PictureLayer, PictureLayout, PictureRegion, StaticLayerName } from "./layout";
+import { spriteLayer, type PictureLayout, type PictureRegion } from "./layout";
 
 /**
  * The landscape card in the game's own layout (`UIPartsCardSmallStill`, the 940×530 card that
@@ -57,7 +57,8 @@ export const getCardLandscapeStarY = (index: number): number =>
   (CARD_LANDSCAPE_STAR.offsets[index] ?? 0) -
   CARD_LANDSCAPE_STAR.size;
 
-export const CARD_MASTER_RANKS = [0, 1, 2, 3, 4, 5] as const;
+/** The master ranks the game draws a diamond for; it draws nothing for rank 0. */
+export const CARD_MASTER_RANKS = [1, 2, 3, 4, 5] as const;
 export type CardMasterRank = (typeof CARD_MASTER_RANKS)[number];
 
 export const isCardMasterRank = (value: number): value is CardMasterRank =>
@@ -80,38 +81,29 @@ export type CardLandscapeSpec = Readonly<{
 export const getCardLandscapeArtKey = (assetBundleName: string, trained: boolean): string =>
   `character/member_small/${assetBundleName}/card_${trained ? "after_training" : "normal"}.webp`;
 
-/** A game box as an integer pixel box: each edge rounded on its own, so boxes keep their size. */
-const toPixelBox = (x: number, y: number, width: number, height: number) => {
-  const left = Math.round(x);
-  const top = Math.round(y);
-  return {
-    x: left,
-    y: top,
-    width: Math.round(x + width) - left,
-    height: Math.round(y + height) - top
-  };
-};
-
-const spriteLayer = (
-  name: StaticLayerName,
-  x: number,
-  y: number,
-  width: number,
-  height: number
-): PictureLayer => ({
-  source: { kind: "static", name },
-  ...toPixelBox(x, y, width, height),
-  fit: "contain",
-  // The game draws the sprites as they are, without a shadow.
-  shadows: []
-});
-
-export const getCardLandscapeLayout = (spec: CardLandscapeSpec): PictureLayout => {
-  const full = { x: 0, y: 0, width: CARD_LANDSCAPE_WIDTH, height: CARD_LANDSCAPE_HEIGHT };
+/**
+ * The landscape card drawn `scale` times its game size on a canvas of the scaled size rounded to
+ * whole pixels: 1 for the landscape card, smaller for the pictures the game draws as a scaled
+ * copy of it (the gacha result card).
+ */
+export const getScaledCardLandscapeLayout = (
+  spec: Omit<CardLandscapeSpec, "kind">,
+  scale: number
+): PictureLayout => {
+  const width = Math.round(CARD_LANDSCAPE_WIDTH * scale);
+  const height = Math.round(CARD_LANDSCAPE_HEIGHT * scale);
+  const full = { x: 0, y: 0, width, height };
+  const sprite = (
+    name: Parameters<typeof spriteLayer>[0],
+    x: number,
+    y: number,
+    w: number,
+    h: number
+  ) => spriteLayer(name, x * scale, y * scale, w * scale, h * scale);
   const regions: readonly PictureRegion[] = spec.region === "jp" ? ["jp"] : ["jp", spec.region];
   const starName = getStarLayerName(spec.rarity, spec.trained);
   const stars = Array.from({ length: getStarCount(spec.rarity) }, (_, index) =>
-    spriteLayer(
+    sprite(
       starName,
       CARD_LANDSCAPE_STAR.x,
       getCardLandscapeStarY(index),
@@ -123,7 +115,7 @@ export const getCardLandscapeLayout = (spec: CardLandscapeSpec): PictureLayout =
     spec.masterRank === null
       ? []
       : [
-          spriteLayer(
+          sprite(
             `master-rank/masterRank_L_${spec.masterRank}.png`,
             CARD_LANDSCAPE_MASTER_RANK.x,
             CARD_LANDSCAPE_MASTER_RANK.y,
@@ -132,8 +124,8 @@ export const getCardLandscapeLayout = (spec: CardLandscapeSpec): PictureLayout =
           )
         ];
   return {
-    width: CARD_LANDSCAPE_WIDTH,
-    height: CARD_LANDSCAPE_HEIGHT,
+    width,
+    height,
     // The art covers the canvas and the L frame's corners are opaque.
     opaque: true,
     layers: [
@@ -155,7 +147,7 @@ export const getCardLandscapeLayout = (spec: CardLandscapeSpec): PictureLayout =
       },
       // The 88 sprite is drawn into the game's 88×92 box with `contain`, so a sprite of another
       // aspect ratio is centred in it instead of being distorted.
-      spriteLayer(
+      sprite(
         `card-icons/icon_attribute_${spec.attr}_88.png`,
         CARD_LANDSCAPE_ATTR_ICON.x,
         CARD_LANDSCAPE_ATTR_ICON.y,
@@ -167,3 +159,6 @@ export const getCardLandscapeLayout = (spec: CardLandscapeSpec): PictureLayout =
     ]
   };
 };
+
+export const getCardLandscapeLayout = (spec: CardLandscapeSpec): PictureLayout =>
+  getScaledCardLandscapeLayout(spec, 1);

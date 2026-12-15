@@ -7,6 +7,7 @@ import type {
   PictureRegion
 } from "../layout";
 import { readStaticLayer } from "./static-layers";
+import { renderText } from "./text";
 
 /** Reads one remote layer from one region's bucket: its bytes, or null when it is not there. */
 export type RemoteLayerFetcher = (
@@ -39,7 +40,7 @@ const OPAQUE_WEBP_OPTIONS = { quality: 82, effort: 4 } as const;
 type RawImage = Readonly<{ data: Buffer; width: number; height: number }>;
 
 const readSource = async (
-  source: LayerSource,
+  source: Extract<LayerSource, { kind: "static" | "remote" }>,
   fetchRemoteLayer: RemoteLayerFetcher
 ): Promise<Uint8Array> => {
   if (source.kind === "static") return readStaticLayer(source.name);
@@ -62,6 +63,30 @@ const resizeLayer = (layer: PictureLayer, bytes: Uint8Array): Promise<RawImage> 
       background: TRANSPARENT
     })
   );
+
+/** The layer's image, exactly the size of its box. */
+const drawLayerImage = async (
+  layer: PictureLayer,
+  fetchRemoteLayer: RemoteLayerFetcher
+): Promise<RawImage> => {
+  const { source } = layer;
+  if (source.kind === "solid") {
+    return toRawImage(
+      sharp({
+        create: {
+          width: layer.width,
+          height: layer.height,
+          channels: CHANNELS,
+          background: source.color
+        }
+      })
+    );
+  }
+  if (source.kind === "text") {
+    return toRawImage(await renderText(source.text, source.size, layer.width, layer.height));
+  }
+  return resizeLayer(layer, await readSource(source, fetchRemoteLayer));
+};
 
 const getShadowPadding = (shadow: DropShadow): number => Math.ceil(shadow.sigma * 3);
 
@@ -119,7 +144,7 @@ const drawLayer = async (
   margin: number,
   fetchRemoteLayer: RemoteLayerFetcher
 ): Promise<OverlayOptions[]> => {
-  const image = await resizeLayer(layer, await readSource(layer.source, fetchRemoteLayer));
+  const image = await drawLayerImage(layer, fetchRemoteLayer);
   const left = layer.x + margin;
   const top = layer.y + margin;
   const shadows = await Promise.all(

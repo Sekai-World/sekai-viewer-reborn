@@ -7,6 +7,7 @@ import {
   CARD_LANDSCAPE_WIDTH,
   getCardLandscapeLayout,
   getCardLandscapeStarY,
+  getScaledCardLandscapeLayout,
   isCardMasterRank,
   type CardLandscapeSpec
 } from "./card-landscape";
@@ -117,7 +118,7 @@ describe("card landscape layout", () => {
 
   it("draws the master rank only when one is given", () => {
     expect(getCardLandscapeLayout(spec()).layers).toHaveLength(7);
-    for (const masterRank of [0, 5] as const) {
+    for (const masterRank of [1, 5] as const) {
       const layers = getCardLandscapeLayout(spec({ rarity: "1", masterRank })).layers;
       expect(layers.at(-1)).toEqual(
         sprite(`master-rank/masterRank_L_${masterRank}.png`, 812, 402, 104)
@@ -125,8 +126,13 @@ describe("card landscape layout", () => {
     }
   });
 
-  it("knows the master ranks 0 to 5", () => {
-    expect([0, 1, 2, 3, 4, 5].every(isCardMasterRank)).toBe(true);
-    expect([-1, 6, 1.5].some(isCardMasterRank)).toBe(false);
+  it("knows the master ranks 1 to 5; the game draws nothing for rank 0", () => {
+    expect([1, 2, 3, 4, 5].every(isCardMasterRank)).toBe(true);
+    expect([0, -1, 6, 1.5].some(isCardMasterRank)).toBe(false);
+  });
+
+  it("is the scaled layout at scale 1", () => {
+    const card = spec({ masterRank: 2 });
+    expect(getScaledCardLandscapeLayout(card, 1)).toEqual(getCardLandscapeLayout(card));
   });
 });

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { CardDeckSlimSpec, CardDeckSpec } from "./card-deck";
+import type { CardGachaResultSpec } from "./card-gacha-result";
 import type { CardLandscapeSpec } from "./card-landscape";
 import type { CardThumbnailSpec } from "./card-thumbnail";
 import {
@@ -33,9 +35,59 @@ const landscape: CardLandscapeSpec = {
 const LANDSCAPE_PATH = "card/landscape/tw/res021_no035_normal.webp";
 const LANDSCAPE_QUERY = "?r=4&a=pure&m=3&v=1";
 
+const deck: CardDeckSpec = {
+  kind: "card-deck",
+  region: "cn",
+  assetBundleName: "res001_no004",
+  trained: true,
+  rarity: "4",
+  attr: "cute",
+  masterRank: 2,
+  level: 55
+};
+
+const DECK_PATH = "card/deck/cn/res001_no004_after_training.webp";
+const DECK_QUERY = "?r=4&a=cute&m=2&lv=55&v=1";
+
+const slim: CardDeckSlimSpec = {
+  kind: "card-deck-slim",
+  region: "jp",
+  assetBundleName: "res001_no004",
+  trained: false,
+  rarity: "2",
+  attr: "happy"
+};
+
+const SLIM_PATH = "card/deck-slim/jp/res001_no004_normal.webp";
+const SLIM_QUERY = "?r=2&a=happy&v=1";
+
+const gachaResult: CardGachaResultSpec = {
+  kind: "card-gacha-result",
+  region: "en",
+  assetBundleName: "res010_no020",
+  trained: false,
+  rarity: "3",
+  attr: "cool",
+  masterRank: 5
+};
+
+const GACHA_RESULT_PATH = "card/gacha-result/en/res010_no020_normal.webp";
+const GACHA_RESULT_QUERY = "?r=3&a=cool&m=5&v=1";
+
+const parseBuilt = (url: string) => {
+  const parsed = new URL(url, "https://example.test");
+  return parsePictureUrl(parsed.pathname.slice("/img/".length), parsed.search);
+};
+
 describe("buildPictureUrl", () => {
   it("builds the canonical URL under the mount point", () => {
-    expect(COMPOSITION_VERSIONS).toEqual({ "card-thumbnail": 1, "card-landscape": 1 });
+    expect(COMPOSITION_VERSIONS).toEqual({
+      "card-thumbnail": 1,
+      "card-landscape": 1,
+      "card-deck": 1,
+      "card-deck-slim": 1,
+      "card-gacha-result": 1
+    });
     expect(buildPictureUrl(spec, "/img")).toBe(`/img/${CANONICAL_PATH}${CANONICAL_QUERY}`);
     expect(buildPictureUrl(spec, "/img/")).toBe(`/img/${CANONICAL_PATH}${CANONICAL_QUERY}`);
     expect(buildPictureUrl({ ...spec, trained: false, rarity: "2", attr: "cute" }, "")).toBe(
@@ -59,15 +111,15 @@ describe("buildPictureUrl", () => {
     expect(buildPictureUrl({ ...landscape, trained: true, masterRank: null }, "/img")).toBe(
       "/img/card/landscape/tw/res021_no035_after_training.webp?r=4&a=pure&v=1"
     );
-    expect(buildPictureUrl({ ...landscape, masterRank: 0 }, "")).toBe(
-      "/card/landscape/tw/res021_no035_normal.webp?r=4&a=pure&m=0&v=1"
+    expect(buildPictureUrl({ ...landscape, masterRank: 1 }, "")).toBe(
+      "/card/landscape/tw/res021_no035_normal.webp?r=4&a=pure&m=1&v=1"
     );
   });
 
   it("round-trips landscape cards through parsePictureUrl", () => {
     for (const trained of [false, true]) {
       for (const rarity of ["1", "2", "3", "4", "bd"] as const) {
-        for (const masterRank of [null, 0, 1, 2, 3, 4, 5] as const) {
+        for (const masterRank of [null, 1, 2, 3, 4, 5] as const) {
           const original = { ...landscape, trained, rarity, masterRank };
           const url = new URL(buildPictureUrl(original, "/img"), "https://example.test");
           const result = parsePictureUrl(url.pathname.slice("/img/".length), url.search);
@@ -77,9 +129,54 @@ describe("buildPictureUrl", () => {
     }
   });
 
+  it("builds the canonical deck card URL, with the master rank, then the level, before the version", () => {
+    expect(buildPictureUrl(deck, "/img")).toBe(`/img/${DECK_PATH}${DECK_QUERY}`);
+    expect(buildPictureUrl({ ...deck, masterRank: null }, "/img")).toBe(
+      `/img/${DECK_PATH}?r=4&a=cute&lv=55&v=1`
+    );
+    expect(buildPictureUrl({ ...deck, level: null }, "/img")).toBe(
+      `/img/${DECK_PATH}?r=4&a=cute&m=2&v=1`
+    );
+    expect(buildPictureUrl({ ...deck, masterRank: null, level: null }, "/img")).toBe(
+      `/img/${DECK_PATH}?r=4&a=cute&v=1`
+    );
+  });
+
+  it("round-trips deck cards through parsePictureUrl", () => {
+    for (const trained of [false, true]) {
+      for (const masterRank of [null, 1, 5] as const) {
+        for (const level of [null, 1, 9, 10, 59, 60]) {
+          const original = { ...deck, trained, masterRank, level };
+          expect(parseBuilt(buildPictureUrl(original, "/img"))).toEqual({
+            ok: true,
+            spec: original
+          });
+        }
+      }
+    }
+  });
+
+  it("builds and round-trips slim deck and gacha result cards", () => {
+    expect(buildPictureUrl(slim, "/img")).toBe(`/img/${SLIM_PATH}${SLIM_QUERY}`);
+    expect(buildPictureUrl(gachaResult, "/img")).toBe(
+      `/img/${GACHA_RESULT_PATH}${GACHA_RESULT_QUERY}`
+    );
+    for (const rarity of ["1", "2", "3", "4", "bd"] as const) {
+      const slimCard = { ...slim, rarity };
+      expect(parseBuilt(buildPictureUrl(slimCard, "/img"))).toEqual({ ok: true, spec: slimCard });
+      for (const masterRank of [null, 1, 3] as const) {
+        const card = { ...gachaResult, rarity, masterRank };
+        expect(parseBuilt(buildPictureUrl(card, "/img"))).toEqual({ ok: true, spec: card });
+      }
+    }
+  });
+
   it("dispatches the layout of a spec", () => {
     expect(getPictureLayout(spec).width).toBe(152);
     expect(getPictureLayout(landscape).width).toBe(940);
+    expect(getPictureLayout(deck)).toMatchObject({ width: 310, height: 512 });
+    expect(getPictureLayout(slim)).toMatchObject({ width: 200, height: 512 });
+    expect(getPictureLayout(gachaResult)).toMatchObject({ width: 320, height: 180 });
   });
 });
 
@@ -128,6 +225,8 @@ describe("parsePictureUrl for landscape cards", () => {
     ["a repeated master rank", LANDSCAPE_PATH, "?r=4&a=pure&m=3&m=3&v=1", 400],
     ["an unknown parameter", LANDSCAPE_PATH, `${LANDSCAPE_QUERY}&x=1`, 400],
     ["a master rank over 5", LANDSCAPE_PATH, "?r=4&a=pure&m=6&v=1", 400],
+    ["master rank 0, which the game does not draw", LANDSCAPE_PATH, "?r=4&a=pure&m=0&v=1", 400],
+    ["a level on a landscape card", LANDSCAPE_PATH, "?r=4&a=pure&m=3&lv=50&v=1", 400],
     ["a negative master rank", LANDSCAPE_PATH, "?r=4&a=pure&m=-1&v=1", 400],
     ["a padded master rank", LANDSCAPE_PATH, "?r=4&a=pure&m=03&v=1", 400],
     ["an empty master rank", LANDSCAPE_PATH, "?r=4&a=pure&m=&v=1", 400],
@@ -145,5 +244,49 @@ describe("parsePictureUrl for landscape cards", () => {
       ok: true,
       spec: { ...landscape, masterRank: null }
     });
+  });
+});
+
+describe("parsePictureUrl for deck cards", () => {
+  it.each([
+    ["a missing segment", "card/deck/res001_no004_after_training.webp", DECK_QUERY, 404],
+    ["an unknown region", "card/deck/xx/res001_no004_after_training.webp", DECK_QUERY, 400],
+    ["no query", DECK_PATH, "", 400],
+    ["a repeated level", DECK_PATH, "?r=4&a=cute&m=2&lv=55&lv=55&v=1", 400],
+    ["level 0", DECK_PATH, "?r=4&a=cute&m=2&lv=0&v=1", 400],
+    ["level 61", DECK_PATH, "?r=4&a=cute&m=2&lv=61&v=1", 400],
+    ["a padded level", DECK_PATH, "?r=4&a=cute&m=2&lv=055&v=1", 400],
+    ["a fractional level", DECK_PATH, "?r=4&a=cute&m=2&lv=5.5&v=1", 400],
+    ["a negative level", DECK_PATH, "?r=4&a=cute&m=2&lv=-5&v=1", 400],
+    ["an empty level", DECK_PATH, "?r=4&a=cute&m=2&lv=&v=1", 400],
+    ["an encoded level", DECK_PATH, "?r=4&a=cute&m=2&lv=%355&v=1", 400],
+    ["the level before the master rank", DECK_PATH, "?r=4&a=cute&lv=55&m=2&v=1", 400],
+    ["the level after the version", DECK_PATH, "?r=4&a=cute&m=2&v=1&lv=55", 400],
+    ["master rank 0", DECK_PATH, "?r=4&a=cute&m=0&lv=55&v=1", 400],
+    ["an unknown parameter", DECK_PATH, `${DECK_QUERY}&x=1`, 400],
+    ["another version", DECK_PATH, "?r=4&a=cute&m=2&lv=55&v=2", 404]
+  ])("rejects %s", (_label, path, search, status) => {
+    expect(parsePictureUrl(path, search)).toMatchObject({ ok: false, status });
+  });
+
+  it("reads a deck card without a level or master rank", () => {
+    expect(parsePictureUrl(DECK_PATH, "?r=4&a=cute&v=1")).toEqual({
+      ok: true,
+      spec: { ...deck, masterRank: null, level: null }
+    });
+  });
+});
+
+describe("parsePictureUrl for slim deck and gacha result cards", () => {
+  it.each([
+    ["a master rank on a slim deck card", SLIM_PATH, "?r=2&a=happy&m=2&v=1", 400],
+    ["a level on a slim deck card", SLIM_PATH, "?r=2&a=happy&lv=20&v=1", 400],
+    ["another slim deck version", SLIM_PATH, "?r=2&a=happy&v=2", 404],
+    ["a level on a gacha result card", GACHA_RESULT_PATH, "?r=3&a=cool&m=5&lv=20&v=1", 400],
+    ["master rank 0 on a gacha result card", GACHA_RESULT_PATH, "?r=3&a=cool&m=0&v=1", 400],
+    ["another gacha result version", GACHA_RESULT_PATH, "?r=3&a=cool&m=5&v=2", 404],
+    ["an unknown art state", "card/gacha-result/en/res010_no020_x.webp", GACHA_RESULT_QUERY, 400]
+  ])("rejects %s", (_label, path, search, status) => {
+    expect(parsePictureUrl(path, search)).toMatchObject({ ok: false, status });
   });
 });

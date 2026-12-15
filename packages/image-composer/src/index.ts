@@ -3,6 +3,7 @@ export {
   STATIC_LAYER_NAMES,
   isPictureRegion,
   type DropShadow,
+  type LayerColor,
   type LayerFit,
   type LayerSource,
   type PictureLayer,
@@ -43,6 +44,31 @@ export {
   type CardLandscapeSpec,
   type CardMasterRank
 } from "./card-landscape";
+export {
+  CARD_DECK_ATTR_ICON,
+  CARD_DECK_FRAME_BOTTOM_BAND,
+  CARD_DECK_HEIGHT,
+  CARD_DECK_LEVEL_BAR,
+  CARD_DECK_MASTER_RANK,
+  CARD_DECK_MAX_LEVEL,
+  CARD_DECK_ROW_BOTTOM,
+  CARD_DECK_SLIM_WIDTH,
+  CARD_DECK_STAR,
+  CARD_DECK_WIDTH,
+  getCardDeckArtKey,
+  getCardDeckLayout,
+  getCardDeckSlimLayout,
+  isCardDeckLevel,
+  type CardDeckSlimSpec,
+  type CardDeckSpec
+} from "./card-deck";
+export {
+  CARD_GACHA_RESULT_HEIGHT,
+  CARD_GACHA_RESULT_SCALE,
+  CARD_GACHA_RESULT_WIDTH,
+  getCardGachaResultLayout,
+  type CardGachaResultSpec
+} from "./card-gacha-result";
 export {
   COMPOSITION_VERSIONS,
   buildPictureUrl,

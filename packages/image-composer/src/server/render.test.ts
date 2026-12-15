@@ -6,6 +6,13 @@ import {
   type CardThumbnailSpec
 } from "../card-thumbnail";
 import { getCardLandscapeLayout, type CardLandscapeSpec } from "../card-landscape";
+import {
+  getCardDeckLayout,
+  getCardDeckSlimLayout,
+  type CardDeckSlimSpec,
+  type CardDeckSpec
+} from "../card-deck";
+import { getCardGachaResultLayout } from "../card-gacha-result";
 import { STATIC_LAYER_NAMES, type PictureLayout, type StaticLayerName } from "../layout";
 import {
   createPictureRenderer,
@@ -361,6 +368,152 @@ describe("renderPicture of a landscape card", () => {
       { key: "character/member_small/res001_no001/card_after_training.webp", region: "jp" },
       { key: "character/member_small/res001_no001/card_after_training.webp", region: "en" }
     ]);
+  });
+});
+
+describe("renderPicture of deck cards", () => {
+  const deck = (overrides: Partial<CardDeckSpec> = {}): CardDeckSpec => ({
+    kind: "card-deck",
+    region: "jp",
+    assetBundleName: "res001_no004",
+    trained: false,
+    rarity: "4",
+    attr: "cool",
+    masterRank: null,
+    level: null,
+    ...overrides
+  });
+
+  /** Opaque art of the measured `member_cutout` size. */
+  const cutoutArt = (): Promise<Buffer> =>
+    sharp({ create: { width: 600, height: 576, channels: 3, background: GREEN } })
+      .webp({ lossless: true })
+      .toBuffer();
+
+  const render = async (layout: PictureLayout) =>
+    decode(await renderPicture(layout, fetcherWith(await cutoutArt())));
+
+  /**
+   * Nearly white pixels in the level text's box, right of a one-star row (x 8 to 48), which
+   * shares the box when there is no bar.
+   */
+  const whitePixels = (image: Awaited<ReturnType<typeof render>>): number => {
+    let count = 0;
+    for (let y = 456; y < 504; y += 1) {
+      for (let x = 50; x < 294; x += 1) {
+        const [r, g, b] = image.at(x, y);
+        if (r > 200 && g > 200 && b > 200) count += 1;
+      }
+    }
+    return count;
+  };
+
+  it("encodes a 310×512 lossy WebP without alpha", async () => {
+    const body = await renderPicture(getCardDeckLayout(deck()), fetcherWith(await cutoutArt()));
+    expect(await sharp(body).metadata()).toMatchObject({
+      format: "webp",
+      width: 310,
+      height: 512,
+      hasAlpha: false
+    });
+  });
+
+  it("draws the 312-wide frame unscaled, one column cropped from each side", async () => {
+    const { at } = await render(getCardDeckLayout(deck()));
+    const { data, info } = await sharp(readStaticLayer("card-frames/cardFrame_M_4.png"))
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    expect([info.width, info.height]).toEqual([312, 512]);
+    // The top band is opaque: canvas column x shows sprite column x + 1.
+    for (const x of [100, 155, 300]) {
+      const index = (2 * info.width + x + 1) * 4;
+      expect(data[index + 3]).toBe(255);
+      expectClose(at(x, 2), [data[index]!, data[index + 1]!, data[index + 2]!, 255], 8);
+    }
+    expectClose(at(155, 256), [0, 255, 0, 255]);
+  });
+
+  it("draws the bar with its level only when a level is given", async () => {
+    const plain = await render(getCardDeckLayout(deck({ rarity: "1" })));
+    expectClose(plain.at(300, 470), [0, 255, 0, 255]);
+    expect(whitePixels(plain)).toBe(0);
+
+    const withLevel = await render(getCardDeckLayout(deck({ rarity: "1", level: 60 })));
+    // Black at 60 % over the green art.
+    expectClose(withLevel.at(300, 470), [0, 102, 0, 255]);
+    // "Lv.60" from x 16: its digits reach past x 50.
+    expect(whitePixels(withLevel)).toBeGreaterThan(50);
+  });
+
+  it("moves the stars above the bar when it is drawn", async () => {
+    const star = await layerPixel("card-icons/rarity_star_normal.png", 40, 20, 20, "contain");
+    expect(star[3]).toBe(255);
+    const plain = await render(getCardDeckLayout(deck({ rarity: "1" })));
+    expectClose(plain.at(8 + 20, 456 + 20), star);
+    const withLevel = await render(getCardDeckLayout(deck({ rarity: "1", level: 1 })));
+    expectClose(withLevel.at(8 + 20, 412 + 20), star);
+  });
+
+  it("reads the member_cutout art from JP first, then from the page's region", async () => {
+    const art = await cutoutArt();
+    const fetchRemoteLayer = vi.fn<RemoteLayerFetcher>(async ({ region }) =>
+      region === "tw" ? art : null
+    );
+    await renderPicture(getCardDeckLayout(deck({ region: "tw", trained: true })), fetchRemoteLayer);
+    expect(fetchRemoteLayer.mock.calls.map(([request]) => request)).toEqual([
+      { key: "character/member_cutout/res001_no004/after_training.webp", region: "jp" },
+      { key: "character/member_cutout/res001_no004/after_training.webp", region: "tw" }
+    ]);
+  });
+
+  it("encodes the slim deck card at 200×512", async () => {
+    const slim: CardDeckSlimSpec = {
+      kind: "card-deck-slim",
+      region: "jp",
+      assetBundleName: "res001_no004",
+      trained: false,
+      rarity: "3",
+      attr: "pure"
+    };
+    const { info, at } = await render(getCardDeckSlimLayout(slim));
+    expect([info.width, info.height]).toEqual([200, 512]);
+    expectClose(at(100, 256), [0, 255, 0, 255]);
+    const frameBorder = await layerPixel(
+      "card-frames/cardFrame_MSlim_3.png",
+      200,
+      100,
+      2,
+      "fill",
+      512
+    );
+    expect(frameBorder[3]).toBe(255);
+    expectClose(at(100, 2), frameBorder);
+  });
+
+  it("encodes the gacha result card at 320×180 without alpha", async () => {
+    const body = await renderPicture(
+      getCardGachaResultLayout({
+        kind: "card-gacha-result",
+        region: "jp",
+        assetBundleName: "res001_no004",
+        trained: false,
+        rarity: "4",
+        attr: "cool",
+        masterRank: 2
+      }),
+      fetcherWith(
+        await sharp({ create: { width: 940, height: 530, channels: 3, background: GREEN } })
+          .webp({ lossless: true })
+          .toBuffer()
+      )
+    );
+    expect(await sharp(body).metadata()).toMatchObject({
+      format: "webp",
+      width: 320,
+      height: 180,
+      hasAlpha: false
+    });
   });
 });
 

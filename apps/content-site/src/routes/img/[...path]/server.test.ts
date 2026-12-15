@@ -45,6 +45,10 @@ const PATH = "/img/card/thumbnail/en/res001_no001_normal.webp";
 const QUERY = "?r=4&a=cool&v=1";
 const LANDSCAPE_PATH = "/img/card/landscape/en/res001_no001_normal.webp";
 const LANDSCAPE_QUERY = "?r=4&a=cool&m=2&v=1";
+const DECK_PATH = "/img/card/deck/en/res001_no004_normal.webp";
+const DECK_QUERY = "?r=4&a=cool&m=2&lv=60&v=1";
+const SLIM_PATH = "/img/card/deck-slim/en/res001_no004_normal.webp";
+const GACHA_RESULT_PATH = "/img/card/gacha-result/en/res001_no001_normal.webp";
 
 const picture: RenderedPicture = {
   body: new Uint8Array([82, 73, 70, 70]),
@@ -135,7 +139,17 @@ describe("composed image validation", () => {
     ["another landscape version", `${LANDSCAPE_PATH}?r=4&a=cool&m=2&v=2`, 404],
     ["an unknown master rank", `${LANDSCAPE_PATH}?r=4&a=cool&m=6&v=1`, 400],
     ["the master rank after the version", `${LANDSCAPE_PATH}?r=4&a=cool&v=1&m=2`, 400],
-    ["a repeated master rank", `${LANDSCAPE_PATH}?r=4&a=cool&m=2&m=2&v=1`, 400]
+    ["a repeated master rank", `${LANDSCAPE_PATH}?r=4&a=cool&m=2&m=2&v=1`, 400],
+    ["landscape master rank 0", `${LANDSCAPE_PATH}?r=4&a=cool&m=0&v=1`, 400],
+    ["the canonical deck card URL", `${DECK_PATH}${DECK_QUERY}`, 200],
+    ["a deck card without a level or rank", `${DECK_PATH}?r=4&a=cool&v=1`, 200],
+    ["a deck card level over 60", `${DECK_PATH}?r=4&a=cool&lv=61&v=1`, 400],
+    ["a deck card level before the rank", `${DECK_PATH}?r=4&a=cool&lv=60&m=2&v=1`, 400],
+    ["another deck card version", `${DECK_PATH}?r=4&a=cool&v=2`, 404],
+    ["the canonical slim deck card URL", `${SLIM_PATH}?r=4&a=cool&v=1`, 200],
+    ["a level on a slim deck card", `${SLIM_PATH}?r=4&a=cool&lv=60&v=1`, 400],
+    ["the canonical gacha result URL", `${GACHA_RESULT_PATH}?r=4&a=cool&m=2&v=1`, 200],
+    ["a level on a gacha result", `${GACHA_RESULT_PATH}?r=4&a=cool&lv=60&v=1`, 400]
   ])("answers %s with %i", async (_label, target, status) => {
     const renderer = fakeRenderer();
     const response = await answer(target, { renderer });
@@ -164,7 +178,7 @@ describe("composed image validation", () => {
 
   it("renders the landscape spec the URL names", async () => {
     const renderer = fakeRenderer();
-    await answer(`/img/card/landscape/jp/res021_no035_after_training.webp?r=3&a=happy&m=0&v=1`, {
+    await answer(`/img/card/landscape/jp/res021_no035_after_training.webp?r=3&a=happy&m=1&v=1`, {
       renderer
     });
     expect(renderer.render).toHaveBeenCalledWith({
@@ -174,7 +188,24 @@ describe("composed image validation", () => {
       trained: true,
       rarity: "3",
       attr: "happy",
-      masterRank: 0
+      masterRank: 1
+    } satisfies PictureSpec);
+  });
+
+  it("renders the deck card spec the URL names", async () => {
+    const renderer = fakeRenderer();
+    await answer(`/img/card/deck/tw/res021_no035_after_training.webp?r=bd&a=cute&lv=45&v=1`, {
+      renderer
+    });
+    expect(renderer.render).toHaveBeenCalledWith({
+      kind: "card-deck",
+      region: "tw",
+      assetBundleName: "res021_no035",
+      trained: true,
+      rarity: "bd",
+      attr: "cute",
+      masterRank: null,
+      level: 45
     } satisfies PictureSpec);
   });
 });
@@ -330,6 +361,54 @@ describe("GET /img/[...path]", () => {
 
     publicEnv.PUBLIC_COMPOSED_CARD_THUMBNAILS = "false";
     expect((await get(`${LANDSCAPE_PATH}${LANDSCAPE_QUERY}`)).status).toBe(404);
+  });
+
+  it("composes a deck card from the member_cutout art, under the same switch", async () => {
+    const bytes = await sharp({
+      create: { width: 600, height: 576, channels: 3, background: "#00ff00" }
+    })
+      .webp()
+      .toBuffer();
+    const fetch = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes("/sekai-jp-assets/")
+        ? new Response(new Uint8Array(bytes))
+        : new Response("missing", { status: 404 })
+    );
+    vi.stubGlobal("fetch", fetch);
+
+    const response = await get(`${DECK_PATH}${DECK_QUERY}`);
+    expect(response.status).toBe(200);
+    expect(fetch.mock.calls.map(([input]) => String(input))).toEqual([
+      "https://internal-assets.example.test/sekai-jp-assets/character/member_cutout/res001_no004/normal.webp"
+    ]);
+    const metadata = await sharp(new Uint8Array(await response.arrayBuffer())).metadata();
+    expect(metadata).toMatchObject({ format: "webp", width: 310, height: 512, hasAlpha: false });
+
+    const slim = await get(`${SLIM_PATH}?r=4&a=cool&v=1`);
+    expect(slim.status).toBe(200);
+    expect(await sharp(new Uint8Array(await slim.arrayBuffer())).metadata()).toMatchObject({
+      width: 200,
+      height: 512
+    });
+
+    publicEnv.PUBLIC_COMPOSED_CARD_THUMBNAILS = "false";
+    expect((await get(`${DECK_PATH}${DECK_QUERY}`)).status).toBe(404);
+  });
+
+  it("composes a gacha result card from the member_small art", async () => {
+    const bytes = await sharp({
+      create: { width: 940, height: 530, channels: 3, background: "#00ff00" }
+    })
+      .webp()
+      .toBuffer();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(new Uint8Array(bytes)))
+    );
+    const response = await get(`${GACHA_RESULT_PATH}?r=4&a=cool&m=2&v=1`);
+    expect(response.status).toBe(200);
+    const metadata = await sharp(new Uint8Array(await response.arrayBuffer())).metadata();
+    expect(metadata).toMatchObject({ format: "webp", width: 320, height: 180, hasAlpha: false });
   });
 
   it("answers HEAD with the headers of the picture and no body", async () => {

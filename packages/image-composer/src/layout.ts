@@ -19,6 +19,16 @@ export const STATIC_LAYER_NAMES = [
   "card-frames/cardFrame_L_3.png",
   "card-frames/cardFrame_L_4.png",
   "card-frames/cardFrame_L_bd.png",
+  "card-frames/cardFrame_M_1.png",
+  "card-frames/cardFrame_M_2.png",
+  "card-frames/cardFrame_M_3.png",
+  "card-frames/cardFrame_M_4.png",
+  "card-frames/cardFrame_M_bd.png",
+  "card-frames/cardFrame_MSlim_1.png",
+  "card-frames/cardFrame_MSlim_2.png",
+  "card-frames/cardFrame_MSlim_3.png",
+  "card-frames/cardFrame_MSlim_4.png",
+  "card-frames/cardFrame_MSlim_bd.png",
   "card-frames/cardFrame_S_1.png",
   "card-frames/cardFrame_S_2.png",
   "card-frames/cardFrame_S_3.png",
@@ -37,7 +47,6 @@ export const STATIC_LAYER_NAMES = [
   "card-icons/rarity_birthday.png",
   "card-icons/rarity_star_afterTraining.png",
   "card-icons/rarity_star_normal.png",
-  "master-rank/masterRank_L_0.png",
   "master-rank/masterRank_L_1.png",
   "master-rank/masterRank_L_2.png",
   "master-rank/masterRank_L_3.png",
@@ -46,10 +55,21 @@ export const STATIC_LAYER_NAMES = [
 ] as const;
 export type StaticLayerName = (typeof STATIC_LAYER_NAMES)[number];
 
+/** A colour with its opacity from 0 (transparent) to 1 (opaque). */
+export type LayerColor = Readonly<{ r: number; g: number; b: number; alpha: number }>;
+
 export type LayerSource =
   | { kind: "static"; name: StaticLayerName }
   /** A bucket-relative asset key, read from the first region in `regions` that has it. */
-  | { kind: "remote"; key: string; regions: readonly PictureRegion[] };
+  | { kind: "remote"; key: string; regions: readonly PictureRegion[] }
+  /** The whole box in one colour; `fit` does not apply. */
+  | { kind: "solid"; color: LayerColor }
+  /**
+   * One line of white text in the bundled font (Roboto Bold), `size` pixels to the em, drawn at
+   * its own size from the box's left edge and centred on its height; text larger than the box is
+   * shrunk to fit it. `fit` does not apply.
+   */
+  | { kind: "text"; text: string; size: number };
 
 /**
  * How a source fills its box: `cover` crops to fill it (CSS `object-fit: cover`), `fill`
@@ -82,3 +102,34 @@ export type PictureLayout = Readonly<{
    */
   opaque?: boolean;
 }>;
+
+/** A box in fractional canvas units as an integer pixel box: each edge rounded on its own. */
+export const toPixelBox = (
+  x: number,
+  y: number,
+  width: number,
+  height: number
+): Pick<PictureLayer, "x" | "y" | "width" | "height"> => {
+  const left = Math.round(x);
+  const top = Math.round(y);
+  return {
+    x: left,
+    y: top,
+    width: Math.round(x + width) - left,
+    height: Math.round(y + height) - top
+  };
+};
+
+/** A bundled sprite fitted whole into its box, without a shadow (the game draws none). */
+export const spriteLayer = (
+  name: StaticLayerName,
+  x: number,
+  y: number,
+  width: number,
+  height: number
+): PictureLayer => ({
+  source: { kind: "static", name },
+  ...toPixelBox(x, y, width, height),
+  fit: "contain",
+  shadows: []
+});

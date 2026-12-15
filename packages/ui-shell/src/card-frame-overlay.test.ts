@@ -105,7 +105,7 @@ describe("CardFrameOverlay", () => {
 
     expect(rankImage(render(CardFrameOverlay, { card: card("rarity_4") }).container)).toBeNull();
     cleanup();
-    for (const masterRank of [0, 5]) {
+    for (const masterRank of [1, 5]) {
       const { container } = render(CardFrameOverlay, { card: card("rarity_4"), masterRank });
       const rank = rankImage(container);
       expect(rank?.getAttribute("href")).toMatch(new RegExp(`/masterRank_L_${masterRank}\\.png$`));
@@ -117,7 +117,7 @@ describe("CardFrameOverlay", () => {
       ]);
       cleanup();
     }
-    for (const masterRank of [-1, 6, 2.5]) {
+    for (const masterRank of [0, -1, 6, 2.5]) {
       const { container } = render(CardFrameOverlay, { card: card("rarity_4"), masterRank });
       expect(rankImage(container)).toBeNull();
       cleanup();

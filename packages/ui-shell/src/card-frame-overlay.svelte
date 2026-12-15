@@ -6,7 +6,8 @@
     CARD_LANDSCAPE_STAR,
     CARD_LANDSCAPE_WIDTH,
     getCardLandscapeStarY,
-    isCardMasterRank
+    isCardMasterRank,
+    type CardMasterRank
   } from "@platform/image-composer";
   import { getCardLargeAttrIconUrl } from "./card-attr-icons";
   import rarityBirthdayUrl from "@platform/image-composer/assets/card-icons/rarity_birthday.png";
@@ -17,7 +18,6 @@
   import frame3Url from "@platform/image-composer/assets/card-frames/cardFrame_L_3.png";
   import frame4Url from "@platform/image-composer/assets/card-frames/cardFrame_L_4.png";
   import frameBirthdayUrl from "@platform/image-composer/assets/card-frames/cardFrame_L_bd.png";
-  import masterRank0Url from "@platform/image-composer/assets/master-rank/masterRank_L_0.png";
   import masterRank1Url from "@platform/image-composer/assets/master-rank/masterRank_L_1.png";
   import masterRank2Url from "@platform/image-composer/assets/master-rank/masterRank_L_2.png";
   import masterRank3Url from "@platform/image-composer/assets/master-rank/masterRank_L_3.png";
@@ -54,8 +54,9 @@
      */
     split?: boolean;
     /**
-     * The master rank (0–5) whose diamond is drawn at the bottom right; none without one. It
-     * shares that corner with the `split` trained column, so pass at most one of them.
+     * The master rank (1–5) whose diamond is drawn at the bottom right; none without one, and
+     * none for rank 0, as in the game. It shares that corner with the `split` trained column, so
+     * pass at most one of them.
      */
     masterRank?: number | null;
   } = $props();
@@ -73,14 +74,13 @@
     rarityCount > 0 ? frameUrlByLevel[isBirthday ? "bd" : String(rarityCount)] : null
   );
   const attrIconUrl = $derived(getCardLargeAttrIconUrl(card.attr));
-  const masterRankUrls = [
-    masterRank0Url,
-    masterRank1Url,
-    masterRank2Url,
-    masterRank3Url,
-    masterRank4Url,
-    masterRank5Url
-  ];
+  const masterRankUrls: Readonly<Record<CardMasterRank, string>> = {
+    1: masterRank1Url,
+    2: masterRank2Url,
+    3: masterRank3Url,
+    4: masterRank4Url,
+    5: masterRank5Url
+  };
   const masterRankUrl = $derived(
     masterRank !== null && isCardMasterRank(masterRank) ? masterRankUrls[masterRank] : null
   );
