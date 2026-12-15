@@ -309,6 +309,9 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   outside Japan).
 - Unit filters use unit icons, not logos.
 - Region-exclusive content is labeled "Exclusive", never "Limited".
+- Settings › Spoilers (on by default) hides cards, songs and costumes whose release time is still
+  ahead from lists and grids (`src/lib/spoilers.ts`); a direct link still opens them. Events,
+  gachas and virtual lives are announced ahead in the game and stay visible.
 - Game data shaping and formulas (power, skills, gacha rates, event points, schedules) live in
   `@platform/sekai-domain`, with tests; the app's loaders call it.
 - Shared content parts live in `src/lib/components/content/`: `CardThumb`, `CharAvatar`,

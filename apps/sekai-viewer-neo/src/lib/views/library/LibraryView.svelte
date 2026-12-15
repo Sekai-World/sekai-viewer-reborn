@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { withoutSpoilers } from "#lib/spoilers.js";
   // Library (spec II.4): every category as a dense list on phones and a sortable table on
   // desktops; image categories as grids. `/library?cat=…&sort=…&order=…&<filters>`.
   import sortIcon from "@iconify-icons/mdi/swap-vertical";
@@ -160,7 +161,7 @@
     const href = (page: number): string => moreHref(current, page, region);
     list.reset(data.page, href);
   });
-  const rows = <T,>(): T[] => list.items as T[];
+  const rows = <T,>(): T[] => withoutSpoilers(list.items as T[]);
 
   const gridCats: ReadonlySet<LibraryCategory> = new Set(["costumes", "stamps", "comics"]);
   const thClass = "px-3 py-2 text-left text-xs font-bold whitespace-nowrap text-muted";

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { withoutSpoilers } from "#lib/spoilers.js";
   // Characters (spec II.3): pick one of the 26, see who they are and their cards, songs,
   // stories and events. `/characters?c=<id>&tab=cards|songs|story|events`.
   import { characterColor, daysUntil, storyPath, unitMembers } from "@platform/sekai-domain";
@@ -197,7 +198,7 @@
           <ul
             class="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(104px,1fr))]"
           >
-            {#each cards.items as card (card.id)}
+            {#each withoutSpoilers(cards.items) as card (card.id)}
               <li>
                 <LayerLink
                   href={`/card/${region}/${card.id}`}
@@ -221,7 +222,7 @@
             {text().f("characters.songsMeta", { count: data.songs.length })}
           </p>
           <ul class="grid grid-cols-1 gap-px border border-line bg-line">
-            {#each data.songs.slice(0, songsShown) as song (song.id)}
+            {#each withoutSpoilers(data.songs).slice(0, songsShown) as song (song.id)}
               <li><SongRowView {song} {region} value="date" /></li>
             {/each}
           </ul>
