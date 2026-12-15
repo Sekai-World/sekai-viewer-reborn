@@ -293,3 +293,32 @@ apps:
       tls:
         enabled: true
         secretName: account-site-tls
+
+  sekai-viewer-neo:
+    # Off by default: Neo is not deployed anywhere yet. Enable it only with an
+    # image from an @apps/sekai-viewer-neo release tag. Neo reads no API URL
+    # yet; both settings are optional. PUBLIC_SEKAI_I18N_BASE_URL is usable
+    # as-is. PUBLIC_SHARED_COOKIE_DOMAIN shares the interface language, theme
+    # mode and preferred region cookies with the other sites on that parent
+    # domain; keep it empty on a staging host so it never writes the cookies
+    # the production sites share.
+    enabled: false
+    image:
+      repository: zot.dna.moe/sekai-viewer-reborn/sekai-viewer-neo
+      tag: "0.0.0"
+      pullPolicy: IfNotPresent
+    env:
+      PUBLIC_SEKAI_I18N_BASE_URL: https://sekai-world.github.io/sekai-i18n-reborn
+      PUBLIC_SHARED_COOKIE_DOMAIN: ""
+    envFrom: []
+    extraEnv: []
+    ingress:
+      enabled: true
+      className: nginx
+      annotations: {}
+      host: neo.example.com
+      path: /
+      pathType: Prefix
+      tls:
+        enabled: true
+        secretName: sekai-viewer-neo-tls

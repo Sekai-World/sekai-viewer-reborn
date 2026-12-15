@@ -9,10 +9,15 @@ The repository contains one application chart at
 - `apps.tools-site`
 - `apps.media-lab-site`
 - `apps.account-site`
+- `apps.sekai-viewer-neo` (disabled by default)
 - `apps.classic-site` (disabled by default; see
   [Deploying the classic site](../classic-skin/README.md#deploying-the-classic-site))
 
-Each app except `classic-site` is enabled by default. For an enabled app, the chart renders a
+Each app except `classic-site` and `sekai-viewer-neo` is enabled by default. Neo is off
+until an environment runs it, and needs an image from an `@apps/sekai-viewer-neo` release tag
+when enabled. The object-name helper truncates the release-scoped base to 46 characters so
+the longest app key (`sekai-viewer-neo`, 16 characters) still fits in 63; release names
+shorter than that are unaffected. For an enabled app, the chart renders a
 Deployment, a ClusterIP Service exposing port 80 to container port 3000, and
 an Ingress by default. PodDisruptionBudgets are enabled by default through
 `pdb.enabled`. The chart intentionally does not render a Namespace; the Helm
@@ -81,6 +86,12 @@ also declare `PUBLIC_SEKAI_I18N_BASE_URL` with the same default as
 `content-site`, an empty `PUBLIC_SHARED_COOKIE_DOMAIN`, and an empty
 `PUBLIC_CF_WEB_ANALYTICS_TOKEN`; those are the only defaults of the three
 non-content apps (`account-site` declares neither of the last two).
+`sekai-viewer-neo` reads no API URL yet. It declares only
+`PUBLIC_SEKAI_I18N_BASE_URL`, with the same default as `content-site`, and an
+empty `PUBLIC_SHARED_COOKIE_DOMAIN`, which shares the interface language, theme
+mode and preferred region cookies as on the other apps; keep it empty on a
+staging host so it never writes the cookies the production sites share. Neo
+does not implement `ROBOTS_NOINDEX` or `PAGE_CACHE` yet.
 
 `content-site`, `tools-site`, and `media-lab-site` also declare an empty,
 optional `PUBLIC_CLASSIC_SITE_BASE_URL`: the classic site's origin
