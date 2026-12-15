@@ -18,6 +18,8 @@
     "@iconify/svelte": "^5.2.1",
     "@platform/i18n-runtime": "workspace:*",
     "@platform/i18n-source": "workspace:*",
+    "@platform/image-composer": "workspace:*",
+    "@platform/sekai-domain": "workspace:*",
     "@platform/ui-shell": "workspace:*"
   },
   "devDependencies": {

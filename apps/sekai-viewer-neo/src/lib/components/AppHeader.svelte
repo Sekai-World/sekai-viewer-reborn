@@ -2,24 +2,23 @@
   import { navigate } from "#lib/navigate.js";
   import magnify from "@iconify-icons/mdi/magnify";
   import cogOutline from "@iconify-icons/mdi/cog-outline";
-  import { page } from "$app/state";
   import Icon from "./Icon.svelte";
   import Wordmark from "./Wordmark.svelte";
   import { useText } from "#lib/i18n/context.js";
-  import { openLayer } from "#lib/layers/controller.svelte.js";
+  import { openLayer, pageUrl } from "#lib/layers/controller.js";
   import { hit } from "#lib/motion/hit.js";
   import { prefs } from "#lib/prefs/prefs.svelte.js";
 
   let { searchInput = $bindable() }: { searchInput?: HTMLInputElement } = $props();
 
   const text = useText();
-  const onFind = $derived(page.url.pathname === "/find");
+  const onFind = $derived(pageUrl().pathname === "/find");
   let query = $state("");
   let focused = $state(false);
 
   // On the find page the field shows (and edits) the page's query.
   $effect(() => {
-    if (onFind) query = page.url.searchParams.get("q") ?? "";
+    if (onFind) query = pageUrl().searchParams.get("q") ?? "";
   });
 
   const submit = (event: SubmitEvent): void => {

@@ -1,11 +1,41 @@
 // Layers stack over the page (DESIGN.md › Layers). The stack lives in the history entry's state
 // (SvelteKit shallow routing), so Back closes the top layer and a reload keeps the stack.
+// Content layers (a card, an event…) have their own URL: it shows in the address bar while the
+// layer is on top, and visiting it directly renders the same content as a full page.
 
 /** Every layer the site can open, with how it is presented and the key of its title. */
 export const layerRegistry = {
   settings: { presentation: "full", titleKey: "settings.title" },
-  shortcuts: { presentation: "sheet", titleKey: "shortcuts.title" }
+  shortcuts: { presentation: "sheet", titleKey: "shortcuts.title" },
+  card: { presentation: "sheet", titleKey: "layer.card" },
+  event: { presentation: "sheet", titleKey: "layer.event" },
+  song: { presentation: "sheet", titleKey: "layer.song" },
+  gacha: { presentation: "sheet", titleKey: "layer.gacha" },
+  gachaPool: { presentation: "sheet", titleKey: "layer.gachaPool" },
+  virtualLive: { presentation: "sheet", titleKey: "layer.virtualLive" },
+  import: { presentation: "sheet", titleKey: "layer.import" },
+  reader: { presentation: "full", titleKey: "layer.reader" },
+  model: { presentation: "full", titleKey: "layer.model" }
 } as const satisfies Record<string, { presentation: LayerPresentation; titleKey: string }>;
+
+/**
+ * The content layers and the paths of their pages, most specific first. A content layer is
+ * opened by its URL (`openHref`); the same URL visited directly is a full page.
+ */
+const contentPaths: readonly (readonly [RegExp, LayerId])[] = [
+  [/^\/card\/[a-z]{2}\/\d+\/?$/, "card"],
+  [/^\/event\/[a-z]{2}\/\d+\/?$/, "event"],
+  [/^\/music\/[a-z]{2}\/\d+\/?$/, "song"],
+  [/^\/gacha\/[a-z]{2}\/\d+\/pool\/?$/, "gachaPool"],
+  [/^\/gacha\/[a-z]{2}\/\d+\/?$/, "gacha"],
+  [/^\/live\/[a-z]{2}\/\d+\/?$/, "virtualLive"],
+  [/^\/story\/[a-z]{2}\/[a-z]+\/[\w-]+\/?$/, "reader"],
+  [/^\/model\/[\w-]+\/?$/, "model"]
+];
+
+/** The content layer a path opens, or null for any other path. */
+export const contentLayerFor = (pathname: string): LayerId | null =>
+  contentPaths.find(([pattern]) => pattern.test(pathname))?.[1] ?? null;
 
 /**
  * `sheet`: a bottom sheet on phones, a side panel on desktops; the page stays in view.
@@ -18,6 +48,8 @@ export type LayerEntry = {
   readonly id: LayerId;
   /** Unique per opening, so the same layer opened twice animates as two. */
   readonly key: string;
+  /** A content layer's URL (path and query, same origin). */
+  readonly href?: string;
 };
 
 export const isLayerId = (value: unknown): value is LayerId =>
@@ -30,7 +62,8 @@ export const readLayerStack = (state: App.PageState | undefined): LayerEntry[] =
       typeof entry === "object" &&
       entry !== null &&
       isLayerId(entry.id) &&
-      typeof entry.key === "string"
+      typeof entry.key === "string" &&
+      (entry.href === undefined || typeof entry.href === "string")
   );
 
 /**
@@ -40,12 +73,26 @@ export const readLayerStack = (state: App.PageState | undefined): LayerEntry[] =
 export const stackWithLayer = (
   stack: readonly LayerEntry[],
   id: LayerId,
-  key: string
+  key: string,
+  href?: string
 ): LayerEntry[] | null => {
-  const index = stack.findIndex((entry) => entry.id === id);
+  // Content layers are the same layer when their URL is; others when their ID is.
+  const index = stack.findIndex((entry) =>
+    href === undefined ? entry.id === id && entry.href === undefined : entry.href === href
+  );
   if (index === stack.length - 1 && index >= 0) return null;
   if (index >= 0) return stack.slice(0, index + 1);
-  return [...stack, { id, key }];
+  return [...stack, href === undefined ? { id, key } : { id, key, href }];
+};
+
+/**
+ * The stack a freshly loaded page keeps from its restored history state. The page renders the
+ * URL in the address bar, which is the last content layer's: that layer and the ones under it
+ * are the page itself now, so only the layers above it stay.
+ */
+export const stackAfterLoad = (stack: readonly LayerEntry[]): LayerEntry[] => {
+  const lastContent = stack.findLastIndex((entry) => entry.href !== undefined);
+  return stack.slice(lastContent + 1);
 };
 
 /** How many history steps back reach the stack with only the first `depth` layers. */

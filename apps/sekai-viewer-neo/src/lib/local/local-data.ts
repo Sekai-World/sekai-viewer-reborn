@@ -1,0 +1,136 @@
+// The visitor's own data, kept on this device only (no account): oshi, favorites, owned cards,
+// compare list, reading progress, history, planner inputs and reminders. Pure helpers; the
+// reactive store is local-store.svelte.ts.
+
+export type ReadingProgress = {
+  /** Line index the visitor reached. */
+  readonly line: number;
+  readonly total: number;
+  readonly read: boolean;
+  readonly at: number;
+};
+
+export type Viewed = {
+  readonly kind: "card" | "event" | "song" | "gacha" | "virtualLive";
+  readonly href: string;
+  readonly title: string;
+  readonly at: number;
+};
+
+export type LastFind = { readonly query: string; readonly label: string; readonly at: number };
+
+export type PlannerInput = {
+  readonly current: number;
+  readonly target: number;
+  readonly objective: "plays" | "time" | "overflow";
+  readonly mode: "solo" | "auto";
+};
+
+export type LocalData = {
+  /** Character IDs, in the order the visitor picked them. */
+  oshi: number[];
+  favoriteCards: number[];
+  favoriteSongs: number[];
+  /** Story keys, such as "event/12/3" (see the reader). */
+  favoriteStories: string[];
+  owned: number[];
+  /** When each owned card was added in bulk, for the "new" mark. */
+  ownedAddedAt: Record<string, number>;
+  compare: number[];
+  /** Reading progress by story key. */
+  reading: Record<string, ReadingProgress>;
+  viewed: Viewed[];
+  lastFind: LastFind | null;
+  planner: Record<string, PlannerInput>;
+  /** Virtual live shows to remind, as "liveId@startTime". */
+  reminders: string[];
+};
+
+export const emptyLocalData = (): LocalData => ({
+  oshi: [],
+  favoriteCards: [],
+  favoriteSongs: [],
+  favoriteStories: [],
+  owned: [],
+  ownedAddedAt: {},
+  compare: [],
+  reading: {},
+  viewed: [],
+  lastFind: null,
+  planner: {},
+  reminders: []
+});
+
+export const localDataKeys = Object.keys(emptyLocalData()) as (keyof LocalData)[];
+
+export const MAX_COMPARE = 3;
+export const MAX_VIEWED = 30;
+
+/** `list` with `value` added at the end, or removed when present. */
+export const toggle = <T>(list: readonly T[], value: T): T[] =>
+  list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+
+/** Compare keeps the newest `MAX_COMPARE` cards. */
+export const toggleCompare = (list: readonly number[], id: number): number[] =>
+  list.includes(id) ? list.filter((item) => item !== id) : [...list, id].slice(-MAX_COMPARE);
+
+export const pushViewed = (list: readonly Viewed[], item: Viewed): Viewed[] =>
+  [item, ...list.filter((entry) => entry.href !== item.href)].slice(0, MAX_VIEWED);
+
+const isNumberList = (value: unknown): value is number[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "number" && Number.isFinite(item));
+const isStringList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** One stored value, or the default when it is missing or malformed. */
+export const parseStored = <K extends keyof LocalData>(key: K, raw: unknown): LocalData[K] => {
+  const fallback = emptyLocalData()[key];
+  if (Array.isArray(fallback)) {
+    if (key === "favoriteStories" || key === "reminders") {
+      return (isStringList(raw) ? raw : fallback) as LocalData[K];
+    }
+    if (key === "viewed") {
+      return (Array.isArray(raw) ? raw.filter(isRecord) : fallback) as LocalData[K];
+    }
+    return (isNumberList(raw) ? raw : fallback) as LocalData[K];
+  }
+  if (key === "lastFind") return (isRecord(raw) ? raw : null) as LocalData[K];
+  return (isRecord(raw) ? raw : fallback) as LocalData[K];
+};
+
+const union = <T>(a: readonly T[], b: readonly T[]): T[] => [...new Set([...a, ...b])];
+
+/** Restores a backup into `current`: lists are merged, nothing already here is overwritten. */
+export const mergeBackup = (current: LocalData, backup: unknown): LocalData => {
+  const source = isRecord(backup) && isRecord(backup.data) ? backup.data : backup;
+  if (!isRecord(source)) return current;
+  const read = <K extends keyof LocalData>(key: K): LocalData[K] => parseStored(key, source[key]);
+  return {
+    oshi: union(current.oshi, read("oshi")),
+    favoriteCards: union(current.favoriteCards, read("favoriteCards")),
+    favoriteSongs: union(current.favoriteSongs, read("favoriteSongs")),
+    favoriteStories: union(current.favoriteStories, read("favoriteStories")),
+    owned: union(current.owned, read("owned")),
+    ownedAddedAt: { ...read("ownedAddedAt"), ...current.ownedAddedAt },
+    compare: union(current.compare, read("compare")).slice(-MAX_COMPARE),
+    reading: { ...read("reading"), ...current.reading },
+    viewed: [...current.viewed, ...read("viewed")]
+      .filter((item, index, all) => all.findIndex((other) => other.href === item.href) === index)
+      .slice(0, MAX_VIEWED),
+    lastFind: current.lastFind ?? read("lastFind"),
+    planner: { ...read("planner"), ...current.planner },
+    reminders: union(current.reminders, read("reminders"))
+  };
+};
+
+export const BACKUP_FORMAT = "sekai-viewer-neo-backup";
+
+export const toBackup = (data: LocalData, settings: Record<string, string>, now: number) => ({
+  format: BACKUP_FORMAT,
+  version: 1,
+  exportedAt: new Date(now).toISOString(),
+  data,
+  settings
+});

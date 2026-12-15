@@ -5,8 +5,10 @@
   import { prefs } from "#lib/prefs/prefs.svelte.js";
   import SettingsLayer from "#lib/components/SettingsLayer.svelte";
   import ShortcutsLayer from "#lib/components/ShortcutsLayer.svelte";
+  import ImportLayer from "#lib/views/me/ImportLayer.svelte";
+  import ContentLayer from "./ContentLayer.svelte";
   import LayerFrame from "./LayerFrame.svelte";
-  import { closeLayersTo, closeTopLayer } from "./controller.svelte.js";
+  import { closeLayersTo, closeTopLayer } from "./controller.js";
   import { layerRegistry, type LayerEntry } from "./layers.js";
 
   let { stack, pageLabel }: { stack: readonly LayerEntry[]; pageLabel: string } = $props();
@@ -73,10 +75,14 @@
     onclose={() => closeLayersTo(index)}
     oncrumb={closeLayersTo}
   >
-    {#if entry.id === "settings"}
+    {#if entry.href !== undefined}
+      <ContentLayer {entry} />
+    {:else if entry.id === "settings"}
       <SettingsLayer />
     {:else if entry.id === "shortcuts"}
       <ShortcutsLayer />
+    {:else if entry.id === "import"}
+      <ImportLayer />
     {/if}
   </LayerFrame>
 {/each}

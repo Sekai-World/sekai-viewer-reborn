@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { pageUrl } from "#lib/layers/controller.js";
   import magnify from "@iconify-icons/mdi/magnify";
-  import { page } from "$app/state";
   import Icon from "./Icon.svelte";
   import { useText } from "#lib/i18n/context.js";
   import { hit } from "#lib/motion/hit.js";
@@ -8,12 +8,12 @@
   import { requestSearchFocus } from "#lib/search-focus.js";
 
   const text = useText();
-  const current = $derived(findNavEntry(page.url.pathname));
+  const current = $derived(findNavEntry(pageUrl().pathname));
 
   // The search row folds away while the visitor scrolls down and returns on any scroll up. The
   // find page has its own field, so there the row stays folded.
   let scrolledAway = $state(false);
-  const folded = $derived(scrolledAway || page.url.pathname === "/find");
+  const folded = $derived(scrolledAway || pageUrl().pathname === "/find");
   let lastY = 0;
   const onscroll = (): void => {
     const y = window.scrollY;

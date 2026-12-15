@@ -1,0 +1,96 @@
+import { navigate } from "#lib/navigate.js";
+import { page } from "$app/state";
+import {
+  contentLayerFor,
+  readLayerStack,
+  stackAfterLoad,
+  stackWithLayer,
+  stepsBackTo,
+  type LayerEntry,
+  type LayerId
+} from "./layers.js";
+
+let nextKey = 0;
+const newKey = (id: string): string => `${id}-${Date.now()}-${nextKey++}`;
+
+/** The open layers of the current history entry, bottom first. */
+export const currentLayers = (): LayerEntry[] => readLayerStack(page.state);
+
+/**
+ * The URL of the page under the layers. A content layer puts its own URL in the address bar,
+ * so `page.url` is the layer's while one is open; everything about the page uses this instead.
+ */
+export const pageUrl = (): URL => new URL(page.state.base ?? page.url.href, page.url.href);
+
+const show = (stack: readonly LayerEntry[], next: LayerEntry[]): void => {
+  if (next.length < stack.length) {
+    history.go(-(stack.length - next.length));
+    return;
+  }
+  const top = next.findLast((entry) => entry.href !== undefined);
+  const href = top?.href ?? pageUrl().href;
+  const base = top ? pageUrl().href : undefined;
+  navigate(href, { state: base ? { layers: next, base } : { layers: next }, shallow: true });
+};
+
+/** Opens `id` on top: a new history entry, so Back closes it. */
+export const openLayer = (id: LayerId): void => {
+  const stack = currentLayers();
+  const next = stackWithLayer(stack, id, newKey(id));
+  if (next !== null) show(stack, next);
+};
+
+/**
+ * Opens the content layer of `href` on top (a card, an event…). Returns false when `href` is
+ * not a content layer's, so the caller can navigate instead.
+ */
+export const openHref = (href: string): boolean => {
+  const url = new URL(href, page.url.href);
+  if (url.origin !== page.url.origin) return false;
+  const id = contentLayerFor(url.pathname);
+  if (id === null) return false;
+  const path = `${url.pathname}${url.search}`;
+  const stack = currentLayers();
+  const next = stackWithLayer(stack, id, newKey(id), path);
+  if (next !== null) show(stack, next);
+  return true;
+};
+
+/**
+ * Changes the URL of the top content layer in place (a tab, a difficulty): no new history
+ * entry, and the layer keeps its content.
+ */
+export const replaceTopHref = (href: string): void => {
+  const stack = currentLayers();
+  const top = stack.at(-1);
+  if (top?.href === undefined) return;
+  const url = new URL(href, page.url.href);
+  const path = `${url.pathname}${url.search}`;
+  const next = [...stack.slice(0, -1), { ...top, href: path }];
+  navigate(path, { state: { ...page.state, layers: next }, shallow: true, replace: true });
+};
+
+/** Closes layers until `depth` remain (0: all), by stepping back through history. */
+export const closeLayersTo = (depth: number): void => {
+  const steps = stepsBackTo(currentLayers(), depth);
+  if (steps > 0) history.go(-steps);
+};
+
+/** Closes the top layer. */
+export const closeTopLayer = (): void => closeLayersTo(currentLayers().length - 1);
+
+/**
+ * On a fresh page load the page renders the address bar's URL, which a restored stack may still
+ * show as a layer: drop that layer and the ones under it.
+ */
+export const settleLayersAfterLoad = (): void => {
+  const stack = currentLayers();
+  if (stack.length === 0) return;
+  const kept = stackAfterLoad(stack);
+  if (kept.length === stack.length) return;
+  navigate(page.url.href, {
+    state: kept.length > 0 ? { layers: kept } : {},
+    shallow: true,
+    replace: true
+  });
+};

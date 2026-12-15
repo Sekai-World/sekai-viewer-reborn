@@ -8,7 +8,7 @@
   import { useText } from "#lib/i18n/context.js";
   import { switchUiLocale, uiLocaleState } from "#lib/i18n/ui-locale.svelte.js";
   import { supportedUiLocales, uiLocaleNameByCode } from "#lib/i18n/config.js";
-  import { openLayer } from "#lib/layers/controller.svelte.js";
+  import { openLayer } from "#lib/layers/controller.js";
   import { accentChoices, regions, themeModes } from "#lib/prefs/prefs.js";
   import { fxSwitches, introModes, motionLevels, pageModes, speeds } from "#lib/motion/fx.js";
   import { accentColors, colorDistance, type Accent } from "#lib/theme/palette.js";

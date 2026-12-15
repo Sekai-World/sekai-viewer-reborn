@@ -5,7 +5,7 @@
   import Icon from "#lib/components/Icon.svelte";
   import NoteLanes from "#lib/components/NoteLanes.svelte";
   import { useText } from "#lib/i18n/context.js";
-  import { openLayer } from "#lib/layers/controller.svelte.js";
+  import { openLayer } from "#lib/layers/controller.js";
   import { hit } from "#lib/motion/hit.js";
 
   const text = useText();

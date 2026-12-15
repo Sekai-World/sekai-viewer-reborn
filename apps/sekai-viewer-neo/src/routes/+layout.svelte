@@ -2,7 +2,6 @@
   import { navigate } from "#lib/navigate.js";
   import "../app.css";
   import { onNavigate } from "$app/navigation";
-  import { page } from "$app/state";
   import { revealPendingUiText } from "@platform/i18n-runtime";
   import { onMount, tick, type Snippet } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
@@ -17,10 +16,16 @@
   import { showUiLocale } from "#lib/i18n/ui-locale.svelte.js";
   import { isTypingTarget, matchShortcut } from "#lib/keyboard/shortcuts.js";
   import LayerHost from "#lib/layers/LayerHost.svelte";
-  import { currentLayers, openLayer } from "#lib/layers/controller.svelte.js";
-  import { layerRegistry } from "#lib/layers/layers.js";
+  import {
+    currentLayers,
+    openLayer,
+    pageUrl,
+    settleLayersAfterLoad
+  } from "#lib/layers/controller.js";
+  import { contentLayerFor, layerRegistry } from "#lib/layers/layers.js";
   import { changesPage, navDirection } from "#lib/motion/page-transition.js";
   import { findNavEntry, navEntries } from "#lib/nav.js";
+  import { local } from "#lib/local/local-store.svelte.js";
   import { prefs } from "#lib/prefs/prefs.svelte.js";
   import { requestSearchFocus } from "#lib/search-focus.js";
   import type { LayoutData } from "./$types";
@@ -33,8 +38,11 @@
   const layers = $derived(currentLayers());
   const desktop = new MediaQuery("min-width: 64rem", true);
   const pageLabel = $derived.by(() => {
-    const entry = findNavEntry(page.url.pathname);
-    return entry ? text.t(entry.labelKey) : text.t("nav.now");
+    const entry = findNavEntry(pageUrl().pathname);
+    if (entry) return text.t(entry.labelKey);
+    // A content page (a card, an event…) is named like its layer.
+    const content = contentLayerFor(pageUrl().pathname);
+    return text.t(content ? layerRegistry[content].titleKey : "nav.now");
   });
 
   // A desktop full layer keeps the header and the navigation usable; sheets and every phone
@@ -48,7 +56,9 @@
 
   // ---- settings and language, in the browser only ----
   onMount(() => {
+    settleLayersAfterLoad();
     prefs.load();
+    local.load();
     prepareHits();
     void (async () => {
       try {
@@ -111,7 +121,7 @@
     if (desktop.current && headerSearch) {
       headerSearch.focus();
       headerSearch.select();
-    } else if (page.url.pathname === "/find") {
+    } else if (pageUrl().pathname === "/find") {
       document.querySelector<HTMLInputElement>("#find-query")?.focus();
     } else {
       requestSearchFocus();

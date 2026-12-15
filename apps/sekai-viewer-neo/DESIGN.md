@@ -108,13 +108,13 @@ visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`
 
 ## Navigation
 
-| Entry      | Path          | Key   |
-| ---------- | ------------- | ----- |
-| Now        | `/`           | `g n` |
-| Find       | `/find`       | `g f` |
-| Characters | `/characters` | `g c` |
-| Library    | `/library`    | `g l` |
-| Me         | `/me`         | `g m` |
+| Entry      | Path          | Key |
+| ---------- | ------------- | --- |
+| Now        | `/`           | `1` |
+| Find       | `/find`       | `2` |
+| Characters | `/characters` | `3` |
+| Library    | `/library`    | `4` |
+| Me         | `/me`         | `5` |
 
 `src/lib/nav.ts` is the single list; the dock, the side navigation, the shortcuts and the page
 transitions read it. A path belongs to an entry when it is the entry's path or below it.

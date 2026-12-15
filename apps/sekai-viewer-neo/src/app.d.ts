@@ -11,6 +11,8 @@ declare global {
     interface PageState {
       /** The open layers, bottom first (see src/lib/layers). Absent: no layer is open. */
       layers?: LayerEntry[];
+      /** The URL of the page under the layers, when a content layer changed the address. */
+      base?: string;
     }
     interface Platform {}
   }

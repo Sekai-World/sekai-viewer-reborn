@@ -16,6 +16,7 @@
     { "path": "./packages/i18n-runtime" },
     { "path": "./packages/image-composer" },
     { "path": "./packages/sekai-api-sdk" },
+    { "path": "./packages/sekai-domain" },
     { "path": "./packages/sekai-master-api-sdk" },
     { "path": "./packages/ui-shell" },
     { "path": "./packages/ui-tokens" }

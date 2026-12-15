@@ -1,12 +1,13 @@
 // Checks that every UI text key Sekai Viewer Neo (apps/sekai-viewer-neo) uses exists in its
-// English source (packages/i18n-source/sekai-viewer-neo) or the shared catalogue.
+// English source (packages/i18n-source/sekai-viewer-neo/*.json, each key in one file) or the
+// shared catalogue.
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const appRoot = path.join(repoRoot, "apps/sekai-viewer-neo");
-const sourcePath = path.join(repoRoot, "packages/i18n-source/sekai-viewer-neo/common.json");
+const sourceDir = path.join(repoRoot, "packages/i18n-source/sekai-viewer-neo");
 const sharedSourcePath = path.join(repoRoot, "packages/i18n-source/shared/shared.json");
 
 // `t("key")`, `f("key", …)`, `text().t("key")`, and keys held in data: `labelKey: "key"`,
@@ -87,10 +88,24 @@ const listSourceFiles = async (directory) => {
 const isMainModule = process.argv[1] === fileURLToPath(import.meta.url);
 
 if (isMainModule) {
-  const available = {
-    ...JSON.parse(await readFile(sharedSourcePath, "utf8")),
-    ...JSON.parse(await readFile(sourcePath, "utf8"))
-  };
+  const available = JSON.parse(await readFile(sharedSourcePath, "utf8"));
+  const seen = new Map();
+  const duplicates = [];
+  for (const file of (await readdir(sourceDir)).filter((name) => name.endsWith(".json")).sort()) {
+    for (const [key, value] of Object.entries(
+      JSON.parse(await readFile(path.join(sourceDir, file), "utf8"))
+    )) {
+      if (seen.has(key)) duplicates.push(`${key} (${seen.get(key)}, ${file})`);
+      seen.set(key, file);
+      available[key] = value;
+    }
+  }
+  if (duplicates.length > 0) {
+    console.error(
+      `Duplicate sekai-viewer-neo i18n keys:\n${duplicates.map((key) => `  - ${key}`).join("\n")}`
+    );
+    process.exitCode = 1;
+  }
   const used = new Set();
   for (const filePath of await listSourceFiles(path.join(appRoot, "src"))) {
     collectKeys(await readFile(filePath, "utf8"), used);

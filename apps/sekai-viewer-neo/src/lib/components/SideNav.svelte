@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { page } from "$app/state";
+  import { pageUrl } from "#lib/layers/controller.js";
   import Kbd from "./Kbd.svelte";
   import { prefs } from "#lib/prefs/prefs.svelte.js";
   import { useText } from "#lib/i18n/context.js";
@@ -7,7 +7,7 @@
   import { findNavEntry, navEntries } from "#lib/nav.js";
 
   const text = useText();
-  const current = $derived(findNavEntry(page.url.pathname));
+  const current = $derived(findNavEntry(pageUrl().pathname));
 </script>
 
 <nav

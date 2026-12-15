@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { readLayerStack, stackWithLayer, stepsBackTo, type LayerEntry } from "./layers.js";
+import {
+  contentLayerFor,
+  readLayerStack,
+  stackAfterLoad,
+  stackWithLayer,
+  stepsBackTo,
+  type LayerEntry
+} from "./layers.js";
 
 const settings: LayerEntry = { id: "settings", key: "a" };
 const shortcuts: LayerEntry = { id: "shortcuts", key: "b" };
@@ -37,5 +44,34 @@ describe("stepsBackTo", () => {
     expect(stepsBackTo([settings, shortcuts], 0)).toBe(2);
     expect(stepsBackTo([settings, shortcuts], 1)).toBe(1);
     expect(stepsBackTo([settings], 3)).toBe(0);
+  });
+});
+
+describe("content layers", () => {
+  const card1: LayerEntry = { id: "card", key: "c1", href: "/card/jp/1" };
+  const event: LayerEntry = { id: "event", key: "e", href: "/event/jp/5?tab=rank" };
+
+  it("knows which layer a path opens", () => {
+    expect(contentLayerFor("/card/jp/12")).toBe("card");
+    expect(contentLayerFor("/gacha/tw/3/pool")).toBe("gachaPool");
+    expect(contentLayerFor("/gacha/tw/3")).toBe("gacha");
+    expect(contentLayerFor("/story/jp/event/12-3")).toBe("reader");
+    expect(contentLayerFor("/library")).toBeNull();
+    expect(contentLayerFor("/card/jp/x")).toBeNull();
+  });
+
+  it("stacks content layers by URL, so two cards stack", () => {
+    expect(stackWithLayer([card1], "card", "c2", "/card/jp/2")).toEqual([
+      card1,
+      { id: "card", key: "c2", href: "/card/jp/2" }
+    ]);
+    expect(stackWithLayer([card1, event], "card", "c3", "/card/jp/1")).toEqual([card1]);
+    expect(stackWithLayer([card1, event], "event", "x", "/event/jp/5?tab=rank")).toBeNull();
+  });
+
+  it("keeps only the layers above the page a reload renders", () => {
+    expect(stackAfterLoad([card1, event, settings])).toEqual([settings]);
+    expect(stackAfterLoad([settings])).toEqual([settings]);
+    expect(stackAfterLoad([card1])).toEqual([]);
   });
 });
