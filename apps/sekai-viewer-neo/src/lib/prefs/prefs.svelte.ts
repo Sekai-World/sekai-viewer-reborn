@@ -38,6 +38,8 @@ const THEME_STYLE_ID = "neo-theme";
 class PrefsState {
   #spreading = false;
   #appliedCss: string | null = null;
+  /** The first apply only syncs what the head script already painted: no animation. */
+  #applied = false;
 
   current = $state<Prefs>({ ...defaultPrefs });
 
@@ -92,11 +94,14 @@ class PrefsState {
     const darkChanged = root.classList.contains("dark") !== dark;
     const themeChanged = this.#appliedCss !== css;
     if (darkChanged || themeChanged) {
-      this.#change(root, () => {
+      const update = () => {
         root.classList.toggle("dark", dark);
         this.#writeTheme(css);
-      });
+      };
+      if (this.#applied) this.#change(root, update);
+      else update();
     }
+    this.#applied = true;
     document
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute("content", chromeColor(this.palette, dark));
@@ -151,6 +156,8 @@ class PrefsState {
     root.dataset.themeSpread = "";
     this.#spreading = true;
     const transition = document.startViewTransition(update);
+    // Skipped when the page is hidden; the update still runs.
+    transition.ready.catch(() => {});
     void transition.finished.finally(() => {
       delete root.dataset.themeSpread;
       this.#spreading = false;

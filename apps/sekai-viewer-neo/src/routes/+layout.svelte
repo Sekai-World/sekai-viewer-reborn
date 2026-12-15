@@ -96,6 +96,8 @@
         resolve();
         await navigation.complete;
       });
+      // Skipped when the page is hidden; the navigation still completes.
+      transition.ready.catch(() => {});
       void transition.finished.finally(() => {
         delete root.dataset.navDir;
         sweeping = false;
