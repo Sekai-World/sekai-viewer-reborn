@@ -2,6 +2,8 @@
   import Icon from "@iconify/svelte";
   import { onDestroy } from "svelte";
   import { getCardAttrIconUrl } from "./card-attr-icons";
+  import { CARD_THUMBNAIL_ATTR_ICON, CARD_THUMBNAIL_STAR } from "@platform/image-composer";
+  import { CARD_ICON_SHADOW_CLASS } from "./card-thumbnail-data";
   import rarityBirthdayUrl from "@platform/image-composer/assets/card-icons/rarity_birthday.png";
   import rarityStarAfterTrainingUrl from "@platform/image-composer/assets/card-icons/rarity_star_afterTraining.png";
   import rarityStarNormalUrl from "@platform/image-composer/assets/card-icons/rarity_star_normal.png";
@@ -225,18 +227,26 @@
       viewBox="0 0 100 100"
       aria-hidden="true"
     >
+      <!-- The composed picture draws the same geometry (`@platform/image-composer`). -->
       {#if attrIconUrl}
-        <image href={attrIconUrl} x="0" y="0" width="29" height="29" class="drop-shadow" />
+        <image
+          x={CARD_THUMBNAIL_ATTR_ICON.x}
+          y={CARD_THUMBNAIL_ATTR_ICON.y}
+          width={CARD_THUMBNAIL_ATTR_ICON.size}
+          height={CARD_THUMBNAIL_ATTR_ICON.size}
+          class={CARD_ICON_SHADOW_CLASS}
+          href={attrIconUrl}
+        />
       {/if}
       {#if rarityIconUrl && resolvedRarityCount > 0}
         {#each Array.from(Array(resolvedRarityCount).keys()) as index (`card-thumbnail-rarity-${trained}-${index}`)}
           <image
+            y={CARD_THUMBNAIL_STAR.y}
+            width={CARD_THUMBNAIL_STAR.size}
+            height={CARD_THUMBNAIL_STAR.size}
+            class={CARD_ICON_SHADOW_CLASS}
             href={rarityIconUrl}
-            x={2 + index * 21}
-            y="73"
-            width="22"
-            height="22"
-            class="drop-shadow"
+            x={CARD_THUMBNAIL_STAR.x + index * CARD_THUMBNAIL_STAR.step}
           />
         {/each}
       {/if}

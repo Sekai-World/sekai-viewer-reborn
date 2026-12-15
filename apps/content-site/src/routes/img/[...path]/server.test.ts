@@ -1,7 +1,11 @@
 // @vitest-environment node
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PictureSourceMissingError, type RenderedPicture } from "@platform/image-composer/server";
+import {
+  PictureRendererBusyError,
+  PictureSourceMissingError,
+  type RenderedPicture
+} from "@platform/image-composer/server";
 import type { PictureSpec } from "@platform/image-composer";
 import {
   createComposedImageHandler,
@@ -26,9 +30,13 @@ vi.mock("$app/env/private", async (importOriginal) => ({
     return privateEnv.SEKAI_REMOTE_ASSET_BASE_URL;
   }
 }));
+const publicEnv = vi.hoisted(() => ({ PUBLIC_COMPOSED_CARD_THUMBNAILS: "true" }));
 vi.mock("$app/env/public", async (importOriginal) => ({
   ...(await importOriginal<Record<string, string>>()),
-  PUBLIC_REMOTE_ASSET_BASE_URL: "https://assets.example.test"
+  PUBLIC_REMOTE_ASSET_BASE_URL: "https://assets.example.test",
+  get PUBLIC_COMPOSED_CARD_THUMBNAILS() {
+    return publicEnv.PUBLIC_COMPOSED_CARD_THUMBNAILS;
+  }
 }));
 
 import { GET } from "./+server";
@@ -70,7 +78,29 @@ const answer = (
 
 afterEach(() => {
   privateEnv.PAGE_CACHE = "";
+  publicEnv.PUBLIC_COMPOSED_CARD_THUMBNAILS = "true";
   vi.unstubAllGlobals();
+});
+
+describe("composed image switch", () => {
+  it.each(["", "false"])(
+    "answers 404 before reading the URL while the switch is %j",
+    async (value) => {
+      publicEnv.PUBLIC_COMPOSED_CARD_THUMBNAILS = value;
+      const renderer = fakeRenderer();
+      for (const target of [`${PATH}${QUERY}`, "/img/anything?x=1"]) {
+        const response = await answer(target, {
+          renderer,
+          allowedReferers: "site.example.test",
+          headers: { referer: "https://hotlinker.test/" }
+        });
+        expect(response.status).toBe(404);
+        expect(response.headers.get("cache-control")).toBe(NO_STORE_CONTROL);
+        expect(response.headers.get("etag")).toBeNull();
+      }
+      expect(renderer.render).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe("composed image validation", () => {
@@ -197,6 +227,17 @@ describe("composed image answers", () => {
     expect(response.headers.get("cache-control")).toBe(NO_STORE_CONTROL);
   });
 
+  it("answers 503 with Retry-After while the renderer is saturated", async () => {
+    const renderer = fakeRenderer(async () => {
+      throw new PictureRendererBusyError();
+    });
+    const response = await answer(`${PATH}${QUERY}`, { renderer });
+    expect(response.status).toBe(503);
+    expect(response.headers.get("retry-after")).toBe("1");
+    expect(response.headers.get("cache-control")).toBe(NO_STORE_CONTROL);
+    expect(response.headers.get("etag")).toBeNull();
+  });
+
   it("answers an upstream or decoding failure with 502", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const renderer = fakeRenderer(async () => {
@@ -237,6 +278,43 @@ describe("GET /img/[...path]", () => {
     expect(metadata).toMatchObject({ format: "webp", width: 152, height: 152 });
     expect(response.headers.get("cache-control")).toBe(IMAGE_BROWSER_CACHE_CONTROL);
     expect(response.headers.get("cloudflare-cdn-cache-control")).toBeNull();
+  });
+
+  it("answers HEAD with the headers of the picture and no body", async () => {
+    const bytes = await art();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(new Uint8Array(bytes)))
+    );
+    const url = new URL(`${PATH}${QUERY}`, "https://site.example.test");
+    const get = await GET({ request: new Request(url), url } as Parameters<typeof GET>[0]);
+    const head = await GET({
+      request: new Request(url, { method: "HEAD" }),
+      url
+    } as Parameters<typeof GET>[0]);
+    expect(head.status).toBe(200);
+    expect(head.headers.get("content-type")).toBe("image/webp");
+    expect(head.headers.get("etag")).toBe(get.headers.get("etag"));
+    expect(head.headers.get("content-length")).toBe(get.headers.get("content-length"));
+    expect(head.headers.get("cache-control")).toBe(IMAGE_BROWSER_CACHE_CONTROL);
+  });
+
+  it("answers art over the input pixel limit with 502 no-store", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const huge = await sharp({
+      create: { width: 2049, height: 2048, channels: 3, background: "#00ff00" }
+    })
+      .webp()
+      .toBuffer();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(new Uint8Array(huge)))
+    );
+    const response = await get(`${PATH}${QUERY}`);
+    expect(response.status).toBe(502);
+    expect(response.headers.get("cache-control")).toBe(NO_STORE_CONTROL);
+    expect(response.headers.get("etag")).toBeNull();
+    expect(String(error.mock.calls[0]?.[1])).toMatch(/pixel limit/i);
   });
 
   it("adds the edge header with PAGE_CACHE on", async () => {

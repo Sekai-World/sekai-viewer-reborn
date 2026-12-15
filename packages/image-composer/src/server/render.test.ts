@@ -6,7 +6,13 @@ import {
   type CardThumbnailSpec
 } from "../card-thumbnail";
 import { STATIC_LAYER_NAMES, type PictureLayout, type StaticLayerName } from "../layout";
-import { createPictureRenderer, PictureSourceMissingError, renderPicture } from "./index";
+import {
+  createPictureRenderer,
+  DEFAULT_MAX_CONCURRENT_RENDERS,
+  PictureRendererBusyError,
+  PictureSourceMissingError,
+  renderPicture
+} from "./index";
 import type { RemoteLayerFetcher } from "./render";
 import { readStaticLayer } from "./static-layers";
 
@@ -252,6 +258,17 @@ describe("renderPicture", () => {
     expect(fetchRemoteLayer).toHaveBeenCalledTimes(2);
   });
 
+  it("rejects art over the input pixel limit before decoding it", async () => {
+    const huge = await sharp({
+      create: { width: 2049, height: 2048, channels: 3, background: GREEN }
+    })
+      .webp()
+      .toBuffer();
+    await expect(renderPicture(getCardThumbnailLayout(spec()), fetcherWith(huge))).rejects.toThrow(
+      /pixel limit/i
+    );
+  });
+
   it("rejects art that is not an image", async () => {
     await expect(
       renderPicture(getCardThumbnailLayout(spec()), fetcherWith(new Uint8Array([1, 2, 3])))
@@ -300,5 +317,34 @@ describe("createPictureRenderer", () => {
       PictureSourceMissingError
     );
     expect(fetchRemoteLayer).toHaveBeenCalledTimes(2);
+  });
+
+  it("renders at most a few different pictures at once, without counting shared ones twice", async () => {
+    expect(DEFAULT_MAX_CONCURRENT_RENDERS).toBe(4);
+    const art = await solidArt(GREEN);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fetchRemoteLayer = vi.fn<RemoteLayerFetcher>(async () => {
+      await gate;
+      return art;
+    });
+    const renderer = createPictureRenderer({ fetchRemoteLayer, maxConcurrentRenders: 2 });
+
+    const first = renderer.render(spec({ region: "jp", rarity: "1" }));
+    const second = renderer.render(spec({ region: "jp", rarity: "2" }));
+    expect(renderer.render(spec({ region: "jp", rarity: "1" }))).toBe(first);
+    await expect(renderer.render(spec({ region: "jp", rarity: "3" }))).rejects.toBeInstanceOf(
+      PictureRendererBusyError
+    );
+    release();
+    await Promise.all([first, second]);
+    expect(fetchRemoteLayer).toHaveBeenCalledTimes(2);
+
+    // Finished renders free their places.
+    await expect(renderer.render(spec({ region: "jp", rarity: "3" }))).resolves.toMatchObject({
+      contentType: "image/webp"
+    });
   });
 });

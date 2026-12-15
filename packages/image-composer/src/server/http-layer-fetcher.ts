@@ -18,6 +18,8 @@ export type HttpLayerFetcherOptions = Readonly<{
   timeoutMs?: number;
   /** Largest body accepted. */
   maxBytes?: number;
+  /** Receives the one warning about a 403 from the asset origin; defaults to `console.warn`. */
+  warn?: (message: string) => void;
 }>;
 
 export const DEFAULT_LAYER_TIMEOUT_MS = 5000;
@@ -25,7 +27,8 @@ export const DEFAULT_LAYER_MAX_BYTES = 1024 * 1024;
 
 /**
  * Answers that mean "not in this bucket", so the next region is tried. Buckets that hide their
- * listing answer a missing key with 403 instead of 404.
+ * listing answer a missing key with 403 instead of 404, but a 403 can also mean the origin refuses
+ * this server, so the first one is logged.
  */
 const MISSING_STATUSES: ReadonlySet<number> = new Set([403, 404, 410]);
 
@@ -56,17 +59,32 @@ const readBody = async (response: Response, maxBytes: number): Promise<Uint8Arra
   return bytes;
 };
 
-/** Reads remote layers over HTTP with a time limit and a size cap. */
+/**
+ * Reads remote layers over HTTP with a time limit and a size cap. A redirect is an upstream
+ * failure: the layer must come from the configured origin.
+ */
 export const createHttpLayerFetcher = ({
   resolveUrl,
   fetch: fetchLayer = (input, init) => globalThis.fetch(input, init),
   timeoutMs = DEFAULT_LAYER_TIMEOUT_MS,
-  maxBytes = DEFAULT_LAYER_MAX_BYTES
+  maxBytes = DEFAULT_LAYER_MAX_BYTES,
+  warn = (message) => console.warn(message)
 }: HttpLayerFetcherOptions): RemoteLayerFetcher => {
+  let warnedForbidden = false;
   return async ({ key, region }) => {
     const url = resolveUrl(key, region);
     try {
-      const response = await fetchLayer(url, { signal: AbortSignal.timeout(timeoutMs) });
+      const response = await fetchLayer(url, {
+        redirect: "error",
+        signal: AbortSignal.timeout(timeoutMs)
+      });
+      if (response.status === 403 && !warnedForbidden) {
+        warnedForbidden = true;
+        warn(
+          `The ${region} asset bucket answered 403; it is treated as a missing layer. ` +
+            "If every picture is missing, check that the asset origin allows this server."
+        );
+      }
       if (MISSING_STATUSES.has(response.status)) {
         await response.body?.cancel();
         return null;

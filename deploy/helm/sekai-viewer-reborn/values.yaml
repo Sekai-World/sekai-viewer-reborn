@@ -101,7 +101,10 @@ apps:
     # "private, no-store"; empty or "false" changes no header.
     # PUBLIC_COMPOSED_CARD_THUMBNAILS is optional: "true" makes framed card
     # thumbnails load one composed /img/ picture; empty or "false" keeps the
-    # layered thumbnail. COMPOSED_IMAGE_ALLOWED_REFERERS is optional: a comma-
+    # layered thumbnail and answers /img/ with 404. Keep it off in production
+    # until the content-site design rule that frame and icons appear first,
+    # over the loading placeholder, has an approved exception: a composed
+    # picture shows them only once it has loaded. COMPOSED_IMAGE_ALLOWED_REFERERS is optional: a comma-
     # separated list of host names (".example.com" for subdomains) whose pages
     # may embed /img/ pictures; empty checks nothing. See
     # docs/viewer-implementation/helm-deployments.md.

@@ -1,11 +1,6 @@
 import { fireEvent, render } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  CARD_THUMBNAIL_ATTR_ICON,
-  CARD_THUMBNAIL_STAR,
-  CARD_THUMBNAIL_VIEWBOX_SIZE
-} from "@platform/image-composer";
 import CardThumbnail from "./card-thumbnail.svelte";
 
 const flushEffects = async (): Promise<void> => {
@@ -239,33 +234,5 @@ describe("CardThumbnail with a composed picture", () => {
     await rerender({ composedSrc: nextComposed, src: "/res001_no002_normal.webp" });
     await flushEffects();
     expect(container.querySelector("img[alt='Card art']")?.getAttribute("src")).toBe(nextComposed);
-  });
-});
-
-describe("CardThumbnail layered geometry", () => {
-  it("draws its overlay with the geometry the composer uses", async () => {
-    const { container } = render(CardThumbnail, { ...layeredProps, loadMode: "immediate" });
-    await flushEffects();
-    const svg = container.querySelector("svg");
-    expect(svg?.getAttribute("viewBox")).toBe(
-      `0 0 ${CARD_THUMBNAIL_VIEWBOX_SIZE} ${CARD_THUMBNAIL_VIEWBOX_SIZE}`
-    );
-    const [attr, ...stars] = Array.from(container.querySelectorAll("svg image"));
-    expect(["x", "y", "width", "height"].map((name) => Number(attr?.getAttribute(name)))).toEqual([
-      CARD_THUMBNAIL_ATTR_ICON.x,
-      CARD_THUMBNAIL_ATTR_ICON.y,
-      CARD_THUMBNAIL_ATTR_ICON.size,
-      CARD_THUMBNAIL_ATTR_ICON.size
-    ]);
-    stars.forEach((star, index) => {
-      expect(["x", "y", "width", "height"].map((name) => Number(star.getAttribute(name)))).toEqual([
-        CARD_THUMBNAIL_STAR.x + index * CARD_THUMBNAIL_STAR.step,
-        CARD_THUMBNAIL_STAR.y,
-        CARD_THUMBNAIL_STAR.size,
-        CARD_THUMBNAIL_STAR.size
-      ]);
-    });
-    expect(stars).toHaveLength(4);
-    for (const image of [attr, ...stars]) expect(image?.getAttribute("class")).toBe("drop-shadow");
   });
 });

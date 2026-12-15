@@ -285,7 +285,8 @@ Before turning it on for a host, Cloudflare needs:
 ### Composed card thumbnails
 
 `GET /img/card/thumbnail/{region}/{assetBundleName}_{normal|after_training}.webp?r={1|2|3|4|bd}&a={attr}&v={version}`
-answers a 152×152 lossy WebP with alpha: the card art with its square frame,
+answers, while `PUBLIC_COMPOSED_CARD_THUMBNAILS` is `true`, a 152×152 lossy WebP
+with alpha: the card art with its square frame,
 attribute icon and rarity stars, drawn by `@platform/image-composer` the way
 ui-shell `CardThumbnail` draws its layers. The URL names every input, so the
 endpoint never calls master-api: it reads the art from the JP bucket, then the
@@ -295,7 +296,12 @@ Only the canonical URL is accepted: a malformed path or query, other or repeated
 parameters, another parameter order or any percent-encoding answer 400; an
 unknown picture kind and another composition version (`v`, now `1`) answer 404,
 and so does art missing from every bucket. An unreadable or undecodable art read
-answers 502. Server-side reads need an absolute base URL, so with a path-only
+answers 502, and so does a redirect from the asset origin; the first 403 from
+it is logged once, since a 403 can also mean the origin refuses the server.
+Each process renders at most 4 different pictures at once (concurrent requests
+for the same picture share one render); another one answers 503 with
+`Retry-After: 1`. With the switch off, every `/img/` request answers 404 before
+its URL is read. Server-side reads need an absolute base URL, so with a path-only
 `PUBLIC_REMOTE_ASSET_BASE_URL` (such as `/storage`) set an absolute
 `SEKAI_REMOTE_ASSET_BASE_URL`, or every picture answers 502.
 
@@ -313,6 +319,12 @@ detail, gacha, event and character pages) load this one picture instead of the
 art under separately drawn frame and icon layers; a picture that fails to load
 falls back to the layered thumbnail. Off, the markup is unchanged.
 
+Keep `PUBLIC_COMPOSED_CARD_THUMBNAILS` off in production until the design rule
+in [`docs/content-site-ui-conventions.md`](../content-site-ui-conventions.md)
+(the frame, stars and attribute are drawn first, over the loading placeholder,
+and the art fades in under them) has an approved exception: a composed picture
+shows its frame and icons only once the whole picture has loaded.
+
 `COMPOSED_IMAGE_ALLOWED_REFERERS` limits which pages may embed the pictures:
 a comma- or space-separated list of lower-case host names, each either exact
 (`viewer.example.com`) or a leading-dot suffix that matches subdomains only
@@ -322,16 +334,28 @@ checks nothing. Any other entry makes the server refuse to start.
 
 The origin check only sees requests the edge forwards: once Cloudflare holds a
 picture it serves it to any `Referer`. With an allow list on a host behind
-Cloudflare, add a WAF custom rule (or Hotlink Protection) for the same hosts,
-for example with placeholders:
+Cloudflare, add a WAF custom rule (or Hotlink Protection) for the same hosts
+that anchors the match on the `Referer`'s scheme and host, so a foreign URL
+that merely contains an allowed name in its path does not pass. For example,
+with placeholders for `viewer.example.com,.example.com`:
 
 ```text
 (http.host eq "viewer.example.com" and starts_with(http.request.uri.path, "/img/")
   and len(http.referer) > 0
-  and not http.referer contains "://viewer.example.com/"
-  and not http.referer contains ".example.com/")
+  and not http.referer matches r"^https?://(viewer\.example\.com|([a-z0-9-]+\.)+example\.com)(:[0-9]+)?(/|$)")
 → Block
 ```
+
+The pattern is a raw string (`r"…"`), so its backslashes need no escaping.
+`matches` (regular expressions) is not on every Cloudflare plan; the infra
+owner must confirm the final rule for the zone.
+
+Composing is CPU work at the origin for every edge miss, so also add a
+Cloudflare rate-limiting rule for `/img/` per client IP, for example with
+placeholders: `(http.host eq "viewer.example.com" and
+starts_with(http.request.uri.path, "/img/"))`, counting requests that reach the
+origin, a threshold such as `<requests>` per `<period>`, action Block or
+Managed Challenge.
 
 The Cache Rule and the cache key above must cover `/img/` with `r`, `a` and
 `v`. Cloudflare caches `.webp` by default and honours the origin's

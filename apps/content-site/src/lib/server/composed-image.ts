@@ -1,4 +1,5 @@
 import { COMPOSED_IMAGE_ALLOWED_REFERERS } from "$app/env/private";
+import { PUBLIC_COMPOSED_CARD_THUMBNAILS } from "$app/env/public";
 import {
   isRefererAllowed,
   parsePictureUrl,
@@ -8,6 +9,7 @@ import {
 import {
   createHttpLayerFetcher,
   createPictureRenderer,
+  PictureRendererBusyError,
   PictureSourceMissingError,
   type RenderedPicture
 } from "@platform/image-composer/server";
@@ -32,18 +34,29 @@ const defaultRenderer: ComposedImageRenderer = createPictureRenderer({
   })
 });
 
-const plainAnswer = (status: number, text: string): Response =>
-  new Response(text, {
-    status,
-    headers: { "content-type": "text/plain; charset=utf-8", "cache-control": NO_STORE_CONTROL }
-  });
-
-const ANSWER_TEXT: Readonly<Record<400 | 403 | 404 | 502, string>> = {
+const ANSWER_TEXT: Readonly<Record<400 | 403 | 404 | 502 | 503, string>> = {
   400: "Bad request",
   403: "Forbidden",
   404: "Not found",
-  502: "Bad gateway"
+  502: "Bad gateway",
+  503: "Service unavailable"
 };
+
+/** Seconds a client should wait before retrying a 503 of a saturated renderer. */
+const BUSY_RETRY_AFTER_SECONDS = 1;
+
+const plainAnswer = (
+  status: keyof typeof ANSWER_TEXT,
+  headers: Readonly<Record<string, string>> = {}
+): Response =>
+  new Response(ANSWER_TEXT[status], {
+    status,
+    headers: {
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": NO_STORE_CONTROL,
+      ...headers
+    }
+  });
 
 /** True when `If-None-Match` names `etag` (weak comparison, as RFC 9110 requires) or is `*`. */
 const matchesEtag = (ifNoneMatch: string | null, etag: string): boolean => {
@@ -60,35 +73,45 @@ export type ComposedImageRequest = {
 };
 
 /**
- * Answers a GET (or HEAD) of `/img/…`: 403 for a refused `Referer`, 400 for a malformed URL,
- * 404 for an unknown picture, another composition version or art missing from every bucket,
- * 502 when the art cannot be read or decoded; all of them `private, no-store`. A picture is
- * `image/webp` with a strong `ETag` and `cacheHeaders`, or a 304 for a matching
- * `If-None-Match`.
+ * Answers a GET (or HEAD) of `/img/…`: 404 while `PUBLIC_COMPOSED_CARD_THUMBNAILS` is off, 403
+ * for a refused `Referer`, 400 for a malformed URL, 404 for an unknown picture, another
+ * composition version or art missing from every bucket, 502 when the art cannot be read or
+ * decoded, 503 with `Retry-After` while the renderer is saturated; all of them
+ * `private, no-store`. A picture is `image/webp` with a strong `ETag` and `cacheHeaders`, or a
+ * 304 for a matching `If-None-Match`.
  */
 export const createComposedImageHandler = ({
   renderer = defaultRenderer,
-  allowedReferers = COMPOSED_IMAGE_ALLOWED_REFERERS
-}: { renderer?: ComposedImageRenderer; allowedReferers?: string } = {}) => {
+  allowedReferers = COMPOSED_IMAGE_ALLOWED_REFERERS,
+  isEnabled = () => PUBLIC_COMPOSED_CARD_THUMBNAILS === "true"
+}: {
+  renderer?: ComposedImageRenderer;
+  allowedReferers?: string;
+  isEnabled?: () => boolean;
+} = {}) => {
   const allowlist = parseRefererAllowlist(allowedReferers);
   const prefix = `${COMPOSED_IMAGE_BASE}/`;
 
   return async ({ request, url, cacheHeaders }: ComposedImageRequest): Promise<Response> => {
+    if (!isEnabled()) return plainAnswer(404);
     if (!isRefererAllowed(request.headers.get("referer"), allowlist)) {
-      return plainAnswer(403, ANSWER_TEXT[403]);
+      return plainAnswer(403);
     }
     const parsed = url.pathname.startsWith(prefix)
       ? parsePictureUrl(url.pathname.slice(prefix.length), url.search)
       : ({ ok: false, status: 404 } as const);
-    if (!parsed.ok) return plainAnswer(parsed.status, ANSWER_TEXT[parsed.status]);
+    if (!parsed.ok) return plainAnswer(parsed.status);
 
     let picture: RenderedPicture;
     try {
       picture = await renderer.render(parsed.spec);
     } catch (error) {
-      if (error instanceof PictureSourceMissingError) return plainAnswer(404, ANSWER_TEXT[404]);
+      if (error instanceof PictureSourceMissingError) return plainAnswer(404);
+      if (error instanceof PictureRendererBusyError) {
+        return plainAnswer(503, { "retry-after": String(BUSY_RETRY_AFTER_SECONDS) });
+      }
       console.error("Composing an image failed.", error);
-      return plainAnswer(502, ANSWER_TEXT[502]);
+      return plainAnswer(502);
     }
 
     const headers = { etag: picture.etag, ...cacheHeaders };

@@ -392,7 +392,8 @@ describe("content-site PAGE_CACHE switch", () => {
           contentType: "image/webp"
         })
       },
-      allowedReferers: "example.test"
+      allowedReferers: "example.test",
+      isEnabled: () => true
     });
     const path = "/img/card/thumbnail/jp/res001_no001_normal.webp?r=4&a=cool&v=1";
     const resolveImage: HandleInput["resolve"] = vi.fn(async (event, options) => {

@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it, vi } from "vitest";
 import { createHttpLayerFetcher, PictureSourceError } from "./http-layer-fetcher";
 
@@ -22,7 +24,7 @@ describe("createHttpLayerFetcher", () => {
     expect(bytes).toEqual(new Uint8Array(5).fill(7));
     expect(fetch).toHaveBeenCalledWith(
       "https://assets.example.test/jp/thumbnail/chara/res001_no001_normal.webp",
-      { signal: expect.any(AbortSignal) }
+      { redirect: "error", signal: expect.any(AbortSignal) }
     );
   });
 
@@ -37,9 +39,71 @@ describe("createHttpLayerFetcher", () => {
   it.each([403, 404, 410])("answers null for a %i, so the next region is tried", async (status) => {
     const fetchLayer = createHttpLayerFetcher({
       resolveUrl,
-      fetch: async () => new Response("missing", { status })
+      fetch: async () => new Response("missing", { status }),
+      warn: vi.fn()
     });
     expect(await fetchLayer(request)).toBeNull();
+  });
+
+  it("warns once about a 403, without the URL", async () => {
+    const warn = vi.fn();
+    const fetchLayer = createHttpLayerFetcher({
+      resolveUrl: (key, region) => `https://user:secret@assets.example.test/${region}/${key}`,
+      fetch: async () => new Response("forbidden", { status: 403 }),
+      warn
+    });
+    expect(await fetchLayer(request)).toBeNull();
+    expect(await fetchLayer({ ...request, region: "en" })).toBeNull();
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]![0]).toMatch(/^The jp asset bucket answered 403/);
+    expect(warn.mock.calls[0]![0]).not.toMatch(/secret|example\.test|thumbnail/);
+  });
+
+  it("does not warn about a 404", async () => {
+    const warn = vi.fn();
+    const fetchLayer = createHttpLayerFetcher({
+      resolveUrl,
+      fetch: async () => new Response("missing", { status: 404 }),
+      warn
+    });
+    await fetchLayer(request);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("warns through console.warn by default", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const fetchLayer = createHttpLayerFetcher({
+        resolveUrl,
+        fetch: async () => new Response("forbidden", { status: 403 })
+      });
+      await fetchLayer(request);
+      expect(warn).toHaveBeenCalledOnce();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("fails on a redirect instead of following it", async () => {
+    const server = createServer((incoming, outgoing) => {
+      if (incoming.url === "/moved") {
+        outgoing.writeHead(200).end("followed");
+        return;
+      }
+      outgoing.writeHead(302, { location: "/moved" }).end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    try {
+      const fetchLayer = createHttpLayerFetcher({
+        resolveUrl: (key, region) => `http://127.0.0.1:${port}/${region}/${key}`
+      });
+      const failure = await fetchLayer(request).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(PictureSourceError);
+      expect((failure as Error).message).toBe("The jp layer could not be read.");
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 
   it.each([500, 502, 429])("fails on a %i", async (status) => {
