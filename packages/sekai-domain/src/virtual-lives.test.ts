@@ -133,6 +133,17 @@ describe("show times", () => {
     ]);
   });
 
+  it("places a show right after a daylight-saving change at the right instant", () => {
+    // Los Angeles moves to PDT (UTC−7) at 02:00 on Sunday 2027-03-14; 05:00 is 12:00 UTC.
+    const shows = expandWeeklyShows(
+      [{ dayOfWeek: 0, start: 5 * 60, end: 5 * 60 + 30 }],
+      Date.UTC(2027, 2, 13, 20),
+      2,
+      "America/Los_Angeles"
+    );
+    expect(shows[0]?.startAt).toBe(Date.UTC(2027, 2, 14, 12));
+  });
+
   it("finds the next show and groups shows by day", () => {
     const shows = [
       { startAt: Date.UTC(2026, 11, 14, 10), endAt: Date.UTC(2026, 11, 14, 10, 10) },

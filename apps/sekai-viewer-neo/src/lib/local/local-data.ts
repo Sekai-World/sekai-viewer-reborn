@@ -86,20 +86,72 @@ const isStringList = (value: unknown): value is string[] =>
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** One stored value, or the default when it is missing or malformed. */
+const isNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+const viewedKinds: readonly Viewed["kind"][] = ["card", "event", "song", "gacha", "virtualLive"];
+/** A path on this site ("/card/jp/1"), never another origin or a `javascript:` URL. */
+const isSitePath = (value: unknown): value is string =>
+  typeof value === "string" && value.startsWith("/") && !value.startsWith("//");
+
+const isViewed = (value: unknown): value is Viewed =>
+  isRecord(value) &&
+  viewedKinds.includes(value.kind as Viewed["kind"]) &&
+  isSitePath(value.href) &&
+  typeof value.title === "string" &&
+  isNumber(value.at);
+
+const isReading = (value: unknown): value is ReadingProgress =>
+  isRecord(value) &&
+  isNumber(value.line) &&
+  isNumber(value.total) &&
+  typeof value.read === "boolean" &&
+  isNumber(value.at) &&
+  (value.title === undefined || typeof value.title === "string");
+
+const isPlannerInput = (value: unknown): value is PlannerInput =>
+  isRecord(value) &&
+  isNumber(value.current) &&
+  isNumber(value.target) &&
+  typeof value.objective === "string" &&
+  typeof value.mode === "string";
+
+const isLastFind = (value: unknown): value is LastFind =>
+  isRecord(value) &&
+  typeof value.query === "string" &&
+  typeof value.label === "string" &&
+  isNumber(value.at);
+
+/** The entries of a stored map whose values pass `check`. */
+const recordOf = <T>(raw: unknown, check: (value: unknown) => value is T): Record<string, T> =>
+  isRecord(raw)
+    ? Object.fromEntries(
+        Object.entries(raw).filter((entry): entry is [string, T] => check(entry[1]))
+      )
+    : {};
+
+/**
+ * One stored value, or the default when it is missing or malformed. Entries that are not well
+ * formed are dropped one by one, so a hand-edited backup cannot break the pages or inject links.
+ */
 export const parseStored = <K extends keyof LocalData>(key: K, raw: unknown): LocalData[K] => {
   const fallback = emptyLocalData()[key];
-  if (Array.isArray(fallback)) {
-    if (key === "favoriteStories" || key === "reminders") {
+  switch (key) {
+    case "favoriteStories":
+    case "reminders":
       return (isStringList(raw) ? raw : fallback) as LocalData[K];
-    }
-    if (key === "viewed") {
-      return (Array.isArray(raw) ? raw.filter(isRecord) : fallback) as LocalData[K];
-    }
-    return (isNumberList(raw) ? raw : fallback) as LocalData[K];
+    case "viewed":
+      return (Array.isArray(raw) ? raw.filter(isViewed) : fallback) as LocalData[K];
+    case "lastFind":
+      return (isLastFind(raw) ? raw : null) as LocalData[K];
+    case "reading":
+      return recordOf(raw, isReading) as LocalData[K];
+    case "planner":
+      return recordOf(raw, isPlannerInput) as LocalData[K];
+    case "ownedAddedAt":
+      return recordOf(raw, isNumber) as LocalData[K];
+    default:
+      return (isNumberList(raw) ? raw : fallback) as LocalData[K];
   }
-  if (key === "lastFind") return (isRecord(raw) ? raw : null) as LocalData[K];
-  return (isRecord(raw) ? raw : fallback) as LocalData[K];
 };
 
 const union = <T>(a: readonly T[], b: readonly T[]): T[] => [...new Set([...a, ...b])];
@@ -116,7 +168,8 @@ export const mergeBackup = (current: LocalData, backup: unknown): LocalData => {
     favoriteStories: union(current.favoriteStories, read("favoriteStories")),
     owned: union(current.owned, read("owned")),
     ownedAddedAt: { ...read("ownedAddedAt"), ...current.ownedAddedAt },
-    compare: union(current.compare, read("compare")).slice(-MAX_COMPARE),
+    // The backup's cards fill only the room left: the ones here stay.
+    compare: union(current.compare, read("compare")).slice(0, MAX_COMPARE),
     reading: { ...read("reading"), ...current.reading },
     viewed: [...current.viewed, ...read("viewed")]
       .filter((item, index, all) => all.findIndex((other) => other.href === item.href) === index)

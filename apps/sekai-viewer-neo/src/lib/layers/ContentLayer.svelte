@@ -1,6 +1,7 @@
 <script lang="ts">
   // A content layer: the data of its URL's page, loaded like a navigation would, shown with the
   // same view as the full page.
+  import { untrack } from "svelte";
   import { preloadData } from "$app/navigation";
   import { page } from "$app/state";
   import { useText } from "#lib/i18n/context.js";
@@ -25,7 +26,9 @@
 
   $effect(() => {
     const target = path;
-    const href = entry.href ?? "/";
+    // Only a new path loads again: the query (a tab) is the view's, and the stack's entries are
+    // rebuilt on every history step.
+    const href = untrack(() => entry.href ?? "/");
     let active = true;
     failed = false;
     void preloadData(href)

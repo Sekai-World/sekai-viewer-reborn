@@ -5,7 +5,7 @@ import {
   type EventPointMode,
   type PickDifficulty
 } from "@platform/sekai-domain";
-import { masterApi, optional, routeRegion } from "#lib/server/api.js";
+import { masterApi, optional, routeId, routeRegion } from "#lib/server/api.js";
 import { loadBoosts, loadPickRows } from "#lib/server/loaders/event-pick.js";
 import type { RequestHandler } from "./$types";
 
@@ -22,6 +22,7 @@ const number = (value: string | null, min: number, max: number): number | null =
  */
 export const GET: RequestHandler = async ({ params, url, fetch, setHeaders }) => {
   const region = routeRegion(params.region);
+  routeId(params.id);
   const api = masterApi(fetch);
   const query = url.searchParams;
   const mode = query.get("mode") as EventPointMode;

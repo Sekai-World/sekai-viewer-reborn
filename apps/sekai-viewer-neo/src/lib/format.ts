@@ -1,27 +1,39 @@
-// Numbers, dates and durations in the interface language. Times show in the visitor's time zone.
+// Numbers, dates and durations in the interface language. Dates and times show in the time zone of
+// Settings › Time (the visitor's own by default).
+
+import { displayTimeZone } from "#lib/prefs/display-time-zone.svelte.js";
+
+/** Date and time options with the chosen time zone. */
+const zoned = (options: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOptions =>
+  displayTimeZone.current ? { ...options, timeZone: displayTimeZone.current } : options;
 
 export const formatNumber = (value: number | null | undefined, locale: string): string =>
   value === null || value === undefined ? "—" : new Intl.NumberFormat(locale).format(value);
 
 /** "12/14" style month and day. */
 export const formatMonthDay = (time: number | null | undefined, locale: string): string =>
-  time ? new Intl.DateTimeFormat(locale, { month: "numeric", day: "numeric" }).format(time) : "—";
+  time
+    ? new Intl.DateTimeFormat(locale, zoned({ month: "numeric", day: "numeric" })).format(time)
+    : "—";
 
 /** Date with the year in numbers, such as "2026/12/14". */
 export const formatDate = (time: number | null | undefined, locale: string): string =>
   time
-    ? new Intl.DateTimeFormat(locale, { year: "numeric", month: "2-digit", day: "2-digit" }).format(
-        time
-      )
+    ? new Intl.DateTimeFormat(
+        locale,
+        zoned({ year: "numeric", month: "2-digit", day: "2-digit" })
+      ).format(time)
     : "—";
 
 export const formatDateTime = (time: number | null | undefined, locale: string): string =>
   time
-    ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(time)
+    ? new Intl.DateTimeFormat(locale, zoned({ dateStyle: "medium", timeStyle: "short" })).format(
+        time
+      )
     : "—";
 
 export const formatTime = (time: number | null | undefined, locale: string): string =>
-  time ? new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(time) : "—";
+  time ? new Intl.DateTimeFormat(locale, zoned({ timeStyle: "short" })).format(time) : "—";
 
 export type Remaining = { readonly days: number; readonly clock: string; readonly past: boolean };
 

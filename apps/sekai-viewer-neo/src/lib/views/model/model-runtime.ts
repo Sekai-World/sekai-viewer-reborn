@@ -415,11 +415,19 @@ export const loadChibiStage = async (
     }),
     { alphaMode: premultiplied ? pixi.ALPHA_MODES.PMA : pixi.ALPHA_MODES.UNPACK }
   );
-  await baseTexture.resource.load();
-  checkAborted(signal);
-  for (const page of atlas.pages) page.setTexture(spine.SpineTexture.from(baseTexture));
-  const parser = new spine.SkeletonBinary(new spine.AtlasAttachmentLoader(atlas));
-  const object = new spine.Spine(parser.readSkeletonData(skeletonBytes), { autoUpdate: false });
+  let object: InstanceType<typeof spine.Spine>;
+  try {
+    await baseTexture.resource.load();
+    checkAborted(signal);
+    for (const page of atlas.pages) page.setTexture(spine.SpineTexture.from(baseTexture));
+    const parser = new spine.SkeletonBinary(new spine.AtlasAttachmentLoader(atlas));
+    object = new spine.Spine(parser.readSkeletonData(skeletonBytes), { autoUpdate: false });
+  } catch (error) {
+    // Aborted (another costume was chosen) or broken: free the texture it was loading.
+    baseTexture.destroy();
+    atlas.dispose();
+    throw error;
+  }
   object.state.data.defaultMix = 0;
   const animations = object.skeleton.data.animations.map((animation) => animation.name);
   const local = object.getLocalBounds();

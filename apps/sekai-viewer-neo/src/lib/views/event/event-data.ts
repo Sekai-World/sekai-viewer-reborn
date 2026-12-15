@@ -62,16 +62,28 @@ export const ownedBonusCards = (
     );
 };
 
-/** The song pick's team: the five owned cards with the highest bonus. */
-export const pickTeam = (cards: readonly OwnedBonusCard[]): OwnedBonusCard[] =>
-  [...cards]
-    .sort(
-      (left, right) =>
-        right.bonus - left.bonus ||
-        rarityStars(right.rarity) - rarityStars(left.rarity) ||
-        right.id - left.id
-    )
-    .slice(0, 5);
+/**
+ * The song pick's team: the five owned cards with the highest bonus, one per character (a deck
+ * cannot hold the same character twice).
+ */
+export const pickTeam = (cards: readonly OwnedBonusCard[]): OwnedBonusCard[] => {
+  const team: OwnedBonusCard[] = [];
+  const characters = new Set<number | null>();
+  const sorted = [...cards].sort(
+    (left, right) =>
+      right.bonus - left.bonus ||
+      rarityStars(right.rarity) - rarityStars(left.rarity) ||
+      right.id - left.id
+  );
+  for (const card of sorted) {
+    if (team.length === 5) break;
+    // A card without a known character is not held back by another one.
+    if (card.characterId !== null && characters.has(card.characterId)) continue;
+    characters.add(card.characterId);
+    team.push(card);
+  }
+  return team;
+};
 
 /** The key of an event's planner inputs in local data. */
 export const plannerKey = (region: string, eventId: number): string => `${region}-${eventId}`;

@@ -29,9 +29,9 @@ const show = (stack: readonly LayerEntry[], next: LayerEntry[]): void => {
     return;
   }
   const top = next.findLast((entry) => entry.href !== undefined);
-  const href = top?.href ?? pageUrl().href;
-  const base = top ? pageUrl().href : undefined;
-  navigate(href, { state: base ? { layers: next, base } : { layers: next }, shallow: true });
+  // The page's own URL goes with every entry: `page.url` may be behind it (a shallow change).
+  const base = pageUrl().href;
+  navigate(top?.href ?? base, { state: { layers: next, base }, shallow: true, persistState: true });
 };
 
 /** Opens `id` on top: a new history entry, so Back closes it. */
@@ -68,7 +68,12 @@ export const replaceTopHref = (href: string): void => {
   const url = new URL(href, page.url.href);
   const path = `${url.pathname}${url.search}`;
   const next = [...stack.slice(0, -1), { ...top, href: path }];
-  navigate(path, { state: { ...page.state, layers: next }, shallow: true, replace: true });
+  navigate(path, {
+    state: { ...page.state, layers: next },
+    shallow: true,
+    replace: true,
+    persistState: true
+  });
 };
 
 /** Closes layers until `depth` remain (0: all), by stepping back through history. */

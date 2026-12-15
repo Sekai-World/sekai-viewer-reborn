@@ -65,6 +65,12 @@ describe("rarity shares", () => {
     expect(guaranteeLevel([behavior("over_rarity_4_once", 10)])).toBe(4);
   });
 
+  it("takes the guarantee from the ten-pulls anyone can repeat, not a limited step", () => {
+    const limited = { ...behavior("over_rarity_4_once", 10), executeLimit: 1 };
+    expect(guaranteeLevel([behavior("over_rarity_3_once", 10), limited])).toBe(3);
+    expect(guaranteeLevel([limited])).toBe(4);
+  });
+
   it("moves the lower rarities' share to the guaranteed one", () => {
     const shares = guaranteedShares(normalShares(rates), 3) ?? [];
     expect(shares.map((rate) => [rate.rarity, Number(rate.share.toFixed(4))])).toEqual([

@@ -32,7 +32,9 @@ export const loadCompare = (region: string, ids: readonly number[]): Promise<Com
 export const loadSongTitles = (region: string, ids: readonly number[]): Promise<SongTitle[]> =>
   ids.length === 0
     ? Promise.resolve([])
-    : getJson<SongTitle[]>(`/api/me/${region}/songs?ids=${ids.join(",")}`);
+    : getJson<SongTitle[]>(
+        `/api/me/${region}/songs?ids=${[...ids].sort((a, b) => a - b).join(",")}`
+      );
 
 /**
  * A region's cards as reactive state: `cards` is null while they load, `failed` when they could

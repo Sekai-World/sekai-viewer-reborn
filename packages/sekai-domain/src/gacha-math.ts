@@ -22,9 +22,15 @@ export const normalShares = (rates: readonly GachaRarityRate[]): RarityShare[] =
     .sort((a, b) => rarityRank(b.rarity) - rarityRank(a.rarity));
 };
 
-/** The rarity a ten-pull guarantees for its 10th card: 3, 4, or 0 without a guarantee. */
+/**
+ * The rarity a ten-pull guarantees for its 10th card: 3, 4, or 0 without a guarantee. The
+ * ten-pulls anyone can repeat decide it; limited steps count only when there is nothing else.
+ */
 export const guaranteeLevel = (behaviors: readonly GachaBehavior[]): number => {
-  const tenPulls = behaviors.filter((behavior) => behavior.spinCount >= 10);
+  const all = behaviors.filter((behavior) => behavior.spinCount >= 10);
+  // A limited step (a once-only paid ten-pull) does not set the guarantee of the others.
+  const open = all.filter((behavior) => behavior.executeLimit === null);
+  const tenPulls = open.length > 0 ? open : all;
   if (tenPulls.some((behavior) => behavior.type === "over_rarity_4_once")) return 4;
   if (tenPulls.some((behavior) => behavior.type === "over_rarity_3_once")) return 3;
   return 0;

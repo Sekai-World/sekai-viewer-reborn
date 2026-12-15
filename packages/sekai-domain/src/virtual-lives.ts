@@ -221,7 +221,10 @@ export const expandWeeklyShows = (
     const weekday = new Date(midnightUtc).getUTCDay();
     for (const show of weekly.filter((item) => item.dayOfWeek === weekday)) {
       const local = midnightUtc + show.start * 60_000;
-      const startAt = local - zoneOffset(local, timeZone) * 60_000;
+      // The offset at the wall-clock time read as UTC can be the other side of a DST change;
+      // a second pass reads it at (about) the real instant.
+      const guess = local - zoneOffset(local, timeZone) * 60_000;
+      const startAt = local - zoneOffset(guess, timeZone) * 60_000;
       const length =
         (show.end >= show.start ? show.end - show.start : show.end + 1440 - show.start) * 60_000;
       shows.push({ startAt, endAt: startAt + length });

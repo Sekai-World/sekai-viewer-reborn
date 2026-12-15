@@ -1,3 +1,4 @@
+import { fetchAllSongs } from "./library.js";
 import {
   canTrain,
   cardMaxStats,
@@ -68,12 +69,21 @@ export const loadCompareCards = async (
 
 export type SongTitle = { readonly id: number; readonly title: string };
 
+/** Up to this many songs are read one by one; more read the whole list (about 8 requests). */
+const SONGS_ONE_BY_ONE = 8;
+
 /** The titles of the visitor's favorite songs; missing songs are left out. */
 export const loadSongTitles = async (
   api: MasterApi,
   region: Region,
   ids: readonly number[]
 ): Promise<SongTitle[]> => {
+  if (ids.length > SONGS_ONE_BY_ONE) {
+    const wanted = new Set(ids);
+    return (await fetchAllSongs(api, region))
+      .filter((song) => wanted.has(song.id))
+      .map((song) => ({ id: song.id, title: song.title }));
+  }
   const songs = await Promise.all(
     ids.map(async (id) => {
       try {

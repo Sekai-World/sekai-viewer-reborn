@@ -78,3 +78,30 @@ describe("local data", () => {
     );
   });
 });
+
+describe("backup safety", () => {
+  it("keeps the cards already in compare when a backup adds more", () => {
+    const current = { ...emptyLocalData(), compare: [1, 2, 3] };
+    expect(mergeBackup(current, { compare: [4] }).compare).toEqual([1, 2, 3]);
+    expect(
+      mergeBackup({ ...emptyLocalData(), compare: [1] }, { compare: [4, 5, 6] }).compare
+    ).toEqual([1, 4, 5]);
+  });
+
+  it("drops malformed entries instead of keeping them", () => {
+    const merged = mergeBackup(emptyLocalData(), {
+      viewed: [
+        { kind: "card", href: "javascript:alert(1)", title: "x", at: 1 },
+        { kind: "card", href: "//evil.example/x", title: "x", at: 1 },
+        { kind: "card", href: "/card/jp/1", title: "ok", at: 2 }
+      ],
+      reading: { "event/1/1": null, "event/1/2": { line: 3, total: 10, read: false, at: 5 } },
+      ownedAddedAt: { "1": "x", "2": 7 },
+      planner: { "jp-1": 4 }
+    });
+    expect(merged.viewed.map((item) => item.href)).toEqual(["/card/jp/1"]);
+    expect(Object.keys(merged.reading)).toEqual(["event/1/2"]);
+    expect(merged.ownedAddedAt).toEqual({ "2": 7 });
+    expect(merged.planner).toEqual({});
+  });
+});
