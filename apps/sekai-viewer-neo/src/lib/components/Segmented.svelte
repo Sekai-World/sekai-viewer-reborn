@@ -2,6 +2,8 @@
   // A single choice among a few options (WAI-ARIA radio group): Tab enters at the chosen option,
   // arrow keys, Home and End move and choose. The chosen mark slides between options.
 
+  import { hit } from "#lib/motion/hit.js";
+
   type Option = { readonly value: T; readonly label: string; readonly lang?: string };
 
   let {
@@ -75,6 +77,7 @@
         mono && "font-mono",
         i === index ? "text-brand-fg" : "text-fg hover:text-hi"
       ]}
+      use:hit
       onclick={() => choose(i)}>{option.label}</button
     >
   {/each}

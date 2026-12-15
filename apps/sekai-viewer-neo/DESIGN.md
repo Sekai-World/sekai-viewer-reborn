@@ -114,7 +114,9 @@ navigating away (`src/lib/layers`).
 
 ## Motion
 
-Motion explains where things go; it is never decoration. Tokens are in `src/app.css`.
+Neo moves like the game: expressive, rhythmic, a little showy. The rule is cost, not taste:
+every effect must stay cheap (below), and every effect turns off with settings › Animations.
+Tokens are in `src/app.css`; effects live in `src/lib/motion`.
 
 | Token             | Value                              | Use                                              |
 | ----------------- | ---------------------------------- | ------------------------------------------------ |
@@ -122,26 +124,56 @@ Motion explains where things go; it is never decoration. Tokens are in `src/app.
 | `--dur-quick`     | 180 ms                             | Color and opacity changes, release               |
 | `--dur-layer`     | 320 ms                             | Layer movement, sliding marks                    |
 | `--dur-page`      | 280 ms                             | Page transitions                                 |
+| `--dur-hit`       | 380 ms                             | Tap hit effects                                  |
+| `--stagger`       | 40 ms                              | Delay between items revealed one after another   |
 | `--m-ease-out`    | `cubic-bezier(0.2, 0.8, 0.2, 1)`   | Things arriving                                  |
 | `--m-ease-in`     | `cubic-bezier(0.4, 0, 1, 1)`       | Things leaving                                   |
 | `--m-ease-spring` | `cubic-bezier(0.34, 1.3, 0.64, 1)` | Marks that settle (chosen option, current entry) |
 
-- **Page changes** use the View Transitions API: the content slides 24 px and cross-fades
-  toward the entry chosen (later entry: from the right; earlier entry or Back: from the left).
-  The header, navigation and dock do not move; the current-entry mark glides to its new
-  place.
+### Effects
+
+- **Page changes** (View Transitions API): the content slides 24 px and cross-fades toward
+  the entry chosen (later entry: from the right; earlier entry or Back: from the left). A
+  slanted, chamfered teal band — the judgment line — sweeps across the content area the same
+  way, and the new page's blocks (`data-reveal`) rise one after another (`--stagger`, at most
+  8). The header, navigation and dock stay; the current-entry mark glides to its new place
+  and its label pops with a spring.
+- **Tap hits** (`hit` action): pressing a navigation entry, a choice or a primary button
+  bursts a ring and four diamond shards from the point of contact, like hitting a note. One
+  short-lived element per tap, at most 6 at once.
+- **Falling notes**: lane backgrounds (`NoteLanes.svelte`) drop short notes down their lanes
+  in a loop, at most 8 at once; they pause off screen and in background tabs.
+- **Theme changes** spread the new theme in a circle from the control that changed it.
+- **Wordmark**: its letters slide in from a slant on the first load; hovering or focusing it
+  sweeps a glint across "VIEWER".
 - **Layers** rise from the bottom on phones (360 ms) and slide in from the right on desktops
   (320 ms); exits are quicker (≈ 220 ms) and ease in. A dragged layer leaves from where the
-  finger let go.
+  finger let go. On entry, the top line draws from the left and the layer's blocks rise one
+  after another; the close button turns on hover.
+- **Search focus**: a judgment line sweeps under the field and the `/` key hint pops away.
+- **Scroll**: the phone brand bar drifts and fades as it scrolls away, and blocks marked
+  `data-scroll-reveal` rise as they enter the view. Both use scroll-driven CSS animations
+  (no script) where the browser supports them, and stay still where it does not.
 - **Press feedback** (`press` utility): shrink to 0.96 while held, spring back on release.
 - **Choices**: the chosen mark of a segmented control slides to the new option.
-- **Theme changes** cross-fade colors for 180 ms; nothing else animates with them.
-- **Reduced motion**: settings › Animations (System / Reduced / On, default System, following
-  `prefers-reduced-motion`). Reduced sets `data-motion="reduce"` on `<html>`: every duration
-  drops to ~0, page transitions are skipped, layers appear in place. Meaning never depends on
-  motion.
-- Animate `transform` and `opacity` only; no blur, no large shadows, no animated layout
-  properties except the dock's folding row.
+
+### Cost rules
+
+- Animate `transform` and `opacity` only. The exceptions are the theme spread (a one-off
+  `clip-path` on the View Transition snapshot) and the dock's folding row.
+- No blur, no large shadows, no filters, no animated layout properties.
+- Infinite animations run only while visible: they pause off screen
+  (IntersectionObserver) and when the tab is hidden.
+- Effects that add elements remove them when they end and cap how many run at once.
+- Check with Chrome's Performance panel at 4× CPU slowdown: page changes and layers must not
+  produce tasks longer than one frame.
+
+### Reduced motion
+
+Settings › Animations: System / Reduced / On (default System, following
+`prefers-reduced-motion`). Reduced sets `data-motion="reduce"` on `<html>`: every duration
+drops to ~0, page transitions and every effect above are skipped, layers appear in place.
+Meaning never depends on motion.
 
 ## Keyboard
 

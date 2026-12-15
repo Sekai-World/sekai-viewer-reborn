@@ -100,7 +100,7 @@
     "fixed flex flex-col outline-none",
     presentation === "sheet" &&
       !desktop &&
-      "inset-x-0 bottom-0 border-t-[3px] border-hi bg-surf pb-[env(safe-area-inset-bottom)]",
+      "inset-x-0 bottom-0 bg-surf pb-[env(safe-area-inset-bottom)]",
     presentation === "sheet" &&
       desktop &&
       "inset-y-0 right-0 w-[min(440px,100vw)] border-l border-line bg-surf",
@@ -119,6 +119,10 @@
   in:layerIn={motion}
   out:layerOut={motion}
 >
+  {#if presentation === "sheet"}
+    <span class="draw-line absolute inset-x-0 top-0 z-1 h-0.75 origin-left bg-hi" aria-hidden="true"
+    ></span>
+  {/if}
   <!-- Dragging the header down is a touch shortcut for the close button beside it. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header
@@ -159,12 +163,15 @@
     </div>
     <button
       type="button"
-      class="press flex size-11 shrink-0 items-center justify-center hover:bg-(--lane)"
+      class="press group/close flex size-11 shrink-0 items-center justify-center hover:bg-(--lane)"
       aria-label={text().t("layer.close")}
       title={desktop ? `${text().t("layer.close")} (Esc)` : undefined}
       onclick={onclose}
     >
-      <Icon icon={closeIcon} />
+      <span
+        class="flex transition-transform duration-(--dur-layer) ease-(--m-ease-spring) group-hover/close:rotate-90"
+        ><Icon icon={closeIcon} /></span
+      >
     </button>
   </header>
   <div class="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">

@@ -34,6 +34,8 @@
   --dur-quick: 180ms;
   --dur-layer: 320ms;
   --dur-page: 280ms;
+  --dur-hit: 380ms;
+  --stagger: 40ms;
 
   /* Shell metrics: the desktop header height and navigation width; layers align to them. */
   --shell-top: 72px;
@@ -72,6 +74,8 @@
   --dur-quick: 1ms;
   --dur-layer: 1ms;
   --dur-page: 1ms;
+  --dur-hit: 1ms;
+  --stagger: 0ms;
 }
 
 @theme inline {
@@ -188,18 +192,20 @@
 }
 
 /* ---- Page transitions (src/lib/motion/page-transition.ts) ---- */
+/* The root snapshot never animates; named parts do. Page keyframes apply only to navigations
+   (data-nav-dir), so other view transitions (the theme spread) leave them alone. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
 }
 
-::view-transition-group(page) {
+:root[data-nav-dir]::view-transition-group(page) {
   animation-duration: var(--dur-page);
 }
-::view-transition-old(page) {
+:root[data-nav-dir]::view-transition-old(page) {
   animation: var(--dur-page) var(--m-ease-in) both page-out;
 }
-::view-transition-new(page) {
+:root[data-nav-dir]::view-transition-new(page) {
   animation: var(--dur-page) var(--m-ease-out) both page-in;
 }
 :root[data-nav-dir="back"]::view-transition-old(page) {
@@ -212,6 +218,21 @@
 ::view-transition-group(dock-pill) {
   animation-duration: var(--dur-page);
   animation-timing-function: var(--m-ease-spring);
+}
+
+/* The judgment line: a slanted band sweeps across the content area with the page change. It
+   exists only in the new state (PageSweep.svelte), so only its "new" image animates. */
+::view-transition-old(sweep) {
+  display: none;
+}
+::view-transition-group(sweep) {
+  animation: none;
+}
+::view-transition-new(sweep) {
+  animation: 460ms cubic-bezier(0.45, 0, 0.2, 1) both sweep-forward;
+}
+:root[data-nav-dir="back"]::view-transition-new(sweep) {
+  animation-name: sweep-back;
 }
 
 @keyframes page-out {
@@ -237,4 +258,285 @@
     opacity: 0;
     transform: translateX(-24px);
   }
+}
+@keyframes sweep-forward {
+  from {
+    transform: translateX(-45vw) skewX(-14deg);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    transform: translateX(110vw) skewX(-14deg);
+    opacity: 0;
+  }
+}
+@keyframes sweep-back {
+  from {
+    transform: translateX(110vw) skewX(-14deg);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    transform: translateX(-45vw) skewX(-14deg);
+    opacity: 0;
+  }
+}
+
+/* ---- Theme spread (src/lib/prefs/prefs.svelte.ts) ---- */
+:root[data-theme-spread] * {
+  view-transition-name: none !important;
+}
+:root[data-theme-spread]::view-transition-new(root) {
+  animation: 520ms var(--m-ease-out) both theme-spread;
+}
+@keyframes theme-spread {
+  from {
+    clip-path: circle(0 at var(--spread-x) var(--spread-y));
+  }
+  to {
+    clip-path: circle(var(--spread-r) at var(--spread-x) var(--spread-y));
+  }
+}
+
+/* ---- Effects (DESIGN.md › Motion); each runs only with motion on ---- */
+
+/* Tap hits (src/lib/motion/hit.ts). */
+.hit-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+  overflow: hidden;
+  /* Bursts never change anything outside this layer. */
+  contain: strict;
+}
+.hit {
+  --hit: var(--hi);
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.hit[data-tone="light"] {
+  --hit: var(--brand-tint);
+}
+.hit > i {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  background: var(--hit);
+  animation: var(--dur-hit) var(--m-ease-out) both hit-shard;
+}
+.hit > .hit-ring {
+  top: -22px;
+  left: -22px;
+  width: 44px;
+  height: 44px;
+  background: none;
+  border: 2px solid var(--hit);
+  animation-name: hit-ring;
+}
+.hit > i:nth-child(2) {
+  --a: 45deg;
+}
+.hit > i:nth-child(3) {
+  --a: 135deg;
+}
+.hit > i:nth-child(4) {
+  --a: 225deg;
+}
+.hit > i:nth-child(5) {
+  --a: 315deg;
+}
+@keyframes hit-ring {
+  from {
+    transform: rotate(45deg) scale(0.2);
+    opacity: 1;
+  }
+  to {
+    transform: rotate(45deg) scale(1.35);
+    opacity: 0;
+  }
+}
+@keyframes hit-shard {
+  from {
+    transform: rotate(var(--a)) translateX(4px) rotate(45deg) scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: rotate(var(--a)) translateX(30px) rotate(45deg) scale(0.2);
+    opacity: 0;
+  }
+}
+
+/* A label that just became current pops with a spring. */
+@utility pop-in {
+  :root[data-motion="full"] & {
+    animation: 420ms var(--m-ease-spring) both pop;
+  }
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.82);
+  }
+  55% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Blocks of a new page or layer rise one after another (up to 8). */
+:root[data-motion="full"] [data-reveal] > * {
+  animation: 460ms var(--m-ease-out) both rise;
+}
+:root[data-motion="full"] [data-reveal] > :nth-child(2) {
+  animation-delay: calc(var(--stagger) * 1);
+}
+:root[data-motion="full"] [data-reveal] > :nth-child(3) {
+  animation-delay: calc(var(--stagger) * 2);
+}
+:root[data-motion="full"] [data-reveal] > :nth-child(4) {
+  animation-delay: calc(var(--stagger) * 3);
+}
+:root[data-motion="full"] [data-reveal] > :nth-child(5) {
+  animation-delay: calc(var(--stagger) * 4);
+}
+:root[data-motion="full"] [data-reveal] > :nth-child(6) {
+  animation-delay: calc(var(--stagger) * 5);
+}
+:root[data-motion="full"] [data-reveal] > :nth-child(7) {
+  animation-delay: calc(var(--stagger) * 6);
+}
+:root[data-motion="full"] [data-reveal] > :nth-child(n + 8) {
+  animation-delay: calc(var(--stagger) * 7);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* Falling notes (src/lib/components/NoteLanes.svelte). */
+.note {
+  position: absolute;
+  top: 0;
+  width: 36px;
+  height: 7px;
+  clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px);
+  opacity: 0;
+}
+:root[data-motion="full"] .note {
+  animation: var(--fall, 2.2s) linear var(--delay, 0s) infinite note-fall;
+}
+[data-paused] .note {
+  animation-play-state: paused;
+}
+@keyframes note-fall {
+  0% {
+    transform: translateY(-12px);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.9;
+  }
+  82% {
+    opacity: 0.9;
+    transform: translateY(calc(var(--lane-h) - 34px)) scaleX(1);
+  }
+  92% {
+    opacity: 0;
+    transform: translateY(calc(var(--lane-h) - 30px)) scaleX(1.5);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(calc(var(--lane-h) - 30px)) scaleX(1.5);
+  }
+}
+
+/* Wordmark: letters slide in on the first load; a glint crosses "VIEWER" on hover/focus. */
+:root[data-motion="full"] .wordmark-letter {
+  display: inline-block;
+  animation: 520ms var(--m-ease-out) both letter-in;
+  animation-delay: calc(var(--i) * 28ms + 120ms);
+}
+@keyframes letter-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px) skewX(-18deg);
+  }
+}
+.wordmark-glint {
+  position: relative;
+  /* Clips the glint without moving the word off the shared baseline (unlike overflow). */
+  clip-path: inset(0);
+}
+.wordmark-glint::after {
+  content: "";
+  position: absolute;
+  inset: -20% auto -20% 0;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  transform: translateX(-120%) skewX(-18deg);
+  pointer-events: none;
+}
+:root[data-motion="full"] :is(a:hover, a:focus-visible) .wordmark-glint::after {
+  animation: 700ms var(--m-ease-out) glint;
+}
+@keyframes glint {
+  to {
+    transform: translateX(420%) skewX(-18deg);
+  }
+}
+
+/* A line that draws from the left (layer tops, the search field's judgment line). */
+:root[data-motion="full"] .draw-line {
+  animation: 520ms var(--m-ease-out) 80ms both draw;
+}
+@keyframes draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Scroll-driven effects: no script; still where unsupported. */
+@supports (animation-timeline: scroll()) {
+  :root[data-motion="full"] .scroll-drift {
+    animation: brand-drift linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 64px;
+  }
+  :root[data-motion="full"] [data-scroll-reveal] {
+    animation: rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 60%;
+  }
+}
+@keyframes brand-drift {
+  to {
+    transform: translateY(18px);
+    opacity: 0.35;
+  }
+}
+
+/* The judgment-line band itself (PageSweep.svelte). */
+.sweep-band {
+  view-transition-name: sweep;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--hi) 18%, transparent) 38%,
+    var(--brand-tint) 49%,
+    var(--hi) 50%,
+    var(--brand-tint) 51%,
+    color-mix(in srgb, var(--hi) 18%, transparent) 62%,
+    transparent
+  );
 }

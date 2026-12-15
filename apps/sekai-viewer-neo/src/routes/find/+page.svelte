@@ -4,6 +4,7 @@
   import { page } from "$app/state";
   import { onMount } from "svelte";
   import Icon from "#lib/components/Icon.svelte";
+  import NoteLanes from "#lib/components/NoteLanes.svelte";
   import { useText } from "#lib/i18n/context.js";
   import { takeSearchFocusRequest } from "#lib/search-focus.js";
 
@@ -28,7 +29,7 @@
 
 <svelte:head><title>{text().f("page.title", { page: text().t("nav.find") })}</title></svelte:head>
 
-<div class="flex flex-col gap-4 px-4 pt-4 lg:px-8 lg:pt-8">
+<div data-reveal class="flex flex-col gap-4 px-4 pt-4 lg:px-8 lg:pt-8">
   <h1 class="sr-only lg:not-sr-only lg:text-2xl lg:font-black">{text().t("nav.find")}</h1>
   <!-- Phones search here; desktops use the field in the header. -->
   <form
@@ -58,13 +59,12 @@
       />
     </label>
   </form>
-  <div
-    class="lanes flex min-h-48 flex-col justify-end gap-1 border border-dashed border-line2 p-5"
-    aria-live="polite"
-  >
-    {#if q}
-      <p class="text-sm font-bold">{text().f("find.query", { query: q })}</p>
-    {/if}
-    <p class="text-sm text-muted">{text().t("page.notBuilt")}</p>
-  </div>
+  <NoteLanes class="flex min-h-48 flex-col justify-end border border-dashed border-line2">
+    <div class="relative flex flex-col gap-1 p-5" aria-live="polite">
+      {#if q}
+        <p class="text-sm font-bold">{text().f("find.query", { query: q })}</p>
+      {/if}
+      <p class="text-sm text-muted">{text().t("page.notBuilt")}</p>
+    </div>
+  </NoteLanes>
 </div>

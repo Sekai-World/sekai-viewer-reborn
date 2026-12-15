@@ -2,6 +2,7 @@
   import { page } from "$app/state";
   import Kbd from "./Kbd.svelte";
   import { useText } from "#lib/i18n/context.js";
+  import { hit } from "#lib/motion/hit.js";
   import { findNavEntry, navEntries } from "#lib/nav.js";
 
   const text = useText();
@@ -19,6 +20,7 @@
         <a
           href={entry.href}
           aria-current={active ? "page" : undefined}
+          use:hit
           class={[
             "group chamfer press relative flex min-h-11 items-center px-4 font-bold",
             active ? "text-brand-fg" : "text-fg hover:bg-(--lane) hover:text-hi"
@@ -30,7 +32,11 @@
               aria-hidden="true"
             ></span>
           {/if}
-          <span class={["relative", active && "font-black"]}>{text().t(entry.labelKey)}</span>
+          <span
+            class={["relative", active && "pop-in font-black"]}
+            style:view-transition-name={active ? `nav-label-${entry.id}` : undefined}
+            >{text().t(entry.labelKey)}</span
+          >
           <span
             class="relative ml-auto opacity-0 transition-opacity duration-(--dur-quick) group-hover:opacity-100 group-focus-visible:opacity-100"
           >

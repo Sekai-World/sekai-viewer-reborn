@@ -7,6 +7,8 @@
   import { MediaQuery } from "svelte/reactivity";
   import AppHeader from "#lib/components/AppHeader.svelte";
   import Dock from "#lib/components/Dock.svelte";
+  import PageSweep from "#lib/components/PageSweep.svelte";
+  import { prepareHits } from "#lib/motion/hit.js";
   import SideNav from "#lib/components/SideNav.svelte";
   import { resolveVisitorUiLocale } from "#lib/i18n/client-locale.js";
   import { setTextContext } from "#lib/i18n/context.js";
@@ -46,6 +48,7 @@
   // ---- settings and language, in the browser only ----
   onMount(() => {
     prefs.load();
+    prepareHits();
     void (async () => {
       try {
         await showUiLocale(resolveVisitorUiLocale());
@@ -66,7 +69,9 @@
     document.documentElement.lang = data.uiLocale;
   });
 
-  // ---- page transitions: the content slides toward the entry the visitor chose ----
+  // ---- page transitions: the content slides toward the entry the visitor chose, and the
+  // judgment line sweeps across it (only in the transition's new state) ----
+  let sweeping = $state(false);
   onNavigate((navigation) => {
     const from = navigation.from?.url.pathname;
     const to = navigation.to?.url.pathname;
@@ -79,10 +84,14 @@
     );
     return new Promise((resolve) => {
       const transition = document.startViewTransition(async () => {
+        sweeping = true;
         resolve();
         await navigation.complete;
       });
-      void transition.finished.finally(() => delete root.dataset.navDir);
+      void transition.finished.finally(() => {
+        delete root.dataset.navDir;
+        sweeping = false;
+      });
     });
   });
 
@@ -147,5 +156,7 @@
 </div>
 
 <div class="contents" inert={layers.length > 0}><Dock /></div>
+
+<PageSweep active={sweeping} />
 
 <LayerHost stack={layers} {pageLabel} />

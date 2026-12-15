@@ -8,6 +8,7 @@
   import { supportedUiLocales, uiLocaleNameByCode } from "#lib/i18n/config.js";
   import { openLayer } from "#lib/layers/controller.svelte.js";
   import { accents, motionModes, regions, themeModes } from "#lib/prefs/prefs.js";
+  import { hit } from "#lib/motion/hit.js";
   import { prefs } from "#lib/prefs/prefs.svelte.js";
 
   const text = useText();
@@ -16,7 +17,10 @@
   const accentColors = { rose: "#e6005a", coral: "#ff4d3d", amber: "#ffb224" } as const;
 </script>
 
-<div class="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 pt-4 pb-10 lg:px-7 lg:pt-6">
+<div
+  data-reveal
+  class="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 pt-4 pb-10 lg:px-7 lg:pt-6"
+>
   <section class="flex flex-col gap-2" aria-labelledby="settings-region">
     <h3 id="settings-region" class="tick-heading text-[15px] font-black">
       {t("settings.regionAndLanguage")}
@@ -77,6 +81,7 @@
                 "press flex min-h-10 items-center gap-2 border px-3 text-[13px] font-bold",
                 prefs.current.accent === accent ? "border-fg" : "border-line2"
               ]}
+              use:hit
               onclick={() => prefs.set("accent", accent)}
             >
               <span class="size-3.5 rounded-full" style:background={accentColors[accent]}></span>
@@ -108,6 +113,7 @@
     <button
       type="button"
       class="press flex min-h-14 items-center gap-3 border border-line bg-surf px-3 text-left hover:border-hi"
+      use:hit
       onclick={() => openLayer("shortcuts")}
     >
       <Icon icon={keyboardIcon} class="text-hi" />

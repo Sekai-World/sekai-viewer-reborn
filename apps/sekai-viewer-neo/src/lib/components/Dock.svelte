@@ -3,6 +3,7 @@
   import { page } from "$app/state";
   import Icon from "./Icon.svelte";
   import { useText } from "#lib/i18n/context.js";
+  import { hit } from "#lib/motion/hit.js";
   import { findNavEntry, navEntries } from "#lib/nav.js";
   import { requestSearchFocus } from "#lib/search-focus.js";
 
@@ -43,6 +44,7 @@
         tabindex={folded ? -1 : undefined}
         aria-hidden={folded ? "true" : undefined}
         onclick={search}
+        use:hit
       >
         <Icon icon={magnify} size={18} class="text-hi" />
         <span class="flex-1">{text().t("search.placeholder")}</span>
@@ -56,6 +58,7 @@
         <a
           href={entry.href}
           aria-current={active ? "page" : undefined}
+          use:hit
           class={[
             "chamfer press relative flex min-h-11 items-center justify-center px-0.5 text-xs font-black",
             active ? "text-brand-fg" : "bg-surf text-fg"
@@ -67,7 +70,11 @@
               aria-hidden="true"
             ></span>
           {/if}
-          <span class="relative">{text().t(entry.labelKey)}</span>
+          <span
+            class={["relative", active && "pop-in"]}
+            style:view-transition-name={active ? `dock-label-${entry.id}` : undefined}
+            >{text().t(entry.labelKey)}</span
+          >
         </a>
       </li>
     {/each}
