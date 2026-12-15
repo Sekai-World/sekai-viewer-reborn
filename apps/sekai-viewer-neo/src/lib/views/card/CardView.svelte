@@ -36,12 +36,19 @@
   const description = $derived(
     card.skill ? formatSkillDescription({ skill: card.skill, skillLevel }) : null
   );
-  let artFailed = $state(false);
-  const art = $derived(assets.cardFull(card.assetBundleName, trained, region));
+  // JP first, then the card's region: a card released only outside Japan has its art there.
+  const artSources = $derived(
+    [...new Set(["jp", region] as const)]
+      .map((server) => assets.cardFull(card.assetBundleName, trained, server))
+      .filter((url) => url !== null)
+  );
+  let artAttempt = $state(0);
   $effect(() => {
-    void art;
-    artFailed = false;
+    void artSources;
+    artAttempt = 0;
   });
+  const art = $derived(artSources[artAttempt] ?? null);
+  const artFailed = $derived(artAttempt >= artSources.length);
 
   $effect(() => {
     local.viewed({
@@ -66,7 +73,7 @@
           src={art}
           alt={text().t("card.artLabel")}
           class="absolute inset-0 size-full object-cover"
-          onerror={() => (artFailed = true)}
+          onerror={() => (artAttempt += 1)}
         />
       {:else}
         <div class="absolute inset-0 flex items-center justify-center">

@@ -8,6 +8,8 @@ export type ReadingProgress = {
   readonly total: number;
   readonly read: boolean;
   readonly at: number;
+  /** The episode's title as the reader showed it, for Me › History. */
+  readonly title?: string;
 };
 
 export type Viewed = {
@@ -126,6 +128,27 @@ export const mergeBackup = (current: LocalData, backup: unknown): LocalData => {
 };
 
 export const BACKUP_FORMAT = "sekai-viewer-neo-backup";
+
+/** Whether `value` is a backup file's content (`toBackup`), as opposed to any other JSON. */
+export const isBackup = (value: unknown): boolean =>
+  isRecord(value) && value.format === BACKUP_FORMAT && isRecord(value.data);
+
+/** The backup's settings (storage key → value), or none. */
+export const backupSettings = (value: unknown): Record<string, string> => {
+  const settings = isRecord(value) && isRecord(value.settings) ? value.settings : {};
+  return Object.fromEntries(
+    Object.entries(settings).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string"
+    )
+  );
+};
+
+/** "sekai-viewer-neo-backup-2026-12-15.json", dated in the visitor's calendar. */
+export const backupFileName = (now: number): string => {
+  const date = new Date(now);
+  const pad = (value: number): string => String(value).padStart(2, "0");
+  return `${BACKUP_FORMAT}-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.json`;
+};
 
 export const toBackup = (data: LocalData, settings: Record<string, string>, now: number) => ({
   format: BACKUP_FORMAT,

@@ -86,9 +86,11 @@ also declare `PUBLIC_SEKAI_I18N_BASE_URL` with the same default as
 `content-site`, an empty `PUBLIC_SHARED_COOKIE_DOMAIN`, and an empty
 `PUBLIC_CF_WEB_ANALYTICS_TOKEN`; those are the only defaults of the three
 non-content apps (`account-site` declares neither of the last two).
-`sekai-viewer-neo` reads no API URL yet. It declares only
-`PUBLIC_SEKAI_I18N_BASE_URL`, with the same default as `content-site`, and an
-empty `PUBLIC_SHARED_COOKIE_DOMAIN`, which shares the interface language, theme
+`sekai-viewer-neo` needs `PUBLIC_REMOTE_ASSET_BASE_URL` (it refuses to start
+without it) and `SEKAI_MASTER_API_BASE_URL` (every content page reads it); the
+optional `SEKAI_API_BASE_URL` serves event ranking borders, shown as unavailable
+when unset. It also declares `PUBLIC_SEKAI_I18N_BASE_URL`, with the same default
+as `content-site`, and an empty `PUBLIC_SHARED_COOKIE_DOMAIN`, which shares the interface language, theme
 mode and preferred region cookies as on the other apps; keep it empty on a
 staging host so it never writes the cookies the production sites share. Neo
 does not implement `ROBOTS_NOINDEX` or `PAGE_CACHE` yet.

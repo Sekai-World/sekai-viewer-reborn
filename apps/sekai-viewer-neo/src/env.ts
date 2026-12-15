@@ -8,6 +8,8 @@ import { envCookieDomain } from "@platform/ui-shell/shared-settings";
 // are built in the browser too, so their base is required when the server starts.
 export const variables = defineEnvVars({
   SEKAI_MASTER_API_BASE_URL: { schema: envUrl() },
+  // sekai-api (ranking borders of events); unset shows the ranking as unavailable
+  SEKAI_API_BASE_URL: { schema: envUrl() },
   PUBLIC_REMOTE_ASSET_BASE_URL: {
     public: true,
     schema: (input) => envUrl({ allowPath: true, required: !building })(input)

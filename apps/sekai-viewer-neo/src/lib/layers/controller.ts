@@ -18,7 +18,8 @@ export const currentLayers = (): LayerEntry[] => readLayerStack(page.state);
 
 /**
  * The URL of the page under the layers. A content layer puts its own URL in the address bar,
- * so `page.url` is the layer's while one is open; everything about the page uses this instead.
+ * so `page.url` is the layer's while one is open, and a shallow change of the page's own query
+ * leaves `page.url` behind: everything about the page uses this instead.
  */
 export const pageUrl = (): URL => new URL(page.state.base ?? page.url.href, page.url.href);
 

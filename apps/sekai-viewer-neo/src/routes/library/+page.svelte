@@ -1,5 +1,8 @@
 <script lang="ts">
-  import PageStub from "#lib/components/PageStub.svelte";
+  import LibraryView from "#lib/views/library/LibraryView.svelte";
+  import type { PageData } from "./$types";
+
+  let { data }: { data: PageData } = $props();
 </script>
 
-<PageStub titleKey="nav.library" />
+{#key data.query.cat}<LibraryView {data} />{/key}

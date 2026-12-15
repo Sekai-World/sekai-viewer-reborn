@@ -3,14 +3,20 @@
   import type { Snippet } from "svelte";
   import { page } from "$app/state";
   import { navigate } from "#lib/navigate.js";
+  import { pageUrl } from "#lib/layers/controller.js";
   import { setViewContext } from "./view-context.js";
 
   let { children }: { children: Snippet } = $props();
 
   setViewContext({
     mode: "page",
-    url: () => new URL(page.url.href),
-    setUrl: (href) => navigate(href, { replace: true, shallow: true, state: page.state })
+    // A shallow change (a tab, a difficulty) leaves `page.url` as it was, so the page's own URL
+    // is kept in the history entry's state as `base`, which `pageUrl()` reads.
+    url: pageUrl,
+    setUrl: (href) => {
+      const base = new URL(href, page.url.href).href;
+      navigate(href, { replace: true, shallow: true, state: { ...page.state, base } });
+    }
   });
 </script>
 

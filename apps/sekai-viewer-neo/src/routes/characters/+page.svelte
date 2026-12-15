@@ -1,5 +1,8 @@
 <script lang="ts">
-  import PageStub from "#lib/components/PageStub.svelte";
+  import CharactersView from "#lib/views/characters/CharactersView.svelte";
+  import type { PageData } from "./$types";
+
+  let { data }: { data: PageData } = $props();
 </script>
 
-<PageStub titleKey="nav.characters" />
+<CharactersView {data} />

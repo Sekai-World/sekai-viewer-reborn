@@ -13,6 +13,7 @@
     "lint": "eslint src --ext .ts,.svelte"
   },
   "dependencies": {
+    "@esotericsoftware/spine-pixi": "~4.1.56",
     "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@iconify/svelte": "^5.2.1",
@@ -20,7 +21,9 @@
     "@platform/i18n-source": "workspace:*",
     "@platform/image-composer": "workspace:*",
     "@platform/sekai-domain": "workspace:*",
-    "@platform/ui-shell": "workspace:*"
+    "@platform/ui-shell": "workspace:*",
+    "@sekai-world/pixi-live2d-display-mulmotion": "^0.5.1",
+    "pixi.js": "^7.4.3"
   },
   "devDependencies": {
     "@iconify-icons/mdi": "^2.0.0",

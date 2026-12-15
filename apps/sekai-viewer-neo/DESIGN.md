@@ -141,6 +141,32 @@ navigating away (`src/lib/layers`).
   a shorter pull springs back. The close button is always there too.
 - Covered layers step back (phones: scale 0.94 and up 8 px; desktop panels: 24 px left).
 
+### Content layers
+
+Game content opens as a layer with **its own URL**, which shows in the address bar while the
+layer is on top. The same URL visited directly renders the same view as a full page, so every
+link can be shared.
+
+| Layer        | Kind    | URL                                                            |
+| ------------ | ------- | -------------------------------------------------------------- |
+| Card         | `sheet` | `/card/<region>/<id>`                                          |
+| Event        | `sheet` | `/event/<region>/<id>` (`?tab=rank`, `bonus`, `pick`, `story`) |
+| Song         | `sheet` | `/music/<region>/<id>`                                         |
+| Gacha        | `sheet` | `/gacha/<region>/<id>`                                         |
+| Gacha pool   | `sheet` | `/gacha/<region>/<id>/pool`                                    |
+| Virtual Live | `sheet` | `/live/<region>/<id>`                                          |
+| Story reader | `full`  | `/story/<region>/<kind>/<key>` (event, card, unit, character)  |
+| Model viewer | `full`  | `/model/card-<id>`, `/model/character-<id>`                    |
+
+- Links to content use `LayerLink` (`src/lib/views`): a plain click opens the layer, a
+  modified click (new tab) follows the URL. Its data is the page's own load, fetched with
+  `preloadData` (also on hover or focus, ahead of the click).
+- A view's own choices (a tab, a difficulty, the trained art) live in its URL query and change
+  it in place, without a new history entry.
+- The page under the layers keeps its own URL in the history entry: everything about the page
+  (navigation highlight, header search) reads `pageUrl()`, never the address bar.
+- A reload shows the top layer's URL as the page, and drops the layers it now covers.
+
 ## Motion
 
 Neo moves like the game: expressive, rhythmic, a little showy. The rule is cost, not taste:
@@ -276,8 +302,22 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   the accent and motion settings are Neo's own (localStorage). The inline script in
   `src/app.html` applies them before first paint.
 
-## Game content (for the pages to come)
+## Game content
 
-- Card thumbnails always show the frame, the stars and the attribute.
+- Card thumbnails always show the frame, the stars and the attribute (`CardThumb`). Card art
+  comes from the JP asset bucket first, then the card's own region (cards released only
+  outside Japan).
 - Unit filters use unit icons, not logos.
 - Region-exclusive content is labeled "Exclusive", never "Limited".
+- Game data shaping and formulas (power, skills, gacha rates, event points, schedules) live in
+  `@platform/sekai-domain`, with tests; the app's loaders call it.
+- Shared content parts live in `src/lib/components/content/`: `CardThumb`, `CharAvatar`,
+  `Chip`, `Tabs`, `Section`, `StatTile`, `Hero`, `OnAir`.
+
+## Local data
+
+What the visitor collects stays on the device (`src/lib/local`, localStorage `neo_local_*`):
+oshi, favorites (cards, songs, stories), owned cards, the compare list (3 cards at most),
+reading progress, recently viewed, the last Find, the event planner and live reminders.
+Settings › Local data exports it as a backup file and restores one by merging, never by
+overwriting.

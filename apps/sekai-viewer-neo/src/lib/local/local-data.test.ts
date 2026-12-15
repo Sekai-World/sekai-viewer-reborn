@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  backupFileName,
+  backupSettings,
   emptyLocalData,
+  isBackup,
   mergeBackup,
   parseStored,
   pushViewed,
@@ -58,5 +61,20 @@ describe("local data", () => {
     expect(merged.reading.a.line).toBe(5);
     expect(merged.reading.b.read).toBe(true);
     expect(mergeBackup(current, "nonsense")).toBe(current);
+  });
+
+  it("recognizes backup files and reads their settings", () => {
+    const backup = toBackup(emptyLocalData(), { neo_speed: "fast" }, 0);
+    expect(isBackup(JSON.parse(JSON.stringify(backup)))).toBe(true);
+    expect(isBackup({ owned: [1] })).toBe(false);
+    expect(isBackup(null)).toBe(false);
+    expect(backupSettings(backup)).toEqual({ neo_speed: "fast" });
+    expect(backupSettings({ settings: { neo_speed: 3 } })).toEqual({});
+  });
+
+  it("names a backup by the visitor's date", () => {
+    expect(backupFileName(new Date(2026, 11, 5, 23, 59).getTime())).toBe(
+      "sekai-viewer-neo-backup-2026-12-05.json"
+    );
   });
 });

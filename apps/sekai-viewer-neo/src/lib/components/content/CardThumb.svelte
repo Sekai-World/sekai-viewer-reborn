@@ -68,13 +68,20 @@
         ? starTrainedUrl
         : starNormalUrl
   );
-  // Assets of cards released only outside Japan live in that region's bucket; JP has the rest.
-  const src = $derived(assets.cardThumbnail(card.assetBundleName, showTrained, region));
-  let failed = $state(false);
+  // Thumbnails live in the JP bucket (the other buckets lack most of them); a card released
+  // only outside Japan has its thumbnail in its own region's bucket, tried next.
+  const sources = $derived(
+    [...new Set(["jp", region] as const)]
+      .map((server) => assets.cardThumbnail(card.assetBundleName, showTrained, server))
+      .filter((url) => url !== null)
+  );
+  let attempt = $state(0);
   $effect(() => {
-    void src;
-    failed = false;
+    void sources;
+    attempt = 0;
   });
+  const src = $derived(sources[attempt] ?? null);
+  const failed = $derived(attempt >= sources.length);
 </script>
 
 <div
@@ -92,7 +99,7 @@
       loading="lazy"
       decoding="async"
       class="absolute inset-[4%] size-[92%] object-cover"
-      onerror={() => (failed = true)}
+      onerror={() => (attempt += 1)}
     />
   {/if}
   <svg class="absolute inset-0 size-full" viewBox="0 0 100 100" aria-hidden="true">

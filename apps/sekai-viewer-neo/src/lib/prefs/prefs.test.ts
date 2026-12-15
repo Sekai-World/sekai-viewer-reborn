@@ -6,7 +6,9 @@ import {
   MOTION_STORAGE_KEY,
   readPrefs,
   resolveDark,
-  savePref
+  savePref,
+  SPOILERS_STORAGE_KEY,
+  timeZoneFor
 } from "./prefs.js";
 
 const clearCookies = (): void => {
@@ -35,6 +37,9 @@ describe("prefs", () => {
     savePref("theme", { kind: "custom", hex: "#123456" }, "");
     savePref("accent", "amber", "");
     savePref("shortcuts", false, "");
+    savePref("hideSpoilers", false, "");
+    savePref("timeZone", "server", "");
+    savePref("storyFontSize", "l", "");
     expect(readPrefs()).toEqual({
       themeMode: "dark",
       region: "tw",
@@ -43,7 +48,10 @@ describe("prefs", () => {
       customFx: { ...defaultPrefs.customFx, notes: false, page: "slide" },
       speed: "fast",
       accent: "amber",
-      shortcuts: false
+      shortcuts: false,
+      hideSpoilers: false,
+      timeZone: "server",
+      storyFontSize: "l"
     });
   });
 
@@ -53,6 +61,8 @@ describe("prefs", () => {
     localStorage.setItem("neo_speed", "warp");
     localStorage.setItem("neo_theme", "99");
     localStorage.setItem(ACCENT_STORAGE_KEY, "teal");
+    localStorage.setItem("neo_time_zone", "mars");
+    localStorage.setItem("neo_story_font", "xl");
     expect(readPrefs()).toEqual(defaultPrefs);
   });
 
@@ -66,6 +76,21 @@ describe("prefs", () => {
     savePref("motion", "max", "");
     savePref("motion", "auto", "");
     expect(localStorage.getItem(MOTION_STORAGE_KEY)).toBeNull();
+  });
+
+  it("stores only settings that differ from the defaults", () => {
+    savePref("hideSpoilers", false, "");
+    expect(localStorage.getItem(SPOILERS_STORAGE_KEY)).toBe("off");
+    savePref("hideSpoilers", true, "");
+    savePref("timeZone", "local", "");
+    savePref("storyFontSize", "m", "");
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("shows times in the visitor's zone or the server's", () => {
+    expect(timeZoneFor({ timeZone: "local", region: "kr" })).toBeUndefined();
+    expect(timeZoneFor({ timeZone: "server", region: "jp" })).toBe("Asia/Tokyo");
+    expect(timeZoneFor({ timeZone: "server", region: "en" })).toBe("America/Los_Angeles");
   });
 
   it("resolves auto from the system", () => {

@@ -1,5 +1,8 @@
 <script lang="ts">
-  import PageStub from "#lib/components/PageStub.svelte";
+  import NowView from "#lib/views/now/NowView.svelte";
+  import type { PageData } from "./$types";
+
+  let { data }: { data: PageData } = $props();
 </script>
 
-<PageStub titleKey="nav.now" />
+<NowView {data} />

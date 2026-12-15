@@ -556,6 +556,9 @@ importers:
 
   apps/sekai-viewer-neo:
     dependencies:
+      '@esotericsoftware/spine-pixi':
+        specifier: ~4.1.56
+        version: 4.1.56(@pixi/assets@7.4.3(@pixi/core@7.4.3))(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3))(@pixi/graphics@7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3))(@pixi/sprite@7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3))))(@pixi/mesh@7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3)))(@pixi/text@7.4.3(@pixi/core@7.4.3)(@pixi/sprite@7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3))))
       '@fontsource-variable/archivo':
         specifier: ^5.3.1
         version: 5.3.1
@@ -580,6 +583,12 @@ importers:
       '@platform/ui-shell':
         specifier: workspace:*
         version: link:../../packages/ui-shell
+      '@sekai-world/pixi-live2d-display-mulmotion':
+        specifier: ^0.5.1
+        version: 0.5.1(patch_hash=2c3ebd247245b0dce23be3bccad074e6826bb0b99c3a6f2bfeeb0844f829066e)(pixi.js@7.4.3)
+      pixi.js:
+        specifier: ^7.4.3
+        version: 7.4.3
     devDependencies:
       '@iconify-icons/mdi':
         specifier: ^2.0.0

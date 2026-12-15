@@ -9,7 +9,22 @@
   import { switchUiLocale, uiLocaleState } from "#lib/i18n/ui-locale.svelte.js";
   import { supportedUiLocales, uiLocaleNameByCode } from "#lib/i18n/config.js";
   import { openLayer } from "#lib/layers/controller.js";
-  import { accentChoices, regions, themeModes } from "#lib/prefs/prefs.js";
+  import {
+    accentChoices,
+    regions,
+    storyFontPx,
+    storyFontSizes,
+    themeModes,
+    timeZoneFor,
+    timeZoneModes
+  } from "#lib/prefs/prefs.js";
+  import { setRegion } from "#lib/prefs/region.js";
+  import { regionTimeZones } from "@platform/sekai-domain";
+  import StatTile from "./content/StatTile.svelte";
+  import { exportBackup } from "#lib/local/backup.js";
+  import { local } from "#lib/local/local-store.svelte.js";
+  import { formatNumber } from "#lib/format.js";
+  import { version } from "../../../package.json";
   import { fxSwitches, introModes, motionLevels, pageModes, speeds } from "#lib/motion/fx.js";
   import { accentColors, colorDistance, type Accent } from "#lib/theme/palette.js";
   import { hit } from "#lib/motion/hit.js";
@@ -22,6 +37,43 @@
   const closeToTheme = (accent: Accent): boolean =>
     colorDistance(accentColors[accent], prefs.seed) < 0.12;
   const speedLabels = { slow: "0.75×", normal: "1×", fast: "1.5×" } as const;
+
+  const fontLabels = {
+    s: { labelKey: "settings.storyFont.s" },
+    m: { labelKey: "settings.storyFont.m" },
+    l: { labelKey: "settings.storyFont.l" }
+  } as const;
+  const timeLabels = {
+    local: { labelKey: "settings.time.local" },
+    server: { labelKey: "settings.time.server" }
+  } as const;
+
+  // An example of how times read with the chosen time zone.
+  const now = Date.now();
+  const exampleTime = $derived(
+    new Intl.DateTimeFormat(text().locale, {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: timeZoneFor(prefs.current),
+      timeZoneName: "short"
+    }).format(now)
+  );
+  const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  // ---- local data ----
+  let exported = $state<{ name: string; size: number } | null>(null);
+  let confirmClear = $state(false);
+  let cleared = $state(false);
+  const onExport = (): void => {
+    exported = exportBackup();
+  };
+  const onClear = (): void => {
+    local.clear();
+    confirmClear = false;
+    cleared = true;
+  };
 </script>
 
 <div
@@ -40,8 +92,13 @@
           mono
           options={regions.map((region) => ({ value: region, label: region.toUpperCase() }))}
           value={prefs.current.region}
-          onchange={(value) => prefs.set("region", value)}
+          onchange={setRegion}
         />
+        <span class="text-xs text-muted">
+          {prefs.current.region === "jp"
+            ? text().t("settings.server.hintJp")
+            : text().f("settings.server.hint", { server: prefs.current.region.toUpperCase() })}
+        </span>
       </div>
       <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
         <span class="text-sm font-bold">{t("shared.settings.interfaceLanguage")}</span>
@@ -56,6 +113,20 @@
           onchange={(value) => void switchUiLocale(value)}
         />
       </div>
+    </div>
+  </section>
+
+  <section class="flex flex-col gap-2" aria-labelledby="settings-spoilers">
+    <h3 id="settings-spoilers" class="tick-heading text-[15px] font-black">
+      {t("settings.spoilers")}
+    </h3>
+    <div class="border border-line">
+      <Switch
+        label={t("settings.spoilers.hide")}
+        hint={t("settings.spoilers.hideHint")}
+        checked={prefs.current.hideSpoilers}
+        onchange={(checked) => prefs.set("hideSpoilers", checked)}
+      />
     </div>
   </section>
 
@@ -109,6 +180,64 @@
             </button>
           {/each}
         </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="flex flex-col gap-2" aria-labelledby="settings-reading">
+    <h3 id="settings-reading" class="tick-heading text-[15px] font-black">
+      {t("settings.reading")}
+    </h3>
+    <div class="flex flex-col gap-px border border-line bg-line">
+      <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
+        <span class="flex flex-col gap-0.5">
+          <span class="text-sm font-bold">{t("settings.storyFont")}</span>
+          <span class="text-xs text-muted">{t("settings.storyFontHint")}</span>
+        </span>
+        <Segmented
+          label={t("settings.storyFont")}
+          options={storyFontSizes.map((size) => ({
+            value: size,
+            label: t(fontLabels[size].labelKey)
+          }))}
+          value={prefs.current.storyFontSize}
+          onchange={(value) => prefs.set("storyFontSize", value)}
+        />
+        <p
+          class="border-l-2 border-hi bg-bg px-3 py-2"
+          style:font-size="{storyFontPx[prefs.current.storyFontSize]}px"
+        >
+          {t("settings.storyFontSample")}
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="flex flex-col gap-2" aria-labelledby="settings-time">
+    <h3 id="settings-time" class="tick-heading text-[15px] font-black">{t("settings.time")}</h3>
+    <div class="flex flex-col gap-px border border-line bg-line">
+      <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
+        <span class="text-sm font-bold">{t("settings.time.showIn")}</span>
+        <Segmented
+          label={t("settings.time.showIn")}
+          options={timeZoneModes.map((mode) => ({
+            value: mode,
+            label: t(timeLabels[mode].labelKey)
+          }))}
+          value={prefs.current.timeZone}
+          onchange={(value) => prefs.set("timeZone", value)}
+        />
+        <span class="text-xs text-muted">
+          {prefs.current.timeZone === "server"
+            ? text().f("settings.time.serverHint", {
+                server: prefs.current.region.toUpperCase(),
+                zone: regionTimeZones[prefs.current.region]
+              })
+            : text().f("settings.time.localHint", { zone: deviceZone })}
+        </span>
+        <span class="font-mono text-xs"
+          >{text().f("settings.time.example", { time: exampleTime })}</span
+        >
       </div>
     </div>
   </section>
@@ -208,5 +337,115 @@
         onchange={(checked) => prefs.set("shortcuts", checked)}
       />
     </div>
+  </section>
+
+  <section class="flex flex-col gap-2" aria-labelledby="settings-data">
+    <h3 id="settings-data" class="tick-heading text-[15px] font-black">{t("settings.data")}</h3>
+    <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <StatTile
+        label={t("settings.data.oshi")}
+        value={formatNumber(local.counts.oshi, text().locale)}
+      />
+      <StatTile
+        label={t("settings.data.favorites")}
+        value={formatNumber(local.counts.favorites, text().locale)}
+      />
+      <StatTile
+        label={t("settings.data.owned")}
+        value={formatNumber(local.counts.owned, text().locale)}
+      />
+      <StatTile
+        label={t("settings.data.read")}
+        value={formatNumber(local.counts.read, text().locale)}
+      />
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button
+        type="button"
+        class="chamfer press min-h-10 bg-brand px-4 text-sm font-bold text-brand-fg"
+        use:hit
+        onclick={onExport}>{t("settings.data.export")}</button
+      >
+      <button
+        type="button"
+        class="chamfer press min-h-10 bg-surf px-4 text-sm font-bold ring-1 ring-line2 ring-inset hover:text-hi"
+        use:hit
+        onclick={() => openLayer("import")}>{t("settings.data.restore")}</button
+      >
+    </div>
+    <p class="text-xs text-muted" role="status">
+      {exported
+        ? text().f("settings.data.exported", {
+            file: exported.name,
+            size: Math.max(1, Math.round(exported.size / 1024))
+          })
+        : t("settings.data.hint")}
+    </p>
+    <div
+      class={[
+        "flex flex-col gap-2 border bg-surf px-3 py-2.5",
+        confirmClear ? "border-now" : "border-line"
+      ]}
+    >
+      <div class="flex items-center gap-3">
+        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span class="text-sm font-bold">{t("settings.data.clear")}</span>
+          <span class="text-xs text-muted">{t("settings.data.clearHint")}</span>
+        </span>
+        {#if !confirmClear}
+          <button
+            type="button"
+            class="chamfer press min-h-10 shrink-0 bg-surf px-4 text-sm font-bold ring-1 ring-line2 ring-inset hover:text-hi"
+            use:hit
+            onclick={() => {
+              confirmClear = true;
+              cleared = false;
+            }}>{t("settings.data.clearAsk")}</button
+          >
+        {/if}
+      </div>
+      {#if confirmClear}
+        <p class="text-sm font-bold">{t("settings.data.clearConfirm")}</p>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            class="press min-h-10 px-4 text-sm font-bold hover:text-hi"
+            onclick={() => (confirmClear = false)}>{t("settings.data.cancel")}</button
+          >
+          <button
+            type="button"
+            class="chamfer press min-h-10 bg-brand px-4 text-sm font-bold text-brand-fg"
+            use:hit
+            onclick={onClear}>{t("settings.data.clearConfirmButton")}</button
+          >
+        </div>
+      {:else if cleared}
+        <p class="text-xs font-bold text-hi" role="status">{t("settings.data.cleared")}</p>
+      {/if}
+    </div>
+  </section>
+
+  <section class="flex flex-col gap-2" aria-labelledby="settings-account">
+    <h3 id="settings-account" class="tick-heading text-[15px] font-black">
+      {t("settings.account")}
+    </h3>
+    <div class="flex flex-col gap-0.5 border border-line bg-surf px-3 py-2.5">
+      <span class="text-sm font-bold">{t("settings.account.sync")}</span>
+      <span class="text-xs text-muted">{t("settings.account.hint")}</span>
+    </div>
+  </section>
+
+  <section class="flex flex-col gap-2" aria-labelledby="settings-about">
+    <h3 id="settings-about" class="tick-heading text-[15px] font-black">{t("settings.about")}</h3>
+    <dl class="flex flex-col gap-px border border-line bg-line">
+      <div class="flex items-center gap-3 bg-surf px-3 py-2.5">
+        <dt class="flex-1 text-sm font-bold">{t("settings.about.version")}</dt>
+        <dd class="font-mono text-sm">{version}</dd>
+      </div>
+      <div class="flex flex-col gap-0.5 bg-surf px-3 py-2.5">
+        <dt class="text-sm font-bold">{t("settings.about.credits")}</dt>
+        <dd class="text-xs text-muted">{t("settings.about.creditsText")}</dd>
+      </div>
+    </dl>
   </section>
 </div>

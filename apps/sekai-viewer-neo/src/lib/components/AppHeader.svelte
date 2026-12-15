@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SvelteURLSearchParams } from "svelte/reactivity";
   import { navigate } from "#lib/navigate.js";
   import magnify from "@iconify-icons/mdi/magnify";
   import cogOutline from "@iconify-icons/mdi/cog-outline";
@@ -21,17 +22,30 @@
     if (onFind) query = pageUrl().searchParams.get("q") ?? "";
   });
 
-  const submit = (event: SubmitEvent): void => {
-    event.preventDefault();
-    const q = query.trim();
-    navigate(q ? `/find?q=${encodeURIComponent(q)}` : "/find", { reset: false });
+  /** The find page for `q`: on the find page it keeps the other conditions (characters…). */
+  const findHref = (q: string): string => {
+    const params = new SvelteURLSearchParams(onFind ? pageUrl().search : "");
+    if (q) params.set("q", q);
+    else params.delete("q");
+    const search = params.toString();
+    return search ? `/find?${search}` : "/find";
   };
 
-  // Typing on the find page updates its results in place (no new history entry per key).
+  const submit = (event: SubmitEvent): void => {
+    event.preventDefault();
+    clearTimeout(typing);
+    navigate(findHref(query.trim()), { reset: false });
+  };
+
+  // Typing on the find page updates its results in place (no new history entry per key), once
+  // the visitor pauses.
+  let typing: ReturnType<typeof setTimeout> | undefined;
   const oninput = (): void => {
     if (!onFind) return;
-    const q = query.trim();
-    navigate(q ? `/find?q=${encodeURIComponent(q)}` : "/find", { replace: true, reset: false });
+    clearTimeout(typing);
+    typing = setTimeout(() => {
+      navigate(findHref(query.trim()), { replace: true, reset: false });
+    }, 250);
   };
 
   const regionLabel = $derived(

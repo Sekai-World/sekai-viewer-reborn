@@ -93,6 +93,18 @@ class LocalStore {
 
   inCompare = (id: number): boolean => this.data.compare.includes(id);
   toggleCompare = (id: number): void => this.set("compare", toggleCompare(this.data.compare, id));
+  clearCompare = (): void => this.set("compare", []);
+
+  /** How much is kept here, as settings › Local data shows it. */
+  counts = $derived({
+    oshi: this.data.oshi.length,
+    favorites:
+      this.data.favoriteCards.length +
+      this.data.favoriteSongs.length +
+      this.data.favoriteStories.length,
+    owned: this.data.owned.length,
+    read: Object.values(this.data.reading).filter((entry) => entry.read).length
+  });
 
   /** Records a view; safe to call from an effect (it does not track what it reads). */
   viewed = (item: Omit<Viewed, "at">): void =>
