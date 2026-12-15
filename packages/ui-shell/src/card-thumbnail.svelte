@@ -2,14 +2,14 @@
   import Icon from "@iconify/svelte";
   import { onDestroy } from "svelte";
   import { getCardAttrIconUrl } from "./card-attr-icons";
-  import rarityBirthdayUrl from "./assets/card-icons/rarity_birthday.png";
-  import rarityStarAfterTrainingUrl from "./assets/card-icons/rarity_star_afterTraining.png";
-  import rarityStarNormalUrl from "./assets/card-icons/rarity_star_normal.png";
-  import frame1Url from "./assets/card-frames/cardFrame_S_1.png";
-  import frame2Url from "./assets/card-frames/cardFrame_S_2.png";
-  import frame3Url from "./assets/card-frames/cardFrame_S_3.png";
-  import frame4Url from "./assets/card-frames/cardFrame_S_4.png";
-  import frameBirthdayUrl from "./assets/card-frames/cardFrame_S_bd.png";
+  import rarityBirthdayUrl from "@platform/image-composer/assets/card-icons/rarity_birthday.png";
+  import rarityStarAfterTrainingUrl from "@platform/image-composer/assets/card-icons/rarity_star_afterTraining.png";
+  import rarityStarNormalUrl from "@platform/image-composer/assets/card-icons/rarity_star_normal.png";
+  import frame1Url from "@platform/image-composer/assets/card-frames/cardFrame_S_1.png";
+  import frame2Url from "@platform/image-composer/assets/card-frames/cardFrame_S_2.png";
+  import frame3Url from "@platform/image-composer/assets/card-frames/cardFrame_S_3.png";
+  import frame4Url from "@platform/image-composer/assets/card-frames/cardFrame_S_4.png";
+  import frameBirthdayUrl from "@platform/image-composer/assets/card-frames/cardFrame_S_bd.png";
   import {
     ImageRetryController,
     STATIC_ASSET_RETRY_POLICY,
@@ -31,7 +31,8 @@
     maxSize = 160,
     containerClass = "relative overflow-hidden rounded-lg bg-base-200 aspect-square",
     imageClass = "size-full object-cover",
-    retryPolicy = STATIC_ASSET_RETRY_POLICY
+    retryPolicy = STATIC_ASSET_RETRY_POLICY,
+    composedSrc = null
   }: {
     src: string | null;
     alt: string;
@@ -48,19 +49,29 @@
     containerClass?: string;
     imageClass?: string;
     retryPolicy?: ImageRetryPolicy;
+    /**
+     * URL of the finished picture (art, frame, attribute and stars in one image), drawn as the
+     * one image instead of the layers when both `showFrame` and `showIcons` are on. If it fails
+     * after its retries, the layered thumbnail is drawn instead.
+     */
+    composedSrc?: string | null;
   } = $props();
 
   let imageVisible = $state(false);
   let observedNode: HTMLDivElement | null = $state(null);
   let previousSourceKey: string | null = null;
   let previousLoadMode: "immediate" | "visible" | null = null;
+  // The composed URL that finally failed; the layers are drawn for it from then on.
+  let failedComposedSrc: string | null = $state(null);
 
-  const getInitialRetrySources = (): [string, string | undefined, ImageRetryPolicy] => [
-    src ?? "",
-    fallbackSrc ?? undefined,
-    retryPolicy
-  ];
-  const imageRetry = new ImageRetryController(...getInitialRetrySources());
+  const composedActive = $derived(
+    !!composedSrc && showFrame && showIcons && failedComposedSrc !== composedSrc
+  );
+  const getRetrySources = (): [string, string | undefined, ImageRetryPolicy] =>
+    composedActive
+      ? [composedSrc ?? "", undefined, retryPolicy]
+      : [src ?? "", fallbackSrc ?? undefined, retryPolicy];
+  const imageRetry = new ImageRetryController(...getRetrySources());
   const currentSrc = $derived(imageRetry.currentSrc);
   const shouldRenderImage = $derived(loadMode === "immediate" || imageVisible);
   const resolvedRarityCount = $derived(
@@ -68,7 +79,14 @@
   );
 
   $effect.pre(() => {
-    const sourceKey = `${src ?? ""}\0${fallbackSrc ?? ""}`;
+    // A composed picture that finally failed falls back to the layers before anything paints.
+    if (composedActive && imageRetry.imageFailed) {
+      failedComposedSrc = composedSrc;
+    }
+  });
+
+  $effect.pre(() => {
+    const sourceKey = `${src ?? ""}\0${fallbackSrc ?? ""}\0${composedSrc ?? ""}`;
     const sourceChanged = previousSourceKey !== null && previousSourceKey !== sourceKey;
     const loadModeChanged = previousLoadMode !== null && previousLoadMode !== loadMode;
 
@@ -81,7 +99,7 @@
 
     previousSourceKey = sourceKey;
     previousLoadMode = loadMode;
-    imageRetry.setSources(src ?? "", fallbackSrc ?? undefined, retryPolicy);
+    imageRetry.setSources(...getRetrySources());
   });
 
   onDestroy(() => imageRetry.dispose());
@@ -184,8 +202,9 @@
     {/key}
   {/if}
 
-  <!-- The frame, stars, and attribute are drawn at once; the art fades in under them. -->
-  {#if showFrame}
+  <!-- The frame, stars, and attribute are drawn at once; the art fades in under them. A composed
+       picture already contains them. -->
+  {#if showFrame && !composedActive}
     {@const frameUrl = getFrameUrl()}
     {#if frameUrl}
       <img
@@ -198,7 +217,7 @@
     {/if}
   {/if}
 
-  {#if showIcons}
+  {#if showIcons && !composedActive}
     {@const attrIconUrl = getCardAttrIconUrl(attr)}
     {@const rarityIconUrl = getRarityIconUrl()}
     <svg
