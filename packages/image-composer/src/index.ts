@@ -15,10 +15,12 @@ export {
   CARD_ATTRIBUTES,
   CARD_RARITIES,
   CARD_THUMBNAIL_ATTR_ICON,
-  CARD_THUMBNAIL_ICON_SHADOWS,
+  CARD_THUMBNAIL_FRAME_BOTTOM_BAND,
+  CARD_THUMBNAIL_LEVEL_BAR,
+  CARD_THUMBNAIL_MASTER_RANK,
+  CARD_THUMBNAIL_ROW_BOTTOM,
   CARD_THUMBNAIL_SIZE,
   CARD_THUMBNAIL_STAR,
-  CARD_THUMBNAIL_VIEWBOX_SIZE,
   getCardThumbnailArtKey,
   getCardThumbnailLayout,
   isCardAssetBundleName,
@@ -77,4 +79,5 @@ export {
   type PictureSpec,
   type PictureUrlParseResult
 } from "./picture-url";
+export { getLevelTextLayers } from "./level-text";
 export { isRefererAllowed, parseRefererAllowlist } from "./referer-policy";

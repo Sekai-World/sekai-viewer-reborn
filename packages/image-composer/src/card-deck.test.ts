@@ -123,15 +123,21 @@ describe("deck card layout", () => {
         fit: "fill",
         shadows: []
       },
-      {
-        source: { kind: "text", text: "Lv.60", size: 28 },
-        x: 16,
-        y: 456,
-        width: 278,
-        height: 48,
-        fit: "contain",
+      ...[
+        ["L", 16, 15],
+        ["v", 31, 16],
+        ["dot", 46, 5],
+        ["6", 53, 14],
+        ["0", 68, 15]
+      ].map(([name, x, width]) => ({
+        source: { kind: "static", name: `level-glyphs/glyph_${name}.png` },
+        x,
+        y: 470,
+        width,
+        height: 26,
+        fit: "fill",
         shadows: []
-      },
+      })),
       frame("4"),
       sprite("card-icons/icon_attribute_cool_64.png", 8, 0, 64, 68),
       ...starRow("card-icons/rarity_star_afterTraining.png", 4, 412)
@@ -145,7 +151,12 @@ describe("deck card layout", () => {
 
     const withBar = getCardDeckLayout(spec({ masterRank: 1, level: 1 })).layers;
     expect(withBar.at(-1)).toEqual(sprite("master-rank/masterRank_L_1.png", 218, 368, 84));
-    expect(withBar[2]?.source).toEqual({ kind: "text", text: "Lv.1", size: 28 });
+    expect(withBar.slice(2, 6).map((layer) => layer.source)).toEqual(
+      ["L", "v", "dot", "1"].map((name) => ({
+        kind: "static",
+        name: `level-glyphs/glyph_${name}.png`
+      }))
+    );
   });
 
   it("draws the birthday frame and one birthday icon", () => {

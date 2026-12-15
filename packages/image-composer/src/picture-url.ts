@@ -25,7 +25,7 @@ export type PictureSpec =
  * look. Each kind has its own, so changing one kind leaves the others' cached pictures alone.
  */
 export const COMPOSITION_VERSIONS: Readonly<Record<PictureSpec["kind"], number>> = Object.freeze({
-  "card-thumbnail": 1,
+  "card-thumbnail": 2,
   "card-landscape": 1,
   "card-deck": 1,
   "card-deck-slim": 1,
@@ -57,7 +57,7 @@ const KIND_PATHS: Readonly<Record<PictureSpec["kind"], string>> = {
 
 /** The optional query parameters each kind accepts, in their canonical order. */
 const OPTIONAL_PARAMETERS: Readonly<Record<PictureSpec["kind"], readonly ("m" | "lv")[]>> = {
-  "card-thumbnail": [],
+  "card-thumbnail": ["m", "lv"],
   "card-landscape": ["m"],
   "card-deck": ["m", "lv"],
   "card-deck-slim": [],
@@ -88,8 +88,9 @@ const trimTrailingSlashes = (base: string): string => {
  * The one URL of a picture under `base` (the path the app mounts the endpoint at, such as
  * `/img`): `{base}/card/{kind}/{region}/{assetBundleName}_{normal|after_training}.webp`, where
  * `{kind}` is `thumbnail`, `landscape`, `deck`, `deck-slim` or `gacha-result`, followed by
- * `?r={rarity}&a={attr}&v={version}`, with `&m={masterRank}` (landscape, deck and gacha result
- * cards with a master rank) and then `&lv={level}` (deck cards with a level) before `v`. Every
+ * `?r={rarity}&a={attr}&v={version}`, with `&m={masterRank}` (thumbnails, landscape, deck and
+ * gacha result cards with a master rank) and then `&lv={level}` (thumbnails and deck cards with a
+ * level) before `v`. Every
  * value comes from a closed set or a strict pattern, so nothing needs escaping and the edge cache
  * key is stable.
  */
@@ -207,10 +208,10 @@ export const parsePictureUrl = (path: string, search: string): PictureUrlParseRe
     case "card-gacha-result":
       spec = { kind, ...card, masterRank };
       break;
+    case "card-thumbnail":
     case "card-deck":
       spec = { kind, ...card, masterRank, level };
       break;
-    case "card-thumbnail":
     case "card-deck-slim":
       spec = { kind, ...card };
       break;

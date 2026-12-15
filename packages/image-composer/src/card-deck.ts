@@ -13,6 +13,7 @@ import {
   type PictureLayout,
   type PictureRegion
 } from "./layout";
+import { getLevelTextLayers } from "./level-text";
 
 /**
  * The deck cards in the game's own layout: the 310×512 deck card (`DeckCard`, `cardFrame_M_*`)
@@ -46,8 +47,8 @@ export const CARD_DECK_FRAME_BOTTOM_BAND = 8;
 /**
  * The parameter bar. Game: 310×56.39 along the card's bottom edge, under the frame. Site choice:
  * its look (black at 60 %; no game sprite is bundled) and its text, `Lv.{level}` in white Roboto
- * Bold, 28 px to the em, 16 from the left edge and centred on the bar's height above the frame's
- * bottom band.
+ * Bold (pre-drawn glyphs, `src/level-text.ts`), 28 px to the em, 16 from the left edge, its `L`
+ * centred on the bar's height above the frame's bottom band.
  */
 export const CARD_DECK_LEVEL_BAR = Object.freeze({
   y: CARD_DECK_HEIGHT - 56.39,
@@ -150,15 +151,13 @@ const levelLayers = (level: number): PictureLayer[] => {
       fit: "fill",
       shadows: []
     },
-    {
-      source: { kind: "text", text: `Lv.${level}`, size: CARD_DECK_LEVEL_BAR.textSize },
-      x: CARD_DECK_LEVEL_BAR.textX,
-      y: bar.y,
-      width: CARD_DECK_WIDTH - CARD_DECK_LEVEL_BAR.textX * 2,
-      height: textBottom - bar.y,
-      fit: "contain",
-      shadows: []
-    }
+    ...getLevelTextLayers(
+      level,
+      CARD_DECK_LEVEL_BAR.textX,
+      bar.y,
+      textBottom - bar.y,
+      CARD_DECK_LEVEL_BAR.textSize
+    )
   ];
 };
 

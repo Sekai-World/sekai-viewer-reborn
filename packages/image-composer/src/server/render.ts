@@ -7,7 +7,6 @@ import type {
   PictureRegion
 } from "../layout";
 import { readStaticLayer } from "./static-layers";
-import { renderText } from "./text";
 
 /** Reads one remote layer from one region's bucket: its bytes, or null when it is not there. */
 export type RemoteLayerFetcher = (
@@ -81,9 +80,6 @@ const drawLayerImage = async (
         }
       })
     );
-  }
-  if (source.kind === "text") {
-    return toRawImage(await renderText(source.text, source.size, layer.width, layer.height));
   }
   return resizeLayer(layer, await readSource(source, fetchRemoteLayer));
 };

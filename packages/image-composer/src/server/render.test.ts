@@ -1,10 +1,6 @@
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
-import {
-  CARD_THUMBNAIL_STAR,
-  getCardThumbnailLayout,
-  type CardThumbnailSpec
-} from "../card-thumbnail";
+import { getCardThumbnailLayout, type CardThumbnailSpec } from "../card-thumbnail";
 import { getCardLandscapeLayout, type CardLandscapeSpec } from "../card-landscape";
 import {
   getCardDeckLayout,
@@ -79,13 +75,15 @@ const spec = (overrides: Partial<CardThumbnailSpec> = {}): CardThumbnailSpec => 
   trained: false,
   rarity: "4",
   attr: "cool",
+  masterRank: null,
+  level: null,
   ...overrides
 });
 
 const fetcherWith = (art: Uint8Array | null): RemoteLayerFetcher => vi.fn(async () => art);
 
-/** Centre of star `index` on the canvas (the layout's 33-pixel boxes from x 3, 35, 67, 99). */
-const starCentre = (index: number) => ({ x: [3, 35, 67, 99][index]! + 16, y: 111 + 16 });
+/** Centre of star `index` on the canvas (the layout's 22-pixel boxes from x 4, 26, 48, 70). */
+const starCentre = (index: number) => ({ x: [4, 26, 48, 70][index]! + 11, y: 120 + 11 });
 
 describe("static layers", () => {
   it("embeds every static layer as a decodable PNG", async () => {
@@ -155,14 +153,21 @@ describe("renderPicture", () => {
     const frameBorder = await layerPixel("card-frames/cardFrame_S_4.png", 152, 76, 1, "fill");
     expect(frameBorder[3]).toBe(255);
     expectClose(at(76, 1), frameBorder);
-    // The attribute icon sits over the frame in the top-left corner.
-    const attr = await layerPixel("card-icons/icon_attribute_cool_64.png", 44, 22, 22, "contain");
+    // The attribute icon sits over the frame in its 34×36 box at (2, 0).
+    const attr = await layerPixel(
+      "card-icons/icon_attribute_cool_64.png",
+      34,
+      17,
+      18,
+      "contain",
+      36
+    );
     expect(attr[3]).toBe(255);
-    expectClose(at(22, 22), attr);
+    expectClose(at(2 + 17, 18), attr);
   });
 
   it("draws one star per level, at the positions of the overlay", async () => {
-    const star = await layerPixel("card-icons/rarity_star_normal.png", 33, 16, 16, "contain");
+    const star = await layerPixel("card-icons/rarity_star_normal.png", 22, 11, 11, "contain");
     expect(star[3]).toBe(255);
     const art = await solidArt(GREEN);
     const two = await decode(
@@ -171,15 +176,38 @@ describe("renderPicture", () => {
     expectClose(two.at(starCentre(0).x, starCentre(0).y), star);
     expectClose(two.at(starCentre(1).x, starCentre(1).y), star);
     expectClose(two.at(starCentre(2).x, starCentre(2).y), [0, 255, 0, 255]);
-    expect(CARD_THUMBNAIL_STAR.step * 1.52).toBeCloseTo(31.92);
+  });
+
+  it("draws the thumbnail's bar under the frame and the master rank in the corner", async () => {
+    const rank = await layerPixel("master-rank/masterRank_S_3.png", 54, 27, 27, "contain");
+    expect(rank[3]).toBe(255);
+    const { at } = await decode(
+      await renderPicture(
+        getCardThumbnailLayout(spec({ masterRank: 3, level: 60 })),
+        fetcherWith(await solidArt(GREEN))
+      )
+    );
+    // Black at 60 % over the green art, right of the text and left of the rank.
+    expectClose(at(80, 140), [0, 102, 0, 255]);
+    // The stem of the L sprite, drawn in its 8×15 box at (6, 127).
+    expect(
+      at(7, 132)
+        .slice(0, 3)
+        .every((channel) => channel > 200)
+    ).toBe(true);
+    // The frame's bottom band is drawn over the bar.
+    const frameBand = await layerPixel("card-frames/cardFrame_S_4.png", 152, 80, 150, "fill");
+    expect(frameBand[3]).toBe(255);
+    expectClose(at(80, 150), frameBand);
+    expectClose(at(98 + 27, 98 + 27), rank);
   });
 
   it("draws trained stars for a trained card", async () => {
     const trainedStar = await layerPixel(
       "card-icons/rarity_star_afterTraining.png",
-      33,
-      16,
-      16,
+      22,
+      11,
+      11,
       "contain"
     );
     const { at } = await decode(
@@ -194,7 +222,7 @@ describe("renderPicture", () => {
   });
 
   it("draws the birthday frame and icon for a birthday card", async () => {
-    const birthday = await layerPixel("card-icons/rarity_birthday.png", 33, 16, 16, "contain");
+    const birthday = await layerPixel("card-icons/rarity_birthday.png", 22, 11, 11, "contain");
     const frame = await layerPixel("card-frames/cardFrame_S_bd.png", 152, 76, 1, "fill");
     const { at } = await decode(
       await renderPicture(
@@ -444,6 +472,13 @@ describe("renderPicture of deck cards", () => {
     expectClose(withLevel.at(300, 470), [0, 102, 0, 255]);
     // "Lv.60" from x 16: its digits reach past x 50.
     expect(whitePixels(withLevel)).toBeGreaterThan(50);
+    // The stem of the L sprite, drawn in its 15×26 box at (16, 470).
+    expect(
+      withLevel
+        .at(17, 480)
+        .slice(0, 3)
+        .every((channel) => channel > 200)
+    ).toBe(true);
   });
 
   it("moves the stars above the bar when it is drawn", async () => {

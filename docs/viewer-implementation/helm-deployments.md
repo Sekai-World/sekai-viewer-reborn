@@ -288,10 +288,14 @@ Before turning it on for a host, Cloudflare needs:
 While `PUBLIC_COMPOSED_CARD_THUMBNAILS` is `true`, `/img/` answers five kinds of
 picture, all drawn by `@platform/image-composer`:
 
-- `GET /img/card/thumbnail/{region}/{assetBundleName}_{normal|after_training}.webp?r={1|2|3|4|bd}&a={attr}&v={version}`:
-  a 152×152 lossy WebP with alpha, the `thumbnail/chara` art with its square
-  frame, attribute icon and rarity stars, the way ui-shell `CardThumbnail`
-  draws its layers.
+- `GET /img/card/thumbnail/{region}/{assetBundleName}_{normal|after_training}.webp?r={1|2|3|4|bd}&a={attr}[&m={1-5}][&lv={1-60}]&v={version}`:
+  a 152×152 lossy WebP with alpha, the in-game square thumbnail
+  (`UIPartsCardThumbnail`): the `thumbnail/chara` art under the `cardFrame_S`
+  frame, the 64 attribute icon at the top left and a row of rarity stars near
+  the bottom. Only with `lv` a dark 32-pixel parameter bar with `Lv.{lv}` runs
+  along the bottom under the frame and the stars sit above it. Only with `m`
+  the master rank diamond is drawn in the bottom right corner. ui-shell
+  `CardThumbnail` draws the same geometry in layers.
 - `GET /img/card/landscape/{region}/{assetBundleName}_{normal|after_training}.webp?r={1|2|3|4|bd}&a={attr}[&m={1-5}]&v={version}`:
   a 940×530 lossy WebP without alpha, the in-game landscape card
   (`UIPartsCardSmallStill`): the `character/member_small` art under the
@@ -325,17 +329,16 @@ endpoint never calls master-api: it reads the art from the JP bucket, then the
 region's, of `SEKAI_REMOTE_ASSET_BASE_URL` (else `PUBLIC_REMOTE_ASSET_BASE_URL`),
 5 s and 4 MiB per read, decoding at most 2048×2048 pixels (`member_small` art
 has not been measured; `member_cutout` art is 600×576); frames, icons and the
-font of the level text (Roboto, Apache-2.0) are bundled into the server build.
-The first level text a process draws writes that font, and an empty fontconfig
-configuration unless `FONTCONFIG_FILE` is set, to a new directory under the
-system temporary directory, so the pod needs a writable `/tmp`.
+level text's glyphs (pre-drawn from Roboto, Apache-2.0) are bundled into the
+server build, so drawing needs no font and writes no file.
 Only the canonical URL is accepted: a malformed path or query, other or repeated
 parameters, another parameter order (`r`, `a`, then `m`, then `lv`, then `v`),
 a master rank outside 1–5 (the game draws nothing for rank 0), a level outside
 1–60 or with leading zeros, a parameter the kind does not take (`m` on a
-thumbnail or slim deck card, `lv` on anything but a deck card), or any
+slim deck card, `lv` on anything but a thumbnail or deck card), or any
 percent-encoding answer 400; an unknown picture kind and another composition
-version (`v`, now `1` for each kind; each kind has its own) answer 404, and so does art missing
+version (`v`, now `2` for thumbnails, so their old `v=1` URLs among them, and
+`1` for the other kinds; each kind has its own) answer 404, and so does art missing
 from every bucket. An unreadable or undecodable art read
 answers 502, and so does a redirect from the asset origin; the first 403 from
 it is logged once, since a 403 can also mean the origin refuses the server.

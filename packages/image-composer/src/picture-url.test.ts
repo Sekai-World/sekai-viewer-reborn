@@ -16,7 +16,9 @@ const spec: CardThumbnailSpec = {
   assetBundleName: "res005_no012",
   trained: true,
   rarity: "bd",
-  attr: "happy"
+  attr: "happy",
+  masterRank: null,
+  level: null
 };
 
 const CANONICAL_PATH = "card/thumbnail/kr/res005_no012_after_training.webp";
@@ -82,7 +84,7 @@ const parseBuilt = (url: string) => {
 describe("buildPictureUrl", () => {
   it("builds the canonical URL under the mount point", () => {
     expect(COMPOSITION_VERSIONS).toEqual({
-      "card-thumbnail": 1,
+      "card-thumbnail": 2,
       "card-landscape": 1,
       "card-deck": 1,
       "card-deck-slim": 1,
@@ -91,7 +93,7 @@ describe("buildPictureUrl", () => {
     expect(buildPictureUrl(spec, "/img")).toBe(`/img/${CANONICAL_PATH}${CANONICAL_QUERY}`);
     expect(buildPictureUrl(spec, "/img/")).toBe(`/img/${CANONICAL_PATH}${CANONICAL_QUERY}`);
     expect(buildPictureUrl({ ...spec, trained: false, rarity: "2", attr: "cute" }, "")).toBe(
-      "/card/thumbnail/kr/res005_no012_normal.webp?r=2&a=cute&v=1"
+      "/card/thumbnail/kr/res005_no012_normal.webp?r=2&a=cute&v=2"
     );
   });
 
@@ -102,6 +104,24 @@ describe("buildPictureUrl", () => {
         const url = new URL(buildPictureUrl(original, "/img"), "https://example.test");
         const result = parsePictureUrl(url.pathname.slice("/img/".length), url.search);
         expect(result).toEqual({ ok: true, spec: original });
+      }
+    }
+  });
+
+  it("builds thumbnail URLs with the master rank, then the level, before the version", () => {
+    expect(buildPictureUrl({ ...spec, masterRank: 4, level: 60 }, "/img")).toBe(
+      `/img/${CANONICAL_PATH}?r=bd&a=happy&m=4&lv=60&v=2`
+    );
+    expect(buildPictureUrl({ ...spec, level: 1 }, "/img")).toBe(
+      `/img/${CANONICAL_PATH}?r=bd&a=happy&lv=1&v=2`
+    );
+    for (const masterRank of [null, 1, 5] as const) {
+      for (const level of [null, 1, 60]) {
+        const original = { ...spec, masterRank, level };
+        expect(parseBuilt(buildPictureUrl(original, "/img"))).toEqual({
+          ok: true,
+          spec: original
+        });
       }
     }
   });
@@ -198,16 +218,20 @@ describe("parsePictureUrl", () => {
     ["no query", CANONICAL_PATH, "", 400],
     ["a missing parameter", CANONICAL_PATH, "?r=bd&a=happy", 400],
     ["an unknown parameter", CANONICAL_PATH, `${CANONICAL_QUERY}&x=1`, 400],
-    ["a repeated parameter", CANONICAL_PATH, `${CANONICAL_QUERY}&v=1`, 400],
-    ["an unknown rarity", CANONICAL_PATH, "?r=5&a=happy&v=1", 400],
-    ["an unknown attribute", CANONICAL_PATH, "?r=bd&a=fire&v=1", 400],
-    ["a malformed version", CANONICAL_PATH, "?r=bd&a=happy&v=01", 400],
-    ["a non-numeric version", CANONICAL_PATH, "?r=bd&a=happy&v=one", 400],
-    ["another parameter order", CANONICAL_PATH, "?a=happy&r=bd&v=1", 400],
-    ["an encoded value", CANONICAL_PATH, "?r=b%64&a=happy&v=1", 400],
+    ["a repeated parameter", CANONICAL_PATH, `${CANONICAL_QUERY}&v=2`, 400],
+    ["an unknown rarity", CANONICAL_PATH, "?r=5&a=happy&v=2", 400],
+    ["an unknown attribute", CANONICAL_PATH, "?r=bd&a=fire&v=2", 400],
+    ["a malformed version", CANONICAL_PATH, "?r=bd&a=happy&v=02", 400],
+    ["a non-numeric version", CANONICAL_PATH, "?r=bd&a=happy&v=two", 400],
+    ["another parameter order", CANONICAL_PATH, "?a=happy&r=bd&v=2", 400],
+    ["an encoded value", CANONICAL_PATH, "?r=b%64&a=happy&v=2", 400],
     ["a trailing ampersand", CANONICAL_PATH, `${CANONICAL_QUERY}&`, 400],
-    ["another version", CANONICAL_PATH, "?r=bd&a=happy&v=2", 404],
-    ["a master rank on a thumbnail", CANONICAL_PATH, "?r=bd&a=happy&m=3&v=1", 400]
+    ["the first version", CANONICAL_PATH, "?r=bd&a=happy&v=1", 404],
+    ["the first version with a master rank", CANONICAL_PATH, "?r=bd&a=happy&m=3&v=1", 404],
+    ["a later version", CANONICAL_PATH, "?r=bd&a=happy&v=3", 404],
+    ["a thumbnail master rank over 5", CANONICAL_PATH, "?r=bd&a=happy&m=6&v=2", 400],
+    ["a thumbnail level 61", CANONICAL_PATH, "?r=bd&a=happy&lv=61&v=2", 400],
+    ["a thumbnail level before its master rank", CANONICAL_PATH, "?r=bd&a=happy&lv=5&m=3&v=2", 400]
   ])("rejects %s", (_label, path, search, status) => {
     expect(parsePictureUrl(path, search)).toMatchObject({ ok: false, status });
   });

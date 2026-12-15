@@ -47,11 +47,29 @@ export const STATIC_LAYER_NAMES = [
   "card-icons/rarity_birthday.png",
   "card-icons/rarity_star_afterTraining.png",
   "card-icons/rarity_star_normal.png",
+  "level-glyphs/glyph_0.png",
+  "level-glyphs/glyph_1.png",
+  "level-glyphs/glyph_2.png",
+  "level-glyphs/glyph_3.png",
+  "level-glyphs/glyph_4.png",
+  "level-glyphs/glyph_5.png",
+  "level-glyphs/glyph_6.png",
+  "level-glyphs/glyph_7.png",
+  "level-glyphs/glyph_8.png",
+  "level-glyphs/glyph_9.png",
+  "level-glyphs/glyph_L.png",
+  "level-glyphs/glyph_dot.png",
+  "level-glyphs/glyph_v.png",
   "master-rank/masterRank_L_1.png",
   "master-rank/masterRank_L_2.png",
   "master-rank/masterRank_L_3.png",
   "master-rank/masterRank_L_4.png",
-  "master-rank/masterRank_L_5.png"
+  "master-rank/masterRank_L_5.png",
+  "master-rank/masterRank_S_1.png",
+  "master-rank/masterRank_S_2.png",
+  "master-rank/masterRank_S_3.png",
+  "master-rank/masterRank_S_4.png",
+  "master-rank/masterRank_S_5.png"
 ] as const;
 export type StaticLayerName = (typeof STATIC_LAYER_NAMES)[number];
 
@@ -63,13 +81,7 @@ export type LayerSource =
   /** A bucket-relative asset key, read from the first region in `regions` that has it. */
   | { kind: "remote"; key: string; regions: readonly PictureRegion[] }
   /** The whole box in one colour; `fit` does not apply. */
-  | { kind: "solid"; color: LayerColor }
-  /**
-   * One line of white text in the bundled font (Roboto Bold), `size` pixels to the em, drawn at
-   * its own size from the box's left edge and centred on its height; text larger than the box is
-   * shrunk to fit it. `fit` does not apply.
-   */
-  | { kind: "text"; text: string; size: number };
+  | { kind: "solid"; color: LayerColor };
 
 /**
  * How a source fills its box: `cover` crops to fill it (CSS `object-fit: cover`), `fill`

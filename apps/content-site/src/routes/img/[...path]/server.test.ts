@@ -42,7 +42,7 @@ vi.mock("$app/env/public", async (importOriginal) => ({
 import { GET } from "./+server";
 
 const PATH = "/img/card/thumbnail/en/res001_no001_normal.webp";
-const QUERY = "?r=4&a=cool&v=1";
+const QUERY = "?r=4&a=cool&v=2";
 const LANDSCAPE_PATH = "/img/card/landscape/en/res001_no001_normal.webp";
 const LANDSCAPE_QUERY = "?r=4&a=cool&m=2&v=1";
 const DECK_PATH = "/img/card/deck/en/res001_no004_normal.webp";
@@ -112,7 +112,8 @@ describe("composed image switch", () => {
 describe("composed image validation", () => {
   it.each([
     ["the canonical URL", `${PATH}${QUERY}`, 200],
-    ["another composition version", `${PATH}?r=4&a=cool&v=2`, 404],
+    ["the first thumbnail version", `${PATH}?r=4&a=cool&v=1`, 404],
+    ["another composition version", `${PATH}?r=4&a=cool&v=3`, 404],
     ["an unknown picture kind", `/img/card/banner/en/res001_no001_normal.webp${QUERY}`, 404],
     ["a path outside a picture", `/img${QUERY}`, 404],
     ["an unknown region", `/img/card/thumbnail/xx/res001_no001_normal.webp${QUERY}`, 400],
@@ -128,12 +129,14 @@ describe("composed image validation", () => {
     ["a missing query", PATH, 400],
     ["a missing parameter", `${PATH}?r=4&a=cool`, 400],
     ["an unknown parameter", `${PATH}${QUERY}&w=100`, 400],
-    ["a repeated parameter", `${PATH}?r=4&r=4&a=cool&v=1`, 400],
-    ["an unknown rarity", `${PATH}?r=5&a=cool&v=1`, 400],
-    ["an unknown attribute", `${PATH}?r=4&a=fire&v=1`, 400],
-    ["another parameter order", `${PATH}?a=cool&r=4&v=1`, 400],
-    ["a fragment-like value", `${PATH}?r=4&a=cool%23x&v=1`, 400],
-    ["a master rank on a thumbnail", `${PATH}?r=4&a=cool&m=2&v=1`, 400],
+    ["a repeated parameter", `${PATH}?r=4&r=4&a=cool&v=2`, 400],
+    ["an unknown rarity", `${PATH}?r=5&a=cool&v=2`, 400],
+    ["an unknown attribute", `${PATH}?r=4&a=fire&v=2`, 400],
+    ["another parameter order", `${PATH}?a=cool&r=4&v=2`, 400],
+    ["a fragment-like value", `${PATH}?r=4&a=cool%23x&v=2`, 400],
+    ["a thumbnail with a master rank and a level", `${PATH}?r=4&a=cool&m=2&lv=60&v=2`, 200],
+    ["a thumbnail master rank over 5", `${PATH}?r=4&a=cool&m=6&v=2`, 400],
+    ["a thumbnail level before its master rank", `${PATH}?r=4&a=cool&lv=60&m=2&v=2`, 400],
     ["the canonical landscape URL", `${LANDSCAPE_PATH}${LANDSCAPE_QUERY}`, 200],
     ["a landscape URL without a master rank", `${LANDSCAPE_PATH}?r=4&a=cool&v=1`, 200],
     ["another landscape version", `${LANDSCAPE_PATH}?r=4&a=cool&m=2&v=2`, 404],
@@ -163,7 +166,7 @@ describe("composed image validation", () => {
 
   it("renders the spec the URL names", async () => {
     const renderer = fakeRenderer();
-    await answer(`/img/card/thumbnail/kr/res021_no035_after_training.webp?r=bd&a=pure&v=1`, {
+    await answer(`/img/card/thumbnail/kr/res021_no035_after_training.webp?r=bd&a=pure&lv=7&v=2`, {
       renderer
     });
     expect(renderer.render).toHaveBeenCalledWith({
@@ -172,7 +175,9 @@ describe("composed image validation", () => {
       assetBundleName: "res021_no035",
       trained: true,
       rarity: "bd",
-      attr: "pure"
+      attr: "pure",
+      masterRank: null,
+      level: 7
     } satisfies PictureSpec);
   });
 

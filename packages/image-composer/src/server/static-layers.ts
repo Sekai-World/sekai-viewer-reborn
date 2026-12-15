@@ -34,11 +34,29 @@ import attrCute88 from "../assets/card-icons/icon_attribute_cute_88.png?inline";
 import attrHappy88 from "../assets/card-icons/icon_attribute_happy_88.png?inline";
 import attrMysterious88 from "../assets/card-icons/icon_attribute_mysterious_88.png?inline";
 import attrPure88 from "../assets/card-icons/icon_attribute_pure_88.png?inline";
+import levelGlyphL from "../assets/level-glyphs/glyph_L.png?inline";
+import levelGlyphV from "../assets/level-glyphs/glyph_v.png?inline";
+import levelGlyphDot from "../assets/level-glyphs/glyph_dot.png?inline";
+import levelGlyph0 from "../assets/level-glyphs/glyph_0.png?inline";
+import levelGlyph1 from "../assets/level-glyphs/glyph_1.png?inline";
+import levelGlyph2 from "../assets/level-glyphs/glyph_2.png?inline";
+import levelGlyph3 from "../assets/level-glyphs/glyph_3.png?inline";
+import levelGlyph4 from "../assets/level-glyphs/glyph_4.png?inline";
+import levelGlyph5 from "../assets/level-glyphs/glyph_5.png?inline";
+import levelGlyph6 from "../assets/level-glyphs/glyph_6.png?inline";
+import levelGlyph7 from "../assets/level-glyphs/glyph_7.png?inline";
+import levelGlyph8 from "../assets/level-glyphs/glyph_8.png?inline";
+import levelGlyph9 from "../assets/level-glyphs/glyph_9.png?inline";
 import masterRank1 from "../assets/master-rank/masterRank_L_1.png?inline";
 import masterRank2 from "../assets/master-rank/masterRank_L_2.png?inline";
 import masterRank3 from "../assets/master-rank/masterRank_L_3.png?inline";
 import masterRank4 from "../assets/master-rank/masterRank_L_4.png?inline";
 import masterRank5 from "../assets/master-rank/masterRank_L_5.png?inline";
+import masterRankS1 from "../assets/master-rank/masterRank_S_1.png?inline";
+import masterRankS2 from "../assets/master-rank/masterRank_S_2.png?inline";
+import masterRankS3 from "../assets/master-rank/masterRank_S_3.png?inline";
+import masterRankS4 from "../assets/master-rank/masterRank_S_4.png?inline";
+import masterRankS5 from "../assets/master-rank/masterRank_S_5.png?inline";
 
 const STATIC_LAYER_DATA_URLS: Readonly<Record<StaticLayerName, string>> = {
   "card-frames/cardFrame_L_1.png": frameL1,
@@ -74,11 +92,29 @@ const STATIC_LAYER_DATA_URLS: Readonly<Record<StaticLayerName, string>> = {
   "card-icons/icon_attribute_happy_88.png": attrHappy88,
   "card-icons/icon_attribute_mysterious_88.png": attrMysterious88,
   "card-icons/icon_attribute_pure_88.png": attrPure88,
+  "level-glyphs/glyph_L.png": levelGlyphL,
+  "level-glyphs/glyph_v.png": levelGlyphV,
+  "level-glyphs/glyph_dot.png": levelGlyphDot,
+  "level-glyphs/glyph_0.png": levelGlyph0,
+  "level-glyphs/glyph_1.png": levelGlyph1,
+  "level-glyphs/glyph_2.png": levelGlyph2,
+  "level-glyphs/glyph_3.png": levelGlyph3,
+  "level-glyphs/glyph_4.png": levelGlyph4,
+  "level-glyphs/glyph_5.png": levelGlyph5,
+  "level-glyphs/glyph_6.png": levelGlyph6,
+  "level-glyphs/glyph_7.png": levelGlyph7,
+  "level-glyphs/glyph_8.png": levelGlyph8,
+  "level-glyphs/glyph_9.png": levelGlyph9,
   "master-rank/masterRank_L_1.png": masterRank1,
   "master-rank/masterRank_L_2.png": masterRank2,
   "master-rank/masterRank_L_3.png": masterRank3,
   "master-rank/masterRank_L_4.png": masterRank4,
-  "master-rank/masterRank_L_5.png": masterRank5
+  "master-rank/masterRank_L_5.png": masterRank5,
+  "master-rank/masterRank_S_1.png": masterRankS1,
+  "master-rank/masterRank_S_2.png": masterRankS2,
+  "master-rank/masterRank_S_3.png": masterRankS3,
+  "master-rank/masterRank_S_4.png": masterRankS4,
+  "master-rank/masterRank_S_5.png": masterRankS5
 };
 
 const PNG_DATA_URL_PREFIX = "data:image/png;base64,";
