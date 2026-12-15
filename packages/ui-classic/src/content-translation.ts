@@ -55,6 +55,13 @@ export const parseExtraContentNames = (value: unknown): ExtraContentNames | null
   return { first: parsedFirst, last: parsedLast };
 };
 
+/** `value` without its trailing slashes (a loop: a `/\/+$/` regex backtracks on long runs). */
+const withoutTrailingSlashes = (value: string): string => {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end -= 1;
+  return value.slice(0, end);
+};
+
 /**
  * The address of a pair's extra names file under `baseUrl` (used as given, not under the app's
  * base path), or null when no source is configured. The file is shaped
@@ -65,9 +72,19 @@ export const extraContentNamesUrl = (
   namespace: string,
   baseUrl: string | null | undefined
 ): string | null => {
-  const base = (baseUrl ?? "").trim().replace(/\/+$/, "");
+  const base = withoutTrailingSlashes((baseUrl ?? "").trim());
   if (!base) return null;
   return `${base}/${encodeURIComponent(language)}/${encodeURIComponent(namespace)}.json`;
+};
+
+/** A `{{…}}` placeholder; braces are kept out of its body so matching stays linear. */
+const PLACEHOLDER = /\{\{([^{}]*)\}\}/g;
+
+/** The name inside a placeholder: trimmed, without i18next's unescaped marker `-`. */
+const placeholderName = (inner: string): string => {
+  const trimmed = inner.trim();
+  const unescaped = trimmed.startsWith("-") ? trimmed.slice(1).trimStart() : trimmed;
+  return unescaped || trimmed;
 };
 
 /**
@@ -78,9 +95,10 @@ export const interpolateContentTranslation = (
   text: string,
   values: Record<string, string | number>
 ): string =>
-  text.replace(/\{\{\s*-?\s*([^}]+?)\s*\}\}/g, (match, name: string) =>
-    Object.hasOwn(values, name) ? String(values[name]) : match
-  );
+  text.replace(PLACEHOLDER, (match, inner: string) => {
+    const name = placeholderName(inner);
+    return Object.hasOwn(values, name) ? String(values[name]) : match;
+  });
 
 export type ContentTransLines = {
   first: string;
