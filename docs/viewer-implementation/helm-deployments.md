@@ -268,9 +268,11 @@ Before turning it on for a host, Cloudflare needs:
      `unit`, `category`, `series`, `main_genre_id`, `sub_genre_id`;
      materials and shop: `name`, `type`; photo frames: `name`
    - comics: `sort_order`, `name`
-   - composed images (`/img/`): `r`, `a`, `m`, `lv`, `v`; without them every
-     rarity, attribute, master rank and level of one card art would share one
-     cached picture
+   - composed images (`/img/`): `r`, `a`, `m`, `lv`, `v` for cards, and for
+     honors also `b`, `bg`, `rk`, `f`, `t`, `w`, `md`, `cc`, `c1`, `ch1`, `c2`,
+     `ch2`; without them every rarity, attribute, master rank and level of one
+     card art, and every honor of one variant and slot, would share one cached
+     picture
 
    One include list with all of them is simplest. Add a parameter here and in
    the endpoint table when a page or an endpoint starts reading a new one (the readers are the `parse*` functions in
@@ -286,7 +288,7 @@ Before turning it on for a host, Cloudflare needs:
 ### Composed card pictures
 
 While `PUBLIC_COMPOSED_CARD_THUMBNAILS` is `true`, `/img/` answers five kinds of
-picture, all drawn by `@platform/image-composer`:
+card picture and six kinds of honor, all drawn by `@platform/image-composer`:
 
 - `GET /img/card/thumbnail/{region}/{assetBundleName}_{normal|after_training}.webp?r={1|2|3|4|bd}&a={attr}[&m={1-5}][&lv={1-60}]&v={version}`:
   a 152×152 lossy WebP with alpha, the in-game square thumbnail
@@ -324,6 +326,42 @@ The geometry, and which of its numbers come from the game and which are the
 site's own choices, is documented in `packages/image-composer/src/card-*.ts`.
 No page loads the deck, slim deck or gacha result pictures yet.
 
+Honors (title bars) are `GET /img/honor/{variant}/{region}/{main|sub}.webp?{query}`:
+a lossy WebP with alpha, 380×80 for the main slot and 180×80 for a sub slot,
+the size ui-shell `HonorDegree` draws at its `L` size (the `S`, `M` and `LL`
+sizes scale the picture in the page; nothing is rendered at another scale).
+The layers follow the game's jp-7.0.0 order and boxes
+(`packages/image-composer/src/honor-geometry.ts`, shared with `HonorDegree`).
+The query names every layer's source, in this order:
+
+| Variant       | Query                                                                        | Remote reads                                            |
+| ------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `regular`     | `b={honor}` or `bg={honor_background}`, `r`, [`lv`], [`w`], [`md`], `v`      | body; word and medal from JP                            |
+| `event`       | `b`, `rk={honor}`, [`f={honor_frame}`], `r`, `v`                             | body, rank; frame from JP                               |
+| `birthday`    | `b`, `f`, `r`, [`lv`], `v`                                                   | body; frame and level flower from JP                    |
+| `live-master` | `b`, `r`, [`lv`] (main slot only), [`cc`], `v`                               | body and its scroll (left out when the bundle has none) |
+| `rank-match`  | `b={rank_live/honor}`, `t={rank_live/honor}`, [`r`], `v`                     | body and tier from JP                                   |
+| `bonds`       | `c1`, `ch1`, `c2`, `ch2`, [`w`] (main slot only), [`r`], [`lv`], [`md`], `v` | both characters and the word (`?v=2`); medal from JP    |
+
+`b`, `rk`, `f`, `w`, `ch1` and `ch2` are asset bundle names
+(`[a-z0-9]+(_[a-z0-9]+)*`, at most 64 characters); `t` and a Rank Match `b`
+may add one `/` (`common/tier_3`). `r` is the frame number 1–4 (low to
+highest), `lv` 1–999, `md` the medal tier 1–9, `cc` the Live MASTER clear
+count 0–999999, and `c1`/`c2` the left and right unit colours as six lower-case
+hex digits. `c1`/`ch1` is the side drawn on the left: the reverse view swaps
+the sides, so the caller sends them swapped. A missing optional parameter
+draws nothing for it, and so does a medal or Live MASTER scroll missing from
+its bucket (the game shows them only once loaded); a parameter the slot does
+not draw (`w` in a sub slot, `lv` in a Live MASTER sub slot) answers 400. `honor/*` and `bonds_honor/*` are
+read from the region's bucket only, everything else from JP only, as the
+layered honors do; frames, level stars, Live MASTER stars and digits and the
+bonds backgrounds and masks are bundled (copies of `apps/*/static/degree/`). A
+picture reads at most four remote files (a bonds honor: two characters, the
+word and the medal), each once however many layers draw it. Empty slots have
+no picture. `getComposedHonorURL` in `apps/content-site/src/lib/composed-image.ts`
+builds the URL from a `HonorDegree` input (`toHonorPictureSpec` in ui-shell);
+no page loads honor pictures yet.
+
 The URL names every input, so the
 endpoint never calls master-api: it reads the art from the JP bucket, then the
 region's, of `SEKAI_REMOTE_ASSET_BASE_URL` (else `PUBLIC_REMOTE_ASSET_BASE_URL`),
@@ -332,7 +370,8 @@ has not been measured; `member_cutout` art is 600×576); frames, icons and the
 level text's glyphs (pre-drawn from Roboto, Apache-2.0) are bundled into the
 server build, so drawing needs no font and writes no file.
 Only the canonical URL is accepted: a malformed path or query, other or repeated
-parameters, another parameter order (`r`, `a`, then `m`, then `lv`, then `v`),
+parameters, another parameter order (`r`, `a`, then `m`, then `lv`, then `v`
+for cards; the order in the table above for honors),
 a master rank outside 1–5 (the game draws nothing for rank 0), a level outside
 1–60 or with leading zeros, a parameter the kind does not take (`m` on a
 slim deck card, `lv` on anything but a thumbnail or deck card), or any
@@ -403,8 +442,8 @@ starts_with(http.request.uri.path, "/img/"))`, counting requests that reach the
 origin, a threshold such as `<requests>` per `<period>`, action Block or
 Managed Challenge.
 
-The Cache Rule and the cache key above must cover `/img/` with `r`, `a`, `m`,
-`lv` and `v`. Cloudflare caches `.webp` by default and honours the origin's
+The Cache Rule and the cache key above must cover `/img/` with every parameter
+listed for composed images under the cache key. Cloudflare caches `.webp` by default and honours the origin's
 `Cache-Control`, so pictures are kept at the edge even with `PAGE_CACHE` off.
 A post-deploy purge also drops them; they are re-composed on demand.
 

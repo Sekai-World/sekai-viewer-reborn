@@ -49,6 +49,10 @@ const DECK_PATH = "/img/card/deck/en/res001_no004_normal.webp";
 const DECK_QUERY = "?r=4&a=cool&m=2&lv=60&v=1";
 const SLIM_PATH = "/img/card/deck-slim/en/res001_no004_normal.webp";
 const GACHA_RESULT_PATH = "/img/card/gacha-result/en/res001_no001_normal.webp";
+const HONOR_PATH = "/img/honor/regular/en/main.webp";
+const BONDS_PATH = "/img/honor/bonds/en/main.webp";
+const BONDS_QUERY =
+  "?c1=33ccbb&ch1=chr_sd_21_01&c2=ee1166&ch2=chr_sd_26_01&w=honorname_2126_01_03&r=3&lv=2&v=1";
 
 const picture: RenderedPicture = {
   body: new Uint8Array([82, 73, 70, 70]),
@@ -152,7 +156,20 @@ describe("composed image validation", () => {
     ["the canonical slim deck card URL", `${SLIM_PATH}?r=4&a=cool&v=1`, 200],
     ["a level on a slim deck card", `${SLIM_PATH}?r=4&a=cool&lv=60&v=1`, 400],
     ["the canonical gacha result URL", `${GACHA_RESULT_PATH}?r=4&a=cool&m=2&v=1`, 200],
-    ["a level on a gacha result", `${GACHA_RESULT_PATH}?r=4&a=cool&lv=60&v=1`, 400]
+    ["a level on a gacha result", `${GACHA_RESULT_PATH}?r=4&a=cool&lv=60&v=1`, 400],
+    ["the canonical honor URL", `${HONOR_PATH}?b=honor_0001&r=3&lv=7&v=1`, 200],
+    ["another honor version", `${HONOR_PATH}?b=honor_0001&r=3&v=2`, 404],
+    ["an unknown honor variant", `/img/honor/medal/en/main.webp?b=honor_0001&r=3&v=1`, 404],
+    [
+      "an honor in a numbered sub slot",
+      `/img/honor/regular/en/sub1.webp?b=honor_0001&r=3&v=1`,
+      400
+    ],
+    ["an honor name with a slash", `${HONOR_PATH}?b=honor%2F0001&r=3&v=1`, 400],
+    ["an honor word in a sub slot", `/img/honor/regular/en/sub.webp?b=a&r=3&w=b&v=1`, 400],
+    ["honor parameters out of order", `${HONOR_PATH}?r=3&b=honor_0001&v=1`, 400],
+    ["the canonical bonds honor URL", `${BONDS_PATH}${BONDS_QUERY}`, 200],
+    ["an upper-case bonds colour", `${BONDS_PATH}${BONDS_QUERY.replace("33ccbb", "33CCBB")}`, 400]
   ])("answers %s with %i", async (_label, target, status) => {
     const renderer = fakeRenderer();
     const response = await answer(target, { renderer });
@@ -211,6 +228,24 @@ describe("composed image validation", () => {
       attr: "cute",
       masterRank: null,
       level: 45
+    } satisfies PictureSpec);
+  });
+});
+
+describe("composed honor validation", () => {
+  it("renders the honor spec the URL names", async () => {
+    const renderer = fakeRenderer();
+    await answer(`/img/honor/live-master/kr/sub.webp?b=honor_3009_100&r=4&cc=105&v=1`, {
+      renderer
+    });
+    expect(renderer.render).toHaveBeenCalledWith({
+      kind: "honor-live-master",
+      region: "kr",
+      slot: "sub",
+      body: "honor_3009_100",
+      rarity: 4,
+      level: null,
+      clearCount: 105
     } satisfies PictureSpec);
   });
 });
@@ -414,6 +449,52 @@ describe("GET /img/[...path]", () => {
     expect(response.status).toBe(200);
     const metadata = await sharp(new Uint8Array(await response.arrayBuffer())).metadata();
     expect(metadata).toMatchObject({ format: "webp", width: 320, height: 180, hasAlpha: false });
+  });
+
+  it("composes an honor from its region's and the JP bucket, bonds art with ?v=2", async () => {
+    const png = (width: number, height: number) =>
+      sharp({ create: { width, height, channels: 4, background: "#ffffff" } })
+        .png()
+        .toBuffer();
+    const files: Record<string, Buffer> = {
+      "sekai-jp-assets/honor_background/honor_bg_style_01_21/degree_main.webp": await png(380, 80),
+      "sekai-jp-assets/honor_medal/medal/icon_degree_medal1.webp": await png(64, 72),
+      "sekai-en-assets/bonds_honor/character/chr_sd_21_01.webp?v=2": await png(160, 136),
+      "sekai-en-assets/bonds_honor/character/chr_sd_26_01.webp?v=2": await png(160, 136),
+      "sekai-en-assets/bonds_honor/word/honorname_2126_01_03.webp?v=2": await png(380, 80)
+    };
+    const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const key = String(input).replace("https://internal-assets.example.test/", "");
+      const bytes = files[key];
+      return bytes ? new Response(new Uint8Array(bytes)) : new Response("missing", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetch);
+
+    const regular = await get(
+      "/img/honor/regular/en/main.webp?bg=honor_bg_style_01_21&r=4&lv=12&md=1&v=1"
+    );
+    expect(regular.status).toBe(200);
+    expect(fetch.mock.calls.map(([input]) => String(input)).sort()).toEqual([
+      "https://internal-assets.example.test/sekai-jp-assets/honor_background/honor_bg_style_01_21/degree_main.webp",
+      "https://internal-assets.example.test/sekai-jp-assets/honor_medal/medal/icon_degree_medal1.webp"
+    ]);
+    expect(await sharp(new Uint8Array(await regular.arrayBuffer())).metadata()).toMatchObject({
+      format: "webp",
+      width: 380,
+      height: 80
+    });
+
+    fetch.mockClear();
+    const bonds = await get(`${BONDS_PATH}${BONDS_QUERY}`);
+    expect(bonds.status).toBe(200);
+    expect(fetch.mock.calls.map(([input]) => String(input)).sort()).toEqual([
+      "https://internal-assets.example.test/sekai-en-assets/bonds_honor/character/chr_sd_21_01.webp?v=2",
+      "https://internal-assets.example.test/sekai-en-assets/bonds_honor/character/chr_sd_26_01.webp?v=2",
+      "https://internal-assets.example.test/sekai-en-assets/bonds_honor/word/honorname_2126_01_03.webp?v=2"
+    ]);
+
+    // A body missing from its bucket is a missing picture.
+    expect((await get(`${HONOR_PATH}?b=honor_9999&r=3&v=1`)).status).toBe(404);
   });
 
   it("answers HEAD with the headers of the picture and no body", async () => {
