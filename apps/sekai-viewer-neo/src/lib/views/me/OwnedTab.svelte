@@ -8,6 +8,8 @@
   import { openLayer } from "#lib/layers/controller.js";
   import { local } from "#lib/local/local-store.svelte.js";
   import { hit } from "#lib/motion/hit.js";
+  import { CARD_PAGE_SIZE } from "#lib/card-paging.js";
+  import ShowMore from "#lib/views/library/ShowMore.svelte";
   import { ownedOrder, thumbRegion, type MeCard } from "./me-data.js";
 
   let {
@@ -43,6 +45,10 @@
       rank
     )
   );
+
+  // A page of cards at a time, as every card list shows them.
+  let limit = $state(CARD_PAGE_SIZE);
+  const visible = $derived(shown.slice(0, limit));
 </script>
 
 <div class="flex flex-col gap-3">
@@ -62,7 +68,7 @@
     </p>
   {:else}
     <ul class="grid grid-cols-3 gap-x-2 gap-y-3 sm:grid-cols-5 xl:grid-cols-6">
-      {#each shown as card (card.id)}
+      {#each visible as card (card.id)}
         {@const owned = local.isOwned(card.id)}
         {@const fresh = owned && local.data.ownedAddedAt[card.id] !== undefined}
         <li>
@@ -109,6 +115,18 @@
         {/each}
       {/if}
     </ul>
+    <ShowMore
+      list={{
+        items: visible,
+        hasNext: limit < shown.length,
+        loading: false,
+        failed: false,
+        total: shown.length,
+        more: async () => {
+          limit += CARD_PAGE_SIZE;
+        }
+      }}
+    />
   {/if}
 
   <div class="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-3">

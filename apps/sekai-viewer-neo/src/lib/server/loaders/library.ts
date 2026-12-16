@@ -1,3 +1,4 @@
+import { CARD_PAGE_SIZE } from "#lib/card-paging.js";
 import {
   musicTagByUnit,
   num,
@@ -183,7 +184,7 @@ export const fetchLibraryPage = async (
         ...toListPage(
           await api.get(`cards/${region}/list`, {
             page,
-            page_size: pageSize,
+            page_size: CARD_PAGE_SIZE,
             character: query.characters.join(",") || undefined,
             attr: query.attr ?? undefined,
             rarity: query.rarity ?? undefined,

@@ -2,6 +2,7 @@
   // Every card of a gacha with its chance per pull (spec III.5): the rarity split, filters for
   // the visitor's oshi and the cards they miss, and Have/Missing toggles that write to Me › Owned.
   import { chanceAtLeastOne, pullTarget, rarityRank, type PoolCard } from "@platform/sekai-domain";
+  import { CARD_PAGE_SIZE } from "#lib/card-paging.js";
   import Segmented from "#lib/components/Segmented.svelte";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
@@ -101,7 +102,7 @@
 
   // Rows per group: 6 at first, 40 more per tap; pick-ups always in full.
   const FIRST = 6;
-  const STEP = 40;
+  const STEP = CARD_PAGE_SIZE;
   let limits = $state<Record<string, number>>({});
   const limitOf = (group: Group): number =>
     group.key === "up" ? group.shown.length : (limits[group.key] ?? FIRST);

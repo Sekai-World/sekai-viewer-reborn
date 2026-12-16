@@ -110,6 +110,9 @@ visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`
   the safe-area insets. A page's own bottom bar (the reader's footer) sticks just above the dock
   (`bottom: var(--dock-space)`), and to the window's bottom from `lg`.
 - No page titles are added where the content already says what the page is.
+- A card list shows 24 cards at a time, on every page (`CARD_PAGE_SIZE`,
+  `src/lib/card-paging.ts`); "Show more" adds 24 more. 24 fills whole rows of 2, 3, 4, 6
+  and 8 columns.
 
 ## Navigation
 

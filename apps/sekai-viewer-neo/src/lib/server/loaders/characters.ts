@@ -17,6 +17,7 @@ import {
   isOngoing,
   type EventRow
 } from "./events-list.js";
+import { CARD_PAGE_SIZE } from "#lib/card-paging.js";
 import { fetchAllSongs, songsSungBy, type SongRow } from "./library.js";
 
 export const characterTabs = ["cards", "songs", "story", "events"] as const;
@@ -25,8 +26,8 @@ export type CharacterTab = (typeof characterTabs)[number];
 export const isCharacterTab = (value: unknown): value is CharacterTab =>
   typeof value === "string" && (characterTabs as readonly string[]).includes(value);
 
-/** The library's page size, so "show more" continues where the first page ends. */
-export const CHARACTER_CARD_PAGE_SIZE = 48;
+/** The library's card page size, so "show more" continues where the first page ends. */
+export const CHARACTER_CARD_PAGE_SIZE = CARD_PAGE_SIZE;
 
 export type UnitChapter = {
   readonly id: number;
