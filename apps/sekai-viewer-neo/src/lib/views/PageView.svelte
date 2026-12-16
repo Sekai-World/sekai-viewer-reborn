@@ -7,7 +7,11 @@
   import { setViewContext } from "./view-context.js";
   import JpFirstFold from "./JpFirstFold.svelte";
 
-  let { children }: { children: Snippet } = $props();
+  let {
+    children,
+    wide = false
+  }: { children: Snippet; /** Full width (the model viewer, the story reader). */ wide?: boolean } =
+    $props();
 
   setViewContext({
     mode: "page",
@@ -21,6 +25,6 @@
   });
 </script>
 
-<div class="mx-auto w-full max-w-3xl">
+<div class={["mx-auto w-full", !wide && "max-w-3xl"]}>
   <JpFirstFold pathname={page.url.pathname}>{@render children()}</JpFirstFold>
 </div>

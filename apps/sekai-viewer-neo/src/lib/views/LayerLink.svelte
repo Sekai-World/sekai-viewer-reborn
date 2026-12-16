@@ -34,6 +34,6 @@
   {onclick}
   onpointerenter={warm}
   onfocus={warm}
-  data-sveltekit-preload-data="off"
+  data-sveltekit-preload-data="false"
   {...rest}>{@render children()}</a
 >

@@ -187,14 +187,29 @@ link can be shared.
 
 - Reader modes: Text, Stage and, from 64rem, Side by side (the reader header's segmented
   control; saved in `localStorage` `neo_reader`; Side by side becomes Stage on narrow screens).
-  Stage plays the chapter with `@platform/live2d-story-player` in a 16:9 box (edge to edge on
-  phones) with Previous and Next line under it; a tap, Space or Enter goes on, ← → step lines.
+  Stage plays the chapter with `@platform/live2d-story-player` in a 16:9 box as large as the
+  window allows (edge to edge on phones); a tap, Space or Enter goes on, ← → step lines. Under
+  it: previous and next line, the line count, the log (the lines so far; choosing one plays from
+  it) and full screen. Full screen covers the window (the browser's own full screen where it has
+  one, landscape locked where it can), with the count, Auto, Voice, Log and close over the
+  stage; on a touch screen held upright the stage turns sideways to fill it. Esc closes the log,
+  then full screen, before it closes the reader.
   Side by side keeps the text left and a sticky stage right: choosing a line plays the stage
   from it, and the stage's line is the reader's current line (highlighted, scrolled to, saved as
   reading progress). Pixi, Howler and Cubism load only when a stage opens; the stage is
   destroyed and its sound stops when the layer closes or the chapter or mode changes. A failure
   (missing files, no WebGL) offers "Read the text". Animations Off turns off the text animation.
-- Model viewer: Live2D and chibi share one full layer. Models belong to characters, not cards
+- Model viewer: Live2D and chibi share one full layer that fills the window: the name and
+  costume with the kind choice on top; from 56rem (the view's width) the motion and expression
+  lists left (with a filter), the stage in the middle, and the costume, background, zoom, Save
+  and Copy link right; narrower, the stage fills the screen over a panel with one chip row per
+  list (one set at a time, the set chosen in front), Costume (a sheet), Transparent and Save.
+  Motions, expressions and chibi animations are grouped by their set and named by their
+  gesture (`model-labels.ts`: `w-cute11-tilthead` is "tilthead · 11" under "cute"; a unit's
+  face set takes the unit's name); costumes are named from their asset words ("School uniform
+  01", "Leo/need April Fools 2026"), the current (`v2_`) models first and the first-generation
+  ones under their own heading. Drag moves a model, two fingers or the wheel zoom, double-click
+  resets; full screen where the browser has it. Models belong to characters, not cards
   (neither the Live2D list nor `costume2ds` names a card), so the character page opens it and
   the card layer does not; `/model/card-<id>` still opens that card's character. From 64rem a third choice, Side by side,
   shows both stages in a row, each with its own motion picker (the expression is Live2D's); the

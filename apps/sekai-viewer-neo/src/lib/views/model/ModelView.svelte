@@ -3,8 +3,13 @@
   // expressions and costumes; on desktops also both side by side. The view (kind, costume,
   // motion, expression, background) lives in the URL query, so a copied link opens the same
   // picture; whether side by side is the default is remembered on this device.
+  import chevronRight from "@iconify-icons/mdi/chevron-right";
+  import closeIcon from "@iconify-icons/mdi/close";
   import contentCopy from "@iconify-icons/mdi/content-copy";
   import download from "@iconify-icons/mdi/download";
+  import fullscreenIcon from "@iconify-icons/mdi/fullscreen";
+  import fullscreenExit from "@iconify-icons/mdi/fullscreen-exit";
+  import magnify from "@iconify-icons/mdi/magnify";
   import refresh from "@iconify-icons/mdi/refresh";
   import { onMount } from "svelte";
   import type { Attachment } from "svelte/attachments";
@@ -23,6 +28,16 @@
     parseModelList,
     type Live2dListItem
   } from "./model-list.js";
+  import {
+    chibiAnimationLabel,
+    costumeParts,
+    expressionLabel,
+    filterGroups,
+    groupItems,
+    live2dMotionLabel,
+    UNIT_COSTUME_WORDS,
+    type ModelGroup
+  } from "./model-labels.js";
   import {
     defaultChibiAnimation,
     defaultLive2dMotion,
@@ -126,7 +141,22 @@
     kind === "both" ? [live2d, chibi] : kind === "chibi" ? [chibi] : [live2d]
   );
   const shownName = $derived(kind === "chibi" ? chibiTarget : (live2dItem?.modelBase ?? null));
-  const costume = $derived(shownName ? costumeLabel(shownName) : "");
+  /** A costume's name from its asset name: "School uniform 01", "April Fools 2025 · School uniform". */
+  const costumeName = (assetName: string): string => {
+    const parts = costumeParts(costumeLabel(assetName));
+    if (parts.length === 0) return text().t("model.costume.base");
+    return parts
+      .map(
+        ({ word, raw, number }) =>
+          (word === null
+            ? raw
+            : UNIT_COSTUME_WORDS[word]
+              ? text().t(`unit.${UNIT_COSTUME_WORDS[word]}`)
+              : text().t(`model.costume.word.${word}`)) + (number ? ` ${number}` : "")
+      )
+      .join(" ");
+  };
+  const costume = $derived(shownName ? costumeName(shownName) : "");
   /** Side by side, the chibi's motion has its own query key. */
   const chibiMotionKey = $derived(asked === "both" ? "chibimotion" : "motion");
 
@@ -214,6 +244,8 @@
 
   const chooseCostume = (next: string): void => {
     resetView();
+    costumeSheet = false;
+    picked = {};
     setParams({ costume: next, motion: null, expression: null });
   };
 
@@ -232,32 +264,110 @@
     setParams({ expression: next });
   };
 
-  // ---- moving a model: drag, wheel, double-click ----
+  // ---- moving a model: drag, pinch, wheel, double-click ----
 
-  let drag: { slot: AnySlot; x: number; y: number; from: { x: number; y: number } } | null = null;
   const clampZoom = (value: number): number => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value));
   const zoomBy = (factor: number): void => {
     zoom = clampZoom(zoom * factor);
   };
+  /** The pointers down on a stage: one drags the model, two pinch the zoom. */
+  const pointers: Record<number, { x: number; y: number }> = {};
+  let drag: { slot: AnySlot; x: number; y: number; from: { x: number; y: number } } | null = null;
+  let pinch: { distance: number; zoom: number } | null = null;
+  const spread = (): number => {
+    const [a, b] = Object.values(pointers);
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  };
   const startDrag = (slot: AnySlot, event: PointerEvent): void => {
-    if (event.button !== 0) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    drag = { slot, x: event.clientX, y: event.clientY, from: { ...slot.offset } };
+    pointers[event.pointerId] = { x: event.clientX, y: event.clientY };
+    const count = Object.keys(pointers).length;
+    if (count === 2) {
+      drag = null;
+      pinch = { distance: Math.max(1, spread()), zoom };
+    } else if (count === 1) {
+      drag = { slot, x: event.clientX, y: event.clientY, from: { ...slot.offset } };
+    }
   };
   const onpointermove = (event: PointerEvent): void => {
+    if (!(event.pointerId in pointers)) return;
+    pointers[event.pointerId] = { x: event.clientX, y: event.clientY };
+    if (pinch) {
+      zoom = clampZoom((pinch.zoom * spread()) / pinch.distance);
+      return;
+    }
     if (!drag) return;
     drag.slot.offset = {
       x: drag.from.x + event.clientX - drag.x,
       y: drag.from.y + event.clientY - drag.y
     };
   };
-  const onpointerup = (): void => {
+  const onpointerup = (event: PointerEvent): void => {
+    delete pointers[event.pointerId];
+    if (Object.keys(pointers).length < 2) pinch = null;
     drag = null;
   };
   const onwheel = (event: WheelEvent): void => {
     event.preventDefault();
     zoomBy(event.deltaY < 0 ? 1.1 : 1 / 1.1);
   };
+
+  // ---- full screen (where the browser has it) ----
+
+  let stageArea = $state<HTMLElement>();
+  let fullscreen = $state(false);
+  let canFullscreen = $state(false);
+  onMount(() => {
+    canFullscreen = document.fullscreenEnabled === true;
+    const sync = (): void => {
+      fullscreen = document.fullscreenElement !== null && document.fullscreenElement === stageArea;
+    };
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  });
+  const toggleFullscreen = (): void => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    else void stageArea?.requestFullscreen().catch(() => {});
+  };
+
+  // ---- motion and expression lists ----
+
+  const live2dMotions = $derived(groupItems(live2d.stage?.motions ?? [], live2dMotionLabel));
+  const expressions = $derived(groupItems(live2d.stage?.expressions ?? [], expressionLabel));
+  // `z_…` animations are the rig's own templates, not poses.
+  const chibiMotions = $derived(
+    groupItems(
+      (chibi.stage?.motions ?? []).filter((name) => !name.startsWith("z_")),
+      chibiAnimationLabel
+    )
+  );
+  let query = $state("");
+  /** Face sets of the units' story costumes are named like those costumes. */
+  const faceUnits = UNIT_COSTUME_WORDS;
+  const groupName = (key: string, faces: boolean): string =>
+    key === ""
+      ? text().t(faces ? "model.group.common" : "model.group.other")
+      : faces && faceUnits[key]
+        ? text().t(`unit.${faceUnits[key]}`)
+        : key;
+  const labelOf = (groups: readonly ModelGroup[], name: string | null): string =>
+    (name && groups.flatMap((group) => group.items).find((item) => item.name === name)?.label) ||
+    "—";
+  const groupOf = (groups: readonly ModelGroup[], name: string | null): string | undefined =>
+    groups.find((group) => group.items.some((item) => item.name === name))?.key;
+
+  /** On phones each list shows one set at a time; null follows the playing item. */
+  let picked = $state<Record<string, string | null>>({});
+  const shownGroup = (id: string, groups: readonly ModelGroup[], current: string | null) => {
+    const wanted = picked[id];
+    return (
+      groups.find((group) => group.key === wanted) ??
+      groups.find((group) => group.key === groupOf(groups, current)) ??
+      groups[0]
+    );
+  };
+  let costumeSheet = $state(false);
 
   // ---- save and share ----
 
@@ -331,9 +441,28 @@
         ? "bg-[repeating-conic-gradient(var(--line)_0_25%,var(--surf)_0_50%)] bg-size-[20px_20px]"
         : "lanes bg-bg"
   );
-  const rowClass = "flex min-h-11 w-full flex-col justify-center px-3 py-1.5 text-left";
-  const listClass =
-    "no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 @4xl:flex-col @4xl:overflow-x-visible @4xl:overflow-y-auto";
+  const listItemClass =
+    "chamfer press flex min-h-10 w-full items-center px-3 text-left text-sm font-bold";
+  const headingClass = "font-mono text-[11px] tracking-[.1em] text-muted uppercase";
+  const zoomButton =
+    "press min-h-11 min-w-11 border border-line2 font-bold hover:text-hi disabled:opacity-40";
+  /** The costumes: the current models (`v2_`) first, the first-generation ones after. */
+  const costumes = $derived.by(() => {
+    const names =
+      kind === "chibi"
+        ? data.chibis.map((item) => item.name)
+        : models.map((model) => model.modelBase);
+    return {
+      current: names.filter((item) => item.startsWith("v2_")),
+      older: names.filter((item) => !item.startsWith("v2_"))
+    };
+  });
+  const motionLabel = $derived(
+    kind === "chibi"
+      ? labelOf(chibiMotions, chibi.motion)
+      : labelOf(live2dMotions, live2d.motion) +
+          (kind === "both" ? ` / ${labelOf(chibiMotions, chibi.motion)}` : "")
+  );
 </script>
 
 <svelte:head>
@@ -351,106 +480,230 @@
   retry: () => void
 )}
   {@const label = text().t(stageKind === "chibi" ? "model.kind.chibi" : "model.kind.live2d")}
-  <div class="flex min-w-0 flex-col gap-2">
-    <div
-      class={[
-        "relative h-[min(60vh,32rem)] touch-none overflow-hidden border border-line select-none @4xl:h-[min(70vh,40rem)]",
-        stageBackground
-      ]}
-      role="img"
-      aria-label={kind === "both" ? `${name} · ${label}` : name}
-      onpointerdown={(event) => startDrag(slot, event)}
-      {onpointermove}
-      {onpointerup}
-      onpointercancel={onpointerup}
-      {onwheel}
-      ondblclick={resetView}
-    >
-      <div {@attach attachment} class="absolute inset-0"></div>
-      {#if kind === "both"}
-        <span
-          class="pointer-events-none absolute top-2 left-2 border border-line bg-surf px-1.5 py-0.5 text-xs font-bold"
-          aria-hidden="true">{label}</span
-        >
-      {/if}
-      {#if failed}
-        <div
-          class="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center"
-        >
-          <p class="text-sm font-bold">{text().t("model.failed")}</p>
-          <Chip onclick={retry}><Icon icon={refresh} size={16} />{text().t("model.retry")}</Chip>
-        </div>
-      {:else if empty}
-        <p
-          class="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-muted"
-        >
-          {text().t(stageKind === "chibi" ? "model.noChibi" : "model.noLive2d")}
-        </p>
-      {:else if slot.status !== "ready"}
-        <p
-          class="absolute inset-0 flex animate-pulse items-center justify-center text-sm text-muted"
-          role="status"
-        >
-          {text().t("model.loading")}
-        </p>
-      {/if}
-    </div>
-    <p class="font-mono text-xs text-muted" aria-live="polite">
-      {text().f("model.status", {
-        motion: slot.motion ?? "—",
-        expression: stageKind === "chibi" ? "—" : (slot.expression ?? "—")
-      })}
-    </p>
-  </div>
-{/snippet}
-
-{#snippet motionPicker(slot: AnySlot, heading: string, play: (name: string) => void)}
-  <div class="flex flex-col gap-1.5">
-    <h3 class="tick-heading text-[15px] font-black">{heading}</h3>
-    {#if slot.stage && slot.stage.motions.length > 0}
-      <div class={[listClass, kind === "both" ? "@4xl:max-h-[24vh]" : "@4xl:max-h-[40vh]"]}>
-        {#each slot.stage.motions as item (item)}
-          <Chip pressed={slot.motion === item} onclick={() => play(item)} class="font-mono text-xs"
-            >{item}</Chip
-          >
-        {/each}
+  <div
+    class={[
+      "relative min-h-0 touch-none overflow-hidden select-none",
+      kind === "both" && stageKind === "live2d" && "border-r border-line"
+    ]}
+    role="img"
+    aria-label={kind === "both" ? `${name} · ${label}` : name}
+    onpointerdown={(event) => startDrag(slot, event)}
+    {onpointermove}
+    {onpointerup}
+    onpointercancel={onpointerup}
+    {onwheel}
+    ondblclick={resetView}
+  >
+    <div {@attach attachment} class="absolute inset-0"></div>
+    {#if kind === "both"}
+      <span
+        class="chamfer pointer-events-none absolute top-3 left-3 bg-bg px-3 py-0.5 text-xs font-black"
+        aria-hidden="true">{label}</span
+      >
+    {/if}
+    {#if failed}
+      <div class="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
+        <p class="text-sm font-bold">{text().t("model.failed")}</p>
+        <Chip onclick={retry}><Icon icon={refresh} size={16} />{text().t("model.retry")}</Chip>
       </div>
-    {:else}
-      <p class="text-xs text-muted">
-        {text().t(slot.status === "ready" ? "model.none" : "model.loading")}
+    {:else if empty}
+      <p
+        class="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-muted"
+      >
+        {text().t(stageKind === "chibi" ? "model.noChibi" : "model.noLive2d")}
+      </p>
+    {:else if slot.status !== "ready"}
+      <p
+        class="absolute inset-0 flex animate-pulse items-center justify-center text-sm text-muted"
+        role="status"
+      >
+        {text().t("model.loading")}
       </p>
     {/if}
   </div>
 {/snippet}
 
-<div class="@container flex flex-col gap-4 p-4">
-  <header class="flex flex-col gap-0.5">
-    {#if data.subject.kind === "card"}
-      <p class="truncate text-xs text-muted">{data.subject.title}</p>
+<!-- Desktop: a set's items as a vertical list. -->
+{#snippet groupList(
+  groups: readonly ModelGroup[],
+  slot: AnySlot,
+  current: string | null,
+  play: (name: string) => void,
+  faces: boolean
+)}
+  {#each filterGroups(groups, query) as group (group.key)}
+    <div class="flex flex-col gap-1">
+      {#if groups.length > 1}
+        <p class={[headingClass, "pt-1.5", !faces && "normal-case"]}>
+          {groupName(group.key, faces)}
+        </p>
+      {/if}
+      {#each group.items as item (item.name)}
+        <button
+          type="button"
+          class={[
+            listItemClass,
+            current === item.name ? "bg-brand text-brand-fg" : "bg-bg hover:text-hi"
+          ]}
+          aria-pressed={current === item.name}
+          onclick={() => play(item.name)}>{item.label}</button
+        >
+      {/each}
+    </div>
+  {:else}
+    <p class="text-xs text-muted">
+      {text().t(slot.status === "ready" || query ? "model.none" : "model.loading")}
+    </p>
+  {/each}
+{/snippet}
+
+<!-- Phones: one set at a time as a row of chips, the set chosen in front. -->
+{#snippet chipRow(
+  id: string,
+  heading: string,
+  groups: readonly ModelGroup[],
+  current: string | null,
+  play: (name: string) => void,
+  faces: boolean
+)}
+  {@const group = shownGroup(id, groups, current)}
+  <div class="flex items-center gap-1.5">
+    <span class="shrink-0 text-[11px] font-bold text-muted">{heading}</span>
+    {#if groups.length > 1 && group}
+      <select
+        class="min-h-9 max-w-24 shrink-0 border border-line2 bg-surf px-1 text-xs font-bold"
+        aria-label={`${heading} · ${text().t("model.group")}`}
+        value={group.key}
+        onchange={(event) => (picked = { ...picked, [id]: event.currentTarget.value })}
+      >
+        {#each groups as option (option.key)}
+          <option value={option.key}>{groupName(option.key, faces)}</option>
+        {/each}
+      </select>
     {/if}
-    <h2 class="truncate text-lg/tight font-black">
-      {name}{#if shownName}<span class="mx-1 text-muted" aria-hidden="true">·</span>{costume ||
-          text().t("model.costume.base")}{/if}
-    </h2>
-    {#if data.subject.kind === "card"}
-      <p class="text-xs text-muted">{text().f("model.cardNote", { name })}</p>
+    <div class="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
+      {#if group}
+        {#each group.items as item (item.name)}
+          <Chip pressed={current === item.name} onclick={() => play(item.name)}>{item.label}</Chip>
+        {/each}
+      {:else}
+        <span class="text-xs text-muted">{text().t("model.loading")}</span>
+      {/if}
+    </div>
+  </div>
+{/snippet}
+
+{#snippet costumeRows(items: readonly string[])}
+  <ul class="flex flex-col gap-px border border-line bg-line">
+    {#each items as item (item)}
+      {@const chosen = item === (kind === "chibi" ? chibiTarget : live2dItem?.modelBase)}
+      <li>
+        <button
+          type="button"
+          class={[
+            "flex min-h-11 w-full items-center border-l-4 px-3 text-left text-sm font-bold",
+            chosen ? "border-hi bg-bg" : "border-transparent bg-surf hover:text-hi"
+          ]}
+          aria-pressed={chosen}
+          onclick={() => chooseCostume(item)}>{costumeName(item)}</button
+        >
+      </li>
+    {/each}
+  </ul>
+{/snippet}
+
+{#snippet costumeList()}
+  {#if costumes.current.length + costumes.older.length > 0}
+    {@render costumeRows(costumes.current)}
+    {#if costumes.older.length > 0}
+      {#if costumes.current.length > 0}
+        <h4 class={[headingClass, "pt-2"]}>{text().t("model.costume.older")}</h4>
+      {/if}
+      {@render costumeRows(costumes.older)}
     {/if}
+  {:else if list === null && !listFailed && kind !== "chibi"}
+    <p class="text-xs text-muted">{text().t("model.loading")}</p>
+  {:else}
+    <p class="text-xs text-muted">
+      {text().t(kind === "chibi" ? "model.noChibi" : "model.noLive2d")}
+    </p>
+  {/if}
+{/snippet}
+
+<div
+  class={[
+    "@container flex flex-col",
+    view.mode === "page"
+      ? "h-[calc(100dvh-3.5rem-var(--dock-space))] lg:h-[calc(100dvh-var(--shell-top))]"
+      : "h-full"
+  ]}
+>
+  <header class="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">
+    <div class="flex min-w-0 flex-1 flex-col">
+      {#if data.subject.kind === "card"}
+        <p class="truncate text-xs text-muted">{data.subject.title}</p>
+      {/if}
+      <h2 class="truncate text-base/tight font-black">
+        {name}{#if shownName}<span class="mx-1 text-muted" aria-hidden="true">·</span>{costume}{/if}
+      </h2>
+    </div>
+    <div class={["shrink-0", desktop ? "w-72" : "w-44"]}>
+      <Segmented
+        label={text().t("model.kind")}
+        options={kindOptions}
+        value={kind}
+        onchange={chooseKind}
+      />
+    </div>
   </header>
 
-  <Segmented
-    label={text().t("model.kind")}
-    options={kindOptions}
-    value={kind}
-    onchange={chooseKind}
-  />
+  <div
+    class="relative flex min-h-0 flex-1 flex-col @4xl:grid @4xl:grid-cols-[15rem_minmax(0,1fr)_18rem]"
+  >
+    <!-- Motions and expressions (desktop) -->
+    <nav
+      class="no-scrollbar hidden min-h-0 flex-col gap-3 overflow-y-auto border-r border-line p-4 @4xl:flex"
+      aria-label={text().t("model.lists")}
+    >
+      <label class="relative flex items-center">
+        <Icon icon={magnify} size={16} class="pointer-events-none absolute left-2.5 text-muted" />
+        <input
+          type="search"
+          bind:value={query}
+          class="min-h-10 w-full border border-line2 bg-surf pr-2 pl-8 text-sm"
+          placeholder={text().t("model.filter")}
+          aria-label={text().t("model.filter")}
+        />
+      </label>
+      {#if kind !== "chibi"}
+        <section class="flex flex-col gap-1">
+          <h3 class={headingClass}>
+            {text().t(kind === "both" ? "model.motion.live2d" : "model.motion")}
+          </h3>
+          {@render groupList(live2dMotions, live2d, live2d.motion, playLive2dMotion, false)}
+        </section>
+        <section class="flex flex-col gap-1">
+          <h3 class={headingClass}>{text().t("model.expression")}</h3>
+          {@render groupList(expressions, live2d, live2d.expression, playExpression, true)}
+        </section>
+      {/if}
+      {#if kind !== "live2d"}
+        <section class="flex flex-col gap-1">
+          <h3 class={headingClass}>
+            {text().t(kind === "both" ? "model.motion.chibi" : "model.motion")}
+          </h3>
+          {@render groupList(chibiMotions, chibi, chibi.motion, playChibiMotion, false)}
+        </section>
+      {/if}
+    </nav>
 
-  <div class="grid gap-4 @4xl:grid-cols-[13rem_minmax(0,1fr)_18rem] @4xl:items-start">
     <!-- The stages -->
     <section
-      class="flex min-w-0 flex-col gap-2 @4xl:col-start-2 @4xl:row-start-1"
+      bind:this={stageArea}
+      class={["relative min-h-0 flex-1", stageBackground]}
       aria-label={text().t("model.stage")}
     >
-      <div class={["grid gap-2", kind === "both" && "grid-cols-2"]}>
+      <div class={["absolute inset-0 grid", kind === "both" && "grid-cols-2"]}>
         {#if kind !== "chibi"}
           {@render stageBox(
             live2d,
@@ -475,151 +728,137 @@
           )}
         {/if}
       </div>
-      <p class="hidden text-xs text-muted lg:block">{text().t("model.hint.desktop")}</p>
-      <p class="text-xs text-muted lg:hidden">{text().t("model.hint.touch")}</p>
-    </section>
-
-    <!-- Motions and expressions -->
-    <section class="flex min-w-0 flex-col gap-3 @4xl:col-start-1 @4xl:row-start-1">
-      {#if kind === "chibi"}
-        {@render motionPicker(chibi, text().t("model.motion"), playChibiMotion)}
-      {:else}
-        {@render motionPicker(
-          live2d,
-          text().t(kind === "both" ? "model.motion.live2d" : "model.motion"),
-          playLive2dMotion
-        )}
-      {/if}
-      <div class={["flex flex-col gap-1.5", kind === "chibi" && "opacity-50"]}>
-        <h3 class="tick-heading text-[15px] font-black">
-          {text().t("model.expression")}{#if kind === "both"}<span
-              class="ml-1.5 text-xs font-bold text-muted"
-              >{text().t("model.expression.live2dOnly")}</span
-            >{/if}
-        </h3>
-        {#if kind === "chibi"}
-          <p class="text-xs text-muted">{text().t("model.expression.chibi")}</p>
-        {:else if live2d.stage && live2d.stage.expressions.length > 0}
-          <div class={[listClass, kind === "both" ? "@4xl:max-h-[20vh]" : "@4xl:max-h-[30vh]"]}>
-            {#each live2d.stage.expressions as item (item)}
-              <Chip
-                pressed={live2d.expression === item}
-                onclick={() => playExpression(item)}
-                class="font-mono text-xs">{item}</Chip
-              >
-            {/each}
-          </div>
-        {:else}
-          <p class="text-xs text-muted">
-            {text().t(live2d.status === "ready" ? "model.none" : "model.loading")}
-          </p>
-        {/if}
-      </div>
-      {#if kind === "both"}
-        {@render motionPicker(chibi, text().t("model.motion.chibi"), playChibiMotion)}
-      {/if}
-    </section>
-
-    <!-- Costume, background, view, save -->
-    <section class="flex min-w-0 flex-col gap-4 @4xl:col-start-3 @4xl:row-start-1">
-      <div class="flex flex-col gap-1.5">
-        <h3 class="tick-heading text-[15px] font-black">{text().t("model.costume")}</h3>
-        {#if kind !== "chibi" ? models.length > 0 : data.chibis.length > 0}
-          <ul class="flex max-h-72 flex-col gap-px overflow-y-auto border border-line bg-line">
-            {#if kind !== "chibi"}
-              {#each models as model (model.modelBase)}
-                {@const chosen = model.modelBase === live2dItem?.modelBase}
-                <li>
-                  <button
-                    type="button"
-                    class={[
-                      rowClass,
-                      chosen ? "border-l-3 border-hi bg-surf" : "bg-surf hover:text-hi"
-                    ]}
-                    aria-pressed={chosen}
-                    onclick={() => chooseCostume(model.modelBase)}
-                  >
-                    <span class="text-sm font-bold"
-                      >{costumeLabel(model.modelBase) || text().t("model.costume.base")}</span
-                    >
-                    <span class="truncate font-mono text-xs text-muted">{model.modelName}</span>
-                  </button>
-                </li>
-              {/each}
-            {:else}
-              {#each data.chibis as item (item.name)}
-                {@const chosen = item.name === chibiTarget}
-                <li>
-                  <button
-                    type="button"
-                    class={[
-                      rowClass,
-                      chosen ? "border-l-3 border-hi bg-surf" : "bg-surf hover:text-hi"
-                    ]}
-                    aria-pressed={chosen}
-                    onclick={() => chooseCostume(item.name)}
-                  >
-                    <span class="text-sm font-bold"
-                      >{costumeLabel(item.name) || text().t("model.costume.base")}</span
-                    >
-                    <span class="truncate font-mono text-xs text-muted">{item.name}</span>
-                  </button>
-                </li>
-              {/each}
-            {/if}
-          </ul>
-          {#if kind === "both"}
-            <p class="text-xs text-muted">{text().t("model.costume.both")}</p>
-          {/if}
-        {:else if list === null && !listFailed && kind !== "chibi"}
-          <p class="text-xs text-muted">{text().t("model.loading")}</p>
-        {:else}
-          <p class="text-xs text-muted">
-            {text().t(kind === "chibi" ? "model.noChibi" : "model.noLive2d")}
-          </p>
-        {/if}
-      </div>
-
-      <div class="flex flex-col gap-1.5">
-        <h3 class="tick-heading text-[15px] font-black">{text().t("model.background")}</h3>
-        <Segmented
-          label={text().t("model.background")}
-          options={[
-            { value: "default", label: text().t("model.background.default") },
-            { value: "transparent", label: text().t("model.background.transparent") },
-            { value: "white", label: text().t("model.background.white") }
-          ]}
-          value={background}
-          onchange={(value) => setParams({ bg: value === "default" ? null : value })}
-        />
-      </div>
-
-      <div class="flex flex-col gap-1.5">
-        <h3 class="tick-heading text-[15px] font-black">{text().t("model.view")}</h3>
-        <div class="flex items-center gap-1.5">
-          <button
-            type="button"
-            class="press min-h-11 min-w-11 border border-line2 font-bold hover:text-hi disabled:opacity-40"
-            aria-label={text().t("model.zoomOut")}
-            disabled={zoom <= MIN_ZOOM}
-            onclick={() => zoomBy(1 / 1.25)}>−</button
-          >
-          <span class="min-w-16 text-center font-mono text-sm">{Math.round(zoom * 100)}%</span>
-          <button
-            type="button"
-            class="press min-h-11 min-w-11 border border-line2 font-bold hover:text-hi disabled:opacity-40"
-            aria-label={text().t("model.zoomIn")}
-            disabled={zoom >= MAX_ZOOM}
-            onclick={() => zoomBy(1.25)}>+</button
-          >
-          <Chip onclick={resetView}>{text().t("model.reset")}</Chip>
-        </div>
-      </div>
-
-      <div class="flex flex-col gap-2">
+      <p
+        class="pointer-events-none absolute bottom-3 left-3 max-w-[calc(100%-5rem)] truncate font-mono text-[11px] text-muted"
+        aria-live="polite"
+      >
+        {kind === "chibi"
+          ? text().f("model.status.motion", { motion: motionLabel })
+          : text().f("model.status", {
+              motion: motionLabel,
+              expression: labelOf(expressions, live2d.expression)
+            })}
+      </p>
+      {#if canFullscreen}
         <button
           type="button"
-          class="chamfer press flex min-h-11 items-center justify-center gap-2 bg-brand px-3 text-sm font-bold text-brand-fg disabled:opacity-50"
+          class="press absolute right-2 bottom-2 flex size-11 items-center justify-center bg-surf/80 hover:text-hi"
+          aria-label={text().t(fullscreen ? "model.fullscreen.exit" : "model.fullscreen")}
+          aria-pressed={fullscreen}
+          onclick={toggleFullscreen}
+        >
+          <Icon icon={fullscreen ? fullscreenExit : fullscreenIcon} />
+        </button>
+      {/if}
+    </section>
+
+    <!-- Phones: motions, expressions and actions under the stage -->
+    <div class="flex shrink-0 flex-col gap-2 border-t border-line bg-surf p-2 @4xl:hidden">
+      {#if kind === "chibi"}
+        {@render chipRow(
+          "chibi",
+          text().t("model.motion"),
+          chibiMotions,
+          chibi.motion,
+          playChibiMotion,
+          false
+        )}
+      {:else}
+        {@render chipRow(
+          "live2d",
+          text().t("model.motion"),
+          live2dMotions,
+          live2d.motion,
+          playLive2dMotion,
+          false
+        )}
+        {@render chipRow(
+          "expression",
+          text().t("model.expression"),
+          expressions,
+          live2d.expression,
+          playExpression,
+          true
+        )}
+      {/if}
+      <div class="grid grid-cols-3 gap-1.5">
+        <button
+          type="button"
+          class="chamfer press flex min-h-11 items-center justify-center gap-1 bg-bg px-2 text-sm font-bold"
+          aria-expanded={costumeSheet}
+          onclick={() => (costumeSheet = true)}
+          >{text().t("model.costume")}<Icon icon={chevronRight} size={16} /></button
+        >
+        <button
+          type="button"
+          class={[
+            "chamfer press min-h-11 px-2 text-sm font-bold",
+            background === "transparent" ? "bg-brand text-brand-fg" : "bg-bg"
+          ]}
+          aria-pressed={background === "transparent"}
+          onclick={() => setParams({ bg: background === "transparent" ? null : "transparent" })}
+          >{text().t("model.background.transparent")}</button
+        >
+        <button
+          type="button"
+          class="chamfer press flex min-h-11 items-center justify-center gap-1 bg-brand px-2 text-sm font-bold text-brand-fg disabled:opacity-50"
+          disabled={!ready || saving}
+          aria-busy={saving}
+          onclick={save}
+          ><Icon icon={download} size={16} />{text().t(
+            saving ? "model.saving" : "model.save.short"
+          )}</button
+        >
+      </div>
+      {#if saveFailed}<p class="text-xs text-muted" role="status">
+          {text().t("model.saveFailed")}
+        </p>{/if}
+    </div>
+
+    <!-- Costume, background, view, save (desktop) -->
+    <aside
+      class="no-scrollbar hidden min-h-0 flex-col gap-2.5 overflow-y-auto border-l border-line bg-surf p-4 @4xl:flex"
+      aria-label={text().t("model.options")}
+    >
+      <h3 class={headingClass}>{text().t("model.costume")}</h3>
+      {@render costumeList()}
+
+      <h3 class={[headingClass, "pt-2"]}>{text().t("model.background")}</h3>
+      <Segmented
+        label={text().t("model.background")}
+        options={[
+          { value: "default", label: text().t("model.background.default") },
+          { value: "transparent", label: text().t("model.background.transparent") },
+          { value: "white", label: text().t("model.background.white") }
+        ]}
+        value={background}
+        onchange={(value) => setParams({ bg: value === "default" ? null : value })}
+      />
+
+      <h3 class={[headingClass, "pt-2"]}>{text().t("model.view")}</h3>
+      <div class="flex items-center gap-1.5">
+        <button
+          type="button"
+          class={zoomButton}
+          aria-label={text().t("model.zoomOut")}
+          disabled={zoom <= MIN_ZOOM}
+          onclick={() => zoomBy(1 / 1.25)}>−</button
+        >
+        <span class="min-w-14 text-center font-mono text-sm">{Math.round(zoom * 100)}%</span>
+        <button
+          type="button"
+          class={zoomButton}
+          aria-label={text().t("model.zoomIn")}
+          disabled={zoom >= MAX_ZOOM}
+          onclick={() => zoomBy(1.25)}>+</button
+        >
+        <Chip onclick={resetView} class="ml-auto">{text().t("model.reset")}</Chip>
+      </div>
+
+      <div class="mt-auto flex flex-col gap-1.5 pt-3">
+        <button
+          type="button"
+          class="chamfer press flex min-h-11 items-center justify-center gap-2 bg-brand px-3 text-sm font-black text-brand-fg disabled:opacity-50"
           disabled={!ready || saving}
           aria-busy={saving}
           onclick={save}
@@ -631,12 +870,42 @@
         {#if saveFailed}<p class="text-xs text-muted" role="status">
             {text().t("model.saveFailed")}
           </p>{/if}
-        <Chip onclick={copyLink} class="justify-center">
+        <button
+          type="button"
+          class="press flex min-h-11 items-center justify-center gap-2 border border-line2 px-3 text-sm font-bold hover:text-hi"
+          onclick={copyLink}
+        >
           <Icon icon={contentCopy} size={16} />{text().t(
             copied ? "model.copied" : "model.copyLink"
           )}
-        </Chip>
+        </button>
       </div>
-    </section>
+    </aside>
+
+    <!-- Phones: the costumes as a sheet over the panel -->
+    {#if costumeSheet}
+      <button
+        type="button"
+        class="absolute inset-0 z-10 bg-scrim @4xl:hidden"
+        aria-label={text().t("model.costume.close")}
+        onclick={() => (costumeSheet = false)}
+      ></button>
+      <div
+        class="absolute inset-x-0 bottom-0 z-10 flex max-h-[70%] flex-col border-t border-line bg-surf @4xl:hidden"
+        role="dialog"
+        aria-label={text().t("model.costume")}
+      >
+        <div class="flex shrink-0 items-center justify-between pl-4">
+          <h3 class="text-sm font-black">{text().t("model.costume")}</h3>
+          <button
+            type="button"
+            class="press flex size-11 items-center justify-center hover:text-hi"
+            aria-label={text().t("model.costume.close")}
+            onclick={() => (costumeSheet = false)}><Icon icon={closeIcon} /></button
+          >
+        </div>
+        <div class="min-h-0 overflow-y-auto px-2 pb-2">{@render costumeList()}</div>
+      </div>
+    {/if}
   </div>
 </div>

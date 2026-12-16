@@ -52,6 +52,29 @@ const templateKeys = [
     keys: fxSwitches.map((name) => `settings.fx.${name}`)
   },
   {
+    pattern: /`model\.costume\.word\.\$\{/,
+    keys: [
+      "unit",
+      "normal",
+      "casual",
+      "school",
+      "april",
+      "culture",
+      "cloth",
+      "sports",
+      "swim",
+      "lesson",
+      "wedding",
+      "parttime",
+      "yukata",
+      "pajamas",
+      "black",
+      "fancostume",
+      "live",
+      "clb"
+    ].map((word) => `model.costume.word.${word}`)
+  },
+  {
     pattern: /`unit\.\$\{/,
     keys: ["piapro", "leoneed", "mmj", "vbs", "wxs", "n25"].map((unit) => `unit.${unit}`)
   },

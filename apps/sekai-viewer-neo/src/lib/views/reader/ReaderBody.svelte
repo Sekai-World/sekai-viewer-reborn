@@ -622,8 +622,11 @@
           {auto}
           voice={readerSettings.current.voice}
           bleed={mode === "stage"}
+          {lines}
           onLine={onStageLine}
           onText={() => setMode("text")}
+          onAuto={toggleAuto}
+          onVoice={toggleVoice}
         />
       </div>
     {/if}

@@ -157,7 +157,11 @@ const resolveLive2d = async (item: Live2dListItem, signal: AbortSignal) => {
       `${modelDir}motions/BuildMotionData.json`,
       signal
     );
+    // A model's own motions can repeat a shared one's name: the shared one stays.
+    const seen = new Set(motions.map(({ name }) => name));
     for (const name of names(additional?.motions).slice(0, 512)) {
+      if (seen.has(name)) continue;
+      seen.add(name);
       motions.push({ name, file: live2dUrl(`${modelDir}motions/${name}.motion3.json`) });
     }
   }

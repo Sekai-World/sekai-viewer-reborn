@@ -6,4 +6,4 @@
   let { data }: { data: PageData } = $props();
 </script>
 
-<PageView><ReaderView {data} /></PageView>
+<PageView wide><ReaderView {data} /></PageView>
