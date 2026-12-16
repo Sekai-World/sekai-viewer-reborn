@@ -64,18 +64,6 @@
             press: true
           },
           standard: {
-            intro: "session",
-            page: "wipe",
-            hits: true,
-            notes: true,
-            spread: true,
-            reveal: true,
-            wordmark: true,
-            scroll: true,
-            layers: true,
-            press: true
-          },
-          max: {
             intro: "load",
             page: "wipe",
             hits: true,
@@ -90,7 +78,7 @@
         };
         let level = readStorage("neo_motion");
         if (level === "reduce") level = "off";
-        if (level === "full") level = "standard";
+        if (level === "full" || level === "max") level = "standard";
         if (level !== "custom" && !LEVELS[level]) {
           level = media("(prefers-reduced-motion: reduce)") ? "off" : "standard";
         }
@@ -109,7 +97,7 @@
           .filter((name) => LEVELS.standard[name] === true && fx[name] === true)
           .join(" ");
         root.dataset.page = /^(wipe|slide|fade|none)$/.test(fx.page) ? fx.page : "wipe";
-        root.dataset.intro = /^(off|session|load)$/.test(fx.intro) ? fx.intro : "session";
+        root.dataset.intro = /^(off|session|load)$/.test(fx.intro) ? fx.intro : "load";
         const scale = { slow: 4 / 3, fast: 2 / 3 }[readStorage("neo_speed")] || 1;
         root.style.setProperty("--motion-scale", String(scale));
         // Theme color: the palette the app derived and saved (src/lib/theme/palette.ts), with

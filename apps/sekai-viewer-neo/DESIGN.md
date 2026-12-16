@@ -223,9 +223,9 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
 
 ### Effects
 
-- **Launch** (`src/app.html`, inline so it plays before anything else loads): once per
-  browser session (`sessionStorage` `neo_intro_seen`) or on every load, as the level says
-  (see Levels). A panel in the theme color with
+- **Launch** (`src/app.html`, inline so it plays before anything else loads): on every load
+  (Standard), or once per browser session (`sessionStorage` `neo_intro_seen`) when the
+  visitor's own effects say so (see Levels). A panel in the theme color with
   slanted stripes fills the screen; four lanes rise and the judgment line draws; a note falls
   onto it and bursts; SEKAI and VIEWER slam in from either side; at ≈ 1 s the panel leaves to
   the left along its slanted edge, and the page's own entrance (rising blocks, wordmark
@@ -287,8 +287,7 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Off      | None: every duration drops to ~0 (`data-motion="reduce"`), layers appear in place                                                                                                                                                                     |
 | Subtle   | Layer movement, press feedback, sliding marks and a short fade between pages; no launch                                                                                                                                                               |
-| Standard | Every effect; the launch animation once per browser session (the default)                                                                                                                                                                             |
-| Max      | Every effect; the launch animation on every load                                                                                                                                                                                                      |
+| Standard | Every effect; the launch animation on every load, as the loading screen (the default)                                                                                                                                                                 |
 | Custom   | The visitor's own: launch (off / once per visit / every load), page changes (panel / slide / fade / none) and a switch for each of tap hits, falling notes, color spread, rising content, wordmark, scroll effects, layer movement and press feedback |
 
 - Until the visitor chooses a level, it follows `prefers-reduced-motion` (Off, else

@@ -13,12 +13,13 @@ describe("motion levels", () => {
   it("follows the system until the visitor chooses", () => {
     expect(resolveLevel("auto", true)).toBe("off");
     expect(resolveLevel("auto", false)).toBe("standard");
-    expect(resolveLevel("max", true)).toBe("max");
+    expect(resolveLevel("subtle", true)).toBe("subtle");
   });
 
   it("reads the earlier three-way setting", () => {
     expect(parseStoredLevel("reduce")).toBe("off");
     expect(parseStoredLevel("full")).toBe("standard");
+    expect(parseStoredLevel("max")).toBe("standard");
     expect(parseStoredLevel("auto")).toBe("auto");
     expect(parseStoredLevel(null)).toBe("auto");
     expect(parseStoredLevel("custom")).toBe("custom");

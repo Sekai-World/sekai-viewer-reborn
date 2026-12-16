@@ -2,7 +2,7 @@
 // settings; "custom" uses the visitor's own. The head script in src/app.html applies the
 // result before first paint from the same table (`LEVELS` there): a test keeps them equal.
 
-export const motionLevels = ["off", "subtle", "standard", "max", "custom"] as const;
+export const motionLevels = ["off", "subtle", "standard", "custom"] as const;
 export type MotionLevel = (typeof motionLevels)[number];
 /** The saved level; "auto" means the visitor never chose one and the system decides. */
 export type StoredMotionLevel = MotionLevel | "auto";
@@ -51,8 +51,7 @@ const allOff: Record<FxSwitch, boolean> = {
 export const levelFx: Readonly<Record<Exclude<MotionLevel, "custom">, MotionFx>> = {
   off: { intro: "off", page: "none", ...allOff },
   subtle: { intro: "off", page: "fade", ...allOff, layers: true, press: true },
-  standard: { intro: "session", page: "wipe", ...allOn },
-  max: { intro: "load", page: "wipe", ...allOn }
+  standard: { intro: "load", page: "wipe", ...allOn }
 };
 
 export const speeds = ["slow", "normal", "fast"] as const;
@@ -66,10 +65,13 @@ export const resolveLevel = (stored: StoredMotionLevel, systemReduce: boolean): 
 export const resolveFx = (level: MotionLevel, custom: MotionFx): MotionFx =>
   level === "custom" ? custom : levelFx[level];
 
-/** The saved level, reading the values of the earlier three-way setting too. */
+/**
+ * The saved level, reading earlier values too: the three-way setting ("reduce", "full") and
+ * "max", which Standard became when it started playing the launch animation on every load.
+ */
 export const parseStoredLevel = (value: string | null): StoredMotionLevel => {
   if (value === "reduce") return "off";
-  if (value === "full") return "standard";
+  if (value === "full" || value === "max") return "standard";
   return (motionLevels as readonly string[]).includes(value ?? "")
     ? (value as MotionLevel)
     : "auto";

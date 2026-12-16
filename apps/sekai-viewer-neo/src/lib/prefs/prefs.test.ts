@@ -82,7 +82,7 @@ describe("prefs", () => {
   });
 
   it("forgets the motion level when set back to the system's", () => {
-    savePref("motion", "max", "");
+    savePref("motion", "subtle", "");
     savePref("motion", "auto", "");
     expect(localStorage.getItem(MOTION_STORAGE_KEY)).toBeNull();
   });

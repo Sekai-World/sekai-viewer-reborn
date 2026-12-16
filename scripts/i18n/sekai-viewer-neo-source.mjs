@@ -20,7 +20,7 @@ const keyPatterns = [
 // Keys built from a template, with every value the template can take.
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
 const fxSwitches = ["hits", "notes", "spread", "reveal", "wordmark", "scroll", "layers", "press"];
-const motionLevels = ["off", "subtle", "standard", "max", "custom"];
+const motionLevels = ["off", "subtle", "standard", "custom"];
 const templateKeys = [
   {
     pattern: /`shared\.theme\.\$\{/,
