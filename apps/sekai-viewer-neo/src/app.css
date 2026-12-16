@@ -213,15 +213,13 @@
 :root[data-nav-dir]::view-transition-group(page) {
   animation-duration: var(--dur-wipe);
 }
-/* Wipe: the old page stays until the panel covers it; the new one appears under the panel. */
-:root[data-nav-dir][data-page="wipe"]::view-transition-old(page) {
-  animation: var(--dur-wipe) linear both page-out;
-}
+/* Wipe: the pages swap at once under the panel, which already covers them. */
+:root[data-nav-dir][data-page="wipe"]::view-transition-group(page),
 :root[data-nav-dir][data-page="wipe"]::view-transition-new(page) {
-  animation: var(--dur-wipe) var(--m-ease-out) both page-in;
+  animation: none;
 }
-:root[data-nav-dir="back"][data-page="wipe"]::view-transition-new(page) {
-  animation-name: page-in-back;
+:root[data-nav-dir][data-page="wipe"]::view-transition-old(page) {
+  display: none;
 }
 /* Slide: the content slides 24 px and cross-fades toward the entry chosen. */
 :root[data-nav-dir][data-page="slide"]::view-transition-old(page) {
@@ -256,10 +254,13 @@
 ::view-transition-old(shell-header) {
   display: none;
 }
-/* The wipe (PageSweep.svelte) is only in the new state and animates itself, live. */
+/* The wipe (PageSweep.svelte) keeps its place across the swap and animates itself, live. */
 ::view-transition-group(wipe),
 ::view-transition-new(wipe) {
   animation: none;
+}
+::view-transition-old(wipe) {
+  display: none;
 }
 ::view-transition-group(nav-pill),
 ::view-transition-group(dock-pill) {
@@ -301,46 +302,14 @@
     opacity: 0;
   }
 }
-@keyframes page-out {
-  0%,
-  44% {
-    opacity: 1;
-  }
-  45%,
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes page-in {
-  0%,
-  48% {
-    opacity: 0;
-    transform: translateX(28px);
-  }
-  49% {
-    opacity: 1;
-    transform: translateX(28px);
-  }
-}
-@keyframes page-in-back {
-  0%,
-  48% {
-    opacity: 0;
-    transform: translateX(-28px);
-  }
-  49% {
-    opacity: 1;
-    transform: translateX(-28px);
-  }
-}
-
 /* ---- Page wipe panel (src/lib/components/PageSweep.svelte) ---- */
 .wipe {
   view-transition-name: wipe;
   container-type: size;
 }
 .wipe-panel {
-  /* The slant of the panel's edges, from the content area's height. */
+  /* The slant of the panel's edges, from the content area's height. The panel is wider than
+     the area by two slants; shifted left by one slant, it covers the whole area. */
   --slant: 24cqh;
   position: absolute;
   inset: 0 auto 0 0;
@@ -349,10 +318,23 @@
   place-items: center;
   background: var(--brand-tint);
   clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
-  animation: var(--dur-wipe) linear both wipe-forward;
+  transform: translateX(calc(var(--slant) * -1));
 }
-:root[data-nav-dir="back"] .wipe-panel {
-  animation-name: wipe-back;
+/* Covering takes 40 % of --dur-wipe, leaving 42 %; between them it holds while the next page
+   loads (src/lib/motion/page-sweep.svelte.ts). Later entries come from the left, earlier ones
+   and Back from the right. */
+.wipe[data-phase="cover"] .wipe-panel,
+.wipe[data-phase="wait"] .wipe-panel {
+  animation: calc(var(--dur-wipe) * 0.4) cubic-bezier(0.3, 0, 0.6, 1) both wipe-in;
+}
+.wipe[data-dir="back"]:is([data-phase="cover"], [data-phase="wait"]) .wipe-panel {
+  animation-name: wipe-in-back;
+}
+.wipe[data-phase="exit"] .wipe-panel {
+  animation: calc(var(--dur-wipe) * 0.42) cubic-bezier(0.4, 0, 0.7, 0.2) both wipe-out;
+}
+.wipe[data-dir="back"][data-phase="exit"] .wipe-panel {
+  animation-name: wipe-out-back;
 }
 /* The panel's own color shows only as bright judgment lines along its slanted edges. */
 .wipe-stripes {
@@ -368,8 +350,14 @@
     6px 100%
   );
 }
-.wipe-label {
+.wipe-body {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+.wipe-label {
   color: var(--brand-fg);
   font-family: var(--font-display);
   font-size: clamp(40px, 9cqw, 96px);
@@ -381,41 +369,82 @@
   white-space: nowrap;
   transform: skewX(-12deg);
 }
-/* Fast in, a short hold while the pages swap underneath, fast out. The panel is off one side
-   at 0% and off the other at 100%; between 40% and 58% it covers the whole area. */
-@keyframes wipe-forward {
-  0% {
+/* While the next page takes a while: the stripes run and a note sweeps along a line. */
+.wipe-wait {
+  position: relative;
+  width: min(48cqw, 280px);
+  height: 4px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.22);
+  transform: skewX(-12deg);
+  opacity: 0;
+  transition: opacity var(--dur-quick) var(--m-ease-out);
+}
+.wipe-wait::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 30%;
+  background: var(--brand-tint);
+  animation: calc(900ms * var(--motion-scale)) ease-in-out infinite wipe-wait;
+}
+.wipe[data-phase="wait"] .wipe-wait {
+  opacity: 1;
+}
+.wipe[data-phase="wait"] .wipe-stripes {
+  animation: calc(700ms * var(--motion-scale)) linear infinite wipe-run;
+}
+@keyframes wipe-in {
+  from {
     transform: translateX(-100%);
-    animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1);
   }
-  40% {
-    transform: translateX(calc(var(--slant) * -1));
-    animation-timing-function: linear;
-  }
-  58% {
-    transform: translateX(0);
-    animation-timing-function: cubic-bezier(0.4, 0, 0.7, 0.2);
-  }
-  100% {
+}
+@keyframes wipe-in-back {
+  from {
     transform: translateX(calc(100% - var(--slant) * 2));
   }
 }
-@keyframes wipe-back {
-  0% {
+@keyframes wipe-out {
+  to {
     transform: translateX(calc(100% - var(--slant) * 2));
-    animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1);
   }
-  40% {
-    transform: translateX(0);
-    animation-timing-function: linear;
-  }
-  58% {
-    transform: translateX(calc(var(--slant) * -1));
-    animation-timing-function: cubic-bezier(0.4, 0, 0.7, 0.2);
-  }
-  100% {
+}
+@keyframes wipe-out-back {
+  to {
     transform: translateX(-100%);
   }
+}
+@keyframes wipe-run {
+  to {
+    /* One stripe period along the 104° lines. */
+    background-position: 30.92px 0;
+  }
+}
+@keyframes wipe-wait {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+/* A navigation without the wipe that takes a while: a thin running bar over the content. */
+.nav-progress {
+  overflow: hidden;
+  background: color-mix(in oklab, var(--brand) 25%, transparent);
+}
+.nav-progress::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  background: var(--brand);
+  animation: calc(900ms * var(--motion-scale)) ease-in-out infinite wipe-wait;
+}
+:root[data-motion="reduce"] .nav-progress::after {
+  width: 100%;
+  animation: none;
 }
 
 /* ---- Theme spread (src/lib/prefs/prefs.svelte.ts) ---- */
@@ -528,8 +557,10 @@
 :root[data-fx~="reveal"] [data-reveal] > * {
   animation: calc(460ms * var(--motion-scale)) var(--m-ease-out) both rise;
 }
-/* While the launch animation plays (src/app.html), the page's own entrance waits. */
-:root.intro :is([data-reveal] > *, .wordmark-letter) {
+/* While the launch animation plays (src/app.html) or the page wipe covers the content area,
+   the page's own entrance waits. */
+:root.intro :is([data-reveal] > *, .wordmark-letter),
+:root[data-sweep-cover] [data-reveal] > * {
   animation-play-state: paused;
 }
 :root[data-fx~="reveal"] [data-reveal] > :nth-child(2) {

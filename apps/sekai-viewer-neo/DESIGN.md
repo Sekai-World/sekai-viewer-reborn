@@ -230,14 +230,23 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
   onto it and bursts; SEKAI and VIEWER slam in from either side; at ≈ 1 s the panel leaves to
   the left along its slanted edge, and the page's own entrance (rising blocks, wordmark
   letters), held until then, plays as it is uncovered. The page loads underneath the whole
-  time. Any key or tap skips it (≈ 0.2 s). It is decoration only: `aria-hidden`, no focus.
-- **Page changes** (View Transitions API, `PageSweep.svelte`): a chamfered panel in the theme color, with
-  slanted stripes, bright edges and the destination's name sweeps across the content area
-  toward the entry chosen (later entry: from the left; earlier entry or Back: from the
-  right), in `--dur-wipe`. It covers the area for a short hold, the old page disappears and
-  the new one appears beneath it, then it sweeps off and the new page's blocks
-  (`data-reveal`) rise one after another (`--stagger`, at most 8). A new navigation cuts a
-  running one short. The header, navigation and dock stay; the current-entry mark glides to
+  time, and the panel doubles as the loading screen: if the page is not ready at ≈ 1 s
+  (the layout sends `neo:ready` once it has started and shown its language), the stripes run
+  and notes keep falling onto the line until it is, for 10 s at most. Without scripts it leaves
+  at ≈ 1.6 s. Any key or tap skips it (≈ 0.2 s). It is decoration only: `aria-hidden`, no focus.
+- **Page changes** (`PageSweep.svelte`, timed by `src/lib/motion/page-sweep.svelte.ts`): a
+  chamfered panel in the theme color, with slanted stripes, bright edges and the
+  destination's name sweeps across the content area toward the entry chosen (later entry:
+  from the left; earlier entry or Back: from the right). It starts the moment the visitor
+  chooses, before the next page has loaded, and covers the area in 40 % of `--dur-wipe`; it
+  holds while the page loads (18 % at least), and the pages swap beneath it. If loading takes
+  over ≈ 0.35 s more, the panel shows that it waits: its stripes run and a bar under the name
+  sweeps back and forth. Once the new page is in place, the panel sweeps off (42 %) and the
+  new page's blocks (`data-reveal`), held while it covered them, rise one after another
+  (`--stagger`, at most 8). Another choice while it covers retargets it (new name, no new
+  sweep). It gives up after 15 s. The content area reports `aria-busy` while covered. With
+  slide or fade, or for a change that only alters the query, a thin bar runs along the top of
+  the content area when loading takes over 0.3 s (a still bar with reduced motion). The header, navigation and dock stay; the current-entry mark glides to
   its new place and its label pops with a spring. Opening or closing a layer is not a page
   change.
 - **Tap hits** (`hit` action): pressing a navigation entry, a choice or a primary button

@@ -2,8 +2,9 @@
   import { navigate } from "#lib/navigate.js";
   import "../app.css";
   import { onNavigate } from "$app/navigation";
+  import { navigating } from "$app/state";
   import { revealPendingUiText } from "@platform/i18n-runtime";
-  import { onMount, tick, type Snippet } from "svelte";
+  import { onMount, tick, untrack, type Snippet } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import AppHeader from "#lib/components/AppHeader.svelte";
   import Dock from "#lib/components/Dock.svelte";
@@ -23,6 +24,7 @@
     settleLayersAfterLoad
   } from "#lib/layers/controller.js";
   import { contentLayerFor, layerRegistry } from "#lib/layers/layers.js";
+  import { PageSweepTimeline } from "#lib/motion/page-sweep.svelte.js";
   import { changesPage, navDirection } from "#lib/motion/page-transition.js";
   import { findNavEntry, navEntries } from "#lib/nav.js";
   import { local } from "#lib/local/local-store.svelte.js";
@@ -40,13 +42,14 @@
 
   const layers = $derived(currentLayers());
   const desktop = new MediaQuery("min-width: 64rem", true);
-  const pageLabel = $derived.by(() => {
-    const entry = findNavEntry(pageUrl().pathname);
+  const labelFor = (pathname: string): string => {
+    const entry = findNavEntry(pathname);
     if (entry) return text.t(entry.labelKey);
     // A content page (a card, an event…) is named like its layer.
-    const content = contentLayerFor(pageUrl().pathname);
+    const content = contentLayerFor(pathname);
     return text.t(content ? layerRegistry[content].titleKey : "nav.now");
-  });
+  };
+  const pageLabel = $derived(labelFor(pageUrl().pathname));
 
   // A desktop full layer keeps the header and the navigation usable; sheets and every phone
   // layer make the rest of the page inert.
@@ -70,7 +73,11 @@
       } catch (error: unknown) {
         console.error("sekai-viewer-neo: failed to load the interface language", error);
       } finally {
-        requestAnimationFrame(revealPendingUiText);
+        requestAnimationFrame(() => {
+          revealPendingUiText();
+          // The launch animation (src/app.html) holds until the page is ready.
+          dispatchEvent(new Event("neo:ready"));
+        });
       }
     })();
   });
@@ -91,40 +98,68 @@
     document.documentElement.lang = data.uiLocale;
   });
 
-  // ---- page transitions (settings › Animations › Page changes): a wipe panel sweeps across
-  // the content area toward the entry the visitor chose, swapping the pages while it covers
-  // them (only in the new state), or the content slides or fades (data-page on <html>) ----
-  let sweeping = $state(false);
+  // ---- page transitions (settings › Animations › Page changes) ----
+  // Wipe: the panel covers the content area the moment a navigation starts, holds while the
+  // next page loads and sweeps off once it is in place (PageSweepTimeline). Slide and fade run
+  // as view transitions once the next page is loaded (data-page on <html>); while they wait,
+  // or for a page change without one, a thin bar shows that the page is loading.
+  const sweep = new PageSweepTimeline(() => prefs.scale);
+  let slowLoad = $state(false);
+  let slowTimer: ReturnType<typeof setTimeout> | undefined;
+  const busy = $derived(sweep.covering || slowLoad);
+
+  $effect(() => {
+    const to = navigating.to;
+    const from = navigating.from;
+    const delta = navigating.type === "popstate" ? navigating.delta : undefined;
+    const unload = navigating.willUnload;
+    untrack(() => {
+      clearTimeout(slowTimer);
+      if (!to) {
+        slowLoad = false;
+        sweep.end();
+        return;
+      }
+      if (unload) return;
+      const fromPath = from?.url.pathname;
+      const toPath = to.url.pathname;
+      if (changesPage(fromPath, toPath) && !prefs.reducedMotion && prefs.fx.page === "wipe") {
+        const dir = navDirection(fromPath!, toPath, delta);
+        sweep.start(labelFor(toPath), dir);
+      } else if (!sweep.covering) {
+        slowTimer = setTimeout(() => (slowLoad = true), 300);
+      }
+    });
+  });
+
   onNavigate((navigation) => {
     const from = navigation.from?.url.pathname;
     const to = navigation.to?.url.pathname;
-    if (
-      prefs.reducedMotion ||
-      prefs.fx.page === "none" ||
-      !document.startViewTransition ||
-      !changesPage(from, to)
-    ) {
-      return;
-    }
+    if (!changesPage(from, to)) return;
     const root = document.documentElement;
-    root.dataset.navDir = navDirection(
-      from!,
-      to!,
-      navigation.type === "popstate" ? navigation.delta : undefined
+    const transitions = !prefs.reducedMotion && !!document.startViewTransition;
+    const swap = (dir: string): Promise<void> =>
+      new Promise((resolve) => {
+        root.dataset.navDir = dir;
+        const transition = document.startViewTransition(async () => {
+          resolve();
+          await navigation.complete;
+        });
+        // Skipped when the page is hidden; the navigation still completes.
+        transition.ready.catch(() => {});
+        void transition.finished.finally(() => {
+          delete root.dataset.navDir;
+        });
+      });
+    if (sweep.current) {
+      // The pages swap once the panel covers them; the current-entry marks glide meanwhile.
+      const dir = sweep.current.dir;
+      return sweep.covered().then(() => (transitions ? swap(dir) : undefined));
+    }
+    if (!transitions || prefs.fx.page === "none") return;
+    return swap(
+      navDirection(from!, to!, navigation.type === "popstate" ? navigation.delta : undefined)
     );
-    return new Promise((resolve) => {
-      const transition = document.startViewTransition(async () => {
-        sweeping = prefs.fx.page === "wipe";
-        resolve();
-        await navigation.complete;
-      });
-      // Skipped when the page is hidden; the navigation still completes.
-      transition.ready.catch(() => {});
-      void transition.finished.finally(() => {
-        delete root.dataset.navDir;
-        sweeping = false;
-      });
-    });
   });
 
   // ---- keyboard shortcuts (DESIGN.md › Keyboard) ----
@@ -180,6 +215,7 @@
       id="main"
       tabindex="-1"
       class="min-w-0 flex-1 pb-(--dock-space) outline-none [view-transition-name:page] lg:pb-0"
+      aria-busy={busy}
       inert={layers.length > 0}
     >
       {@render children()}
@@ -189,6 +225,12 @@
 
 <div class="contents" inert={layers.length > 0}><Dock /></div>
 
-<PageSweep active={sweeping} label={pageLabel} />
+<PageSweep sweep={sweep.current} />
+{#if slowLoad}
+  <div
+    class="nav-progress pointer-events-none fixed inset-x-0 top-0 z-35 h-0.75 lg:top-(--shell-top) lg:left-(--shell-left)"
+    aria-hidden="true"
+  ></div>
+{/if}
 
 <LayerHost stack={layers} {pageLabel} />
