@@ -5,7 +5,7 @@
   import LayerLoading from "./LayerLoading.svelte";
   import { useText } from "#lib/i18n/context.js";
   import { layerIn, layerOut } from "#lib/motion/layer-transition.js";
-  import { dragOffsetFor, shouldDismiss } from "./drag.js";
+  import { dragOffsetFor, pullsSheet, shouldDismiss } from "./drag.js";
   import type { LayerPresentation } from "./layers.js";
 
   type Crumb = { readonly label: string; readonly depth: number };
@@ -68,11 +68,86 @@
   };
   const onpointerup = (): void => {
     if (drag === null) return;
-    const dismiss = shouldDismiss(offset, drag.velocity);
+    // A finger held still before letting go is not a flick.
+    const velocity = performance.now() - drag.lastT > 100 ? 0 : drag.velocity;
+    const dismiss = shouldDismiss(offset, velocity);
     drag = null;
     if (dismiss) onclose();
     else offset = 0;
   };
+
+  // ---- pull a sheet down from its body, once the body is scrolled to the top ----
+  let body = $state<HTMLElement>();
+
+  // The touch stays with the content while it (or something scrollable under the finger) is
+  // scrolled down, and with controls that take drags.
+  const holdsTouch = (target: EventTarget | null): boolean => {
+    for (
+      let el = target instanceof Element ? target : null;
+      el && el !== body;
+      el = el.parentElement
+    ) {
+      if (el.matches("input, textarea, select, canvas, [data-no-pull]")) return true;
+      if (el.scrollTop > 0) return true;
+    }
+    return (body?.scrollTop ?? 0) > 0;
+  };
+
+  $effect(() => {
+    const el = body;
+    if (!el || !canDrag || presentation !== "sheet") return;
+    // "idle" until the first move decides. "scroll": the content scrolls, until it reaches the
+    // top while the finger still moves down, which hands the same touch over to the sheet
+    // ("pull"). "off": a sideways touch, a second finger, or a control that takes drags.
+    let gesture: "idle" | "scroll" | "pull" | "off" = "off";
+    let x0 = 0;
+    let lastY = 0;
+    const begin = (y: number, time: number): void => {
+      gesture = "pull";
+      drag = { startY: y, lastY: y, lastT: time, velocity: 0 };
+    };
+    const start = (event: TouchEvent): void => {
+      gesture = event.touches.length === 1 ? "idle" : "off";
+      x0 = event.touches[0].clientX;
+      lastY = event.touches[0].clientY;
+    };
+    const move = (event: TouchEvent): void => {
+      const touch = event.touches[0];
+      const dy = touch.clientY - lastY;
+      if (gesture === "idle") {
+        const dx = touch.clientX - x0;
+        if (Math.abs(dx) + Math.abs(dy) < 2) return;
+        if (Math.abs(dx) > Math.abs(dy)) gesture = "off";
+        else if (event.cancelable && pullsSheet(!holdsTouch(event.target), dx, dy)) {
+          begin(lastY, event.timeStamp);
+        } else gesture = "scroll";
+      } else if (gesture === "scroll" && dy > 0 && !holdsTouch(event.target)) {
+        begin(touch.clientY, event.timeStamp);
+      }
+      lastY = touch.clientY;
+      if (gesture !== "pull" || drag === null) return;
+      if (event.cancelable) event.preventDefault();
+      const dt = Math.max(1, event.timeStamp - drag.lastT);
+      drag.velocity = (touch.clientY - drag.lastY) / dt;
+      drag.lastY = touch.clientY;
+      drag.lastT = event.timeStamp;
+      offset = dragOffsetFor(touch.clientY - drag.startY);
+    };
+    const end = (): void => {
+      if (gesture === "pull") onpointerup();
+      gesture = "off";
+    };
+    el.addEventListener("touchstart", start, { passive: true });
+    el.addEventListener("touchmove", move, { passive: false });
+    el.addEventListener("touchend", end);
+    el.addEventListener("touchcancel", end);
+    return () => {
+      el.removeEventListener("touchstart", start);
+      el.removeEventListener("touchmove", move);
+      el.removeEventListener("touchend", end);
+      el.removeEventListener("touchcancel", end);
+    };
+  });
 
   // ---- focus: into the layer on open, back to the opener on close ----
   onMount(() => {
@@ -182,7 +257,11 @@
     </button>
   </header>
   <div class="relative flex min-h-0 flex-1 flex-col">
-    <div class="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-busy={loading}>
+    <div
+      bind:this={body}
+      class="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-none"
+      aria-busy={loading}
+    >
       {@render children()}
     </div>
     <LayerLoading {loading} label={title} />

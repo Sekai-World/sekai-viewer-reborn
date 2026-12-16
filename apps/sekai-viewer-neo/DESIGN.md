@@ -140,8 +140,11 @@ navigating away (`src/lib/layers`).
   too.
 - Layers are dialogs: focus moves into the layer when it opens and returns to the element that
   opened it; everything under the top layer is `inert`; the page under layers does not scroll.
-- On touch screens, dragging a layer's header down closes it (≥ 120 px, or a quick flick);
-  a shorter pull springs back. The close button is always there too.
+- On touch screens, dragging a layer's header down closes it (≥ 120 px, or a quick flick
+  released while still moving); a shorter pull springs back. A sheet's body does the same
+  once it is scrolled to the top: pulling further down, also in the touch that scrolled it
+  back up, moves the sheet instead of the content (not from inside something scrolled down,
+  a sideways swipe, or a slider or text field). The close button is always there too.
 - Covered layers step back (phones: scale 0.94 and up 8 px; desktop panels: 24 px left).
 
 ### Content layers
