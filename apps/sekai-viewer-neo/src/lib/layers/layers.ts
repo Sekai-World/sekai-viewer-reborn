@@ -44,6 +44,15 @@ const contentPaths: readonly (readonly [RegExp, LayerId])[] = [
   [/^\/model\/[\w-]+\/?$/, "model"]
 ];
 
+/**
+ * The key of the name a layer shows (its header, the page-change panel): a Virtual Live's MC
+ * part (`/story/<region>/live/…`) is named Virtual Live, not Story.
+ */
+export const layerTitleKey = (id: LayerId, pathname?: string): string =>
+  id === "reader" && pathname !== undefined && /^\/story\/[a-z]{2}\/live\//.test(pathname)
+    ? layerRegistry.virtualLive.titleKey
+    : layerRegistry[id].titleKey;
+
 /** The content layer a path opens, or null for any other path. */
 export const contentLayerFor = (pathname: string): LayerId | null =>
   contentPaths.find(([pattern]) => pattern.test(pathname))?.[1] ?? null;

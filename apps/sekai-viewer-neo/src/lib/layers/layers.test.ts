@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   contentLayerFor,
+  layerTitleKey,
   readLayerStack,
   stackAfterLoad,
   stackWithLayer,
@@ -96,5 +97,14 @@ describe("content layers", () => {
     expect(stackAfterLoad([card1, event, settings])).toEqual([settings]);
     expect(stackAfterLoad([settings])).toEqual([settings]);
     expect(stackAfterLoad([card1])).toEqual([]);
+  });
+});
+
+describe("layerTitleKey", () => {
+  it("names a Virtual Live MC part Virtual Live, other stories Story", () => {
+    expect(layerTitleKey("reader", "/story/jp/live/1-1")).toBe("layer.virtualLive");
+    expect(layerTitleKey("reader", "/story/jp/event/150")).toBe("layer.reader");
+    expect(layerTitleKey("reader")).toBe("layer.reader");
+    expect(layerTitleKey("card", "/card/jp/1")).toBe("layer.card");
   });
 });

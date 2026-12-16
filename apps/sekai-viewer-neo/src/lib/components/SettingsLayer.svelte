@@ -652,6 +652,17 @@
           <dd class="text-xs text-muted">{t("settings.about.creditsText")}</dd>
         </div>
       </dl>
+      <ul class="flex flex-col gap-px border border-line bg-line">
+        {#each [{ href: "/updates", key: "updates.title" }, { href: "/support", key: "support.title" }] as link (link.href)}
+          <li>
+            <a
+              href={link.href}
+              class="flex min-h-11 items-center gap-3 bg-surf px-3 py-2.5 text-sm font-bold hover:text-hi"
+              >{t(link.key)}<span class="ml-auto text-muted" aria-hidden="true">›</span></a
+            >
+          </li>
+        {/each}
+      </ul>
     </section>
   </div>
 

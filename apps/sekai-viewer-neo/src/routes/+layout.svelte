@@ -25,7 +25,7 @@
     pageUrl,
     settleLayersAfterLoad
   } from "#lib/layers/controller.js";
-  import { contentLayerFor, layerRegistry } from "#lib/layers/layers.js";
+  import { contentLayerFor, layerRegistry, layerTitleKey } from "#lib/layers/layers.js";
   import { PageSweepTimeline } from "#lib/motion/page-sweep.svelte.js";
   import { changesPage, navDirection } from "#lib/motion/page-transition.js";
   import { findNavEntry, navEntries } from "#lib/nav.js";
@@ -50,9 +50,11 @@
     const entry = findNavEntry(pathname);
     if (entry) return text.t(entry.labelKey);
     if (pathname === "/player") return text.t("player.title");
+    if (pathname === "/support") return text.t("support.title");
+    if (pathname === "/updates") return text.t("updates.title");
     // A content page (a card, an event…) is named like its layer.
     const content = contentLayerFor(pathname);
-    return text.t(content ? layerRegistry[content].titleKey : "nav.now");
+    return text.t(content ? layerTitleKey(content, pathname) : "nav.now");
   };
   const pageLabel = $derived(labelFor(pageUrl().pathname));
 

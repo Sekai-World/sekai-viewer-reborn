@@ -18,10 +18,8 @@ export const REBORN_PAGE_FILES = ["+page.svelte", "+page.server.ts", "+page.ts"]
 export const NEO_ROUTE_FILES = [...REBORN_PAGE_FILES, "+server.ts"];
 
 /** Site pages of the old shell that Neo has no route for yet, with why. */
-export const NOT_PORTED = {
-  "/support": "the support (donation) links page; Neo has no such page yet",
-  "/updates": "the site's update log; Neo has no update log yet"
-};
+/** @type {Record<string, string>} */
+export const NOT_PORTED = {};
 
 /** Route ids of the folders below `routesDir` holding any of `fileNames`, `/` for the root. */
 export const listRoutes = (routesDir, fileNames, readDir = readdirSync) => {

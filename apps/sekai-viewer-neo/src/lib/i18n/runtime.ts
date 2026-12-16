@@ -28,6 +28,7 @@ import missionsSourceMessages from "@platform/i18n-source/sekai-viewer-neo/missi
 import newsSourceMessages from "@platform/i18n-source/sekai-viewer-neo/news.json";
 import unitSourceMessages from "@platform/i18n-source/sekai-viewer-neo/unit.json";
 import costumeSourceMessages from "@platform/i18n-source/sekai-viewer-neo/costume.json";
+import aboutSourceMessages from "@platform/i18n-source/sekai-viewer-neo/about.json";
 import sharedSourceMessages from "@platform/i18n-source/shared/shared.json";
 import { normalizeUiLocale, repoLocaleByUiLocale, type SupportedUiLocale } from "./config.js";
 
@@ -52,7 +53,8 @@ export const neoI18nNamespaces = [
   "missions",
   "news",
   "unit",
-  "costume"
+  "costume",
+  "about"
 ] as const;
 export type I18nNamespace = (typeof neoI18nNamespaces)[number];
 
@@ -80,7 +82,8 @@ const localSourceMessagesByNamespace: Record<I18nNamespace, I18nMessages> = {
   missions: missionsSourceMessages,
   news: newsSourceMessages,
   unit: unitSourceMessages,
-  costume: costumeSourceMessages
+  costume: costumeSourceMessages,
+  about: aboutSourceMessages
 };
 
 const toRepoLocale = (locale: SupportedUiLocale): string => repoLocaleByUiLocale[locale] ?? "en";

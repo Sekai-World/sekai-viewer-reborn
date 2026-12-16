@@ -357,6 +357,14 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
 
 - One full layer, six groups (server and language, spoilers, appearance, animations, time
   and reminders, local data) plus keyboard and about. Changes apply at once.
+- About shows the version and credits, and links to the update log (`/updates`) and Support
+  (`/support`). Both are plain pages with no dock entry, titled for screen readers only.
+  `/updates` lists every release newest first (`src/lib/site-updates.ts`, words in `about.json`
+  under `updates.<version>.*`) and marks the running version Current: each release adds its
+  entry for the version it sets. `/support` shows the donation links the deployment sets
+  (`PUBLIC_PATREON_URL`, `PUBLIC_KOFI_URL`: only the provider's own https link, otherwise the
+  section is left out), then following on X and contributing on GitHub; every link opens a new
+  window.
 - From lg the layer has three columns: the section list (the section in view is marked; a
   click scrolls to it) with the count of changed settings and "Restore defaults" (confirms,
   then resets every setting, the server included; the interface language and local data stay),

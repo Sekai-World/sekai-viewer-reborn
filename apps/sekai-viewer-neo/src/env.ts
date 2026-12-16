@@ -16,5 +16,8 @@ export const variables = defineEnvVars({
   },
   PUBLIC_SEKAI_I18N_BASE_URL: { public: true, schema: envUrl() },
   // parent domain shared by the sites (e.g. sekai.best); unset keeps settings cookies host-only
-  PUBLIC_SHARED_COOKIE_DOMAIN: { public: true, schema: envCookieDomain }
+  PUBLIC_SHARED_COOKIE_DOMAIN: { public: true, schema: envCookieDomain },
+  // donation links on /support; unset (or not the provider's own https link) hides them
+  PUBLIC_PATREON_URL: { public: true, schema: (input) => input ?? "" },
+  PUBLIC_KOFI_URL: { public: true, schema: (input) => input ?? "" }
 });

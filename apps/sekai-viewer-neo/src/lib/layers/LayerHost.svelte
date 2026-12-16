@@ -11,7 +11,7 @@
   import ContentLayer from "./ContentLayer.svelte";
   import LayerFrame from "./LayerFrame.svelte";
   import { closeLayersTo, closeTopLayer } from "./controller.js";
-  import { layerRegistry, type LayerEntry } from "./layers.js";
+  import { layerRegistry, layerTitleKey, type LayerEntry } from "./layers.js";
 
   let { stack, pageLabel }: { stack: readonly LayerEntry[]; pageLabel: string } = $props();
 
@@ -23,7 +23,8 @@
   // Which content layers are still loading their data, by entry key.
   const loadingByKey = $state<Record<string, boolean>>({});
 
-  const titleOf = (entry: LayerEntry): string => text().t(layerRegistry[entry.id].titleKey);
+  const titleOf = (entry: LayerEntry): string =>
+    text().t(layerTitleKey(entry.id, entry.href?.split(/[?#]/)[0]));
   const crumbsFor = (index: number) => [
     { label: pageLabel, depth: 0 },
     ...stack.slice(0, index).map((entry, depth) => ({ label: titleOf(entry), depth: depth + 1 }))

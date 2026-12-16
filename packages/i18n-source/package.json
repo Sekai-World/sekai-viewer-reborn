@@ -49,6 +49,7 @@
     "./sekai-viewer-neo/missions.json": "./sekai-viewer-neo/missions.json",
     "./sekai-viewer-neo/news.json": "./sekai-viewer-neo/news.json",
     "./sekai-viewer-neo/unit.json": "./sekai-viewer-neo/unit.json",
-    "./sekai-viewer-neo/costume.json": "./sekai-viewer-neo/costume.json"
+    "./sekai-viewer-neo/costume.json": "./sekai-viewer-neo/costume.json",
+    "./sekai-viewer-neo/about.json": "./sekai-viewer-neo/about.json"
   }
 }
