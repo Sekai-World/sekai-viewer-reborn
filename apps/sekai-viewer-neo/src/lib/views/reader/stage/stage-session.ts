@@ -65,6 +65,8 @@ export type Stage = {
   setAuto(on: boolean): void;
   setVoice(on: boolean): void;
   setTextAnimation(on: boolean): void;
+  /** Shows or hides the text box and captions, so only the stage shows. */
+  setUiVisible(on: boolean): void;
   resize(): void;
   destroy(): void;
 };
@@ -384,6 +386,7 @@ export const createStage = (options: StageOptions): Stage => {
     },
     setVoice: (on) => player.setVolume({ voiceVolume: on ? VOICE_VOLUME : 0 }),
     setTextAnimation: (on) => player.setTextAnimation(on),
+    setUiVisible: (on) => player.setUiVisible(on),
     resize: () => {
       const [width, height] = stageSize();
       player.resize(width, height);

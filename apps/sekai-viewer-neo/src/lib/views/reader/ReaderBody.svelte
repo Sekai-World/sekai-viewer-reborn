@@ -26,6 +26,7 @@
   import { assets } from "#lib/data/assets.js";
   import { formatPercent } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
+  import { navigate } from "#lib/navigate.js";
   import { local } from "#lib/local/local-store.svelte.js";
   import { prefs } from "#lib/prefs/prefs.svelte.js";
   import type { StoryChapter, StoryData } from "#lib/server/loaders/stories.js";
@@ -273,6 +274,7 @@
 
   const toggleAuto = (): void => {
     auto = !auto;
+    readerSettings.set("auto", auto);
     // On the stage the player walks the lines itself (StageView).
     if (mode !== "text") return;
     if (auto) {
@@ -344,6 +346,23 @@
     return local.data.reading[chapter.readingKey]?.read ? "read" : null;
   };
 
+  /** Opens `chapter` from code: in place in a layer, by navigating on a page. */
+  const goChapter = (chapter: StoryChapter): void => {
+    if (view.mode === "layer") view.setUrl(chapter.path);
+    else navigate(chapter.path);
+  };
+
+  /** The stage played to the end: with Continuous on, the next chapter plays. */
+  const onStageEnd = (): void => {
+    if (readerSettings.current.consecutive && next) goChapter(next);
+  };
+
+  /** The log plays a line's voice, or stops it; the line and Auto stay as they are. */
+  const onLogVoice = (index: number): void => {
+    if (speaking === index) stopVoice();
+    else playVoice(index);
+  };
+
   /** In a layer the chapter changes in place; on a page the link navigates. */
   const openChapter = (event: MouseEvent, chapter: StoryChapter): void => {
     if (view.mode !== "layer" || event.button !== 0 || event.metaKey || event.ctrlKey) return;
@@ -371,6 +390,8 @@
   onMount(() => {
     readerSettings.load();
     if (loading) return;
+    // Auto is kept, as the game keeps it; it starts on its own only on the stage.
+    if (mode !== "text" && readerSettings.current.auto) auto = true;
     before = local.data.reading[key];
     const restore = marker;
     stageStart = restore;
@@ -623,10 +644,13 @@
           voice={readerSettings.current.voice}
           bleed={mode === "stage"}
           {lines}
+          {speaking}
           onLine={onStageLine}
           onText={() => setMode("text")}
           onAuto={toggleAuto}
           onVoice={toggleVoice}
+          {onLogVoice}
+          onEnd={onStageEnd}
         />
       </div>
     {/if}
@@ -700,6 +724,13 @@
           <Chip pressed={readerSettings.current.voice} onclick={toggleVoice}
             >{text().t("reader.voice")}</Chip
           >
+          {#if mode !== "text" && next}
+            <Chip
+              pressed={readerSettings.current.consecutive}
+              onclick={() => readerSettings.set("consecutive", !readerSettings.current.consecutive)}
+              >{text().t("reader.consecutive")}</Chip
+            >
+          {/if}
           <div
             class={["flex", mode === "stage" && "hidden"]}
             role="group"

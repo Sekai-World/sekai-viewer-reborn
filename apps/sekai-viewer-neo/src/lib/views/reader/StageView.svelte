@@ -4,13 +4,19 @@
   // Tapping the stage (or Enter / Space on it) skips the running animation or goes on. Full
   // screen covers the window; on a phone held upright the stage turns sideways to fill it. The
   // player loads on demand (`stage/stage-session.ts`) and is torn down with this component, so
-  // closing the reader or changing the chapter stops its sound.
+  // closing the reader or changing the chapter stops its sound. As in the game: a tap while Auto
+  // is on stops Auto, the text box can be hidden (a tap brings it back), the log replays a line's
+  // voice, and Skip goes to the last line after asking.
   import chevronLeft from "@iconify-icons/mdi/chevron-left";
   import chevronRight from "@iconify-icons/mdi/chevron-right";
   import closeIcon from "@iconify-icons/mdi/close";
+  import eyeOff from "@iconify-icons/mdi/eye-off-outline";
   import fullscreenIcon from "@iconify-icons/mdi/fullscreen";
   import logIcon from "@iconify-icons/mdi/message-text-outline";
   import refresh from "@iconify-icons/mdi/refresh";
+  import skipForward from "@iconify-icons/mdi/skip-forward";
+  import stopIcon from "@iconify-icons/mdi/stop";
+  import volumeHigh from "@iconify-icons/mdi/volume-high";
   import textIcon from "@iconify-icons/mdi/text-long";
   import type { Region, StoryLine } from "@platform/sekai-domain";
   import { onMount, tick, untrack } from "svelte";
@@ -32,10 +38,13 @@
     voice,
     bleed = false,
     lines,
+    speaking = null,
     onLine,
     onText,
     onAuto,
-    onVoice
+    onVoice,
+    onLogVoice,
+    onEnd
   }: {
     scenario: unknown;
     region: Region;
@@ -52,11 +61,17 @@
     bleed?: boolean;
     /** The reader's lines, for the log. */
     lines: readonly StoryLine[];
+    /** The line whose voice the log is playing. */
+    speaking?: number | null;
     onLine: (index: number) => void;
     /** Leaves the stage for the text. */
     onText: () => void;
     onAuto: () => void;
     onVoice: () => void;
+    /** Plays or stops a line's voice from the log. */
+    onLogVoice: (index: number) => void;
+    /** The chapter has played to its end. */
+    onEnd: () => void;
   } = $props();
   const text = useText();
 
@@ -105,6 +120,7 @@
             status: (next) => {
               status = next;
               if (next === "error") failure = "load";
+              if (next === "finished") onEnd();
             },
             progress: (ratio) => (progress = Math.max(progress, ratio)),
             line: (index) => onLine(index),
@@ -127,8 +143,12 @@
     };
   });
 
+  // The log and the Skip question hold Auto, as the game's dialogs do.
   $effect(() => {
-    stage?.setAuto(auto);
+    stage?.setAuto(auto && !logOpen && !askSkip);
+  });
+  $effect(() => {
+    stage?.setUiVisible(!uiHidden);
   });
   $effect(() => {
     stage?.setVoice(voice);
@@ -142,6 +162,22 @@
   export const seek = (index: number): void => stage?.seek(index);
 
   const ready = $derived(failure === null && status !== "loading");
+
+  // ---- the stage's own controls ----
+
+  let uiHidden = $state(false);
+  let askSkip = $state(false);
+  /** A tap brings hidden text back, stops Auto, or goes on. */
+  const tap = (): void => {
+    if (uiHidden) uiHidden = false;
+    else if (auto) onAuto();
+    else next();
+  };
+  const skip = (): void => {
+    askSkip = false;
+    logOpen = false;
+    seek(total - 1);
+  };
 
   // ---- full screen ----
 
@@ -200,7 +236,9 @@
   });
   const onkeydown = (event: KeyboardEvent): void => {
     if (event.key !== "Escape") return;
-    if (logOpen) logOpen = false;
+    if (askSkip) askSkip = false;
+    else if (uiHidden) uiHidden = false;
+    else if (logOpen) logOpen = false;
     else if (immersive && !native) leaveImmersive();
     else return;
     event.stopPropagation();
@@ -290,8 +328,10 @@
         <button
           type="button"
           class="absolute inset-0 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-hi"
-          aria-label={text().t("reader.stage.next")}
-          onclick={next}
+          aria-label={text().t(
+            uiHidden ? "reader.stage.showUi" : auto ? "reader.stage.stopAuto" : "reader.stage.next"
+          )}
+          onclick={tap}
         ></button>
         {#if choices}
           <div
@@ -310,7 +350,7 @@
         {/if}
       {/if}
 
-      {#if immersive}
+      {#if immersive && !uiHidden}
         <div class="absolute inset-x-2 top-2 flex items-start justify-between gap-2">
           <p class="bg-black/50 px-2 py-1 font-mono text-xs text-white" aria-live="polite">
             {#if status === "finished"}
@@ -347,6 +387,43 @@
             onclick={toggleLog}
             ><Icon icon={logIcon} size={16} />{text().t("reader.stage.log")}</button
           >
+          <button
+            type="button"
+            class={[overlayChip, "bg-black/50 text-white"]}
+            aria-label={text().t("reader.stage.hideUi")}
+            title={text().t("reader.stage.hideUi")}
+            disabled={!ready}
+            onclick={() => (uiHidden = true)}><Icon icon={eyeOff} size={18} /></button
+          >
+          <button
+            type="button"
+            class={[overlayChip, "bg-black/50 text-white"]}
+            aria-label={text().t("reader.stage.skip")}
+            title={text().t("reader.stage.skip")}
+            disabled={!ready || status === "finished"}
+            onclick={() => (askSkip = true)}><Icon icon={skipForward} size={18} /></button
+          >
+        </div>
+      {/if}
+
+      {#if askSkip}
+        <div class="absolute inset-0 flex items-center justify-center bg-scrim p-4">
+          <div
+            class="flex w-full max-w-xs flex-col gap-3 border border-line bg-surf p-4 text-fg"
+            role="alertdialog"
+            aria-modal="true"
+            aria-label={text().t("reader.stage.skip")}
+          >
+            <p class="text-sm font-bold">{text().t("reader.stage.skip.confirm")}</p>
+            <div class="flex justify-end gap-2">
+              <Chip onclick={() => (askSkip = false)}>{text().t("reader.stage.skip.cancel")}</Chip>
+              <button
+                type="button"
+                class="chamfer press min-h-10 bg-brand px-4 text-sm font-bold text-brand-fg"
+                onclick={skip}>{text().t("reader.stage.skip.go")}</button
+              >
+            </div>
+          </div>
         </div>
       {/if}
 
@@ -367,13 +444,15 @@
           </div>
           <ol bind:this={logList} class="no-scrollbar min-h-0 flex-1 overflow-y-auto px-1 pb-2">
             {#each logLines as { item, index } (index)}
-              <li>
+              <li
+                class={[
+                  "flex items-start border-l-3",
+                  index === line ? "border-hi" : "border-transparent"
+                ]}
+              >
                 <button
                   type="button"
-                  class={[
-                    "flex w-full flex-col border-l-3 px-2 py-1.5 text-left text-sm hover:bg-bg",
-                    index === line ? "border-hi" : "border-transparent"
-                  ]}
+                  class="flex min-w-0 flex-1 flex-col px-2 py-1.5 text-left text-sm hover:bg-bg"
                   onclick={() => jump(index)}
                 >
                   {#if item.kind === "talk"}
@@ -386,6 +465,18 @@
                     ]}>{item.text}</span
                   >
                 </button>
+                {#if item.voice.length > 0}
+                  <button
+                    type="button"
+                    class={[iconButton, speaking === index ? "text-hi" : "hover:text-hi"]}
+                    aria-label={text().t(
+                      speaking === index ? "reader.voice.stop" : "reader.voice.play"
+                    )}
+                    aria-pressed={speaking === index}
+                    onclick={() => onLogVoice(index)}
+                    ><Icon icon={speaking === index ? stopIcon : volumeHigh} size={18} /></button
+                  >
+                {/if}
               </li>
             {/each}
           </ol>
@@ -418,6 +509,23 @@
         {text().f("reader.stage.lineOf", { n: line + 1, total })}
       {/if}
     </p>
+    <button
+      type="button"
+      class={[iconButton, "hover:text-hi"]}
+      disabled={!ready || status === "finished"}
+      aria-label={text().t("reader.stage.skip")}
+      title={text().t("reader.stage.skip")}
+      onclick={() => (askSkip = true)}><Icon icon={skipForward} /></button
+    >
+    <button
+      type="button"
+      class={[iconButton, uiHidden ? "text-hi" : "hover:text-hi"]}
+      disabled={!ready}
+      aria-label={text().t("reader.stage.hideUi")}
+      aria-pressed={uiHidden}
+      title={text().t("reader.stage.hideUi")}
+      onclick={() => (uiHidden = !uiHidden)}><Icon icon={eyeOff} /></button
+    >
     <button
       type="button"
       class={[iconButton, logOpen ? "text-hi" : "hover:text-hi"]}

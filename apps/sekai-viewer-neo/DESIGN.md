@@ -189,11 +189,15 @@ link can be shared.
   control; saved in `localStorage` `neo_reader`; Side by side becomes Stage on narrow screens).
   Stage plays the chapter with `@platform/live2d-story-player` in a 16:9 box as large as the
   window allows (edge to edge on phones); a tap, Space or Enter goes on, ← → step lines. Under
-  it: previous and next line, the line count, the log (the lines so far; choosing one plays from
-  it) and full screen. Full screen covers the window (the browser's own full screen where it has
-  one, landscape locked where it can), with the count, Auto, Voice, Log and close over the
-  stage; on a touch screen held upright the stage turns sideways to fill it. Esc closes the log,
-  then full screen, before it closes the reader.
+  it: previous and next line, the line count, Skip (to the last line, after asking), Hide (the
+  text box; a tap brings it back), the log (the lines so far; choosing one plays from it, its
+  speaker button replays the line's voice) and full screen. As in the game, a tap while Auto is
+  on stops Auto, Auto is kept (`neo_reader`; it starts on its own only on the stage), and
+  Continuous (a footer chip on the stage) opens the next chapter when one ends. Full screen
+  covers the window (the browser's own full screen where it has one, landscape locked where it
+  can), with the count, Auto, Voice, Log, Hide, Skip and close over the stage; on a touch screen
+  held upright the stage turns sideways to fill it. Esc closes the Skip question, brings hidden
+  text back, closes the log, then full screen, before it closes the reader.
   Side by side keeps the text left and a sticky stage right: choosing a line plays the stage
   from it, and the stage's line is the reader's current line (highlighted, scrolled to, saved as
   reading progress). Pixi, Howler and Cubism load only when a stage opens; the stage is

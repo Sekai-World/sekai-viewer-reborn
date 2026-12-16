@@ -135,6 +135,13 @@ export default class Live2D extends BaseLayer {
         this.reset_lipsync_param(model);
       }
       await manager.startMotion(motion_type, motion_index, MotionPriority.FORCE, to_last_frame);
+      // A silent replay starts each motion at its last frame: there is nothing to wait for, and a
+      // frame per motion makes a long seek slow (more so in a background tab).
+      if (to_last_frame && this.animation_controller.instant) {
+        model.live2DInfo.wait_motion = Promise.resolve();
+        model.live2DInfo.t_pose = false;
+        return;
+      }
       model.live2DInfo.wait_motion = this.animation_controller.wrapper(
         () => {},
         () => manager.destroyed || manager.isFinished()
