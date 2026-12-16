@@ -24,8 +24,6 @@
   "me.history.empty": "Nothing here yet.",
   "me.history.lastFind": "Last Find: {query}",
   "me.history.viewed": "Recently viewed",
-  "me.import.account": "Link game account",
-  "me.import.accountLater": "Coming with accounts",
   "me.import.add": "Add to owned · {count, plural, one {# card} other {# cards}}",
   "me.import.added": "Added {count, plural, one {# card} other {# cards}}.",
   "me.import.byCondition": "Add at once by condition",

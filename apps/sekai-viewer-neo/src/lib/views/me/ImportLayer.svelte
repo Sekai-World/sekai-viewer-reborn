@@ -203,10 +203,4 @@
       {/if}
     </div>
   </Section>
-
-  <Section title={text().t("me.import.account")}>
-    <div class="border border-line bg-surf p-3 text-sm font-bold opacity-60">
-      {text().t("me.import.accountLater")}
-    </div>
-  </Section>
 </div>

@@ -39,11 +39,13 @@ export const loadSongTitles = (region: string, ids: readonly number[]): Promise<
 /**
  * A region's cards as reactive state: `cards` is null while they load, `failed` when they could
  * not be. Call in a component (it uses an effect); `region` is read reactively, and null loads
- * nothing (yet).
+ * nothing (yet). After a region change `cards` is null again until the new region's arrive, so
+ * the previous region's cards never show under the new one.
  */
 export const useCardIndex = (region: () => string | null) => {
-  let cards = $state<MeCard[] | null>(null);
+  let loaded = $state<{ region: string; cards: MeCard[] } | null>(null);
   let failed = $state(false);
+  const cards = $derived(loaded !== null && loaded.region === region() ? loaded.cards : null);
   const byId = $derived(cardsById(cards ?? []));
   $effect(() => {
     const current = region();
@@ -51,8 +53,8 @@ export const useCardIndex = (region: () => string | null) => {
     let live = true;
     failed = false;
     loadCardIndex(current).then(
-      (loaded) => {
-        if (live) cards = loaded;
+      (index) => {
+        if (live) loaded = { region: current, cards: index };
       },
       () => {
         if (live) failed = true;

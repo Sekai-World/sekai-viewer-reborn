@@ -98,6 +98,8 @@
   );
   /** The line whose voice is playing. */
   let speaking = $state<number | null>(null);
+  /** The speaking line's voice is still loading (or stalled). */
+  let voiceLoading = $state(false);
 
   const progress = $derived(local.data.reading[key]);
   const ratio = $derived(progressRatio(progress));
@@ -162,10 +164,13 @@
     if (audio) {
       audio.onended = null;
       audio.onerror = null;
+      audio.onwaiting = null;
+      audio.onplaying = null;
       audio.pause();
       audio = null;
     }
     speaking = null;
+    voiceLoading = false;
   };
 
   /** Plays a line's voice, trying each path in turn; `done` runs when it ends or cannot play. */
@@ -184,6 +189,13 @@
       const element = new Audio(assets.url(data.region, path));
       audio = element;
       speaking = index;
+      voiceLoading = true;
+      element.onwaiting = () => {
+        if (audio === element) voiceLoading = true;
+      };
+      element.onplaying = () => {
+        if (audio === element) voiceLoading = false;
+      };
       element.onended = () => {
         if (audio !== element) return;
         stopVoice();
@@ -562,14 +574,21 @@
                   {#if mode === "text" && readerSettings.current.voice && line.voice.length > 0}
                     <button
                       type="button"
-                      class="press flex size-11 shrink-0 items-center justify-center text-hi"
+                      class="press relative flex size-11 shrink-0 items-center justify-center overflow-hidden text-hi"
                       aria-label={text().t(
                         speaking === index ? "reader.voice.stop" : "reader.voice.play"
                       )}
                       aria-pressed={speaking === index}
+                      aria-busy={speaking === index && voiceLoading}
                       onclick={() => onVoice(index)}
                     >
                       <Icon icon={speaking === index ? stopIcon : volumeHigh} />
+                      {#if speaking === index && voiceLoading}
+                        <span
+                          class="nav-progress absolute inset-x-1.5 bottom-1 h-0.75"
+                          aria-hidden="true"
+                        ></span>
+                      {/if}
                     </button>
                   {/if}
                 </div>

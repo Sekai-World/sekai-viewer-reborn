@@ -128,6 +128,8 @@
     | { status: "available"; rows: PickRow[]; boosts: BoostRow[] }
     | { status: "unavailable"; reason: "region" | "data"; boosts: BoostRow[] };
   let response = $state<PickResponse | null>(null);
+  /** The difficulty the shown rows were computed for: the chip moves at once, the rows follow. */
+  let shownDifficulty = $state<PickDifficulty>("master");
   let loading = $state(false);
   let failed = $state(false);
   const request = $derived(
@@ -144,6 +146,7 @@
   );
   $effect(() => {
     const query = request;
+    const asked = difficulty;
     if (query === null) return;
     let live = true;
     loading = true;
@@ -156,7 +159,9 @@
         })
         .then(
           (loaded) => {
-            if (live) response = loaded;
+            if (!live) return;
+            response = loaded;
+            shownDifficulty = asked;
           },
           () => {
             if (live) failed = true;
@@ -354,7 +359,10 @@
       {:else if ranked.length === 0}
         <div class="h-40 animate-pulse bg-line" aria-busy="true"></div>
       {:else}
-        <table class={["w-full border-collapse text-sm", loading && "opacity-60"]}>
+        <table
+          class={["w-full border-collapse text-sm transition-opacity", loading && "opacity-60"]}
+          aria-busy={loading}
+        >
           <thead>
             <tr class="text-left text-xs text-muted">
               <th class="w-8 py-1 font-normal">#</th>
@@ -389,8 +397,8 @@
                       <span class="flex items-center gap-1.5 font-mono text-[11px] text-muted">
                         <span
                           class="px-1 font-bold text-white"
-                          style:background={musicDifficultyColors[difficulty]}
-                          >{difficulty.slice(0, 2).toUpperCase()} {row.level ?? ""}</span
+                          style:background={musicDifficultyColors[shownDifficulty]}
+                          >{shownDifficulty.slice(0, 2).toUpperCase()} {row.level ?? ""}</span
                         >
                         {formatDuration(row.musicTime)}
                       </span>

@@ -60,7 +60,6 @@
     { id: "motion", labelKey: "settings.motion" },
     { id: "time", labelKey: "settings.timeAndReminders" },
     { id: "data", labelKey: "settings.data" },
-    { id: "account", labelKey: "settings.account" },
     { id: "keys", labelKey: "settings.keyboard" },
     { id: "about", labelKey: "settings.about" }
   ] as const;
@@ -627,25 +626,6 @@
         {:else if cleared}
           <p class="text-xs font-bold text-hi" role="status">{t("settings.data.cleared")}</p>
         {/if}
-      </div>
-    </section>
-
-    <section
-      id="settings-sec-account"
-      data-settings-section
-      class="flex scroll-mt-4 flex-col gap-2"
-      aria-labelledby="settings-account"
-    >
-      <h3
-        id="settings-account"
-        tabindex="-1"
-        class="tick-heading outline-none text-[15px] font-black"
-      >
-        {t("settings.account")}
-      </h3>
-      <div class="flex flex-col gap-0.5 border border-line bg-surf px-3 py-2.5">
-        <span class="text-sm font-bold">{t("settings.account.sync")}</span>
-        <span class="text-xs text-muted">{t("settings.account.hint")}</span>
       </div>
     </section>
 

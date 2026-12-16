@@ -25,17 +25,23 @@
       .filter((card): card is MeCard => card !== undefined)
   );
 
-  let songs = $state<SongTitle[]>([]);
+  // Titles are per region: the previous region's never show under the new one.
+  let titled = $state<{ region: string; songs: SongTitle[] }>({ region: "", songs: [] });
+  const songs = $derived(titled.region === region ? titled.songs : []);
   $effect(() => {
     const ids = local.data.favoriteSongs;
+    const current = region;
     let live = true;
-    loadSongTitles(region, ids).then(
+    loadSongTitles(current, ids).then(
       (loaded) => {
         if (live)
-          songs = ids.map((id) => loaded.find((song) => song.id === id) ?? { id, title: "" });
+          titled = {
+            region: current,
+            songs: ids.map((id) => loaded.find((song) => song.id === id) ?? { id, title: "" })
+          };
       },
       () => {
-        if (live) songs = ids.map((id) => ({ id, title: "" }));
+        if (live) titled = { region: current, songs: ids.map((id) => ({ id, title: "" })) };
       }
     );
     return () => {

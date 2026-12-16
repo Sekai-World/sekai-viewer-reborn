@@ -206,8 +206,8 @@ link can be shared.
 
 ### Settings
 
-- One full layer, seven groups (server and language, spoilers, appearance, animations, time
-  and reminders, local data, account) plus keyboard and about. Changes apply at once.
+- One full layer, six groups (server and language, spoilers, appearance, animations, time
+  and reminders, local data) plus keyboard and about. Changes apply at once.
 - From lg the layer has three columns: the section list (the section in view is marked; a
   click scrolls to it) with the count of changed settings and "Restore defaults" (confirms,
   then resets every setting, the server included; the interface language and local data stay),
@@ -362,7 +362,11 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   tap highlight flash.
 - Anything a tap starts that waits on the network shows it from the moment of the tap: the
   wipe, the running bar, a layer's loading panel, or the control's own busy state ("Show
-  more", Save as image, a song preview while it buffers).
+  more", Save as image, a song preview or a story line's voice while it buffers).
+- What a control shows changes at once; what depends on the network keeps describing the data
+  it shows until the new data arrives (dimmed meanwhile): the song pick's rows keep their
+  difficulty badge, and after a server change Me shows its loading state, never the previous
+  server's cards.
 
 ## Text and languages
 
