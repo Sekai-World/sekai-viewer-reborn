@@ -712,8 +712,11 @@
 
   <footer
     class={[
-      "z-10 border-t border-line bg-bg p-2",
-      view.mode === "layer" && "sticky bottom-0 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+      "sticky z-10 border-t border-line bg-bg p-2",
+      // As a page, the bar stays in view, stacked on the dock on phones.
+      view.mode === "layer"
+        ? "bottom-0 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        : "bottom-(--dock-space) lg:bottom-0"
     ]}
   >
     <div class="mx-auto flex max-w-5xl items-center gap-1.5">

@@ -107,7 +107,8 @@ visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`
 - The **dock** holds the five entries, in thumb reach, at a fixed height. It has no search row:
   Find is its own entry and its page opens with the search field at the top.
 - Content pads by `--dock-space` on phones so the dock never covers it; everything respects
-  the safe-area insets.
+  the safe-area insets. A page's own bottom bar (the reader's footer) sticks just above the dock
+  (`bottom: var(--dock-space)`), and to the window's bottom from `lg`.
 - No page titles are added where the content already says what the page is.
 
 ## Navigation
