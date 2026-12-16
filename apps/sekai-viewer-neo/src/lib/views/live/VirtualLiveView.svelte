@@ -355,6 +355,21 @@
                 </span>
                 <span aria-hidden="true">›</span>
               </LayerLink>
+            {:else if entry.kind === "mc" && entry.mcPart !== null}
+              <LayerLink
+                href={`/story/${region}/live/${live.id}-${entry.mcPart}`}
+                class="flex min-h-12 items-center gap-3 bg-surf px-3 py-2 hover:text-hi"
+              >
+                <span class="w-6 shrink-0 font-mono text-xs text-muted">{number}</span>
+                <span
+                  class="w-12 shrink-0 border border-line2 px-1 text-center text-[11px] font-bold text-muted"
+                  >{text().t("live.mc")}</span
+                >
+                <span class="min-w-0 flex-1 truncate text-sm font-bold"
+                  >{text().f("live.mcPart", { n: entry.mcPart })}</span
+                >
+                <span aria-hidden="true">›</span>
+              </LayerLink>
             {:else}
               <div class="flex min-h-12 items-center gap-3 bg-surf px-3 py-2">
                 <span class="w-6 shrink-0 font-mono text-xs text-muted">{number}</span>

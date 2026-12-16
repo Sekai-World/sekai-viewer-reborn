@@ -1,13 +1,12 @@
 <script lang="ts">
-  // A song (DESIGN.md › Layers; spec III.3): jacket and credits, a preview of each vocal
-  // version, its difficulties and singers, and what it relates to.
+  // A song (DESIGN.md › Layers; spec III.3): jacket and credits, a preview and the full song of
+  // each vocal version, its difficulties and singers, and what it relates to.
   import {
     formatRegionList,
     musicChartRegion,
     musicLength,
     toMusicVideoKinds,
-    unitColorByCode,
-    type MusicVocal
+    unitColorByCode
   } from "@platform/sekai-domain";
   import Segmented from "#lib/components/Segmented.svelte";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
@@ -15,7 +14,7 @@
   import Hero from "#lib/components/content/Hero.svelte";
   import Section from "#lib/components/content/Section.svelte";
   import StatTile from "#lib/components/content/StatTile.svelte";
-  import { characterName, unitName } from "#lib/content-labels.js";
+  import { unitName } from "#lib/content-labels.js";
   import { assets } from "#lib/data/assets.js";
   import { formatDate, formatDuration, formatNumber } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
@@ -23,9 +22,11 @@
   import type { MusicDetailData } from "#lib/server/loaders/musics.js";
   import { useView, withParam } from "../view-context.js";
   import DifficultyPicker from "./DifficultyPicker.svelte";
+  import FullPlayer from "./FullPlayer.svelte";
   import PreviewPlayer from "./PreviewPlayer.svelte";
   import { audioLength } from "./audio-length.js";
-  import { difficultyLabelKeys, videoLabelKeys, vocalKindLabelKeys } from "./song-labels.js";
+  import { difficultyLabelKeys, videoLabelKeys } from "./song-labels.js";
+  import { singerName, singersName, vocalKindName } from "./vocal-label.js";
 
   let { data }: { data: MusicDetailData } = $props();
   const text = useText();
@@ -59,15 +60,9 @@
   const kinds = $derived([...new Set(data.vocals.map((item) => item.kind))]);
   const sameKind = $derived(vocal ? data.vocals.filter((item) => item.kind === vocal.kind) : []);
   const kindLabel = (kind: string): string => {
-    const key = vocalKindLabelKeys[kind]?.labelKey;
-    return key
-      ? text().t(key)
-      : (data.vocals.find((item) => item.kind === kind)?.caption ?? text().t("song.vocal.other"));
+    const first = data.vocals.find((item) => item.kind === kind);
+    return first ? vocalKindName(text(), first) : text().t("song.vocal.other");
   };
-  const singerName = (singer: MusicVocal["singers"][number]): string =>
-    singer.kind === "character" ? characterName(text(), singer.id) : (singer.name ?? "—");
-  const singersLabel = (item: MusicVocal): string =>
-    item.singers.length > 0 ? item.singers.map(singerName).join(" · ") : kindLabel(item.kind);
 
   const preview = $derived(vocal ? assets.musicPreview(vocal.assetBundleName, server) : null);
   const jacket = $derived(assets.musicJacket(music.assetBundleName, server));
@@ -208,11 +203,12 @@
               pressed={item.id === vocal?.id}
               onclick={() =>
                 setParam("vocal", item.id === data.vocals[0].id ? null : String(item.id))}
-              >{singersLabel(item)}</Chip
+              >{singersName(text(), item)}</Chip
             >
           {/each}
         </div>
       {/if}
+      <FullPlayer {data} {vocal} {length} />
     </div>
   {/if}
 
@@ -256,7 +252,7 @@
                 class="flex w-16 flex-col items-center gap-1 text-center text-xs font-bold hover:text-hi"
               >
                 <CharAvatar id={singer.id} size={48} />
-                <span class="line-clamp-2">{singerName(singer)}</span>
+                <span class="line-clamp-2">{singerName(text(), singer)}</span>
               </a>
             {:else}
               <span class="flex w-16 flex-col items-center gap-1 text-center text-xs font-bold">
@@ -264,7 +260,7 @@
                   class="flex size-12 items-center justify-center rounded-full bg-line text-muted"
                   aria-hidden="true">♪</span
                 >
-                <span class="line-clamp-2">{singerName(singer)}</span>
+                <span class="line-clamp-2">{singerName(text(), singer)}</span>
               </span>
             {/if}
           </li>

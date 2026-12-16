@@ -11,6 +11,7 @@
   "live.endsIn": "ends {left}",
   "live.in": "in {days, plural, =0 {} other {#d }}{hours, plural, =0 {} other {#h }}{minutes} min",
   "live.mc": "MC",
+  "live.mcPart": "Talk {n}",
   "live.mcTitle": "Talk",
   "live.next": "Next show",
   "live.onStage": "On stage now",

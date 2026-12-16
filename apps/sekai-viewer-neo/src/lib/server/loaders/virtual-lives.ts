@@ -173,7 +173,10 @@ export const loadVirtualLive = async (api: MasterApi, region: Region, id: number
     setlist: setlist.map((entry) => ({
       id: entry.id,
       kind: entry.kind,
-      song: entry.musicId === null ? null : (songs.get(entry.musicId) ?? null)
+      song: entry.musicId === null ? null : (songs.get(entry.musicId) ?? null),
+      /** The MC part's number in the reader (`/story/<region>/live/<id>-<part>`); null without a script. */
+      mcPart:
+        entry.mc === null ? null : setlist.filter((item) => item.mc !== null).indexOf(entry) + 1
     })),
     cheerItems: toCheerItems(items?.items),
     rewards: live.rewards,

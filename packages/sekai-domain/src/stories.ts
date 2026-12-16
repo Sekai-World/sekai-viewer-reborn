@@ -7,7 +7,7 @@ import type { Region } from "./regions.js";
 import { arr, num, obj, objs, str } from "./values.js";
 
 /** The story kinds the reader opens. */
-export const storyKinds = ["event", "card", "unit", "character"] as const;
+export const storyKinds = ["event", "card", "unit", "character", "live"] as const;
 export type StoryKind = (typeof storyKinds)[number];
 
 export const isStoryKind = (value: unknown): value is StoryKind =>
@@ -19,13 +19,15 @@ export const isStoryKind = (value: unknown): value is StoryKind =>
  * - card: `<cardEpisodeId>`, or `<cardId>-<part>` (part 1 or 2)
  * - unit: `<chapterId>-<episodeNo>` (a unit story chapter's ID, unique across units)
  * - character: `<characterId>` (the self-introduction story), or `<characterId>-1`
+ * - live: `<virtualLiveId>-<part>`, the virtual live's MC parts numbered in setlist order
  */
 export type StoryRef =
   | { readonly kind: "event"; readonly eventId: number; readonly episodeNo: number }
   | { readonly kind: "card"; readonly cardEpisodeId: number }
   | { readonly kind: "card"; readonly cardId: number; readonly part: number }
   | { readonly kind: "unit"; readonly chapterId: number; readonly episodeNo: number }
-  | { readonly kind: "character"; readonly characterId: number };
+  | { readonly kind: "character"; readonly characterId: number }
+  | { readonly kind: "live"; readonly liveId: number; readonly part: number };
 
 const positive = (value: string | undefined): number | null => {
   if (value === undefined || !/^\d{1,9}$/.test(value)) return null;
@@ -51,6 +53,8 @@ export const parseStoryKey = (kind: string, key: string): StoryRef | null => {
       return second <= 2 ? { kind, cardId: first, part: second } : null;
     case "character":
       return second === null || second === 1 ? { kind, characterId: first } : null;
+    case "live":
+      return second === null ? null : { kind, liveId: first, part: second };
   }
 };
 
@@ -63,7 +67,8 @@ export type StoryChapterRef = {
 
 /**
  * The key of a chapter's reading progress (`local.data.reading`): `<kind>/<id>/<no>`, where `id`
- * is the event, card, unit story chapter or character, and `no` the episode number (card: part).
+ * is the event, card, unit story chapter, character or virtual live, and `no` the episode number
+ * (card: part; live: MC part).
  */
 export const readingKey = ({ kind, id, no }: StoryChapterRef): string => `${kind}/${id}/${no}`;
 

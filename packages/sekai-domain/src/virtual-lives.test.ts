@@ -3,6 +3,9 @@ import {
   characterOfUnit,
   dayKey,
   expandWeeklyShows,
+  mcAssetPath,
+  mcTalks,
+  mcVoicePath,
   nextShow,
   showsByDay,
   toCheerItems,
@@ -75,14 +78,141 @@ describe("toVirtualLive", () => {
     expect(
       toSetlist([
         { id: 2, seq: 2, virtualLiveSetlistType: "music", musicId: 679, musicVocalId: 1793 },
-        { id: 3, seq: 3, virtualLiveSetlistType: "mc_timeline", musicId: 679 },
-        { id: 1, seq: 1, virtualLiveSetlistType: "mc" }
+        {
+          id: 3,
+          seq: 3,
+          virtualLiveSetlistType: "mc_timeline",
+          musicId: 679,
+          assetbundleName: "mc_ev_wonder_26_2"
+        },
+        { id: 1, seq: 1, virtualLiveSetlistType: "mc", assetbundleName: "mc_release_01_1" },
+        { id: 4, seq: 4, virtualLiveSetlistType: "mc", assetbundleName: "../x" }
       ])
     ).toEqual([
-      { id: 1, kind: "mc", musicId: null, musicVocalId: null },
-      { id: 2, kind: "song", musicId: 679, musicVocalId: 1793 },
-      { id: 3, kind: "mc", musicId: null, musicVocalId: null }
+      {
+        id: 1,
+        kind: "mc",
+        musicId: null,
+        musicVocalId: null,
+        mc: { format: "scenario", assetBundleName: "mc_release_01_1" }
+      },
+      { id: 2, kind: "song", musicId: 679, musicVocalId: 1793, mc: null },
+      {
+        id: 3,
+        kind: "mc",
+        musicId: null,
+        musicVocalId: null,
+        mc: { format: "timeline", assetBundleName: "mc_ev_wonder_26_2" }
+      },
+      { id: 4, kind: "mc", musicId: null, musicVocalId: null, mc: null }
     ]);
+  });
+
+  it("builds the MC script and voice paths", () => {
+    expect(mcAssetPath("scenario", "mc_release_01_1")).toBe(
+      "virtual_live/mc/scenario/mc_release_01_1/mc_release_01_1.asset"
+    );
+    expect(mcAssetPath("timeline", "mc_5th_vlmessage_11")).toBe(
+      "virtual_live/mc/timeline/mc_5th_vlmessage_11/mc_5th_vlmessage_11.playable"
+    );
+    expect(mcVoicePath("mc_release_01_1", "voice_mc_release_01_1_01_21_piapro")).toBe(
+      "virtual_live/mc/voice/mc_release_01_1/voice_mc_release_01_1_01_21_piapro.mp3"
+    );
+  });
+
+  it("reads the spoken lines of an MC scenario, in time order", () => {
+    // Shaped like JP `mc_release_01_1.asset` (trimmed).
+    const scenario = {
+      m_Name: "mc_release_01_1",
+      characterTalkEvents: [
+        {
+          Time: 18,
+          Character3dId: 21,
+          Serif: "ふふ。この場所に来てもらうのは2回目だね",
+          VoiceKey: "voice_mc_release_01_1_02_21_piapro"
+        },
+        {
+          Time: 10.5,
+          Character3dId: 21,
+          Serif: "みんな、わたし達のステージへようこそ！　",
+          VoiceKey: "voice_mc_release_01_1_01_21_piapro"
+        },
+        { Time: 20, Character3dId: -1, Serif: "", VoiceKey: "" },
+        { Time: 18, Character3dId: 27, Serif: "うん！", VoiceKey: "../bad" }
+      ],
+      characterMotionEvents: [{ Time: 0, Character3dId: 21, MotionKey: "w_normal_wait_02" }]
+    };
+    expect(mcTalks(scenario, "scenario")).toEqual([
+      {
+        time: 10.5,
+        character3dId: 21,
+        name: null,
+        text: "みんな、わたし達のステージへようこそ！",
+        voiceKey: "voice_mc_release_01_1_01_21_piapro"
+      },
+      {
+        time: 18,
+        character3dId: 21,
+        name: null,
+        text: "ふふ。この場所に来てもらうのは2回目だね",
+        voiceKey: "voice_mc_release_01_1_02_21_piapro"
+      },
+      { time: 18, character3dId: 27, name: null, text: "うん！", voiceKey: null }
+    ]);
+  });
+
+  it("reads the spoken lines of an MC timeline, naming speakers from its cast", () => {
+    // Shaped like JP `mc_ev_wonder_26_1.playable` (trimmed).
+    const timeline = {
+      m_Name: "mc_ev_wonder_26_1",
+      __timelineParse: {
+        version: 1,
+        meta: {
+          characters: [
+            { characterId: 40, character3dId: 40, name: "レン" },
+            { characterId: 1180, character3dId: 1180, name: "司" }
+          ]
+        },
+        events: [
+          { type: "comment", start: 1, comment: "照れ" },
+          {
+            type: "talk",
+            start: 14.48,
+            character: "レン",
+            serif: "あ！　司くん達だ！\nお～い！",
+            cueName: "voice_mc_ev_wonder_26_MC_02_23_wonder"
+          },
+          {
+            type: "talk",
+            start: 10.08,
+            character: "司",
+            serif: "お～い！！\nレン、カイト～！",
+            cueName: "voice_mc_ev_wonder_26_MC_01_13"
+          },
+          { type: "talk", start: 20, character: "観客", serif: "わー！" },
+          { type: "motion", start: 0, character: "司" }
+        ]
+      }
+    };
+    expect(mcTalks(timeline, "timeline")).toEqual([
+      {
+        time: 10.08,
+        character3dId: 1180,
+        name: "司",
+        text: "お～い！！\nレン、カイト～！",
+        voiceKey: "voice_mc_ev_wonder_26_MC_01_13"
+      },
+      {
+        time: 14.48,
+        character3dId: 40,
+        name: "レン",
+        text: "あ！　司くん達だ！\nお～い！",
+        voiceKey: "voice_mc_ev_wonder_26_MC_02_23_wonder"
+      },
+      { time: 20, character3dId: null, name: "観客", text: "わー！", voiceKey: null }
+    ]);
+    expect(mcTalks(null, "timeline")).toEqual([]);
+    expect(mcTalks({ characterTalkEvents: [] }, "timeline")).toEqual([]);
   });
 
   it("lists the cheer items anyone can throw, cheapest first", () => {

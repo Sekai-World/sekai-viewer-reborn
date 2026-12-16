@@ -21,6 +21,7 @@ describe("story keys", () => {
     expect(parseStoryKey("unit", "3-1")).toEqual({ kind: "unit", chapterId: 3, episodeNo: 1 });
     expect(parseStoryKey("character", "20")).toEqual({ kind: "character", characterId: 20 });
     expect(parseStoryKey("character", "20-1")).toEqual({ kind: "character", characterId: 20 });
+    expect(parseStoryKey("live", "474-2")).toEqual({ kind: "live", liveId: 474, part: 2 });
   });
 
   it("rejects malformed keys", () => {
@@ -31,6 +32,7 @@ describe("story keys", () => {
       ["card", "500-3"],
       ["unit", "3"],
       ["character", "20-2"],
+      ["live", "474"],
       ["special", "1"],
       ["event", "1-2-3"],
       ["event", "-1"]
@@ -48,6 +50,7 @@ describe("story keys", () => {
     expect(storyPath("jp", chapter)).toBe("/story/jp/event/120-3");
     expect(storyPath("en", { kind: "card", id: 500, no: 2 })).toBe("/story/en/card/500-2");
     expect(storyPath("jp", { kind: "character", id: 20, no: 1 })).toBe("/story/jp/character/20");
+    expect(storyPath("en", { kind: "live", id: 1, no: 4 })).toBe("/story/en/live/1-4");
     // Every path parses back to the same chapter.
     expect(parseStoryKey("card", "500-2")).toEqual({ kind: "card", cardId: 500, part: 2 });
   });

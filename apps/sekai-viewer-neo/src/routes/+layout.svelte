@@ -6,6 +6,8 @@
   import { revealPendingUiText } from "@platform/i18n-runtime";
   import { onMount, tick, untrack, type Snippet } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
+  import MiniPlayer from "#lib/audio/MiniPlayer.svelte";
+  import { player } from "#lib/audio/player.svelte.js";
   import AppHeader from "#lib/components/AppHeader.svelte";
   import Dock from "#lib/components/Dock.svelte";
   import PageSweep from "#lib/components/PageSweep.svelte";
@@ -34,6 +36,7 @@
   import { displayTimeZone } from "#lib/prefs/display-time-zone.svelte.js";
   import { requestSearchFocus } from "#lib/search-focus.js";
   import { backgroundLoad } from "#lib/loading.svelte.js";
+  import { vocalName } from "#lib/views/song/vocal-label.js";
   import type { LayoutData } from "./$types";
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
@@ -46,17 +49,18 @@
   const labelFor = (pathname: string): string => {
     const entry = findNavEntry(pathname);
     if (entry) return text.t(entry.labelKey);
+    if (pathname === "/player") return text.t("player.title");
     // A content page (a card, an event…) is named like its layer.
     const content = contentLayerFor(pathname);
     return text.t(content ? layerRegistry[content].titleKey : "nav.now");
   };
   const pageLabel = $derived(labelFor(pageUrl().pathname));
 
-  // A desktop full layer keeps the header and the navigation usable; sheets and every phone
-  // layer make the rest of the page inert.
+  // A desktop full layer keeps the header and the navigation usable; sheets, the gallery viewer
+  // and every phone layer make the rest of the page inert.
   const modal = $derived(
     layers.length > 0 &&
-      (!desktop.current || layers.some((entry) => layerRegistry[entry.id].presentation === "sheet"))
+      (!desktop.current || layers.some((entry) => layerRegistry[entry.id].presentation !== "full"))
   );
 
   let headerSearch = $state<HTMLInputElement>();
@@ -69,6 +73,8 @@
     settleLayersAfterLoad();
     prefs.load();
     local.load();
+    // The queue of the site's player; songs it reads later are named in the current language.
+    player.load({ label: (vocal, all) => vocalName(text, vocal, all) });
     prepareHits();
     void (async () => {
       try {
@@ -198,11 +204,11 @@
     if (desktop.current && headerSearch) {
       headerSearch.focus();
       headerSearch.select();
-    } else if (pageUrl().pathname === "/find") {
-      document.querySelector<HTMLInputElement>("#find-query")?.focus();
+    } else if (pageUrl().pathname === "/library") {
+      document.querySelector<HTMLInputElement>("#library-query")?.focus();
     } else {
       requestSearchFocus();
-      navigate("/find");
+      navigate("/library");
     }
   };
 
@@ -255,6 +261,7 @@
 </div>
 
 <div class="contents" inert={layers.length > 0}><Dock /></div>
+<div class="contents" inert={modal}><MiniPlayer /></div>
 
 <PageSweep sweep={sweep.current} />
 {#if barShown}

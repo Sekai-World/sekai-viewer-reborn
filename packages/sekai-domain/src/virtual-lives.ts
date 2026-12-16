@@ -110,11 +110,41 @@ export const toVirtualLiveShows = (value: unknown): VirtualLiveShow[] =>
     .filter((show): show is VirtualLiveShow => show.startAt !== null && show.endAt !== null)
     .sort((a, b) => a.startAt - b.startAt);
 
+/**
+ * How an MC part's script is stored: `scenario`, the first lives' `mc` JSON asset (PascalCase
+ * `*Events` arrays); `timeline`, the `.playable` of `mc_timeline` and `virtual_message` parts,
+ * parsed under `__timelineParse`.
+ */
+export type McFormat = "scenario" | "timeline";
+
+/** The format of a setlist type's MC script, or null for a type without one (songs). */
+export const mcFormat = (setlistType: string | null): McFormat | null =>
+  setlistType === "mc"
+    ? "scenario"
+    : setlistType === "mc_timeline" || setlistType === "virtual_message"
+      ? "timeline"
+      : null;
+
+/** Asset names and voice keys go into paths: letters, digits, `_` and `-` only. */
+const SAFE_NAME = /^[A-Za-z0-9_-]+$/;
+
+/** The MC script of a part, in its region's bucket. */
+export const mcAssetPath = (format: McFormat, assetBundleName: string): string =>
+  format === "scenario"
+    ? `virtual_live/mc/scenario/${assetBundleName}/${assetBundleName}.asset`
+    : `virtual_live/mc/timeline/${assetBundleName}/${assetBundleName}.playable`;
+
+/** A line's voice, in the same bucket as the script (both formats). */
+export const mcVoicePath = (assetBundleName: string, voiceKey: string): string =>
+  `virtual_live/mc/voice/${assetBundleName}/${voiceKey}.mp3`;
+
 export type SetlistEntry = {
   readonly id: number;
   readonly kind: "mc" | "song";
   readonly musicId: number | null;
   readonly musicVocalId: number | null;
+  /** The script of an MC part that has one to read. */
+  readonly mc: { readonly format: McFormat; readonly assetBundleName: string } | null;
 };
 
 /** The setlist of `/virtualLives/{region}/{id}/setlists`: songs and MC parts, in order. */
@@ -126,14 +156,97 @@ export const toSetlist = (value: unknown): SetlistEntry[] =>
       const type = str(entry.virtualLiveSetlistType) ?? "";
       if (id === null) return null;
       const song = type === "music";
+      const format = mcFormat(type);
+      const bundle = str(entry.assetbundleName);
       return {
         id,
         kind: song ? ("song" as const) : ("mc" as const),
         musicId: song ? num(entry.musicId) : null,
-        musicVocalId: song ? num(entry.musicVocalId) : null
+        musicVocalId: song ? num(entry.musicVocalId) : null,
+        mc:
+          format !== null && bundle !== null && SAFE_NAME.test(bundle)
+            ? { format, assetBundleName: bundle }
+            : null
       };
     })
     .filter((entry) => entry !== null);
+
+/** One spoken line of an MC part. */
+export type McTalk = {
+  /** Seconds from the start of the part. */
+  readonly time: number | null;
+  /** The speaker's 3D model (`character3ds`, not a game character ID); null when unknown. */
+  readonly character3dId: number | null;
+  /** The speaker's short name in the script (timeline format only). */
+  readonly name: string | null;
+  readonly text: string;
+  /** The voice file's name (`mcVoicePath`); null without a voice. */
+  readonly voiceKey: string | null;
+};
+
+const byTime = <T extends { readonly time: number | null }>(lines: T[]): T[] =>
+  lines
+    .map((line, index) => ({ line, index }))
+    .sort(
+      (a, b) =>
+        (a.line.time ?? Number.POSITIVE_INFINITY) - (b.line.time ?? Number.POSITIVE_INFINITY) ||
+        a.index - b.index
+    )
+    .map((entry) => entry.line);
+
+const cleanText = (value: string | null): string => (value ?? "").replaceAll("\r\n", "\n").trim();
+
+const voiceKeyOf = (value: unknown): string | null => {
+  const key = str(value);
+  return key !== null && SAFE_NAME.test(key) ? key : null;
+};
+
+/**
+ * The spoken lines of an MC script, in time order (ties keep the script's order). The stage
+ * directions (motions, lights, the audience, staging comments) are left out.
+ */
+export const mcTalks = (document: unknown, format: McFormat): McTalk[] => {
+  const root = obj(document);
+  if (root === null) return [];
+  if (format === "scenario") {
+    return byTime(
+      objs(root.characterTalkEvents)
+        .map((event) => {
+          const id = num(event.Character3dId);
+          return {
+            time: num(event.Time),
+            character3dId: id !== null && id > 0 ? id : null,
+            name: null,
+            text: cleanText(str(event.Serif)),
+            voiceKey: voiceKeyOf(event.VoiceKey)
+          };
+        })
+        .filter((talk) => talk.text !== "")
+    );
+  }
+  const timeline = obj(root.__timelineParse);
+  const cast = new Map(
+    objs(obj(timeline?.meta)?.characters)
+      .map((character) => [str(character.name), num(character.character3dId)] as const)
+      .filter((entry): entry is readonly [string, number] => entry[0] !== null && entry[1] !== null)
+  );
+  return byTime(
+    objs(timeline?.events)
+      .filter((event) => str(event.type) === "talk")
+      .map((event) => {
+        const name = str(event.character);
+        return {
+          time: num(event.start),
+          character3dId:
+            num(event.character3dId) ?? (name === null ? null : (cast.get(name) ?? null)),
+          name,
+          text: cleanText(str(event.serif)),
+          voiceKey: voiceKeyOf(event.cueName)
+        };
+      })
+      .filter((talk) => talk.text !== "")
+  );
+};
 
 export type CheerItem = {
   readonly id: number;

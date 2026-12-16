@@ -20,10 +20,10 @@
   --muted: #5a706c;
   --soft: #3b524e;
   --hi: #008074;
-  --brand: #008579;
-  --hero: #00756a;
-  --brand-fg: #ffffff;
-  --brand-tint: #5decda;
+  --brand: #33ccbb;
+  --hero: #0fbcab;
+  --brand-fg: #0f2724;
+  --brand-tint: #00635a;
   --lane: color-mix(in srgb, #008074 9%, transparent);
   --scrim: color-mix(in srgb, #0f2724 45%, transparent);
   --now: #e6005a;
@@ -46,9 +46,16 @@
   --shell-top: 72px;
   --shell-left: 200px;
   /* Room the phone dock takes at the bottom (border, the entries row and the safe area). */
-  --dock-space: calc(53px + max(env(safe-area-inset-bottom), 12px));
+  --dock-height: calc(53px + max(env(safe-area-inset-bottom), 12px));
+  /* …and the mini-player above it while something is queued (data-player, MiniPlayer). */
+  --player-space: 0px;
+  --dock-space: calc(var(--dock-height) + var(--player-space));
 
   color-scheme: light;
+}
+
+:root[data-player] {
+  --player-space: 56px;
 }
 
 :root.dark {
@@ -60,10 +67,10 @@
   --muted: #8fa8a4;
   --soft: #bcd0cc;
   --hi: #33ccbb;
-  --brand: #00635a;
-  --hero: #00544b;
-  --brand-fg: #ffffff;
-  --brand-tint: #5decda;
+  --brand: #15bead;
+  --hero: #00ad9d;
+  --brand-fg: #0f2724;
+  --brand-tint: #00574f;
   --lane: color-mix(in srgb, #33ccbb 8%, transparent);
   --scrim: rgb(0 0 0 / 0.62);
   color-scheme: dark;
@@ -374,7 +381,11 @@
   position: absolute;
   inset: 0;
   background:
-    repeating-linear-gradient(104deg, transparent 0 26px, rgb(255 255 255 / 0.06) 26px 30px),
+    repeating-linear-gradient(
+      104deg,
+      transparent 0 26px,
+      color-mix(in srgb, var(--brand-fg) 6%, transparent) 26px 30px
+    ),
     var(--brand);
   clip-path: polygon(
     calc(var(--slant) + 6px) 0,
@@ -408,7 +419,7 @@
   width: min(48cqw, 280px);
   height: 4px;
   overflow: hidden;
-  background: rgb(255 255 255 / 0.22);
+  background: color-mix(in srgb, var(--brand-fg) 22%, transparent);
   transform: skewX(-12deg);
   opacity: 0;
   transition: opacity var(--dur-quick) var(--m-ease-out);

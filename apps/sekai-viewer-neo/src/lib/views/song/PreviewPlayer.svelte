@@ -1,5 +1,6 @@
 <script lang="ts">
   // The short preview of a vocal version: a chamfered play/pause button with its progress.
+  import { claimAudio, releaseAudio } from "#lib/audio/exclusive.js";
   import { useText } from "#lib/i18n/context.js";
   import { hit } from "#lib/motion/hit.js";
 
@@ -22,6 +23,10 @@
     buffering = false;
     currentTime = 0;
   });
+
+  // One sound at a time: the preview stops the player, and the player stops it.
+  const owner = { stop: () => audio?.pause() };
+  $effect(() => () => releaseAudio(owner));
 
   const toggle = (): void => {
     if (!audio || !src) return;
@@ -69,8 +74,12 @@
     {src}
     preload="none"
     onwaiting={() => (buffering = !paused)}
+    onplay={() => claimAudio(owner)}
     onplaying={() => (buffering = false)}
-    onpause={() => (buffering = false)}
+    onpause={() => {
+      buffering = false;
+      releaseAudio(owner);
+    }}
     onerror={() => {
       buffering = false;
       failed = true;

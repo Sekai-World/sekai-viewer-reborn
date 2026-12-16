@@ -326,7 +326,7 @@
           <p class="text-sm font-bold">
             {text().f("reader.stage.loading", { percent: `${Math.floor(progress * 100)}%` })}
           </p>
-          <div class="h-1 w-2/5 bg-white/25">
+          <div class="h-1 w-2/5 bg-brand-fg/25">
             <div
               class="h-full origin-left bg-brand-tint transition-transform duration-(--dur-quick)"
               style:transform={`scaleX(${progress})`}
@@ -376,7 +376,7 @@
           </p>
           <button
             type="button"
-            class={[iconButton, "bg-black/50 text-white hover:text-brand-tint"]}
+            class={[iconButton, "bg-black/50 text-white hover:bg-black/70"]}
             aria-label={text().t("reader.stage.fullscreen.exit")}
             onclick={leaveImmersive}><Icon icon={closeIcon} /></button
           >

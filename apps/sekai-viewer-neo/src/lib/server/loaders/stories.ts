@@ -2,15 +2,18 @@ import {
   cardStoryScenarioPath,
   characterProfileScenarioPath,
   eventStoryScenarioPath,
+  mcAssetPath,
   num,
   objs,
   parseStoryKey,
   readingKey,
   storyPath,
   str,
+  toSetlist,
   unitStoryScenarioPath,
   type Json,
   type MasterApi,
+  type McFormat,
   type Region,
   type StoryKind,
   type StoryRef
@@ -25,7 +28,7 @@ export type StoryChapter = {
   readonly readingKey: string;
 };
 
-/** What the story belongs to: an event, a card, a unit story chapter or a character. */
+/** What the story belongs to: an event, a card, a unit story chapter, a character or a virtual live. */
 export type StorySource = {
   readonly kind: StoryKind;
   readonly id: number;
@@ -40,6 +43,8 @@ type Resolved = {
   readonly chapters: StoryChapter[];
   readonly no: number;
   readonly scenarioPath: string;
+  /** A virtual live's MC part: its script's format and bundle (voices sit beside it). */
+  readonly mc?: { readonly format: McFormat; readonly assetBundleName: string };
 };
 
 const chapterOf =
@@ -205,6 +210,30 @@ const resolveCharacter = async (
   };
 };
 
+/** A virtual live's MC parts are its chapters, numbered in setlist order. */
+const resolveLive = async (
+  api: MasterApi,
+  region: Region,
+  liveId: number,
+  part: number
+): Promise<Resolved> => {
+  const [live, setlists] = await Promise.all([
+    api.get(`virtualLives/${region}/${liveId}`),
+    api.get(`virtualLives/${region}/${liveId}/setlists`)
+  ]);
+  const parts = toSetlist(setlists.items).flatMap((entry) => (entry.mc ? [entry.mc] : []));
+  const mc = parts[part - 1];
+  if (mc === undefined) return notFound();
+  const chapter = chapterOf(region, "live", liveId);
+  return {
+    source: { kind: "live", id: liveId, title: str(live.name), href: `/live/${region}/${liveId}` },
+    chapters: parts.map((_, index) => chapter(index + 1, "")),
+    no: part,
+    scenarioPath: mcAssetPath(mc.format, mc.assetBundleName),
+    mc
+  };
+};
+
 const resolve = (api: MasterApi, region: Region, ref: StoryRef): Promise<Resolved> => {
   switch (ref.kind) {
     case "event":
@@ -215,6 +244,8 @@ const resolve = (api: MasterApi, region: Region, ref: StoryRef): Promise<Resolve
       return resolveUnit(api, region, ref.chapterId, ref.episodeNo);
     case "character":
       return resolveCharacter(api, region, ref.characterId);
+    case "live":
+      return resolveLive(api, region, ref.liveId, ref.part);
   }
 };
 
@@ -236,7 +267,8 @@ export const loadStory = async (api: MasterApi, region: Region, kind: string, ke
      * The scenario on the storage host, read by the browser: the host only serves browsers, so
      * the server does not fetch it.
      */
-    scenarioPath: resolved.scenarioPath
+    scenarioPath: resolved.scenarioPath,
+    mc: resolved.mc ?? null
   };
 };
 

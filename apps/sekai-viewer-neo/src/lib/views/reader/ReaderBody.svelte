@@ -23,6 +23,7 @@
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
   import { characterName } from "#lib/content-labels.js";
+  import { claimAudio, releaseAudio } from "#lib/audio/exclusive.js";
   import { assets } from "#lib/data/assets.js";
   import { formatPercent } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
@@ -77,9 +78,11 @@
   // ---- mode ----
 
   const wide = new MediaQuery("min-width: 64rem", false);
+  /** A virtual live's MC is played in 3D in the game: it has no Live2D stage here. */
+  const stageless = untrack(() => data.kind === "live");
   /** The mode in use: side by side only on desktops, and the text alone when there is none. */
   const mode = $derived<ReaderMode>(
-    total === 0
+    total === 0 || stageless
       ? "text"
       : readerSettings.current.mode === "side" && !wide.current
         ? "stage"
@@ -128,9 +131,13 @@
       event: text().t("reader.kind.event"),
       card: text().t("reader.kind.card"),
       unit: text().t("reader.kind.unit"),
-      character: text().t("reader.kind.character")
+      character: text().t("reader.kind.character"),
+      live: text().t("reader.kind.live")
     }[data.kind]
   );
+  /** A chapter's number as the list and the header name it (an MC part for a virtual live). */
+  const chapterNo = (n: number): string =>
+    text().f(stageless ? "reader.mcN" : "reader.chapterN", { n });
   const previous = $derived<StoryChapter | undefined>(data.chapters[data.index - 1]);
   const next = $derived<StoryChapter | undefined>(data.chapters[data.index + 1]);
   const castIds = $derived([
@@ -162,8 +169,11 @@
   // ---- voice ----
 
   let audio: HTMLAudioElement | null = null;
+  // One sound at a time: a voice pauses the site's player.
+  const voiceOwner = { stop: () => stopVoice() };
 
   const stopVoice = (): void => {
+    releaseAudio(voiceOwner);
     if (audio) {
       audio.onended = null;
       audio.onerror = null;
@@ -190,6 +200,7 @@
         return;
       }
       const element = new Audio(assets.url(data.region, path));
+      claimAudio(voiceOwner);
       audio = element;
       speaking = index;
       voiceLoading = true;
@@ -468,7 +479,7 @@
     <div class="flex items-center gap-3">
       <div class="flex min-w-0 flex-1 flex-col gap-0.5">
         <p class="truncate font-mono text-xs text-muted">
-          {kindLabel} · {text().f("reader.chapterOf", {
+          {kindLabel} · {text().f(stageless ? "reader.mcOf" : "reader.chapterOf", {
             n: data.index + 1,
             total: data.chapters.length
           })}
@@ -483,7 +494,7 @@
             >{chapterTitle}{/if}
         </h2>
       </div>
-      {#if total > 0}
+      {#if total > 0 && !stageless}
         <div class={["shrink-0", wide.current ? "w-72" : "w-40"]}>
           <Segmented
             label={text().t("reader.mode")}
@@ -674,7 +685,9 @@
         <p class="flex items-baseline justify-between gap-2">
           <span class="tick-heading text-[15px] font-black">{text().t("reader.chapters")}</span>
           <span class="font-mono text-xs text-muted"
-            >{text().f("reader.chapterCount", { count: data.chapters.length })}</span
+            >{text().f(stageless ? "reader.mcCount" : "reader.chapterCount", {
+              count: data.chapters.length
+            })}</span
           >
         </p>
         <ol class="flex flex-col gap-px border border-line bg-line">
@@ -691,9 +704,7 @@
                 onclick={(event) => openChapter(event, chapter)}
               >
                 <span class="flex items-baseline justify-between gap-2 text-xs">
-                  <span class="font-mono font-bold"
-                    >{text().f("reader.chapterN", { n: chapter.no })}</span
-                  >
+                  <span class="font-mono font-bold">{chapterNo(chapter.no)}</span>
                   {#if state === "reading"}
                     <span class="font-bold text-hi">{text().t("reader.state.reading")}</span>
                   {:else if state === "read"}
