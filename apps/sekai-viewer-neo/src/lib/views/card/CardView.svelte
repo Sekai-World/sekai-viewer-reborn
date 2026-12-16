@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { hiddenUntil } from "#lib/spoilers.js";
-  import SpoilerTile from "../library/SpoilerTile.svelte";
   // A card (DESIGN.md › Layers; spec III.1): its art, stats, skill, stories and what it relates to.
   import {
     canTrain,
@@ -39,6 +37,9 @@
   const unit = $derived(card.character?.unit ?? unitOfCharacter(card.characterId ?? 0));
   const name = $derived(characterName(text(), card.characterId));
   const color = $derived(characterColor(card.characterId));
+  // Links among the card's actions look like its chips (Chip, not pressed).
+  const action =
+    "chamfer press inline-flex min-h-9 shrink-0 items-center gap-1.5 bg-surf px-3 text-sm font-bold whitespace-nowrap text-fg ring-1 ring-line2 ring-inset hover:text-hi";
   const skillLevel = $derived(card.skill?.maxLevel ?? 4);
   const description = $derived(
     card.skill ? formatSkillDescription({ skill: card.skill, skillLevel }) : null
@@ -163,18 +164,11 @@
       {#each storyKinds as part (part)}
         {@const episode = data.episodes.find((item) => item.part === part)}
         {#if episode}
-          <LayerLink
-            href={`/story/${region}/card/${episode.id}`}
-            class="chamfer press inline-flex min-h-10 items-center gap-1.5 bg-surf px-3 text-sm font-bold ring-1 ring-line2 ring-inset hover:text-hi"
+          <LayerLink href={`/story/${region}/card/${episode.id}`} class={action}
             >▶ {text().t(`card.story.${part}`)}</LayerLink
           >
         {/if}
       {/each}
-      <LayerLink
-        href={`/model/card-${card.id}?region=${region}${trained ? "&art=trained" : ""}`}
-        class="chamfer press inline-flex min-h-10 items-center gap-1.5 bg-surf px-3 text-sm font-bold ring-1 ring-line2 ring-inset hover:text-hi"
-        >{text().t("card.model")}</LayerLink
-      >
     </div>
   </Section>
 
@@ -209,29 +203,6 @@
     </Section>
   {/if}
 
-  {#if data.siblings.length > 0}
-    <Section title={text().f("card.siblings", { name, rarity: rarityName(text(), card.rarity) })}>
-      <ul class="grid grid-cols-4 gap-2 sm:grid-cols-6">
-        {#each data.siblings as sibling (sibling.id)}
-          {@const until = hiddenUntil(sibling)}
-          <li>
-            {#if until !== null}
-              <SpoilerTile at={until} />
-            {:else}
-              <LayerLink
-                href={`/card/${region}/${sibling.id}`}
-                class="block"
-                title={sibling.prefix}
-              >
-                <CardThumb card={sibling} {region} alt={sibling.prefix} />
-              </LayerLink>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    </Section>
-  {/if}
-
   {#if card.flavorText && card.flavorText !== "-"}
     <Section title={text().t("card.flavor")}>
       <p class="text-sm whitespace-pre-line text-soft">{card.flavorText}</p>
@@ -239,20 +210,19 @@
   {/if}
 
   <div class="flex flex-wrap gap-2">
+    <!-- Toggles: the filled state says it is on; the words stay the same. -->
     <Chip pressed={local.isOwned(card.id)} onclick={() => local.toggleOwned(card.id)}>
-      {text().t(local.isOwned(card.id) ? "card.owned.added" : "card.owned.add")}
+      {text().t("card.owned")}
     </Chip>
     <Chip pressed={local.inCompare(card.id)} onclick={() => local.toggleCompare(card.id)}>
-      {text().t(local.inCompare(card.id) ? "card.compare.added" : "card.compare.add")}
+      {text().t("card.compare")}
     </Chip>
     <Chip pressed={local.isFavoriteCard(card.id)} onclick={() => local.toggleFavoriteCard(card.id)}>
-      {text().t(local.isFavoriteCard(card.id) ? "card.favorite.added" : "card.favorite.add")}
+      {text().t("card.favorite")}
     </Chip>
     {#if card.characterId}
-      <a
-        href={`/characters?c=${card.characterId}`}
-        class="inline-flex min-h-9 items-center px-2 text-sm font-bold text-hi hover:underline"
-        >{text().f("card.openCharacter", { name })}</a
+      <a href={`/characters?c=${card.characterId}`} class={action}
+        >{text().f("card.characterCards", { name })} <span aria-hidden="true">›</span></a
       >
     {/if}
   </div>

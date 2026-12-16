@@ -169,19 +169,7 @@ export const loadCardDetail = async (api: MasterApi, region: Region, id: number)
     })
     .filter((gacha) => gacha !== null);
 
-  // The character's other cards of this rarity, newest first.
-  const siblings =
-    card.characterId !== null && card.rarity !== null
-      ? await fetchCardPage(api, region, {
-          character: [card.characterId],
-          rarity: [card.rarity],
-          pageSize: 13
-        })
-          .then((page) => page.items.filter((item) => item.id !== card.id).slice(0, 12))
-          .catch(() => [])
-      : [];
-
-  return { region, card, max, powers, episodes, events, gachas, siblings };
+  return { region, card, max, powers, episodes, events, gachas };
 };
 
 export type CardDetailData = Awaited<ReturnType<typeof loadCardDetail>>;

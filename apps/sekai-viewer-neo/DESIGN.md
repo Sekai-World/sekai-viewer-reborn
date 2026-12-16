@@ -168,6 +168,9 @@ link can be shared.
 - Links to content use `LayerLink` (`src/lib/views`): a plain click opens the layer, a
   modified click (new tab) follows the URL. Its data is the page's own load, fetched with
   `preloadData` (also on hover or focus, ahead of the click).
+- The card layer ends with its actions in one row of chips, short words only: Owned, Compare,
+  Favorite (filled while on; the words stay), then "<name>'s cards", which opens the
+  character's card list. Side stories use the same chips.
 - The layer opens at once, before its data is in. Until then its body shows the page-change
   effect the visitor chose (`LayerLoading.svelte`): with the panel wipe, the panel with the
   layer's name fills the body, its stripes running and the bar under the name sweeping, and
@@ -191,7 +194,9 @@ link can be shared.
   reading progress). Pixi, Howler and Cubism load only when a stage opens; the stage is
   destroyed and its sound stops when the layer closes or the chapter or mode changes. A failure
   (missing files, no WebGL) offers "Read the text". Animations Off turns off the text animation.
-- Model viewer: Live2D and chibi share one full layer. From 64rem a third choice, Side by side,
+- Model viewer: Live2D and chibi share one full layer. Models belong to characters, not cards
+  (neither the Live2D list nor `costume2ds` names a card), so the character page opens it and
+  the card layer does not; `/model/card-<id>` still opens that card's character. From 64rem a third choice, Side by side,
   shows both stages in a row, each with its own motion picker (the expression is Live2D's); the
   costume, background, zoom and Save cover both, and Save writes one PNG, Live2D on the left.
   The choice is in the URL (`kind=both`, `chibimotion`); whether Side by side opens by default
