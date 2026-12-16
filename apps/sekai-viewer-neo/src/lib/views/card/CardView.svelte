@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { withoutSpoilers } from "#lib/spoilers.js";
+  import { hiddenUntil } from "#lib/spoilers.js";
+  import SpoilerTile from "../library/SpoilerTile.svelte";
   // A card (DESIGN.md › Layers; spec III.1): its art, stats, skill, stories and what it relates to.
   import {
     canTrain,
@@ -205,11 +206,20 @@
   {#if data.siblings.length > 0}
     <Section title={text().f("card.siblings", { name, rarity: rarityName(text(), card.rarity) })}>
       <ul class="grid grid-cols-4 gap-2 sm:grid-cols-6">
-        {#each withoutSpoilers(data.siblings) as sibling (sibling.id)}
+        {#each data.siblings as sibling (sibling.id)}
+          {@const until = hiddenUntil(sibling)}
           <li>
-            <LayerLink href={`/card/${region}/${sibling.id}`} class="block" title={sibling.prefix}>
-              <CardThumb card={sibling} {region} alt={sibling.prefix} />
-            </LayerLink>
+            {#if until !== null}
+              <SpoilerTile at={until} />
+            {:else}
+              <LayerLink
+                href={`/card/${region}/${sibling.id}`}
+                class="block"
+                title={sibling.prefix}
+              >
+                <CardThumb card={sibling} {region} alt={sibling.prefix} />
+              </LayerLink>
+            {/if}
           </li>
         {/each}
       </ul>

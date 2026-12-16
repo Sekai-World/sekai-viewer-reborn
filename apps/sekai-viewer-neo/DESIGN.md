@@ -167,6 +167,42 @@ link can be shared.
   (navigation highlight, header search) reads `pageUrl()`, never the address bar.
 - A reload shows the top layer's URL as the page, and drops the layers it now covers.
 
+### Reader and model viewer
+
+- Reader modes: Text, Stage and, from 64rem, Side by side (the reader header's segmented
+  control; saved in `localStorage` `neo_reader`; Side by side becomes Stage on narrow screens).
+  Stage plays the chapter with `@platform/live2d-story-player` in a 16:9 box (edge to edge on
+  phones) with Previous and Next line under it; a tap, Space or Enter goes on, ← → step lines.
+  Side by side keeps the text left and a sticky stage right: choosing a line plays the stage
+  from it, and the stage's line is the reader's current line (highlighted, scrolled to, saved as
+  reading progress). Pixi, Howler and Cubism load only when a stage opens; the stage is
+  destroyed and its sound stops when the layer closes or the chapter or mode changes. A failure
+  (missing files, no WebGL) offers "Read the text". Animations Off turns off the text animation.
+- Model viewer: Live2D and chibi share one full layer. From 64rem a third choice, Side by side,
+  shows both stages in a row, each with its own motion picker (the expression is Live2D's); the
+  costume, background, zoom and Save cover both, and Save writes one PNG, Live2D on the left.
+  The choice is in the URL (`kind=both`, `chibimotion`); whether Side by side opens by default
+  is remembered (`localStorage` `neo_model`). Below 64rem the viewer shows the single view it
+  came from. Each stage frees its Pixi app when its model changes or it leaves
+  (`src/lib/views/model/stage-slot.svelte.ts`).
+
+### Settings
+
+- One full layer, seven groups (server and language, spoilers, appearance, animations, time
+  and reminders, local data, account) plus keyboard and about. Changes apply at once.
+- From lg the layer has three columns: the section list (the section in view is marked; a
+  click scrolls to it) with the count of changed settings and "Restore defaults" (confirms,
+  then resets every setting, the server included; the interface language and local data stay),
+  the settings, and a live preview built from the server's public schedule. Phones keep one
+  column.
+- Reminders (Time and reminders): an event ends in 1 hour (viewed events only; on), the oshi's
+  birthday at midnight (on), the oshi's new card at release (off), and virtual live shows the
+  visitor asked to be reminded of (off). They are browser notifications shown only while a tab
+  of the site is open (no push server); one missed by under 15 minutes still shows when a tab
+  opens, and each shows once across reloads and tabs (`neo_reminders_shown`). Data comes from
+  the public, edge-cached `/api/schedule/<region>` plus local data (`src/lib/reminders`).
+  Saved in localStorage: `neo_reminders`, `neo_jp_first`.
+
 ## Motion
 
 Neo moves like the game: expressive, rhythmic, a little showy. The rule is cost, not taste:
@@ -309,9 +345,15 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   outside Japan).
 - Unit filters use unit icons, not logos.
 - Region-exclusive content is labeled "Exclusive", never "Limited".
-- Settings › Spoilers (on by default) hides cards, songs and costumes whose release time is still
-  ahead from lists and grids (`src/lib/spoilers.ts`); a direct link still opens them. Events,
-  gachas and virtual lives are announced ahead in the game and stay visible.
+- Settings › Spoilers › "Hide content that isn't public yet" (on by default): lists ask the API
+  for unreleased cards, songs, costumes and events too (`spoiler=true`) and show each as a
+  placeholder with only its release date: no art, no name, no link (`src/lib/spoilers.ts`). An
+  event counts as public from its start. A direct link still opens the item. Gachas and virtual
+  lives are announced ahead in the game and stay as they are.
+- Settings › Spoilers › "Hide Japan-first content" (on by default; disabled on JP): on another
+  server, a JP card, event or song page, or its story, that the chosen server does not have yet
+  (or has with a later date) folds into "Out on JP first" with "Show anyway" (`JpFirstFold`,
+  `/api/available/…`). The check runs in the browser; server-rendered pages never fold.
 - Game data shaping and formulas (power, skills, gacha rates, event points, schedules) live in
   `@platform/sekai-domain`, with tests; the app's loaders call it.
 - Shared content parts live in `src/lib/components/content/`: `CardThumb`, `CharAvatar`,

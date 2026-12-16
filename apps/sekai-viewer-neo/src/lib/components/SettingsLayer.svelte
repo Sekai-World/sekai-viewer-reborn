@@ -29,9 +29,88 @@
   import { accentColors, colorDistance, type Accent } from "#lib/theme/palette.js";
   import { hit } from "#lib/motion/hit.js";
   import { prefs } from "#lib/prefs/prefs.svelte.js";
+  import { refreshAll } from "$app/navigation";
+  import { onMount } from "svelte";
+  import { reminderKinds, type ReminderKind } from "#lib/prefs/prefs.js";
+  import { notificationAccess } from "#lib/reminders/permission.svelte.js";
+  import SettingsPreview from "./SettingsPreview.svelte";
 
   const text = useText();
   const t = (key: string): string => text().t(key);
+
+  // ---- sections: the desktop navigation lists them and marks the one in view ----
+  const sections = [
+    { id: "region", labelKey: "settings.regionAndLanguage" },
+    { id: "spoilers", labelKey: "settings.spoilers" },
+    { id: "look", labelKey: "settings.appearance" },
+    { id: "motion", labelKey: "settings.motion" },
+    { id: "time", labelKey: "settings.timeAndReminders" },
+    { id: "data", labelKey: "settings.data" },
+    { id: "account", labelKey: "settings.account" },
+    { id: "keys", labelKey: "settings.keyboard" },
+    { id: "about", labelKey: "settings.about" }
+  ] as const;
+  type SectionId = (typeof sections)[number]["id"];
+  let currentSection = $state<SectionId>("region");
+  let root = $state<HTMLDivElement>();
+  /** Until then the navigation keeps the section clicked while the scroll runs to it. */
+  let holdUntil = 0;
+
+  /** The layer's scrolling element around the settings. */
+  const scroller = (element: HTMLElement): HTMLElement | null => {
+    for (let node = element.parentElement; node; node = node.parentElement) {
+      if (/(auto|scroll)/.test(getComputedStyle(node).overflowY)) return node;
+    }
+    return null;
+  };
+
+  onMount(() => {
+    notificationAccess.refresh();
+    if (!root) return;
+    const scroll = scroller(root);
+    const visible: Record<string, boolean> = {};
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          visible[entry.target.id] = entry.isIntersecting;
+        }
+        if (performance.now() < holdUntil) return;
+        const first = sections.find((section) => visible[`settings-sec-${section.id}`]);
+        if (first) currentSection = first.id;
+      },
+      // A section is current while it crosses the top third of the layer.
+      { root: scroll, rootMargin: "0px 0px -66% 0px" }
+    );
+    for (const section of root.querySelectorAll("[data-settings-section]")) {
+      observer.observe(section);
+    }
+    return () => observer.disconnect();
+  });
+
+  const goToSection = (id: SectionId): void => {
+    const target = document.getElementById(`settings-sec-${id}`);
+    if (!target) return;
+    currentSection = id;
+    holdUntil = performance.now() + 900 * prefs.scale;
+    target.scrollIntoView({ behavior: prefs.reducedMotion ? "auto" : "smooth", block: "start" });
+    target.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
+  };
+
+  // ---- restore defaults (the settings only; local data stays) ----
+  let confirmReset = $state(false);
+  let resetDone = $state(false);
+  const onReset = (): void => {
+    if (prefs.reset()) void refreshAll();
+    confirmReset = false;
+    resetDone = true;
+  };
+
+  // ---- reminders ----
+  const setReminder = (kind: ReminderKind, on: boolean): void => {
+    prefs.set("reminders", { ...prefs.current.reminders, [kind]: on });
+    if (on) void notificationAccess.request();
+  };
+  const anyReminder = $derived(reminderKinds.some((kind) => prefs.current.reminders[kind]));
 
   // An accent this close to the theme color would not stand out from it.
   const closeToTheme = (accent: Accent): boolean =>
@@ -77,375 +156,546 @@
 </script>
 
 <div
-  data-reveal
-  class="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 pt-4 pb-10 lg:px-7 lg:pt-6"
+  bind:this={root}
+  class="mx-auto w-full max-w-2xl lg:grid lg:max-w-none lg:grid-cols-[176px_minmax(0,1fr)_288px] lg:items-start xl:grid-cols-[200px_minmax(0,1fr)_340px]"
 >
-  <section class="flex flex-col gap-2" aria-labelledby="settings-region">
-    <h3 id="settings-region" class="tick-heading text-[15px] font-black">
-      {t("settings.regionAndLanguage")}
-    </h3>
-    <div class="flex flex-col gap-px border border-line bg-line">
-      <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
-        <span class="text-sm font-bold">{t("settings.server")}</span>
-        <Segmented
-          label={t("settings.server")}
-          mono
-          options={regions.map((region) => ({ value: region, label: region.toUpperCase() }))}
-          value={prefs.current.region}
-          onchange={setRegion}
-        />
-        <span class="text-xs text-muted">
-          {prefs.current.region === "jp"
-            ? text().t("settings.server.hintJp")
-            : text().f("settings.server.hint", { server: prefs.current.region.toUpperCase() })}
-        </span>
-      </div>
-      <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
-        <span class="text-sm font-bold">{t("shared.settings.interfaceLanguage")}</span>
-        <Segmented
-          label={t("shared.settings.interfaceLanguage")}
-          options={supportedUiLocales.map((locale) => ({
-            value: locale,
-            label: uiLocaleNameByCode[locale],
-            lang: locale
-          }))}
-          value={uiLocaleState.current}
-          onchange={(value) => void switchUiLocale(value)}
-        />
-      </div>
-    </div>
-  </section>
-
-  <section class="flex flex-col gap-2" aria-labelledby="settings-spoilers">
-    <h3 id="settings-spoilers" class="tick-heading text-[15px] font-black">
-      {t("settings.spoilers")}
-    </h3>
-    <div class="border border-line">
-      <Switch
-        label={t("settings.spoilers.hide")}
-        hint={t("settings.spoilers.hideHint")}
-        checked={prefs.current.hideSpoilers}
-        onchange={(checked) => prefs.set("hideSpoilers", checked)}
-      />
-    </div>
-  </section>
-
-  <section class="flex flex-col gap-2" aria-labelledby="settings-look">
-    <h3 id="settings-look" class="tick-heading text-[15px] font-black">
-      {t("settings.appearance")}
-    </h3>
-    <div class="flex flex-col gap-px border border-line bg-line">
-      <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
-        <span class="text-sm font-bold">{t("shared.theme.mode")}</span>
-        <Segmented
-          label={t("shared.theme.mode")}
-          options={themeModes.map((mode) => ({ value: mode, label: t(`shared.theme.${mode}`) }))}
-          value={prefs.current.themeMode}
-          onchange={(value) => prefs.set("themeMode", value)}
-        />
-      </div>
-      <div class="bg-surf p-3">
-        <ThemePicker />
-      </div>
-      <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
-        <span class="flex flex-col gap-0.5">
-          <span class="text-sm font-bold">{t("settings.accent")}</span>
-          <span class="text-xs text-muted">{t("settings.accentHint")}</span>
-        </span>
-        <div role="radiogroup" aria-label={t("settings.accent")} class="flex flex-wrap gap-2">
-          {#each accentChoices as accent (accent)}
-            <button
-              type="button"
-              role="radio"
-              aria-checked={prefs.current.accent === accent}
-              class={[
-                "press flex min-h-10 items-center gap-2 border px-3 text-[13px] font-bold",
-                prefs.current.accent === accent ? "border-fg" : "border-line2"
-              ]}
-              use:hit
-              onclick={() => prefs.set("accent", accent)}
-            >
-              <span
-                class="size-3.5 rounded-full"
-                style:background={accentColors[accent === "auto" ? prefs.accent : accent]}
-              ></span>
-              {t(`settings.accent.${accent}`)}
-              {#if accent === "auto"}
-                <span class="text-xs font-normal text-muted">
-                  · {t(`settings.accent.${prefs.accent}`)}
-                </span>
-              {:else if closeToTheme(accent)}
-                <span class="text-xs font-normal text-muted">· {t("settings.accentClose")}</span>
-              {/if}
-            </button>
-          {/each}
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="flex flex-col gap-2" aria-labelledby="settings-reading">
-    <h3 id="settings-reading" class="tick-heading text-[15px] font-black">
-      {t("settings.reading")}
-    </h3>
-    <div class="flex flex-col gap-px border border-line bg-line">
-      <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
-        <span class="flex flex-col gap-0.5">
-          <span class="text-sm font-bold">{t("settings.storyFont")}</span>
-          <span class="text-xs text-muted">{t("settings.storyFontHint")}</span>
-        </span>
-        <Segmented
-          label={t("settings.storyFont")}
-          options={storyFontSizes.map((size) => ({
-            value: size,
-            label: t(fontLabels[size].labelKey)
-          }))}
-          value={prefs.current.storyFontSize}
-          onchange={(value) => prefs.set("storyFontSize", value)}
-        />
-        <p
-          class="border-l-2 border-hi bg-bg px-3 py-2"
-          style:font-size="{storyFontPx[prefs.current.storyFontSize]}px"
-        >
-          {t("settings.storyFontSample")}
-        </p>
-      </div>
-    </div>
-  </section>
-
-  <section class="flex flex-col gap-2" aria-labelledby="settings-time">
-    <h3 id="settings-time" class="tick-heading text-[15px] font-black">{t("settings.time")}</h3>
-    <div class="flex flex-col gap-px border border-line bg-line">
-      <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
-        <span class="text-sm font-bold">{t("settings.time.showIn")}</span>
-        <Segmented
-          label={t("settings.time.showIn")}
-          options={timeZoneModes.map((mode) => ({
-            value: mode,
-            label: t(timeLabels[mode].labelKey)
-          }))}
-          value={prefs.current.timeZone}
-          onchange={(value) => prefs.set("timeZone", value)}
-        />
-        <span class="text-xs text-muted">
-          {prefs.current.timeZone === "server"
-            ? text().f("settings.time.serverHint", {
-                server: prefs.current.region.toUpperCase(),
-                zone: regionTimeZones[prefs.current.region]
-              })
-            : text().f("settings.time.localHint", { zone: deviceZone })}
-        </span>
-        <span class="font-mono text-xs"
-          >{text().f("settings.time.example", { time: exampleTime })}</span
-        >
-      </div>
-    </div>
-  </section>
-
-  <section class="flex flex-col gap-2" aria-labelledby="settings-motion">
-    <h3 id="settings-motion" class="tick-heading text-[15px] font-black">
-      {t("settings.motion")}
-    </h3>
-    <div class="flex flex-col gap-px border border-line bg-line">
-      <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
-        <span class="text-sm font-bold">{t("settings.motion.level")}</span>
-        <Segmented
-          label={t("settings.motion.level")}
-          options={motionLevels.map((level) => ({
-            value: level,
-            label: t(`settings.motion.${level}`)
-          }))}
-          value={prefs.level}
-          onchange={(value) => prefs.setLevel(value)}
-        />
-        <span class="text-xs text-muted">{t(`settings.motion.hint.${prefs.level}`)}</span>
-        {#if prefs.current.motion === "auto"}
-          <span class="text-xs text-muted">{t("settings.motion.followingDevice")}</span>
-        {:else}
+  <nav
+    aria-label={t("settings.sections")}
+    class="sticky top-0 hidden flex-col gap-0.5 border-r border-line px-3 pt-5 pb-6 lg:flex"
+  >
+    {#each sections as section (section.id)}
+      <a
+        href="#settings-sec-{section.id}"
+        aria-current={currentSection === section.id ? "true" : undefined}
+        class={[
+          "flex min-h-10 items-center border-l-3 px-3 text-[13px]",
+          currentSection === section.id
+            ? "border-hi bg-surf font-black text-hi"
+            : "border-transparent font-medium hover:text-hi"
+        ]}
+        onclick={(event) => {
+          event.preventDefault();
+          goToSection(section.id);
+        }}>{t(section.labelKey)}</a
+      >
+    {/each}
+    <div class="mt-5 flex flex-col gap-1.5 px-1">
+      <span class="text-xs text-muted" role="status"
+        >{text().f("settings.changed", { count: prefs.changed })}</span
+      >
+      {#if confirmReset}
+        <p class="text-xs font-bold">{t("settings.reset.confirm")}</p>
+        <div class="flex flex-wrap gap-1.5">
           <button
             type="button"
-            class="self-start text-xs font-bold text-hi underline underline-offset-2"
-            onclick={() => prefs.setLevel("auto")}>{t("settings.motion.followDevice")}</button
+            class="press min-h-10 px-2 text-[13px] font-bold hover:text-hi"
+            onclick={() => (confirmReset = false)}>{t("settings.data.cancel")}</button
           >
+          <button
+            type="button"
+            class="chamfer press min-h-10 bg-brand px-3 text-[13px] font-bold text-brand-fg"
+            use:hit
+            onclick={onReset}>{t("settings.reset.confirmButton")}</button
+          >
+        </div>
+      {:else}
+        <button
+          type="button"
+          class="press min-h-10 border border-line2 px-3 text-[13px] font-bold enabled:hover:text-hi disabled:opacity-50"
+          disabled={prefs.changed === 0}
+          use:hit
+          onclick={() => {
+            confirmReset = true;
+            resetDone = false;
+          }}>{t("settings.reset")}</button
+        >
+        {#if resetDone && prefs.changed === 0}
+          <span class="text-xs font-bold text-hi" role="status">{t("settings.reset.done")}</span>
         {/if}
-      </div>
-      <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
-        <span class="text-sm font-bold">{t("settings.speed")}</span>
-        <Segmented
-          label={t("settings.speed")}
-          mono
-          options={speeds.map((speed) => ({ value: speed, label: speedLabels[speed] }))}
-          value={prefs.current.speed}
-          onchange={(value) => prefs.set("speed", value)}
-        />
-      </div>
-      {#if prefs.level === "custom"}
-        <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
-          <span class="text-sm font-bold">{t("settings.fx.intro")}</span>
-          <Segmented
-            label={t("settings.fx.intro")}
-            options={introModes.map((mode) => ({
-              value: mode,
-              label: t(`settings.fx.intro.${mode}`)
-            }))}
-            value={prefs.current.customFx.intro}
-            onchange={(value) => prefs.setFx("intro", value)}
-          />
-        </div>
-        <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
-          <span class="text-sm font-bold">{t("settings.fx.page")}</span>
-          <Segmented
-            label={t("settings.fx.page")}
-            options={pageModes.map((mode) => ({
-              value: mode,
-              label: t(`settings.fx.page.${mode}`)
-            }))}
-            value={prefs.current.customFx.page}
-            onchange={(value) => prefs.setFx("page", value)}
-          />
-        </div>
-        {#each fxSwitches as name (name)}
-          <Switch
-            label={t(`settings.fx.${name}`)}
-            hint={t(`settings.fx.${name}.hint`)}
-            checked={prefs.current.customFx[name]}
-            onchange={(checked) => prefs.setFx(name, checked)}
-          />
-        {/each}
       {/if}
     </div>
-  </section>
+  </nav>
 
-  <section class="hidden flex-col gap-2 lg:flex" aria-labelledby="settings-keys">
-    <h3 id="settings-keys" class="tick-heading text-[15px] font-black">{t("settings.keyboard")}</h3>
-    <button
-      type="button"
-      class="press flex min-h-14 items-center gap-3 border border-line bg-surf px-3 text-left hover:border-hi"
-      use:hit
-      onclick={() => openLayer("shortcuts")}
+  <div data-reveal class="flex w-full min-w-0 flex-col gap-6 px-4 pt-4 pb-10 lg:px-7 lg:pt-6">
+    <section
+      id="settings-sec-region"
+      data-settings-section
+      class="flex scroll-mt-4 flex-col gap-2"
+      aria-labelledby="settings-region"
     >
-      <Icon icon={keyboardIcon} class="text-hi" />
-      <span class="flex-1 text-sm font-bold">{t("shortcuts.title")}</span>
-      <kbd class="border border-line2 px-1.5 font-mono text-xs text-muted">?</kbd>
-      <Icon icon={chevronRight} class="text-muted" />
-    </button>
-    <div class="border border-line">
-      <Switch
-        label={t("settings.shortcuts")}
-        hint={t("settings.shortcuts.hint")}
-        checked={prefs.current.shortcuts}
-        onchange={(checked) => prefs.set("shortcuts", checked)}
-      />
-    </div>
-  </section>
-
-  <section class="flex flex-col gap-2" aria-labelledby="settings-data">
-    <h3 id="settings-data" class="tick-heading text-[15px] font-black">{t("settings.data")}</h3>
-    <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <StatTile
-        label={t("settings.data.oshi")}
-        value={formatNumber(local.counts.oshi, text().locale)}
-      />
-      <StatTile
-        label={t("settings.data.favorites")}
-        value={formatNumber(local.counts.favorites, text().locale)}
-      />
-      <StatTile
-        label={t("settings.data.owned")}
-        value={formatNumber(local.counts.owned, text().locale)}
-      />
-      <StatTile
-        label={t("settings.data.read")}
-        value={formatNumber(local.counts.read, text().locale)}
-      />
-    </div>
-    <div class="flex flex-wrap gap-2">
-      <button
-        type="button"
-        class="chamfer press min-h-10 bg-brand px-4 text-sm font-bold text-brand-fg"
-        use:hit
-        onclick={onExport}>{t("settings.data.export")}</button
+      <h3
+        id="settings-region"
+        tabindex="-1"
+        class="tick-heading outline-none text-[15px] font-black"
       >
-      <button
-        type="button"
-        class="chamfer press min-h-10 bg-surf px-4 text-sm font-bold ring-1 ring-line2 ring-inset hover:text-hi"
-        use:hit
-        onclick={() => openLayer("import")}>{t("settings.data.restore")}</button
-      >
-    </div>
-    <p class="text-xs text-muted" role="status">
-      {exported
-        ? text().f("settings.data.exported", {
-            file: exported.name,
-            size: Math.max(1, Math.round(exported.size / 1024))
-          })
-        : t("settings.data.hint")}
-    </p>
-    <div
-      class={[
-        "flex flex-col gap-2 border bg-surf px-3 py-2.5",
-        confirmClear ? "border-now" : "border-line"
-      ]}
-    >
-      <div class="flex items-center gap-3">
-        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span class="text-sm font-bold">{t("settings.data.clear")}</span>
-          <span class="text-xs text-muted">{t("settings.data.clearHint")}</span>
-        </span>
-        {#if !confirmClear}
-          <button
-            type="button"
-            class="chamfer press min-h-10 shrink-0 bg-surf px-4 text-sm font-bold ring-1 ring-line2 ring-inset hover:text-hi"
-            use:hit
-            onclick={() => {
-              confirmClear = true;
-              cleared = false;
-            }}>{t("settings.data.clearAsk")}</button
-          >
-        {/if}
+        {t("settings.regionAndLanguage")}
+      </h3>
+      <div class="flex flex-col gap-px border border-line bg-line">
+        <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
+          <span class="text-sm font-bold">{t("settings.server")}</span>
+          <Segmented
+            label={t("settings.server")}
+            mono
+            options={regions.map((region) => ({ value: region, label: region.toUpperCase() }))}
+            value={prefs.current.region}
+            onchange={setRegion}
+          />
+          <span class="text-xs text-muted">
+            {prefs.current.region === "jp"
+              ? text().t("settings.server.hintJp")
+              : text().f("settings.server.hint", { server: prefs.current.region.toUpperCase() })}
+          </span>
+        </div>
+        <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
+          <span class="text-sm font-bold">{t("shared.settings.interfaceLanguage")}</span>
+          <Segmented
+            label={t("shared.settings.interfaceLanguage")}
+            options={supportedUiLocales.map((locale) => ({
+              value: locale,
+              label: uiLocaleNameByCode[locale],
+              lang: locale
+            }))}
+            value={uiLocaleState.current}
+            onchange={(value) => void switchUiLocale(value)}
+          />
+        </div>
       </div>
-      {#if confirmClear}
-        <p class="text-sm font-bold">{t("settings.data.clearConfirm")}</p>
-        <div class="flex gap-2">
-          <button
-            type="button"
-            class="press min-h-10 px-4 text-sm font-bold hover:text-hi"
-            onclick={() => (confirmClear = false)}>{t("settings.data.cancel")}</button
+    </section>
+
+    <section
+      id="settings-sec-spoilers"
+      data-settings-section
+      class="flex scroll-mt-4 flex-col gap-2"
+      aria-labelledby="settings-spoilers"
+    >
+      <h3
+        id="settings-spoilers"
+        tabindex="-1"
+        class="tick-heading outline-none text-[15px] font-black"
+      >
+        {t("settings.spoilers")}
+      </h3>
+      <div class="flex flex-col gap-px border border-line bg-line">
+        <Switch
+          label={t("settings.spoilers.hide")}
+          hint={t("settings.spoilers.hideHint")}
+          checked={prefs.current.hideSpoilers}
+          onchange={(checked) => prefs.set("hideSpoilers", checked)}
+        />
+        <Switch
+          label={t("settings.spoilers.jpFirst")}
+          hint={prefs.current.region === "jp"
+            ? t("settings.spoilers.jpFirstJp")
+            : text().f("settings.spoilers.jpFirstHint", {
+                server: prefs.current.region.toUpperCase()
+              })}
+          checked={prefs.current.hideJpFirst}
+          disabled={prefs.current.region === "jp"}
+          onchange={(checked) => prefs.set("hideJpFirst", checked)}
+        />
+      </div>
+    </section>
+
+    <section
+      id="settings-sec-look"
+      data-settings-section
+      class="flex scroll-mt-4 flex-col gap-2"
+      aria-labelledby="settings-look"
+    >
+      <h3 id="settings-look" tabindex="-1" class="tick-heading outline-none text-[15px] font-black">
+        {t("settings.appearance")}
+      </h3>
+      <div class="flex flex-col gap-px border border-line bg-line">
+        <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
+          <span class="text-sm font-bold">{t("shared.theme.mode")}</span>
+          <Segmented
+            label={t("shared.theme.mode")}
+            options={themeModes.map((mode) => ({ value: mode, label: t(`shared.theme.${mode}`) }))}
+            value={prefs.current.themeMode}
+            onchange={(value) => prefs.set("themeMode", value)}
+          />
+        </div>
+        <div class="bg-surf p-3">
+          <ThemePicker />
+        </div>
+        <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
+          <span class="flex flex-col gap-0.5">
+            <span class="text-sm font-bold">{t("settings.accent")}</span>
+            <span class="text-xs text-muted">{t("settings.accentHint")}</span>
+          </span>
+          <div role="radiogroup" aria-label={t("settings.accent")} class="flex flex-wrap gap-2">
+            {#each accentChoices as accent (accent)}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={prefs.current.accent === accent}
+                class={[
+                  "press flex min-h-10 items-center gap-2 border px-3 text-[13px] font-bold",
+                  prefs.current.accent === accent ? "border-fg" : "border-line2"
+                ]}
+                use:hit
+                onclick={() => prefs.set("accent", accent)}
+              >
+                <span
+                  class="size-3.5 rounded-full"
+                  style:background={accentColors[accent === "auto" ? prefs.accent : accent]}
+                ></span>
+                {t(`settings.accent.${accent}`)}
+                {#if accent === "auto"}
+                  <span class="text-xs font-normal text-muted">
+                    · {t(`settings.accent.${prefs.accent}`)}
+                  </span>
+                {:else if closeToTheme(accent)}
+                  <span class="text-xs font-normal text-muted">· {t("settings.accentClose")}</span>
+                {/if}
+              </button>
+            {/each}
+          </div>
+        </div>
+        <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
+          <span class="flex flex-col gap-0.5">
+            <span class="text-sm font-bold">{t("settings.storyFont")}</span>
+            <span class="text-xs text-muted">{t("settings.storyFontHint")}</span>
+          </span>
+          <Segmented
+            label={t("settings.storyFont")}
+            options={storyFontSizes.map((size) => ({
+              value: size,
+              label: t(fontLabels[size].labelKey)
+            }))}
+            value={prefs.current.storyFontSize}
+            onchange={(value) => prefs.set("storyFontSize", value)}
+          />
+          <p
+            class="border-l-2 border-hi bg-bg px-3 py-2"
+            style:font-size="{storyFontPx[prefs.current.storyFontSize]}px"
           >
+            {t("settings.storyFontSample")}
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section
+      id="settings-sec-time"
+      data-settings-section
+      class="flex scroll-mt-4 flex-col gap-2"
+      aria-labelledby="settings-time"
+    >
+      <h3 id="settings-time" tabindex="-1" class="tick-heading outline-none text-[15px] font-black">
+        {t("settings.timeAndReminders")}
+      </h3>
+      <div class="flex flex-col gap-px border border-line bg-line">
+        <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
+          <span class="text-sm font-bold">{t("settings.time.showIn")}</span>
+          <Segmented
+            label={t("settings.time.showIn")}
+            options={timeZoneModes.map((mode) => ({
+              value: mode,
+              label: t(timeLabels[mode].labelKey)
+            }))}
+            value={prefs.current.timeZone}
+            onchange={(value) => prefs.set("timeZone", value)}
+          />
+          <span class="text-xs text-muted">
+            {prefs.current.timeZone === "server"
+              ? text().f("settings.time.serverHint", {
+                  server: prefs.current.region.toUpperCase(),
+                  zone: regionTimeZones[prefs.current.region]
+                })
+              : text().f("settings.time.localHint", { zone: deviceZone })}
+          </span>
+          <span class="font-mono text-xs"
+            >{text().f("settings.time.example", { time: exampleTime })}</span
+          >
+        </div>
+        {#each reminderKinds as kind (kind)}
+          <Switch
+            label={t(`settings.reminders.${kind}`)}
+            hint={t(`settings.reminders.${kind}.hint`)}
+            checked={prefs.current.reminders[kind]}
+            onchange={(checked) => setReminder(kind, checked)}
+          />
+        {/each}
+      </div>
+      <p class="text-xs text-muted">{t("settings.reminders.note")}</p>
+      {#if notificationAccess.state === "unsupported"}
+        <p class="text-xs font-bold" role="status">{t("settings.reminders.unsupported")}</p>
+      {:else if notificationAccess.state === "denied"}
+        <p class="border-l-2 border-now bg-surf px-3 py-2 text-xs font-bold" role="status">
+          {t("settings.reminders.denied")}
+        </p>
+      {:else if notificationAccess.state === "default" && anyReminder}
+        <div class="flex flex-wrap items-center gap-2" role="status">
+          <span class="text-xs font-bold">{t("settings.reminders.notAllowed")}</span>
           <button
             type="button"
             class="chamfer press min-h-10 bg-brand px-4 text-sm font-bold text-brand-fg"
             use:hit
-            onclick={onClear}>{t("settings.data.clearConfirmButton")}</button
+            onclick={() => void notificationAccess.request()}
+            >{t("settings.reminders.allow")}</button
           >
         </div>
-      {:else if cleared}
-        <p class="text-xs font-bold text-hi" role="status">{t("settings.data.cleared")}</p>
+      {:else if notificationAccess.state === "granted" && anyReminder}
+        <p class="text-xs text-hi" role="status">{t("settings.reminders.allowed")}</p>
       {/if}
-    </div>
-  </section>
+    </section>
 
-  <section class="flex flex-col gap-2" aria-labelledby="settings-account">
-    <h3 id="settings-account" class="tick-heading text-[15px] font-black">
-      {t("settings.account")}
-    </h3>
-    <div class="flex flex-col gap-0.5 border border-line bg-surf px-3 py-2.5">
-      <span class="text-sm font-bold">{t("settings.account.sync")}</span>
-      <span class="text-xs text-muted">{t("settings.account.hint")}</span>
-    </div>
-  </section>
+    <section
+      id="settings-sec-motion"
+      data-settings-section
+      class="flex scroll-mt-4 flex-col gap-2"
+      aria-labelledby="settings-motion"
+    >
+      <h3
+        id="settings-motion"
+        tabindex="-1"
+        class="tick-heading outline-none text-[15px] font-black"
+      >
+        {t("settings.motion")}
+      </h3>
+      <div class="flex flex-col gap-px border border-line bg-line">
+        <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
+          <span class="text-sm font-bold">{t("settings.motion.level")}</span>
+          <Segmented
+            label={t("settings.motion.level")}
+            options={motionLevels.map((level) => ({
+              value: level,
+              label: t(`settings.motion.${level}`)
+            }))}
+            value={prefs.level}
+            onchange={(value) => prefs.setLevel(value)}
+          />
+          <span class="text-xs text-muted">{t(`settings.motion.hint.${prefs.level}`)}</span>
+          {#if prefs.current.motion === "auto"}
+            <span class="text-xs text-muted">{t("settings.motion.followingDevice")}</span>
+          {:else}
+            <button
+              type="button"
+              class="self-start text-xs font-bold text-hi underline underline-offset-2"
+              onclick={() => prefs.setLevel("auto")}>{t("settings.motion.followDevice")}</button
+            >
+          {/if}
+        </div>
+        <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
+          <span class="text-sm font-bold">{t("settings.speed")}</span>
+          <Segmented
+            label={t("settings.speed")}
+            mono
+            options={speeds.map((speed) => ({ value: speed, label: speedLabels[speed] }))}
+            value={prefs.current.speed}
+            onchange={(value) => prefs.set("speed", value)}
+          />
+        </div>
+        {#if prefs.level === "custom"}
+          <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
+            <span class="text-sm font-bold">{t("settings.fx.intro")}</span>
+            <Segmented
+              label={t("settings.fx.intro")}
+              options={introModes.map((mode) => ({
+                value: mode,
+                label: t(`settings.fx.intro.${mode}`)
+              }))}
+              value={prefs.current.customFx.intro}
+              onchange={(value) => prefs.setFx("intro", value)}
+            />
+          </div>
+          <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
+            <span class="text-sm font-bold">{t("settings.fx.page")}</span>
+            <Segmented
+              label={t("settings.fx.page")}
+              options={pageModes.map((mode) => ({
+                value: mode,
+                label: t(`settings.fx.page.${mode}`)
+              }))}
+              value={prefs.current.customFx.page}
+              onchange={(value) => prefs.setFx("page", value)}
+            />
+          </div>
+          {#each fxSwitches as name (name)}
+            <Switch
+              label={t(`settings.fx.${name}`)}
+              hint={t(`settings.fx.${name}.hint`)}
+              checked={prefs.current.customFx[name]}
+              onchange={(checked) => prefs.setFx(name, checked)}
+            />
+          {/each}
+        {/if}
+      </div>
+    </section>
 
-  <section class="flex flex-col gap-2" aria-labelledby="settings-about">
-    <h3 id="settings-about" class="tick-heading text-[15px] font-black">{t("settings.about")}</h3>
-    <dl class="flex flex-col gap-px border border-line bg-line">
-      <div class="flex items-center gap-3 bg-surf px-3 py-2.5">
-        <dt class="flex-1 text-sm font-bold">{t("settings.about.version")}</dt>
-        <dd class="font-mono text-sm">{version}</dd>
+    <section
+      id="settings-sec-keys"
+      data-settings-section
+      class="hidden scroll-mt-4 flex-col gap-2 lg:flex"
+      aria-labelledby="settings-keys"
+    >
+      <h3 id="settings-keys" tabindex="-1" class="tick-heading outline-none text-[15px] font-black">
+        {t("settings.keyboard")}
+      </h3>
+      <button
+        type="button"
+        class="press flex min-h-14 items-center gap-3 border border-line bg-surf px-3 text-left hover:border-hi"
+        use:hit
+        onclick={() => openLayer("shortcuts")}
+      >
+        <Icon icon={keyboardIcon} class="text-hi" />
+        <span class="flex-1 text-sm font-bold">{t("shortcuts.title")}</span>
+        <kbd class="border border-line2 px-1.5 font-mono text-xs text-muted">?</kbd>
+        <Icon icon={chevronRight} class="text-muted" />
+      </button>
+      <div class="border border-line">
+        <Switch
+          label={t("settings.shortcuts")}
+          hint={t("settings.shortcuts.hint")}
+          checked={prefs.current.shortcuts}
+          onchange={(checked) => prefs.set("shortcuts", checked)}
+        />
       </div>
-      <div class="flex flex-col gap-0.5 bg-surf px-3 py-2.5">
-        <dt class="text-sm font-bold">{t("settings.about.credits")}</dt>
-        <dd class="text-xs text-muted">{t("settings.about.creditsText")}</dd>
+    </section>
+
+    <section
+      id="settings-sec-data"
+      data-settings-section
+      class="flex scroll-mt-4 flex-col gap-2"
+      aria-labelledby="settings-data"
+    >
+      <h3 id="settings-data" tabindex="-1" class="tick-heading outline-none text-[15px] font-black">
+        {t("settings.data")}
+      </h3>
+      <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <StatTile
+          label={t("settings.data.oshi")}
+          value={formatNumber(local.counts.oshi, text().locale)}
+        />
+        <StatTile
+          label={t("settings.data.favorites")}
+          value={formatNumber(local.counts.favorites, text().locale)}
+        />
+        <StatTile
+          label={t("settings.data.owned")}
+          value={formatNumber(local.counts.owned, text().locale)}
+        />
+        <StatTile
+          label={t("settings.data.read")}
+          value={formatNumber(local.counts.read, text().locale)}
+        />
       </div>
-    </dl>
-  </section>
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          class="chamfer press min-h-10 bg-brand px-4 text-sm font-bold text-brand-fg"
+          use:hit
+          onclick={onExport}>{t("settings.data.export")}</button
+        >
+        <button
+          type="button"
+          class="chamfer press min-h-10 bg-surf px-4 text-sm font-bold ring-1 ring-line2 ring-inset hover:text-hi"
+          use:hit
+          onclick={() => openLayer("import")}>{t("settings.data.restore")}</button
+        >
+      </div>
+      <p class="text-xs text-muted" role="status">
+        {exported
+          ? text().f("settings.data.exported", {
+              file: exported.name,
+              size: Math.max(1, Math.round(exported.size / 1024))
+            })
+          : t("settings.data.hint")}
+      </p>
+      <div
+        class={[
+          "flex flex-col gap-2 border bg-surf px-3 py-2.5",
+          confirmClear ? "border-now" : "border-line"
+        ]}
+      >
+        <div class="flex items-center gap-3">
+          <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span class="text-sm font-bold">{t("settings.data.clear")}</span>
+            <span class="text-xs text-muted">{t("settings.data.clearHint")}</span>
+          </span>
+          {#if !confirmClear}
+            <button
+              type="button"
+              class="chamfer press min-h-10 shrink-0 bg-surf px-4 text-sm font-bold ring-1 ring-line2 ring-inset hover:text-hi"
+              use:hit
+              onclick={() => {
+                confirmClear = true;
+                cleared = false;
+              }}>{t("settings.data.clearAsk")}</button
+            >
+          {/if}
+        </div>
+        {#if confirmClear}
+          <p class="text-sm font-bold">{t("settings.data.clearConfirm")}</p>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              class="press min-h-10 px-4 text-sm font-bold hover:text-hi"
+              onclick={() => (confirmClear = false)}>{t("settings.data.cancel")}</button
+            >
+            <button
+              type="button"
+              class="chamfer press min-h-10 bg-brand px-4 text-sm font-bold text-brand-fg"
+              use:hit
+              onclick={onClear}>{t("settings.data.clearConfirmButton")}</button
+            >
+          </div>
+        {:else if cleared}
+          <p class="text-xs font-bold text-hi" role="status">{t("settings.data.cleared")}</p>
+        {/if}
+      </div>
+    </section>
+
+    <section
+      id="settings-sec-account"
+      data-settings-section
+      class="flex scroll-mt-4 flex-col gap-2"
+      aria-labelledby="settings-account"
+    >
+      <h3
+        id="settings-account"
+        tabindex="-1"
+        class="tick-heading outline-none text-[15px] font-black"
+      >
+        {t("settings.account")}
+      </h3>
+      <div class="flex flex-col gap-0.5 border border-line bg-surf px-3 py-2.5">
+        <span class="text-sm font-bold">{t("settings.account.sync")}</span>
+        <span class="text-xs text-muted">{t("settings.account.hint")}</span>
+      </div>
+    </section>
+
+    <section
+      id="settings-sec-about"
+      data-settings-section
+      class="flex scroll-mt-4 flex-col gap-2"
+      aria-labelledby="settings-about"
+    >
+      <h3
+        id="settings-about"
+        tabindex="-1"
+        class="tick-heading outline-none text-[15px] font-black"
+      >
+        {t("settings.about")}
+      </h3>
+      <dl class="flex flex-col gap-px border border-line bg-line">
+        <div class="flex items-center gap-3 bg-surf px-3 py-2.5">
+          <dt class="flex-1 text-sm font-bold">{t("settings.about.version")}</dt>
+          <dd class="font-mono text-sm">{version}</dd>
+        </div>
+        <div class="flex flex-col gap-0.5 bg-surf px-3 py-2.5">
+          <dt class="text-sm font-bold">{t("settings.about.credits")}</dt>
+          <dd class="text-xs text-muted">{t("settings.about.creditsText")}</dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+
+  <aside
+    aria-label={t("settings.preview")}
+    class="sticky top-0 hidden border-l border-line bg-surf px-5 pt-5 pb-6 lg:block"
+  >
+    <SettingsPreview />
+  </aside>
 </div>

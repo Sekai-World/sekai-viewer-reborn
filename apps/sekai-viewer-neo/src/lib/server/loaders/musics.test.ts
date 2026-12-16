@@ -53,6 +53,7 @@ describe("fetchMusicPage", () => {
         name: "tell",
         page: 1,
         page_size: 20,
+        spoiler: true,
         sort_by: "publishedAt",
         sort_order: "desc"
       }

@@ -19,9 +19,11 @@ import {
   type ThemePalette
 } from "#lib/theme/palette.js";
 import {
+  changedPrefCount,
   defaultPrefs,
   readPrefs,
   resolveDark,
+  samePref,
   savePref,
   THEME_CSS_STORAGE_KEY,
   writeStorage,
@@ -58,6 +60,9 @@ class PrefsState {
     this.current.accent === "auto" ? autoAccent(this.seed) : this.current.accent
   );
 
+  /** How many settings differ from the defaults (settings › Restore defaults). */
+  changed = $derived(changedPrefCount(this.current));
+
   load(): void {
     this.current = readPrefs();
     this.#appliedCss = document.getElementById(THEME_STYLE_ID)?.textContent ?? null;
@@ -67,6 +72,20 @@ class PrefsState {
     if (this.current[key] === value) return;
     this.current[key] = value;
     savePref(key, value, PUBLIC_SHARED_COOKIE_DOMAIN);
+  }
+
+  /**
+   * Puts every setting back to its default (not the local data: oshi, favorites, history…).
+   * Returns whether the server changed, so the caller can reload the page's data.
+   */
+  reset(): boolean {
+    const regionChanged = this.current.region !== defaultPrefs.region;
+    for (const key of Object.keys(defaultPrefs) as (keyof Prefs)[]) {
+      if (!samePref(this.current[key], defaultPrefs[key])) {
+        this.set(key, structuredClone(defaultPrefs[key]));
+      }
+    }
+    return regionChanged;
   }
 
   /** Chooses a motion level; "custom" starts from the effects of the level in use. */

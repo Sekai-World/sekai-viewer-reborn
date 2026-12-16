@@ -577,6 +577,9 @@ importers:
       '@platform/image-composer':
         specifier: workspace:*
         version: link:../../packages/image-composer
+      '@platform/live2d-story-player':
+        specifier: workspace:*
+        version: link:../../packages/live2d-story-player
       '@platform/sekai-domain':
         specifier: workspace:*
         version: link:../../packages/sekai-domain
@@ -586,6 +589,9 @@ importers:
       '@sekai-world/pixi-live2d-display-mulmotion':
         specifier: ^0.5.1
         version: 0.5.1(patch_hash=2c3ebd247245b0dce23be3bccad074e6826bb0b99c3a6f2bfeeb0844f829066e)(pixi.js@7.4.3)
+      howler:
+        specifier: ^2.2.4
+        version: 2.2.4
       pixi.js:
         specifier: ^7.4.3
         version: 7.4.3
@@ -605,6 +611,9 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4.3.0
         version: 4.3.5(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.0))
+      '@types/howler':
+        specifier: ^2.2.12
+        version: 2.2.13
       '@types/node':
         specifier: ^26.0.0
         version: 26.6.11

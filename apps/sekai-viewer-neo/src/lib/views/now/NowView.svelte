@@ -5,6 +5,7 @@
   import { formatDateTime, formatMonthDay, remaining } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import { local } from "#lib/local/local-store.svelte.js";
+  import { eventHiddenUntil } from "#lib/spoilers.js";
   import type { NowData } from "#lib/server/loaders/now.js";
   import { eventPhase } from "@platform/sekai-domain";
   import { onMount } from "svelte";
@@ -24,6 +25,8 @@
 
   const hero = $derived(data.current ?? data.latest);
   const live = $derived(data.current !== null && eventPhase(data.current, now) === "ongoing");
+  // Settings › Spoilers: an event not started yet shows only its date.
+  const nextHidden = $derived(data.next !== null && eventHiddenUntil(data.next, now) !== null);
 
   // "You have N": owned cards of the bonus characters (the owned list is local).
   let index = $state<IndexCard[] | null>(null);
@@ -73,8 +76,10 @@
             {
               key: `e${data.next.id}`,
               at: data.next.startAt,
-              label: text().f("now.upcoming.event", { name: data.next.name }),
-              href: `/event/${region}/${data.next.id}`
+              label: nextHidden
+                ? text().t("spoilers.placeholder")
+                : text().f("now.upcoming.event", { name: data.next.name }),
+              href: nextHidden ? null : `/event/${region}/${data.next.id}`
             }
           ]
         : []),
@@ -117,7 +122,17 @@
           {/each}
         </nav>
       {/if}
-      {#if !data.current && data.next}
+      {#if !data.current && data.next && nextHidden}
+        <div
+          class="flex min-h-14 items-center gap-3 border border-line bg-surf px-3 py-2 text-muted"
+        >
+          <span class="w-20 shrink-0 text-xs">{text().t("now.next")}</span>
+          <span class="min-w-0 flex-1 truncate font-bold">{text().t("spoilers.placeholder")}</span>
+          <span class="shrink-0 font-mono text-xs"
+            >{formatDateTime(data.next.startAt, text().locale)}</span
+          >
+        </div>
+      {:else if !data.current && data.next}
         <LayerLink
           href={`/event/${region}/${data.next.id}`}
           class="flex min-h-14 items-center gap-3 border border-line bg-surf px-3 py-2 hover:text-hi"

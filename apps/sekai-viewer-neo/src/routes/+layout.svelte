@@ -27,6 +27,7 @@
   import { findNavEntry, navEntries } from "#lib/nav.js";
   import { local } from "#lib/local/local-store.svelte.js";
   import { prefs } from "#lib/prefs/prefs.svelte.js";
+  import { startReminders } from "#lib/reminders/scheduler.js";
   import { timeZoneFor } from "#lib/prefs/prefs.js";
   import { displayTimeZone } from "#lib/prefs/display-time-zone.svelte.js";
   import { requestSearchFocus } from "#lib/search-focus.js";
@@ -73,6 +74,9 @@
       }
     })();
   });
+
+  // Browser reminders (settings › Time and reminders), while this tab is open.
+  onMount(() => startReminders(() => text));
 
   $effect(() => {
     prefs.apply(document.documentElement);

@@ -1,22 +1,29 @@
 import { browser } from "$app/env";
 
-// The reader's own setting: voice on or off. Kept on this device (localStorage `neo_reader`)
-// so every chapter opens the way the visitor left the last one. The text size is a site
-// setting (`prefs.storyFontSize`, Settings › Reading).
+// The reader's own settings: voice on or off, and the mode (the text, the stage, or both side by
+// side on desktops). Kept on this device (localStorage `neo_reader`) so every chapter opens the
+// way the visitor left the last one. The text size is a site setting (`prefs.storyFontSize`,
+// Settings › Reading).
 
 const STORAGE_KEY = "neo_reader";
 
-type ReaderSettings = { voice: boolean };
+export const readerModes = ["text", "side", "stage"] as const;
+export type ReaderMode = (typeof readerModes)[number];
+
+type ReaderSettings = { voice: boolean; mode: ReaderMode };
 
 const read = (): ReaderSettings => {
-  const fallback: ReaderSettings = { voice: true };
+  const fallback: ReaderSettings = { voice: true, mode: "text" };
   if (!browser) return fallback;
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
     if (typeof raw !== "object" || raw === null) return fallback;
     const value = raw as Partial<ReaderSettings>;
     return {
-      voice: typeof value.voice === "boolean" ? value.voice : fallback.voice
+      voice: typeof value.voice === "boolean" ? value.voice : fallback.voice,
+      mode: readerModes.includes(value.mode as ReaderMode)
+        ? (value.mode as ReaderMode)
+        : fallback.mode
     };
   } catch {
     return fallback;
@@ -24,7 +31,7 @@ const read = (): ReaderSettings => {
 };
 
 class ReaderSettingsState {
-  current = $state<ReaderSettings>({ voice: true });
+  current = $state<ReaderSettings>({ voice: true, mode: "text" });
   #loaded = false;
 
   /** Reads the saved settings once, in the browser (after hydration, so the server's match). */

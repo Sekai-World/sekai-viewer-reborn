@@ -71,6 +71,8 @@ export const fetchCardPage = async (
     unit: csv(query.unit),
     skill: csv(query.skill),
     name: query.name || undefined,
+    // Unreleased cards too: the lists show them as a dated placeholder (src/lib/spoilers.ts).
+    spoiler: true,
     sort_by: query.sortBy ?? "releaseAt",
     sort_order: query.sortOrder ?? "desc"
   });

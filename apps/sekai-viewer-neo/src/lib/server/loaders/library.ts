@@ -135,6 +135,8 @@ export const fetchSongPage = async (
       page_size: query.pageSize ?? 50,
       name: query.name || undefined,
       tag: query.unit ? musicTagByUnit[query.unit] : undefined,
+      // Unreleased songs and cards too: shown as dated placeholders (src/lib/spoilers.ts).
+      spoiler: true,
       sort_by: query.sortBy ?? "publishedAt",
       sort_order: query.sortOrder ?? "desc"
     }),
@@ -187,6 +189,7 @@ export const fetchLibraryPage = async (
             rarity: query.rarity ?? undefined,
             unit: query.unit ?? undefined,
             name: query.q || undefined,
+            spoiler: true,
             sort_by: sortBy ?? "releaseAt",
             sort_order: sortOrder ?? "desc"
           }),

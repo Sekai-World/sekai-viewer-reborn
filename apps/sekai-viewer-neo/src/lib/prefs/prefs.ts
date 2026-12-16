@@ -46,6 +46,11 @@ export type TimeZoneMode = (typeof timeZoneModes)[number];
 export const storyFontSizes = ["s", "m", "l"] as const;
 export type StoryFontSize = (typeof storyFontSizes)[number];
 
+/** The browser reminders of settings › Time and reminders (src/lib/reminders). */
+export const reminderKinds = ["eventEnd", "birthday", "oshiCard", "live"] as const;
+export type ReminderKind = (typeof reminderKinds)[number];
+export type ReminderPrefs = Readonly<Record<ReminderKind, boolean>>;
+
 export const MOTION_STORAGE_KEY = "neo_motion";
 export const CUSTOM_FX_STORAGE_KEY = "neo_fx";
 export const SPEED_STORAGE_KEY = "neo_speed";
@@ -55,6 +60,8 @@ export const THEME_STORAGE_KEY = "neo_theme";
 export const SPOILERS_STORAGE_KEY = "neo_spoilers";
 export const TIME_ZONE_STORAGE_KEY = "neo_time_zone";
 export const STORY_FONT_STORAGE_KEY = "neo_story_font";
+export const JP_FIRST_STORAGE_KEY = "neo_jp_first";
+export const REMINDERS_STORAGE_KEY = "neo_reminders";
 /** The derived palette as CSS, so the head script can apply it before first paint. */
 export const THEME_CSS_STORAGE_KEY = "neo_theme_css";
 
@@ -70,8 +77,11 @@ export type Prefs = {
   region: Region;
   /** Content not public yet (cards, stories, events early in the data) shows only its date. */
   hideSpoilers: boolean;
+  /** On a server other than JP, JP content not out there yet folds until tapped. */
+  hideJpFirst: boolean;
   timeZone: TimeZoneMode;
   storyFontSize: StoryFontSize;
+  reminders: ReminderPrefs;
 };
 
 export const defaultPrefs: Readonly<Prefs> = {
@@ -84,12 +94,31 @@ export const defaultPrefs: Readonly<Prefs> = {
   shortcuts: true,
   region: "jp",
   hideSpoilers: true,
+  hideJpFirst: true,
   timeZone: "local",
-  storyFontSize: "m"
+  storyFontSize: "m",
+  reminders: { eventEnd: true, birthday: true, oshiCard: false, live: false }
 };
 
 const pick = <T extends string>(values: readonly T[], value: string | null, fallback: T): T =>
   value !== null && (values as readonly string[]).includes(value) ? (value as T) : fallback;
+
+/** The stored reminder switches; a missing or unknown one keeps its default. */
+const parseReminders = (raw: string | null): ReminderPrefs => {
+  let stored: unknown;
+  try {
+    stored = raw === null ? null : JSON.parse(raw);
+  } catch {
+    stored = null;
+  }
+  const record = typeof stored === "object" && stored !== null ? stored : {};
+  return Object.fromEntries(
+    reminderKinds.map((kind) => {
+      const value = (record as Record<string, unknown>)[kind];
+      return [kind, typeof value === "boolean" ? value : defaultPrefs.reminders[kind]];
+    })
+  ) as ReminderPrefs;
+};
 
 const readStorage = (key: string): string | null => {
   try {
@@ -129,12 +158,14 @@ export const readPrefs = (): Prefs => {
       defaultPrefs.region
     ),
     hideSpoilers: readStorage(SPOILERS_STORAGE_KEY) !== "off",
+    hideJpFirst: readStorage(JP_FIRST_STORAGE_KEY) !== "off",
     timeZone: pick(timeZoneModes, readStorage(TIME_ZONE_STORAGE_KEY), defaultPrefs.timeZone),
     storyFontSize: pick(
       storyFontSizes,
       readStorage(STORY_FONT_STORAGE_KEY),
       defaultPrefs.storyFontSize
-    )
+    ),
+    reminders: parseReminders(readStorage(REMINDERS_STORAGE_KEY))
   };
 };
 
@@ -177,8 +208,39 @@ export const savePref = <K extends keyof Prefs>(
     case "storyFontSize":
       writeStorage(STORY_FONT_STORAGE_KEY, value === "m" ? null : (value as string));
       break;
+    case "hideJpFirst":
+      writeStorage(JP_FIRST_STORAGE_KEY, value === false ? "off" : null);
+      break;
+    case "reminders":
+      writeStorage(
+        REMINDERS_STORAGE_KEY,
+        samePref(value, defaultPrefs.reminders) ? null : JSON.stringify(value)
+      );
+      break;
   }
 };
+
+/** Whether two values of a setting are the same (settings that are objects compare by value). */
+export const samePref = (left: unknown, right: unknown): boolean =>
+  left === right || JSON.stringify(left) === JSON.stringify(right);
+
+/**
+ * How many settings differ from the defaults, as settings › Restore defaults counts them. Each
+ * reminder counts on its own; the custom effects count only while the level is Custom (they do
+ * nothing otherwise).
+ */
+export const changedPrefCount = (prefs: Prefs): number =>
+  (Object.keys(defaultPrefs) as (keyof Prefs)[]).reduce((count, key) => {
+    if (key === "reminders") {
+      return (
+        count +
+        reminderKinds.filter((kind) => prefs.reminders[kind] !== defaultPrefs.reminders[kind])
+          .length
+      );
+    }
+    if (key === "customFx" && prefs.motion !== "custom") return count;
+    return count + (samePref(prefs[key], defaultPrefs[key]) ? 0 : 1);
+  }, 0);
 
 /**
  * The IANA time zone times are shown in: undefined for the visitor's own (Intl's default), or the
@@ -200,7 +262,9 @@ export const settingStorageKeys = [
   THEME_STORAGE_KEY,
   SPOILERS_STORAGE_KEY,
   TIME_ZONE_STORAGE_KEY,
-  STORY_FONT_STORAGE_KEY
+  STORY_FONT_STORAGE_KEY,
+  JP_FIRST_STORAGE_KEY,
+  REMINDERS_STORAGE_KEY
 ] as const;
 
 /** Whether the page renders dark for `mode` and the system preference. */

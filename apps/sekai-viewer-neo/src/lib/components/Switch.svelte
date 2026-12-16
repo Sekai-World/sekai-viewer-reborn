@@ -6,16 +6,24 @@
     label,
     hint,
     checked,
+    disabled = false,
     onchange
-  }: { label: string; hint?: string; checked: boolean; onchange: (checked: boolean) => void } =
-    $props();
+  }: {
+    label: string;
+    hint?: string;
+    checked: boolean;
+    /** Does not apply now: drawn faded, and the hint says why. */
+    disabled?: boolean;
+    onchange: (checked: boolean) => void;
+  } = $props();
 </script>
 
 <button
   type="button"
   role="switch"
   aria-checked={checked}
-  class="press flex min-h-12 w-full items-center gap-3 bg-surf px-3 py-2 text-left hover:text-hi"
+  {disabled}
+  class="press flex min-h-12 w-full items-center gap-3 bg-surf px-3 py-2 text-left enabled:hover:text-hi disabled:cursor-not-allowed disabled:opacity-50"
   use:hit
   onclick={() => onchange(!checked)}
 >

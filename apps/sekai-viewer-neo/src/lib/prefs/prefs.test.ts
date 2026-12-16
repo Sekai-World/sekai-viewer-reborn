@@ -2,13 +2,15 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   ACCENT_STORAGE_KEY,
+  changedPrefCount,
   defaultPrefs,
   MOTION_STORAGE_KEY,
   readPrefs,
   resolveDark,
   savePref,
   SPOILERS_STORAGE_KEY,
-  timeZoneFor
+  timeZoneFor,
+  type Prefs
 } from "./prefs.js";
 
 const clearCookies = (): void => {
@@ -40,6 +42,8 @@ describe("prefs", () => {
     savePref("hideSpoilers", false, "");
     savePref("timeZone", "server", "");
     savePref("storyFontSize", "l", "");
+    savePref("hideJpFirst", false, "");
+    savePref("reminders", { eventEnd: false, birthday: true, oshiCard: true, live: false }, "");
     expect(readPrefs()).toEqual({
       themeMode: "dark",
       region: "tw",
@@ -51,7 +55,9 @@ describe("prefs", () => {
       shortcuts: false,
       hideSpoilers: false,
       timeZone: "server",
-      storyFontSize: "l"
+      storyFontSize: "l",
+      hideJpFirst: false,
+      reminders: { eventEnd: false, birthday: true, oshiCard: true, live: false }
     });
   });
 
@@ -63,7 +69,10 @@ describe("prefs", () => {
     localStorage.setItem(ACCENT_STORAGE_KEY, "teal");
     localStorage.setItem("neo_time_zone", "mars");
     localStorage.setItem("neo_story_font", "xl");
+    localStorage.setItem("neo_reminders", "{broken");
     expect(readPrefs()).toEqual(defaultPrefs);
+    localStorage.setItem("neo_reminders", JSON.stringify({ live: true, eventEnd: "yes" }));
+    expect(readPrefs().reminders).toEqual({ ...defaultPrefs.reminders, live: true });
   });
 
   it("forgets the accent when set back to Auto", () => {
@@ -85,6 +94,34 @@ describe("prefs", () => {
     savePref("timeZone", "local", "");
     savePref("storyFontSize", "m", "");
     expect(localStorage.length).toBe(0);
+  });
+
+  it("counts the settings that differ from the defaults", () => {
+    expect(changedPrefCount(defaultPrefs as Prefs)).toBe(0);
+    const changed: Prefs = {
+      ...defaultPrefs,
+      region: "tw",
+      hideJpFirst: false,
+      reminders: { ...defaultPrefs.reminders, oshiCard: true, live: true },
+      // Custom effects count only while the level is Custom.
+      customFx: { ...defaultPrefs.customFx, notes: false }
+    };
+    expect(changedPrefCount(changed)).toBe(4);
+    expect(changedPrefCount({ ...changed, motion: "custom" })).toBe(6);
+  });
+
+  it("restores the defaults by saving them: nothing stays stored", () => {
+    savePref("themeMode", "dark", "");
+    savePref("region", "tw", "");
+    savePref("accent", "amber", "");
+    savePref("hideJpFirst", false, "");
+    savePref("reminders", { ...defaultPrefs.reminders, live: true }, "");
+    for (const key of Object.keys(defaultPrefs) as (keyof Prefs)[]) {
+      savePref(key, defaultPrefs[key], "");
+    }
+    expect(readPrefs()).toEqual(defaultPrefs);
+    expect(localStorage.getItem("neo_reminders")).toBeNull();
+    expect(localStorage.getItem("neo_jp_first")).toBeNull();
   });
 
   it("shows times in the visitor's zone or the server's", () => {

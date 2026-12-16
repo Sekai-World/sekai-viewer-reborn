@@ -2,6 +2,9 @@
   // One chapter in the reader: header with progress, the script, chapters, and the controls.
   // Lines are buttons that make a line the current one; Auto walks the lines (with their voices
   // when Voice is on). Progress is saved on this device as the visitor reads (spec VIII).
+  // Three modes: the text; the stage (the chapter played with Live2D, `StageView`); and on
+  // desktops both side by side, where choosing a line plays the stage from it and the stage's
+  // line is the current one.
   import chevronLeft from "@iconify-icons/mdi/chevron-left";
   import chevronRight from "@iconify-icons/mdi/chevron-right";
   import stopIcon from "@iconify-icons/mdi/stop";
@@ -12,9 +15,11 @@
     type StoryLine,
     type StoryProgress
   } from "@platform/sekai-domain";
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import Icon from "#lib/components/Icon.svelte";
   import Kbd from "#lib/components/Kbd.svelte";
+  import Segmented from "#lib/components/Segmented.svelte";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
   import { characterName } from "#lib/content-labels.js";
@@ -26,12 +31,14 @@
   import type { StoryChapter, StoryData } from "#lib/server/loaders/stories.js";
   import LayerLink from "../LayerLink.svelte";
   import { useView } from "../view-context.js";
-  import { readerSettings } from "./reader-settings.svelte.js";
+  import { readerSettings, type ReaderMode } from "./reader-settings.svelte.js";
+  import StageView from "./StageView.svelte";
   import { storyFontSizes } from "#lib/prefs/prefs.js";
 
   let {
     data,
     lines: loadedLines,
+    scenario,
     failed,
     sourceTitle,
     chapterTitle
@@ -39,6 +46,8 @@
     data: StoryData;
     /** The chapter's lines; null while they load or when they failed to. */
     lines: StoryLine[] | null;
+    /** The scenario document the lines come from, for the stage. */
+    scenario: unknown;
     failed: boolean;
     sourceTitle: string;
     chapterTitle: string;
@@ -58,6 +67,35 @@
   let before = $state<StoryProgress | undefined>(undefined);
   let current = $state<number | null>(null);
   let auto = $state(false);
+  let stage = $state<{ next(): void; previous(): void; seek(index: number): void }>();
+  /** The line the stage starts from: where the visitor was when it opened. */
+  let stageStart = $state<number | null>(null);
+
+  // ---- mode ----
+
+  const wide = new MediaQuery("min-width: 64rem", false);
+  /** The mode in use: side by side only on desktops, and the text alone when there is none. */
+  const mode = $derived<ReaderMode>(
+    total === 0
+      ? "text"
+      : readerSettings.current.mode === "side" && !wide.current
+        ? "stage"
+        : readerSettings.current.mode
+  );
+  const modeOptions = $derived(
+    (wide.current ? (["text", "side", "stage"] as const) : (["text", "stage"] as const)).map(
+      (value) => ({
+        value,
+        label: text().t(
+          value === "text"
+            ? "reader.mode.text"
+            : value === "side"
+              ? "reader.mode.side"
+              : "reader.mode.stage"
+        )
+      })
+    )
+  );
   /** The line whose voice is playing. */
   let speaking = $state<number | null>(null);
 
@@ -188,6 +226,11 @@
   };
 
   const step = (direction: 1 | -1): void => {
+    if (mode !== "text") {
+      if (direction === 1) stage?.next();
+      else stage?.previous();
+      return;
+    }
     let index = (current ?? (direction === 1 ? -1 : total)) + direction;
     while (index >= 0 && index < total && !visible(index)) index += direction;
     if (index < 0 || index >= total) return;
@@ -218,6 +261,8 @@
 
   const toggleAuto = (): void => {
     auto = !auto;
+    // On the stage the player walks the lines itself (StageView).
+    if (mode !== "text") return;
     if (auto) {
       // Start from the current line again when it is the one just chosen.
       if (current !== null) current -= 1;
@@ -234,6 +279,11 @@
   };
 
   const choose = (index: number): void => {
+    if (mode === "side") {
+      setCurrent(index, false);
+      stage?.seek(index);
+      return;
+    }
     if (auto) {
       clearTimer();
       stopVoice();
@@ -254,6 +304,27 @@
     playVoice(index);
   };
 
+  // ---- stage ----
+
+  const setMode = (next: ReaderMode): void => {
+    if (next === mode) return;
+    // Each mode starts paused; the stage starts from the current line.
+    clearTimer();
+    stopVoice();
+    auto = false;
+    stageStart = current ?? marker;
+    readerSettings.set("mode", next);
+    if (next !== "stage" && current !== null) {
+      const index = current;
+      void tick().then(() => scrollTo(index));
+    }
+  };
+
+  /** The stage shows line `index`: it is the current one (and in view beside the stage). */
+  const onStageLine = (index: number): void => {
+    setCurrent(index, mode === "side");
+  };
+
   // ---- chapters ----
 
   const chapterState = (chapter: StoryChapter): "reading" | "read" | null => {
@@ -268,7 +339,7 @@
     view.setUrl(chapter.path);
   };
 
-  // ---- keyboard: ← → lines, Space auto ----
+  // ---- keyboard: ← → lines, Space auto (on the stage alone, Space and Enter go on) ----
 
   const onkeydown = (event: KeyboardEvent): void => {
     if (event.altKey || event.ctrlKey || event.metaKey || root === undefined) return;
@@ -278,6 +349,8 @@
       return;
     if (event.key === "ArrowRight") step(1);
     else if (event.key === "ArrowLeft") step(-1);
+    else if (mode === "stage" && (event.key === " " || event.key === "Enter")) stage?.next();
+    else if (mode === "side" && event.key === "Enter") stage?.next();
     else if (event.key === " ") toggleAuto();
     else return;
     event.preventDefault();
@@ -288,6 +361,7 @@
     if (loading) return;
     before = local.data.reading[key];
     const restore = marker;
+    stageStart = restore;
     if (restore !== null)
       requestAnimationFrame(() => rows[restore]?.scrollIntoView({ block: "center" }));
 
@@ -311,6 +385,31 @@
     };
   });
 
+  /** Where the text, the stage and the chapters go in each mode (the reader is a container). */
+  const layout = $derived(
+    mode === "side"
+      ? {
+          body: "@3xl:grid @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] @3xl:items-start @7xl:grid-cols-[15rem_minmax(0,1fr)_minmax(0,1fr)] @7xl:gap-8",
+          script: "@3xl:col-start-1 @3xl:row-start-1 @7xl:col-start-2",
+          stage: [
+            "@3xl:sticky @3xl:col-start-2 @3xl:row-start-1 @7xl:col-start-3",
+            view.mode === "page" ? "top-[calc(var(--shell-top)+6rem)]" : "top-24"
+          ].join(" "),
+          chapters: "@3xl:col-start-1 @3xl:row-start-2 @7xl:sticky @7xl:top-24 @7xl:row-start-1"
+        }
+      : {
+          body: [
+            "@4xl:grid @4xl:items-start @4xl:justify-center @4xl:gap-8",
+            mode === "stage"
+              ? "@4xl:grid-cols-[15rem_minmax(0,64rem)]"
+              : "@4xl:grid-cols-[15rem_minmax(0,45rem)]"
+          ].join(" "),
+          script: mode === "stage" ? "hidden" : "@4xl:col-start-2 @4xl:row-start-1",
+          stage: "@4xl:col-start-2 @4xl:row-start-1",
+          chapters: "@4xl:sticky @4xl:top-24 @4xl:col-start-1 @4xl:row-start-1"
+        }
+  );
+
   const linkClass =
     "chamfer press inline-flex min-h-11 items-center gap-1 px-3 text-sm font-bold ring-1 ring-line2 ring-inset hover:text-hi";
 </script>
@@ -324,20 +423,35 @@
       view.mode === "page" ? "top-0 lg:top-(--shell-top)" : "top-0"
     ]}
   >
-    <p class="truncate font-mono text-xs text-muted">
-      {kindLabel} · {text().f("reader.chapterOf", {
-        n: data.index + 1,
-        total: data.chapters.length
-      })}
-    </p>
-    <h2 class="truncate text-base font-black">
-      {#if data.source.href}
-        <LayerLink href={data.source.href} class="hover:text-hi">{sourceTitle}</LayerLink>
-      {:else}
-        {sourceTitle}
+    <div class="flex items-center gap-3">
+      <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+        <p class="truncate font-mono text-xs text-muted">
+          {kindLabel} · {text().f("reader.chapterOf", {
+            n: data.index + 1,
+            total: data.chapters.length
+          })}
+        </p>
+        <h2 class="truncate text-base font-black">
+          {#if data.source.href}
+            <LayerLink href={data.source.href} class="hover:text-hi">{sourceTitle}</LayerLink>
+          {:else}
+            {sourceTitle}
+          {/if}
+          {#if chapterTitle}<span class="mx-1 text-muted" aria-hidden="true">·</span
+            >{chapterTitle}{/if}
+        </h2>
+      </div>
+      {#if total > 0}
+        <div class={["shrink-0", wide.current ? "w-72" : "w-40"]}>
+          <Segmented
+            label={text().t("reader.mode")}
+            options={modeOptions}
+            value={mode}
+            onchange={setMode}
+          />
+        </div>
       {/if}
-      {#if chapterTitle}<span class="mx-1 text-muted" aria-hidden="true">·</span>{chapterTitle}{/if}
-    </h2>
+    </div>
     <div
       class="-mx-4 mt-2 h-1 bg-line"
       role="progressbar"
@@ -354,11 +468,9 @@
     </div>
   </header>
 
-  <div
-    class="flex flex-1 flex-col gap-6 px-4 py-5 @4xl:grid @4xl:grid-cols-[15rem_minmax(0,45rem)] @4xl:items-start @4xl:justify-center @4xl:gap-8"
-  >
+  <div class={["flex flex-1 flex-col gap-6 px-4 py-5", layout.body]}>
     <section
-      class="flex min-w-0 flex-col gap-4 @4xl:col-start-2 @4xl:row-start-1"
+      class={["flex min-w-0 flex-col gap-4", layout.script]}
       aria-label={text().t("reader.script")}
     >
       {#if castIds.length > 1}
@@ -447,7 +559,7 @@
                       <span class="pl-12 whitespace-pre-line text-muted italic">{line.text}</span>
                     {/if}
                   </button>
-                  {#if readerSettings.current.voice && line.voice.length > 0}
+                  {#if mode === "text" && readerSettings.current.voice && line.voice.length > 0}
                     <button
                       type="button"
                       class="press flex size-11 shrink-0 items-center justify-center text-hi"
@@ -478,9 +590,28 @@
       {/if}
     </section>
 
+    {#if mode !== "text"}
+      <div class={["min-w-0", layout.stage]}>
+        <StageView
+          bind:this={stage}
+          {scenario}
+          region={data.region}
+          isCardStory={data.kind === "card"}
+          {total}
+          startLine={stageStart}
+          line={current}
+          {auto}
+          voice={readerSettings.current.voice}
+          bleed={mode === "stage"}
+          onLine={onStageLine}
+          onText={() => setMode("text")}
+        />
+      </div>
+    {/if}
+
     {#if data.chapters.length > 1}
       <nav
-        class="flex flex-col gap-2 @4xl:sticky @4xl:top-24 @4xl:col-start-1 @4xl:row-start-1"
+        class={["flex flex-col gap-2", layout.chapters]}
         aria-label={text().t("reader.chapters")}
       >
         <p class="flex items-baseline justify-between gap-2">
@@ -547,7 +678,11 @@
           <Chip pressed={readerSettings.current.voice} onclick={toggleVoice}
             >{text().t("reader.voice")}</Chip
           >
-          <div class="flex" role="group" aria-label={text().t("reader.fontSize")}>
+          <div
+            class={["flex", mode === "stage" && "hidden"]}
+            role="group"
+            aria-label={text().t("reader.fontSize")}
+          >
             <button
               type="button"
               class="press min-h-11 min-w-11 px-2 font-bold hover:text-hi disabled:opacity-40"
@@ -585,7 +720,7 @@
         >
         <span class="inline-flex items-center gap-1"
           ><Kbd keys={[text().t("reader.keys.space")]} tone="soft" />{text().t(
-            "reader.keys.auto"
+            mode === "stage" ? "reader.keys.next" : "reader.keys.auto"
           )}</span
         >
       </p>

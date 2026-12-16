@@ -115,6 +115,8 @@ export const fetchMusicPage = async (
       ...filters(query),
       page,
       page_size: pageSize,
+      // Unreleased songs too: the lists show them as a dated placeholder (src/lib/spoilers.ts).
+      spoiler: true,
       sort_by: "publishedAt",
       sort_order: order
     });

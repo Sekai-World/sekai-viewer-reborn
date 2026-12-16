@@ -1,7 +1,7 @@
 <script lang="ts">
-  // The story reader (spec III.7): a chapter's text, its progress and the way to the chapters
-  // around it. The browser reads the scenario from the storage host; each chapter (and its
-  // text once loaded) gets a fresh body, so its position and playback start over.
+  // The story reader (spec III.7): a chapter's text or its Live2D stage, its progress and the way
+  // to the chapters around it. The browser reads the scenario from the storage host; each chapter
+  // (and its text once loaded) gets a fresh body, so its position and playback start over.
   import { scenarioLines, type StoryLine } from "@platform/sekai-domain";
   import { characterName } from "#lib/content-labels.js";
   import { assets } from "#lib/data/assets.js";
@@ -26,13 +26,15 @@
   type Script = {
     readonly key: string;
     readonly lines: StoryLine[] | null;
+    /** The scenario document, for the stage. */
+    readonly scenario: unknown;
     readonly failed: boolean;
   };
-  let script = $state<Script>({ key: "", lines: null, failed: false });
+  let script = $state.raw<Script>({ key: "", lines: null, scenario: null, failed: false });
   const current = $derived<Script>(
     script.key === data.chapter.readingKey
       ? script
-      : { key: data.chapter.readingKey, lines: null, failed: false }
+      : { key: data.chapter.readingKey, lines: null, scenario: null, failed: false }
   );
 
   $effect(() => {
@@ -50,10 +52,15 @@
       .catch(read)
       .then((scenario) => {
         if (active)
-          script = { key, lines: scenarioLines(scenario, { isCardStory }), failed: false };
+          script = {
+            key,
+            lines: scenarioLines(scenario, { isCardStory }),
+            scenario,
+            failed: false
+          };
       })
       .catch(() => {
-        if (active) script = { key, lines: null, failed: true };
+        if (active) script = { key, lines: null, scenario: null, failed: true };
       });
     return () => {
       active = false;
@@ -68,5 +75,12 @@
 </svelte:head>
 
 {#key `${current.key}:${current.lines === null ? (current.failed ? "failed" : "loading") : "ready"}`}
-  <ReaderBody {data} lines={current.lines} failed={current.failed} {sourceTitle} {chapterTitle} />
+  <ReaderBody
+    {data}
+    lines={current.lines}
+    scenario={current.scenario}
+    failed={current.failed}
+    {sourceTitle}
+    {chapterTitle}
+  />
 {/key}

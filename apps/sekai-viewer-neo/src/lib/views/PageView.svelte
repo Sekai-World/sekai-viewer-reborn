@@ -5,6 +5,7 @@
   import { navigate } from "#lib/navigate.js";
   import { pageUrl } from "#lib/layers/controller.js";
   import { setViewContext } from "./view-context.js";
+  import JpFirstFold from "./JpFirstFold.svelte";
 
   let { children }: { children: Snippet } = $props();
 
@@ -21,5 +22,5 @@
 </script>
 
 <div class="mx-auto w-full max-w-3xl">
-  {@render children()}
+  <JpFirstFold pathname={page.url.pathname}>{@render children()}</JpFirstFold>
 </div>

@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { withoutSpoilers } from "#lib/spoilers.js";
+  import { hiddenUntil } from "#lib/spoilers.js";
+  import SpoilerRow from "../library/SpoilerRow.svelte";
+  import SpoilerTile from "../library/SpoilerTile.svelte";
   // Characters (spec II.3): pick one of the 26, see who they are and their cards, songs,
   // stories and events. `/characters?c=<id>&tab=cards|songs|story|events`.
   import { characterColor, daysUntil, storyPath, unitMembers } from "@platform/sekai-domain";
@@ -198,15 +200,20 @@
           <ul
             class="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(104px,1fr))]"
           >
-            {#each withoutSpoilers(cards.items) as card (card.id)}
+            {#each cards.items as card (card.id)}
+              {@const until = hiddenUntil(card)}
               <li>
-                <LayerLink
-                  href={`/card/${region}/${card.id}`}
-                  class="flex flex-col gap-1 hover:text-hi"
-                >
-                  <CardThumb {card} {region} alt={card.prefix} />
-                  <span class="line-clamp-2 text-xs font-bold">{card.prefix}</span>
-                </LayerLink>
+                {#if until !== null}
+                  <SpoilerTile at={until} />
+                {:else}
+                  <LayerLink
+                    href={`/card/${region}/${card.id}`}
+                    class="flex flex-col gap-1 hover:text-hi"
+                  >
+                    <CardThumb {card} {region} alt={card.prefix} />
+                    <span class="line-clamp-2 text-xs font-bold">{card.prefix}</span>
+                  </LayerLink>
+                {/if}
               </li>
             {/each}
           </ul>
@@ -222,7 +229,7 @@
             {text().f("characters.songsMeta", { count: data.songs.length })}
           </p>
           <ul class="grid grid-cols-1 gap-px border border-line bg-line">
-            {#each withoutSpoilers(data.songs).slice(0, songsShown) as song (song.id)}
+            {#each data.songs.slice(0, songsShown) as song (song.id)}
               <li><SongRowView {song} {region} value="date" /></li>
             {/each}
           </ul>
@@ -279,7 +286,10 @@
             <ul class="grid grid-cols-1 gap-px border border-line bg-line">
               {#each data.cardStories as story (story.cardId)}
                 {@const card = data.cards.items.find((item) => item.id === story.cardId)}
-                {#if card}
+                {@const until = card ? hiddenUntil(card) : null}
+                {#if until !== null}
+                  <li><SpoilerRow at={until} /></li>
+                {:else if card}
                   <li class="flex min-h-16 items-center gap-3 bg-surf px-4 py-2">
                     <LayerLink href={`/card/${region}/${card.id}`} class="w-12 shrink-0">
                       <CardThumb {card} {region} alt={card.prefix} />

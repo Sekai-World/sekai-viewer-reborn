@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { withoutSpoilers } from "#lib/spoilers.js";
   // Find (spec II.2): conditions composed by tapping (characters, attribute, rarity) and text;
   // the query lives in the URL (`/find?c=17,20&attr=cute&rarity=rarity_4&q=…`). Results: the
   // matching cards, then events the characters lead and songs they sing.
@@ -206,7 +205,7 @@
     >
       {#if cards.items.length > 0}
         <ul class="grid grid-cols-1 gap-px border border-line bg-line lg:grid-cols-2">
-          {#each withoutSpoilers(cards.items) as card (card.id)}
+          {#each cards.items as card (card.id)}
             <li><CardRow {card} {region} /></li>
           {/each}
         </ul>

@@ -82,6 +82,8 @@ export const fetchEventPage = async (
       name: query.name || undefined,
       unit: csv(query.unit),
       event_type: csv(query.eventType),
+      // Events not started yet too: the lists show them as a dated placeholder.
+      spoiler: true,
       sort_by: query.sortBy ?? "startAt",
       sort_order: query.sortOrder ?? "desc"
     }),

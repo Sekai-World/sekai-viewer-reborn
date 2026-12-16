@@ -237,6 +237,30 @@ const toPng = (source: HTMLCanvasElement, background: string | null): Promise<Bl
   return new Promise((resolve) => out.toBlob(resolve, "image/png"));
 };
 
+/** Stage pictures (PNGs) next to each other, left to right, as one PNG over `background`. */
+export const joinPngs = async (
+  parts: readonly Blob[],
+  background: string | null
+): Promise<Blob | null> => {
+  const images = await Promise.all(parts.map((part) => createImageBitmap(part)));
+  const out = document.createElement("canvas");
+  out.width = images.reduce((sum, image) => sum + image.width, 0);
+  out.height = Math.max(0, ...images.map((image) => image.height));
+  const context = out.getContext("2d");
+  if (context !== null && background !== null) {
+    context.fillStyle = background;
+    context.fillRect(0, 0, out.width, out.height);
+  }
+  let x = 0;
+  for (const image of images) {
+    context?.drawImage(image, x, Math.round((out.height - image.height) / 2));
+    x += image.width;
+    image.close();
+  }
+  if (context === null) return null;
+  return new Promise((resolve) => out.toBlob(resolve, "image/png"));
+};
+
 type Placeable = {
   scale: { set(x: number, y?: number): void };
   position: { set(x: number, y: number): void };

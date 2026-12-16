@@ -7,6 +7,7 @@
   import { useText } from "#lib/i18n/context.js";
   import { setViewContext } from "#lib/views/view-context.js";
   import { viewComponents } from "#lib/views/registry.js";
+  import JpFirstFold from "#lib/views/JpFirstFold.svelte";
   import { replaceTopHref } from "./controller.js";
   import type { LayerEntry } from "./layers.js";
 
@@ -58,5 +59,5 @@
     <div class="h-4 w-1/2 animate-pulse bg-line"></div>
   </div>
 {:else}
-  <View data={loaded.data} />
+  <JpFirstFold pathname={path}><View data={loaded.data} /></JpFirstFold>
 {/if}
