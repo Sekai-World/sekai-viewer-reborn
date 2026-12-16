@@ -75,6 +75,12 @@ const templateKeys = [
     ].map((word) => `model.costume.word.${word}`)
   },
   {
+    pattern: /`model\.param\.group\.\$\{/,
+    keys: ["head", "eyes", "brows", "mouth", "face", "body", "arms", "sway", "other"].map(
+      (set) => `model.param.group.${set}`
+    )
+  },
+  {
     pattern: /`unit\.\$\{/,
     keys: ["piapro", "leoneed", "mmj", "vbs", "wxs", "n25"].map((unit) => `unit.${unit}`)
   },

@@ -209,7 +209,16 @@ link can be shared.
   face set takes the unit's name); costumes are named from their asset words ("School uniform
   01", "Leo/need April Fools 2026"), the current (`v2_`) models first and the first-generation
   ones under their own heading. Drag moves a model, two fingers or the wheel zoom, double-click
-  resets; full screen where the browser has it. Models belong to characters, not cards
+  resets; full screen where the browser has it. For Live2D the left column switches between
+  Motions and Parameters (on phones, Params opens a sheet over the lower stage, and Transparent
+  is an icon): every model parameter as a slider, grouped by body part (`groupParameters`:
+  head, eyes, brows, mouth, face, body, arms and hands, hair and clothes, other; the models
+  have no display names, so a slider is named from its ID, `ParamEyeLOpen` → "Eye L Open";
+  generated `…_ArtMesh<n>` physics chains are left out), following the motion until moved;
+  a moved one holds its value over motions and physics until its reset or Reset all, and a new
+  model starts free. The character's avatar and name in the header open a picker of every
+  character by unit; choosing one opens that character's model with the same kind and
+  background. Models belong to characters, not cards
   (neither the Live2D list nor `costume2ds` names a card), so the character page opens it and
   the card layer does not; `/model/card-<id>` still opens that card's character. From 64rem a third choice, Side by side,
   shows both stages in a row, each with its own motion picker (the expression is Live2D's); the

@@ -15,12 +15,26 @@ export const initialView: ModelView = { zoom: 1, x: 0, y: 0 };
 export const MIN_ZOOM = 0.5;
 export const MAX_ZOOM = 4;
 
+/** A Live2D parameter: its ID and range. */
+export type ModelParameter = {
+  readonly id: string;
+  readonly min: number;
+  readonly max: number;
+  readonly initial: number;
+};
+
 /** A model on a stage the viewer controls. */
 export type ModelStage = {
   readonly motions: readonly string[];
   readonly expressions: readonly string[];
+  /** The model's parameters (none for a chibi). */
+  readonly parameters: readonly ModelParameter[];
   playMotion(name: string): void;
   playExpression(name: string): void;
+  /** The parameters' values as last drawn, in the order of `parameters`. */
+  parameterValues(): Float32Array;
+  /** Holds parameter `id` at `value` over motions and physics; null lets it move again. */
+  setParameter(id: string, value: number | null): void;
   setView(view: ModelView): void;
   /** Fits the canvas to its host after the host changed size. */
   resize(): void;
@@ -209,6 +223,18 @@ const ensureCubismCore = (): Promise<void> => {
 
 type Pixi = typeof import("pixi.js");
 
+/** The parts of a Cubism Core model's parameters the viewer reads and writes. */
+type CoreModel = {
+  parameters: {
+    count: number;
+    ids: string[];
+    minimumValues: Float32Array;
+    maximumValues: Float32Array;
+    defaultValues: Float32Array;
+    values: Float32Array;
+  };
+};
+
 const createApp = (pixi: Pixi, host: HTMLElement) => {
   const app = new pixi.Application({
     antialias: true,
@@ -334,6 +360,31 @@ export const loadLive2dStage = async (
   const layout = (): void => place(loaded, app.screen, bounds, 0.95, view);
   layout();
 
+  // Parameters the visitor holds are written after the motions (so physics follows them) and
+  // again just before the model is drawn (over blinking, expressions and physics).
+  const core = (loaded.internalModel.coreModel as unknown as { getModel(): CoreModel }).getModel()
+    .parameters;
+  const parameters: ModelParameter[] = Array.from(core.ids, (id, index) => ({
+    id,
+    min: core.minimumValues[index] ?? 0,
+    max: core.maximumValues[index] ?? 0,
+    initial: core.defaultValues[index] ?? 0
+  }));
+  const held = new Map<number, number>();
+  const drawn = new Float32Array(core.count);
+  const hold = (): void => {
+    for (const [index, value] of held) core.values[index] = value;
+  };
+  // The internal model is an event emitter; its typings leave that out.
+  const events = loaded.internalModel as unknown as {
+    on(event: "afterMotionUpdate" | "beforeModelUpdate", listener: () => void): void;
+  };
+  events.on("afterMotionUpdate", hold);
+  events.on("beforeModelUpdate", () => {
+    hold();
+    drawn.set(core.values);
+  });
+
   const play = (slot: number, group: "Motion" | "Expression", index: number): void => {
     if (index < 0) return;
     void loaded.internalModel.parallelMotionManager[slot]?.startMotion(
@@ -346,8 +397,16 @@ export const loadLive2dStage = async (
   return {
     motions: resolved.motions,
     expressions: resolved.expressions,
+    parameters,
     playMotion: (name) => play(0, "Motion", resolved.motions.indexOf(name)),
     playExpression: (name) => play(1, "Expression", resolved.expressions.indexOf(name)),
+    parameterValues: () => drawn.slice(),
+    setParameter: (id, value) => {
+      const index = core.ids.indexOf(id);
+      if (index < 0) return;
+      if (value === null) held.delete(index);
+      else held.set(index, value);
+    },
     setView: (next) => {
       view = next;
       layout();
@@ -471,10 +530,13 @@ export const loadChibiStage = async (
   return {
     motions: animations,
     expressions: [],
+    parameters: [],
     playMotion: (name) => {
       if (animations.includes(name)) object.state.setAnimation(0, name, true);
     },
     playExpression: () => {},
+    parameterValues: () => new Float32Array(0),
+    setParameter: () => {},
     setView: (next) => {
       view = next;
       layout();

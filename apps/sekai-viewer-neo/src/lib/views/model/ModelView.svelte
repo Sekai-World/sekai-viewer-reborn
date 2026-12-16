@@ -3,6 +3,8 @@
   // expressions and costumes; on desktops also both side by side. The view (kind, costume,
   // motion, expression, background) lives in the URL query, so a copied link opens the same
   // picture; whether side by side is the default is remembered on this device.
+  import checkerboard from "@iconify-icons/mdi/checkerboard";
+  import chevronDown from "@iconify-icons/mdi/chevron-down";
   import chevronRight from "@iconify-icons/mdi/chevron-right";
   import closeIcon from "@iconify-icons/mdi/close";
   import contentCopy from "@iconify-icons/mdi/content-copy";
@@ -16,9 +18,11 @@
   import { MediaQuery } from "svelte/reactivity";
   import Icon from "#lib/components/Icon.svelte";
   import Segmented from "#lib/components/Segmented.svelte";
+  import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
   import { characterName } from "#lib/content-labels.js";
   import { useText } from "#lib/i18n/context.js";
+  import { navigate } from "#lib/navigate.js";
   import type { ModelData } from "#lib/server/loaders/models.js";
   import { useView, withParam } from "../view-context.js";
   import {
@@ -34,6 +38,7 @@
     expressionLabel,
     filterGroups,
     groupItems,
+    groupParameters,
     live2dMotionLabel,
     UNIT_COSTUME_WORDS,
     type ModelGroup
@@ -369,6 +374,77 @@
   };
   let costumeSheet = $state(false);
 
+  // ---- Live2D parameters: held by the visitor over the motions ----
+
+  /** The desktop list column shows the motions or the parameters. */
+  let panel = $state<"lists" | "parameters">("lists");
+  const navPanel = $derived(kind === "chibi" ? "lists" : panel);
+  let parameterSheet = $state(false);
+  /** The parameters the visitor holds, by ID. */
+  let held = $state<Record<string, number>>({});
+  /** The parameters' values as last drawn, read while the panel is open. */
+  let values = $state.raw<Float32Array>(new Float32Array(0));
+  const parameterSets = $derived(groupParameters(live2d.stage?.parameters ?? [], query));
+  $effect(() => {
+    // A new model starts free.
+    void live2d.stage;
+    held = {};
+  });
+  $effect(() => {
+    const stage = live2d.stage;
+    if (stage === null || !(navPanel === "parameters" || parameterSheet)) return;
+    const read = (): void => {
+      values = stage.parameterValues();
+    };
+    read();
+    const timer = setInterval(read, 100);
+    return () => clearInterval(timer);
+  });
+  const setParameter = (id: string, value: number | null): void => {
+    live2d.stage?.setParameter(id, value);
+    const next = { ...held };
+    if (value === null) delete next[id];
+    else next[id] = value;
+    held = next;
+  };
+  const resetParameters = (): void => {
+    for (const id of Object.keys(held)) live2d.stage?.setParameter(id, null);
+    held = {};
+  };
+  const heldCount = $derived(Object.keys(held).length);
+
+  // ---- another character ----
+
+  /** Every character by unit: Leo/need … Nightcord, then the Virtual Singers. */
+  const characterRows = [0, 1, 2, 3, 4].map((unit) =>
+    Array.from({ length: 4 }, (_, index) => unit * 4 + index + 1)
+  );
+  characterRows.push([21, 22, 23, 24, 25, 26]);
+  let characterPicker = $state(false);
+  const chooseCharacter = (id: number): void => {
+    characterPicker = false;
+    if (data.subject.kind === "character" && id === data.subject.characterId) return;
+    const url = view.url();
+    const next = new URL(`/model/character-${id}`, url);
+    for (const key of ["region", "kind", "bg"]) {
+      const value = url.searchParams.get(key);
+      if (value !== null) next.searchParams.set(key, value);
+    }
+    resetView();
+    const href = `${next.pathname}${next.search}`;
+    // A page loads the other character's data by navigating; a layer by its new URL.
+    if (view.mode === "page") navigate(href, { replace: true, reset: false });
+    else view.setUrl(href);
+  };
+  const onkeydowncapture = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape" || !(characterPicker || parameterSheet || costumeSheet)) return;
+    event.stopPropagation();
+    event.preventDefault();
+    characterPicker = false;
+    parameterSheet = false;
+    costumeSheet = false;
+  };
+
   // ---- save and share ----
 
   let copied = $state(false);
@@ -464,6 +540,8 @@
           (kind === "both" ? ` / ${labelOf(chibiMotions, chibi.motion)}` : "")
   );
 </script>
+
+<svelte:window {onkeydowncapture} />
 
 <svelte:head>
   {#if view.mode === "page"}<title
@@ -593,6 +671,82 @@
   </div>
 {/snippet}
 
+<!-- The Live2D parameters as sliders, by set; a held one shows its reset. -->
+{#snippet parameterList()}
+  {@const stage = live2d.stage}
+  {#if stage === null}
+    <p class="text-xs text-muted">{text().t("model.loading")}</p>
+  {:else}
+    {#each parameterSets as group (group.key)}
+      <section class="flex flex-col gap-1">
+        <h4 class={[headingClass, "pt-1.5"]}>{text().t(`model.param.group.${group.key}`)}</h4>
+        {#each group.items as item (item.id)}
+          {@const parameter = stage.parameters[item.index]}
+          {@const isHeld = item.id in held}
+          {@const value = held[item.id] ?? values[item.index] ?? parameter?.initial ?? 0}
+          {#if parameter}
+            <div class="flex flex-col">
+              <div class="flex min-h-10 items-center gap-2">
+                <label
+                  for={`param-${item.id}`}
+                  class={["min-w-0 flex-1 truncate text-xs font-bold", isHeld && "text-hi"]}
+                  title={item.id}>{item.label}</label
+                >
+                <span class="font-mono text-[11px] text-muted tabular-nums">{value.toFixed(2)}</span
+                >
+                {#if isHeld}
+                  <button
+                    type="button"
+                    class="press -mr-1.5 flex size-10 items-center justify-center hover:text-hi"
+                    aria-label={text().f("model.param.reset", { name: item.label })}
+                    onclick={() => setParameter(item.id, null)}
+                    ><Icon icon={refresh} size={16} /></button
+                  >
+                {/if}
+              </div>
+              <input
+                id={`param-${item.id}`}
+                type="range"
+                class="h-6 w-full accent-brand"
+                min={parameter.min}
+                max={parameter.max}
+                step={(parameter.max - parameter.min) / 200 || 0.01}
+                {value}
+                oninput={(event) => setParameter(item.id, event.currentTarget.valueAsNumber)}
+              />
+            </div>
+          {/if}
+        {/each}
+      </section>
+    {:else}
+      <p class="text-xs text-muted">{text().t("model.none")}</p>
+    {/each}
+  {/if}
+{/snippet}
+
+{#snippet parameterTools()}
+  <div class="flex items-center gap-2">
+    <label class="relative flex min-w-0 flex-1 items-center">
+      <Icon icon={magnify} size={16} class="pointer-events-none absolute left-2.5 text-muted" />
+      <input
+        type="search"
+        bind:value={query}
+        class="min-h-10 w-full border border-line2 bg-surf pr-2 pl-8 text-sm"
+        placeholder={text().t("model.param.filter")}
+        aria-label={text().t("model.param.filter")}
+      />
+    </label>
+    <button
+      type="button"
+      class="press flex size-10 shrink-0 items-center justify-center border border-line2 hover:text-hi disabled:opacity-40"
+      aria-label={text().t("model.param.resetAll")}
+      title={text().t("model.param.resetAll")}
+      disabled={heldCount === 0}
+      onclick={resetParameters}><Icon icon={refresh} size={18} /></button
+    >
+  </div>
+{/snippet}
+
 {#snippet costumeRows(items: readonly string[])}
   <ul class="flex flex-col gap-px border border-line bg-line">
     {#each items as item (item)}
@@ -638,13 +792,27 @@
       : "h-full"
   ]}
 >
-  <header class="flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">
+  <header class="relative flex shrink-0 items-center gap-3 border-b border-line px-4 py-2">
     <div class="flex min-w-0 flex-1 flex-col">
       {#if data.subject.kind === "card"}
         <p class="truncate text-xs text-muted">{data.subject.title}</p>
       {/if}
-      <h2 class="truncate text-base/tight font-black">
-        {name}{#if shownName}<span class="mx-1 text-muted" aria-hidden="true">·</span>{costume}{/if}
+      <h2 class="min-w-0 text-base/tight font-black">
+        <button
+          type="button"
+          class="press -ml-1 flex min-h-11 max-w-full items-center gap-2 px-1 text-left hover:text-hi"
+          aria-haspopup="dialog"
+          aria-expanded={characterPicker}
+          aria-label={`${name} · ${text().t("model.character.choose")}`}
+          onclick={() => (characterPicker = !characterPicker)}
+        >
+          <CharAvatar id={data.subject.characterId} size={28} />
+          <span class="truncate"
+            >{name}{#if shownName}<span class="mx-1 text-muted" aria-hidden="true">·</span
+              >{costume}{/if}</span
+          >
+          <Icon icon={chevronDown} size={18} class="shrink-0 text-muted" />
+        </button>
       </h2>
     </div>
     <div class={["shrink-0", desktop ? "w-72" : "w-44"]}>
@@ -655,7 +823,40 @@
         onchange={chooseKind}
       />
     </div>
+    {#if characterPicker}
+      <div
+        class="absolute top-full left-0 z-30 flex w-full max-w-md flex-col gap-1.5 border border-line bg-surf p-3"
+        role="dialog"
+        aria-label={text().t("model.character.choose")}
+      >
+        {#each characterRows as row, index (index)}
+          <div class="flex flex-wrap gap-1">
+            {#each row as id (id)}
+              {@const selected = id === data.subject.characterId}
+              <button
+                type="button"
+                class="press flex size-11 items-center justify-center"
+                aria-label={characterName(text(), id)}
+                aria-pressed={selected}
+                onclick={() => chooseCharacter(id)}
+              >
+                <CharAvatar {id} size={36} {selected} />
+              </button>
+            {/each}
+          </div>
+        {/each}
+      </div>
+    {/if}
   </header>
+  {#if characterPicker}
+    <button
+      type="button"
+      class="fixed inset-0 z-20 cursor-default"
+      tabindex="-1"
+      aria-label={text().t("model.character.close")}
+      onclick={() => (characterPicker = false)}
+    ></button>
+  {/if}
 
   <div
     class="relative flex min-h-0 flex-1 flex-col @4xl:grid @4xl:grid-cols-[15rem_minmax(0,1fr)_18rem]"
@@ -665,35 +866,51 @@
       class="no-scrollbar hidden min-h-0 flex-col gap-3 overflow-y-auto border-r border-line p-4 @4xl:flex"
       aria-label={text().t("model.lists")}
     >
-      <label class="relative flex items-center">
-        <Icon icon={magnify} size={16} class="pointer-events-none absolute left-2.5 text-muted" />
-        <input
-          type="search"
-          bind:value={query}
-          class="min-h-10 w-full border border-line2 bg-surf pr-2 pl-8 text-sm"
-          placeholder={text().t("model.filter")}
-          aria-label={text().t("model.filter")}
-        />
-      </label>
       {#if kind !== "chibi"}
-        <section class="flex flex-col gap-1">
-          <h3 class={headingClass}>
-            {text().t(kind === "both" ? "model.motion.live2d" : "model.motion")}
-          </h3>
-          {@render groupList(live2dMotions, live2d, live2d.motion, playLive2dMotion, false)}
-        </section>
-        <section class="flex flex-col gap-1">
-          <h3 class={headingClass}>{text().t("model.expression")}</h3>
-          {@render groupList(expressions, live2d, live2d.expression, playExpression, true)}
-        </section>
+        <Segmented
+          label={text().t("model.panel")}
+          options={[
+            { value: "lists", label: text().t("model.panel.motions") },
+            { value: "parameters", label: text().t("model.panel.parameters") }
+          ]}
+          value={navPanel}
+          onchange={(value) => (panel = value)}
+        />
       {/if}
-      {#if kind !== "live2d"}
-        <section class="flex flex-col gap-1">
-          <h3 class={headingClass}>
-            {text().t(kind === "both" ? "model.motion.chibi" : "model.motion")}
-          </h3>
-          {@render groupList(chibiMotions, chibi, chibi.motion, playChibiMotion, false)}
-        </section>
+      {#if navPanel === "parameters"}
+        {@render parameterTools()}
+        {@render parameterList()}
+      {:else}
+        <label class="relative flex items-center">
+          <Icon icon={magnify} size={16} class="pointer-events-none absolute left-2.5 text-muted" />
+          <input
+            type="search"
+            bind:value={query}
+            class="min-h-10 w-full border border-line2 bg-surf pr-2 pl-8 text-sm"
+            placeholder={text().t("model.filter")}
+            aria-label={text().t("model.filter")}
+          />
+        </label>
+        {#if kind !== "chibi"}
+          <section class="flex flex-col gap-1">
+            <h3 class={headingClass}>
+              {text().t(kind === "both" ? "model.motion.live2d" : "model.motion")}
+            </h3>
+            {@render groupList(live2dMotions, live2d, live2d.motion, playLive2dMotion, false)}
+          </section>
+          <section class="flex flex-col gap-1">
+            <h3 class={headingClass}>{text().t("model.expression")}</h3>
+            {@render groupList(expressions, live2d, live2d.expression, playExpression, true)}
+          </section>
+        {/if}
+        {#if kind !== "live2d"}
+          <section class="flex flex-col gap-1">
+            <h3 class={headingClass}>
+              {text().t(kind === "both" ? "model.motion.chibi" : "model.motion")}
+            </h3>
+            {@render groupList(chibiMotions, chibi, chibi.motion, playChibiMotion, false)}
+          </section>
+        {/if}
       {/if}
     </nav>
 
@@ -781,24 +998,42 @@
           true
         )}
       {/if}
-      <div class="grid grid-cols-3 gap-1.5">
+      <div
+        class={["grid gap-1.5", kind === "chibi" ? "grid-cols-3" : "grid-cols-[1fr_1fr_auto_1fr]"]}
+      >
         <button
           type="button"
-          class="chamfer press flex min-h-11 items-center justify-center gap-1 bg-bg px-2 text-sm font-bold"
+          class="chamfer press flex min-h-11 items-center justify-center gap-0.5 bg-bg px-1 text-sm font-bold"
           aria-expanded={costumeSheet}
           onclick={() => (costumeSheet = true)}
           >{text().t("model.costume")}<Icon icon={chevronRight} size={16} /></button
         >
+        {#if kind !== "chibi"}
+          <button
+            type="button"
+            class="chamfer press flex min-h-11 items-center justify-center gap-0.5 bg-bg px-1 text-sm font-bold"
+            aria-expanded={parameterSheet}
+            onclick={() => (parameterSheet = true)}
+            >{text().t("model.param.short")}<Icon icon={chevronRight} size={16} /></button
+          >
+        {/if}
         <button
           type="button"
           class={[
-            "chamfer press min-h-11 px-2 text-sm font-bold",
+            "chamfer press flex min-h-11 items-center justify-center px-2 text-sm font-bold",
+            kind !== "chibi" && "w-11",
             background === "transparent" ? "bg-brand text-brand-fg" : "bg-bg"
           ]}
           aria-pressed={background === "transparent"}
+          aria-label={kind === "chibi" ? undefined : text().t("model.background.transparent")}
+          title={text().t("model.background.transparent")}
           onclick={() => setParams({ bg: background === "transparent" ? null : "transparent" })}
-          >{text().t("model.background.transparent")}</button
         >
+          {#if kind === "chibi"}{text().t("model.background.transparent")}{:else}<Icon
+              icon={checkerboard}
+              size={20}
+            />{/if}
+        </button>
         <button
           type="button"
           class="chamfer press flex min-h-11 items-center justify-center gap-1 bg-brand px-2 text-sm font-bold text-brand-fg disabled:opacity-50"
@@ -905,6 +1140,29 @@
           >
         </div>
         <div class="min-h-0 overflow-y-auto px-2 pb-2">{@render costumeList()}</div>
+      </div>
+    {/if}
+
+    <!-- Phones: the parameters as a sheet; the stage stays in view above it -->
+    {#if parameterSheet}
+      <div
+        class="absolute inset-x-0 bottom-0 z-10 flex max-h-[55%] flex-col border-t border-line bg-surf @4xl:hidden"
+        role="dialog"
+        aria-label={text().t("model.panel.parameters")}
+      >
+        <div class="flex shrink-0 items-center justify-between pl-4">
+          <h3 class="text-sm font-black">{text().t("model.panel.parameters")}</h3>
+          <button
+            type="button"
+            class="press flex size-11 items-center justify-center hover:text-hi"
+            aria-label={text().t("model.param.close")}
+            onclick={() => (parameterSheet = false)}><Icon icon={closeIcon} /></button
+          >
+        </div>
+        <div class="flex min-h-0 flex-col gap-2 overflow-y-auto px-4 pb-3">
+          {@render parameterTools()}
+          {@render parameterList()}
+        </div>
       </div>
     {/if}
   </div>

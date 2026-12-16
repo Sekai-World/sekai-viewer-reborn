@@ -5,8 +5,11 @@ import { StageSlot } from "./stage-slot.svelte.js";
 const fakeStage = (): ModelStage => ({
   motions: ["pose_default", "wave"],
   expressions: [],
+  parameters: [],
   playMotion: vi.fn(),
   playExpression: vi.fn(),
+  parameterValues: () => new Float32Array(0),
+  setParameter: vi.fn(),
   setView: vi.fn(),
   resize: vi.fn(),
   snapshot: vi.fn(async () => null),

@@ -155,3 +155,70 @@ export const costumeParts = (rest: string): CostumePart[] =>
         number: index === words.length - 1 ? match[2] : ""
       }));
     });
+
+// ---- Live2D parameters ----
+
+/** The sets the parameter panel shows, in its order. */
+export const PARAMETER_GROUPS = [
+  "head",
+  "eyes",
+  "brows",
+  "mouth",
+  "face",
+  "body",
+  "arms",
+  "sway",
+  "other"
+] as const;
+export type ParameterGroup = (typeof PARAMETER_GROUPS)[number];
+
+/** Which set a parameter belongs to, by the words its ID starts with (after `Param`). */
+const parameterSets: readonly (readonly [ParameterGroup, RegExp])[] = [
+  ["head", /^(?:Angle[XYZ]|HeadHang)/],
+  ["eyes", /^Eye/],
+  ["brows", /^Brow/],
+  ["mouth", /^(?:Mouth|Teeth)/],
+  ["face", /^(?:Cheek|FaceShadow|Tear|Sweat|Blush)/],
+  ["arms", /^(?:Arm|Hand|Finger|Shoulder)/],
+  ["body", /^(?:Body|Breath|UpperBody|Bust|Leg|Position|Rotation|Size)/],
+  ["sway", /^(?:Hair|Twintail|Skirt|Shirt|Swing|Ribbon)/]
+];
+
+const bareParameter = (id: string): string => id.replace(/^Param_?/, "");
+
+export const parameterGroup = (id: string): ParameterGroup =>
+  parameterSets.find(([, pattern]) => pattern.test(bareParameter(id)))?.[0] ?? "other";
+
+/** A parameter's name from its ID: `ParamEyeLOpen` → "Eye L Open". */
+export const parameterLabel = (id: string): string =>
+  bareParameter(id)
+    .replace(/([a-z])([A-Z0-9])/g, "$1 $2")
+    .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")
+    .replaceAll("_", " ")
+    .trim() || id;
+
+/** Physics chains the editor generates for one mesh: not something to pose by hand. */
+const generatedParameter = /_ArtMesh\d*$/;
+
+export type ParameterItem = { readonly id: string; readonly index: number; readonly label: string };
+
+/** The parameters to show, by set, matching `query` (in the label or the ID). */
+export const groupParameters = (
+  parameters: readonly { readonly id: string }[],
+  query: string
+): { key: ParameterGroup; items: ParameterItem[] }[] => {
+  const needle = query.trim().toLowerCase();
+  const sets = new Map<ParameterGroup, ParameterItem[]>();
+  parameters.forEach(({ id }, index) => {
+    if (generatedParameter.test(id)) return;
+    const label = parameterLabel(id);
+    if (needle && !label.toLowerCase().includes(needle) && !id.toLowerCase().includes(needle))
+      return;
+    const key = parameterGroup(id);
+    sets.set(key, [...(sets.get(key) ?? []), { id, index, label }]);
+  });
+  return PARAMETER_GROUPS.flatMap((key) => {
+    const items = sets.get(key);
+    return items ? [{ key, items }] : [];
+  });
+};

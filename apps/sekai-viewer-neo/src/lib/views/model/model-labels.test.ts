@@ -5,7 +5,10 @@ import {
   expressionLabel,
   filterGroups,
   groupItems,
-  live2dMotionLabel
+  groupParameters,
+  live2dMotionLabel,
+  parameterGroup,
+  parameterLabel
 } from "./model-labels.js";
 
 describe("model labels", () => {
@@ -74,5 +77,28 @@ describe("model labels", () => {
       { word: null, raw: "igs", number: "" },
       { word: null, raw: "princess", number: "" }
     ]);
+  });
+
+  it("names and groups Live2D parameters", () => {
+    expect(parameterLabel("ParamEyeLOpen")).toBe("Eye L Open");
+    expect(parameterLabel("ParamAngleX")).toBe("Angle X");
+    expect(parameterLabel("ParamHairBack2")).toBe("Hair Back 2");
+    expect(parameterGroup("ParamAngleZ")).toBe("head");
+    expect(parameterGroup("ParamEyeballX")).toBe("eyes");
+    expect(parameterGroup("ParamHandLA")).toBe("arms");
+    expect(parameterGroup("ParamSkirtFuwa")).toBe("sway");
+    expect(parameterGroup("ParamSomethingNew")).toBe("other");
+    const params = [
+      "ParamMouthOpenY",
+      "ParamAngleX",
+      "Param_Angle_Rotation_1_ArtMesh181",
+      "ParamEyeLOpen"
+    ].map((id) => ({ id }));
+    expect(groupParameters(params, "")).toEqual([
+      { key: "head", items: [{ id: "ParamAngleX", index: 1, label: "Angle X" }] },
+      { key: "eyes", items: [{ id: "ParamEyeLOpen", index: 3, label: "Eye L Open" }] },
+      { key: "mouth", items: [{ id: "ParamMouthOpenY", index: 0, label: "Mouth Open Y" }] }
+    ]);
+    expect(groupParameters(params, "eye l").map(({ key }) => key)).toEqual(["eyes"]);
   });
 });
