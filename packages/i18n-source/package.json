@@ -44,6 +44,11 @@
     "./sekai-viewer-neo/gacha.json": "./sekai-viewer-neo/gacha.json",
     "./sekai-viewer-neo/live.json": "./sekai-viewer-neo/live.json",
     "./sekai-viewer-neo/reader.json": "./sekai-viewer-neo/reader.json",
-    "./sekai-viewer-neo/model.json": "./sekai-viewer-neo/model.json"
+    "./sekai-viewer-neo/model.json": "./sekai-viewer-neo/model.json",
+    "./sekai-viewer-neo/mysekai.json": "./sekai-viewer-neo/mysekai.json",
+    "./sekai-viewer-neo/missions.json": "./sekai-viewer-neo/missions.json",
+    "./sekai-viewer-neo/news.json": "./sekai-viewer-neo/news.json",
+    "./sekai-viewer-neo/unit.json": "./sekai-viewer-neo/unit.json",
+    "./sekai-viewer-neo/costume.json": "./sekai-viewer-neo/costume.json"
   }
 }
