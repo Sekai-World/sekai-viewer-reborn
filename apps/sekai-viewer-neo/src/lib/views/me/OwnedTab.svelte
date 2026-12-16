@@ -50,13 +50,6 @@
     <p class="flex-1 font-mono text-xs text-muted">
       {text().f("me.owned.count", { count: local.data.owned.length })}
     </p>
-    {#if Object.keys(local.data.ownedAddedAt).length > 0}
-      <span class="flex items-center gap-1.5 text-xs text-muted">
-        <span class="border border-now px-1 font-mono text-[10px] font-bold text-now"
-          >{text().t("me.owned.new")}</span
-        >{text().t("me.owned.newHint")}
-      </span>
-    {/if}
   </div>
 
   {#if local.data.owned.length === 0 && shown.length === 0}
@@ -118,8 +111,7 @@
     </ul>
   {/if}
 
-  <div class="flex flex-wrap items-center gap-3 border-t border-line pt-3">
-    <p class="min-w-0 flex-1 text-xs text-muted">{text().t("me.owned.hint")}</p>
+  <div class="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-3">
     <button
       type="button"
       class="chamfer press min-h-10 bg-brand px-4 text-sm font-bold text-brand-fg"

@@ -171,5 +171,4 @@
       </div>
     {/if}
   </div>
-  <p class="text-xs text-muted">{text().t("now.timeline.hint")}</p>
 </section>

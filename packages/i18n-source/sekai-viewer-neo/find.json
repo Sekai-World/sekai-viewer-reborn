@@ -3,7 +3,6 @@
   "find.cardsMeta": "{count, plural, one {# card} other {# cards}} · new → old",
   "find.clear": "Clear all",
   "find.events": "Events",
-  "find.hint.start": "Tap an avatar below to start, or type a name.",
   "find.label.attrRarity": "Attribute · Rarity",
   "find.label.characters": "Characters · pick several",
   "find.loadingRelated": "Looking for events and songs…",

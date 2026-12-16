@@ -139,7 +139,10 @@
     </label>
   </form>
 
-  <div class="flex min-h-10 flex-wrap items-center gap-1.5" aria-live="polite">
+  <div
+    class={["flex flex-wrap items-center gap-1.5", tokens.length > 0 ? "min-h-10" : "hidden"]}
+    aria-live="polite"
+  >
     {#each tokens as token (token.key)}
       <button
         type="button"
@@ -158,8 +161,6 @@
         onclick={() => navigate("/find", { replace: true, reset: false })}
         >{text().t("find.clear")}</button
       >
-    {:else}
-      <p class="text-sm text-muted">{text().t("find.hint.start")}</p>
     {/if}
   </div>
 

@@ -17,7 +17,6 @@
 </script>
 
 <div class="flex flex-col gap-4 px-4 pt-4 pb-8">
-  <p class="text-sm text-muted">{text().t("shortcuts.intro")}</p>
   <dl class="flex flex-col gap-px border border-line bg-line">
     {#each list as shortcut, index (index)}
       <div class="flex min-h-11 items-center justify-between gap-3 bg-surf px-3">
@@ -35,7 +34,6 @@
   <div class="border border-line">
     <Switch
       label={text().t("settings.shortcuts")}
-      hint={text().t("settings.shortcuts.hint")}
       checked={prefs.current.shortcuts}
       onchange={(checked) => prefs.set("shortcuts", checked)}
     />

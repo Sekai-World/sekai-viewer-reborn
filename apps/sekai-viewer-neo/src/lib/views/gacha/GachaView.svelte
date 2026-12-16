@@ -476,11 +476,9 @@
           href={poolHref}
           class="flex min-h-14 items-center gap-3 bg-surf px-3 py-2 hover:text-hi"
         >
-          <span class="flex min-w-0 flex-1 flex-col">
-            <span class="font-bold">{text().f("gacha.allCards", { count: pool.cards.length })}</span
-            >
-            <span class="text-xs text-muted">{text().t("gacha.allCardsHint")}</span>
-          </span>
+          <span class="min-w-0 flex-1 font-bold"
+            >{text().f("gacha.allCards", { count: pool.cards.length })}</span
+          >
           <span aria-hidden="true">›</span>
         </LayerLink>
       </li>

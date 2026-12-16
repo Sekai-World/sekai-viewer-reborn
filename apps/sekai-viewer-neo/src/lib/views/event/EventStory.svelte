@@ -67,5 +67,4 @@
       </li>
     {/each}
   </ul>
-  <p class="text-xs text-muted">{text().t("event.story.note")}</p>
 {/if}

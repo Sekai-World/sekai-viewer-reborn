@@ -1,6 +1,6 @@
 {
   "reader.auto": "Auto",
-  "reader.cast": "Cast in this chapter · tap an avatar to show only their lines",
+  "reader.cast": "Cast in this chapter",
   "reader.chapterCount": "{count, plural, one {# chapter} other {# chapters}}",
   "reader.chapterN": "Chapter {n}",
   "reader.chapterOf": "Chapter {n} / {total}",

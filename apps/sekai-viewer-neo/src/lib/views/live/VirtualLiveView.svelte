@@ -232,7 +232,6 @@
       {#if !onStage}
         <Switch
           label={text().t("live.remind")}
-          hint={text().t("live.remindHint")}
           checked={reminded(next)}
           onchange={() => next && toggleReminder(next)}
         />
@@ -323,7 +322,6 @@
             {/each}
           </ul>
         </div>
-        <p class="text-xs text-muted">{text().t("live.slotNote")}</p>
       {/if}
     </Section>
   {/if}

@@ -6,7 +6,6 @@
   "model.cardNote": "Cards have no model of their own: these are {name}'s models.",
   "model.copied": "Link copied",
   "model.copyLink": "Copy link to this view",
-  "model.copyLinkHint": "The link carries the model, costume, motion, expression and background; whoever opens it sees the same picture.",
   "model.costume": "Costume",
   "model.costume.base": "Base",
   "model.costume.both": "The chibi wears the same costume where it has one.",

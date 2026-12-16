@@ -7,7 +7,9 @@
   import { attrName, characterName, rarityName } from "#lib/content-labels.js";
   import { formatMonthDay } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
+  import { openLayer } from "#lib/layers/controller.js";
   import { local } from "#lib/local/local-store.svelte.js";
+  import { hit } from "#lib/motion/hit.js";
   import type { CardListItem } from "#lib/server/loaders/cards.js";
   import type { NowData } from "#lib/server/loaders/now.js";
   import LayerLink from "../LayerLink.svelte";
@@ -49,13 +51,18 @@
   <div class="h-32 animate-pulse bg-line" aria-hidden="true"></div>
 {:else if oshi === null}
   <Section title={text().t("now.oshi.title")}>
-    <a
-      href="/characters"
-      class="lanes flex min-h-14 items-center gap-3 border border-dashed border-line2 px-4 py-3 text-sm hover:text-hi"
+    <button
+      type="button"
+      class="lanes press flex min-h-14 w-full items-center gap-3 border border-dashed border-line2 px-4 py-3 text-left text-sm font-bold text-hi"
+      use:hit
+      onclick={() => openLayer("oshi")}
     >
-      <span class="flex-1 text-muted">{text().t("now.oshi.empty")}</span>
-      <span class="font-bold text-hi">{text().t("now.oshi.pick")} ›</span>
-    </a>
+      <span
+        class="flex size-8 items-center justify-center rounded-full border-2 border-dashed border-line2"
+        aria-hidden="true">+</span
+      >
+      {text().t("now.oshi.pick")}
+    </button>
   </Section>
 {:else}
   <Section title={text().f("now.oshi.titleNamed", { name })}>

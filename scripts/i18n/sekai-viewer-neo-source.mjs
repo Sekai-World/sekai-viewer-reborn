@@ -40,10 +40,6 @@ const templateKeys = [
     keys: motionLevels.map((level) => `settings.motion.${level}`)
   },
   {
-    pattern: /`settings\.motion\.hint\.\$\{/,
-    keys: motionLevels.map((level) => `settings.motion.hint.${level}`)
-  },
-  {
     pattern: /`settings\.fx\.intro\.\$\{/,
     keys: ["off", "session", "load"].map((mode) => `settings.fx.intro.${mode}`)
   },
@@ -53,7 +49,7 @@ const templateKeys = [
   },
   {
     pattern: /`settings\.fx\.\$\{name\}/,
-    keys: fxSwitches.flatMap((name) => [`settings.fx.${name}`, `settings.fx.${name}.hint`])
+    keys: fxSwitches.map((name) => `settings.fx.${name}`)
   },
   {
     pattern: /`unit\.\$\{/,

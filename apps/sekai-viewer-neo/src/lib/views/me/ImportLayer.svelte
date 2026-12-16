@@ -1,7 +1,6 @@
 <script lang="ts">
   // The bulk-add layer (spec III.9): marks many cards owned at once by unit and rarity, and
   // restores a backup file.
-  import { MediaQuery } from "svelte/reactivity";
   import { unitCodes, unitColorByCode, unitMembers, type UnitCode } from "@platform/sekai-domain";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
@@ -16,7 +15,6 @@
   import { matchCards } from "./me-data.js";
 
   const text = useText();
-  const desktop = new MediaQuery("min-width: 64rem", true);
   const index = useCardIndex(() => prefs.current.region);
 
   const rarities = ["rarity_4", "rarity_3", "rarity_2", "rarity_1", "rarity_birthday"] as const;
@@ -153,13 +151,7 @@
               : text().t("me.import.nothing")}
           </button>
           <p class="text-xs text-muted" role="status">
-            {#if added !== null}
-              {desktop.current
-                ? text().f("me.import.addedDesktop", { count: added })
-                : text().f("me.import.added", { count: added })}
-            {:else}
-              {text().t("me.import.noRepeat")}
-            {/if}
+            {#if added !== null}{text().f("me.import.added", { count: added })}{/if}
           </p>
         {/if}
       </div>
@@ -209,9 +201,8 @@
   </Section>
 
   <Section title={text().t("me.import.account")}>
-    <div class="flex flex-col gap-0.5 border border-line bg-surf p-3 opacity-60">
-      <span class="text-sm font-bold">{text().t("me.import.accountLater")}</span>
-      <span class="text-xs text-muted">{text().t("me.import.accountHint")}</span>
+    <div class="border border-line bg-surf p-3 text-sm font-bold opacity-60">
+      {text().t("me.import.accountLater")}
     </div>
   </Section>
 </div>

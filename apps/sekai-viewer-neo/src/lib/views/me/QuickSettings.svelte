@@ -38,10 +38,7 @@
       use:hit
       onclick={() => openLayer("settings")}
     >
-      <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span class="text-sm font-bold">{text().t("me.settings.all")}</span>
-        <span class="text-xs text-muted">{text().t("me.settings.allHint")}</span>
-      </span>
+      <span class="min-w-0 flex-1 text-sm font-bold">{text().t("me.settings.all")}</span>
       <Icon icon={chevronRight} class="text-muted" />
     </button>
   </div>

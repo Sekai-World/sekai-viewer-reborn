@@ -19,7 +19,6 @@
     timeZoneModes
   } from "#lib/prefs/prefs.js";
   import { setRegion } from "#lib/prefs/region.js";
-  import { regionTimeZones } from "@platform/sekai-domain";
   import StatTile from "./content/StatTile.svelte";
   import { exportBackup } from "#lib/local/backup.js";
   import { local } from "#lib/local/local-store.svelte.js";
@@ -37,6 +36,20 @@
 
   const text = useText();
   const t = (key: string): string => text().t(key);
+  // Only the choices whose name alone does not say what they do get a line under them.
+  const reminderHints = $derived<Partial<Record<ReminderKind, string>>>({
+    eventEnd: t("settings.reminders.eventEnd.hint"),
+    oshiCard: t("settings.reminders.oshiCard.hint"),
+    live: t("settings.reminders.live.hint")
+  });
+  const motionHints = $derived<Partial<Record<string, string>>>({
+    subtle: t("settings.motion.hint.subtle"),
+    standard: t("settings.motion.hint.standard")
+  });
+  const fxHints = $derived<Partial<Record<string, string>>>({
+    hits: t("settings.fx.hits.hint"),
+    wordmark: t("settings.fx.wordmark.hint")
+  });
 
   // ---- sections: the desktop navigation lists them and marks the one in view ----
   const sections = [
@@ -139,7 +152,6 @@
       timeZoneName: "short"
     }).format(now)
   );
-  const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   // ---- local data ----
   let exported = $state<{ name: string; size: number } | null>(null);
@@ -240,11 +252,6 @@
             value={prefs.current.region}
             onchange={setRegion}
           />
-          <span class="text-xs text-muted">
-            {prefs.current.region === "jp"
-              ? text().t("settings.server.hintJp")
-              : text().f("settings.server.hint", { server: prefs.current.region.toUpperCase() })}
-          </span>
         </div>
         <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
           <span class="text-sm font-bold">{t("shared.settings.interfaceLanguage")}</span>
@@ -278,17 +285,12 @@
       <div class="flex flex-col gap-px border border-line bg-line">
         <Switch
           label={t("settings.spoilers.hide")}
-          hint={t("settings.spoilers.hideHint")}
           checked={prefs.current.hideSpoilers}
           onchange={(checked) => prefs.set("hideSpoilers", checked)}
         />
         <Switch
           label={t("settings.spoilers.jpFirst")}
-          hint={prefs.current.region === "jp"
-            ? t("settings.spoilers.jpFirstJp")
-            : text().f("settings.spoilers.jpFirstHint", {
-                server: prefs.current.region.toUpperCase()
-              })}
+          hint={prefs.current.region === "jp" ? t("settings.spoilers.jpFirstJp") : undefined}
           checked={prefs.current.hideJpFirst}
           disabled={prefs.current.region === "jp"}
           onchange={(checked) => prefs.set("hideJpFirst", checked)}
@@ -319,10 +321,7 @@
           <ThemePicker />
         </div>
         <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
-          <span class="flex flex-col gap-0.5">
-            <span class="text-sm font-bold">{t("settings.accent")}</span>
-            <span class="text-xs text-muted">{t("settings.accentHint")}</span>
-          </span>
+          <span class="text-sm font-bold">{t("settings.accent")}</span>
           <div role="radiogroup" aria-label={t("settings.accent")} class="flex flex-wrap gap-2">
             {#each accentChoices as accent (accent)}
               <button
@@ -353,10 +352,7 @@
           </div>
         </div>
         <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
-          <span class="flex flex-col gap-0.5">
-            <span class="text-sm font-bold">{t("settings.storyFont")}</span>
-            <span class="text-xs text-muted">{t("settings.storyFontHint")}</span>
-          </span>
+          <span class="text-sm font-bold">{t("settings.storyFont")}</span>
           <Segmented
             label={t("settings.storyFont")}
             options={storyFontSizes.map((size) => ({
@@ -397,14 +393,6 @@
             value={prefs.current.timeZone}
             onchange={(value) => prefs.set("timeZone", value)}
           />
-          <span class="text-xs text-muted">
-            {prefs.current.timeZone === "server"
-              ? text().f("settings.time.serverHint", {
-                  server: prefs.current.region.toUpperCase(),
-                  zone: regionTimeZones[prefs.current.region]
-                })
-              : text().f("settings.time.localHint", { zone: deviceZone })}
-          </span>
           <span class="font-mono text-xs"
             >{text().f("settings.time.example", { time: exampleTime })}</span
           >
@@ -412,7 +400,7 @@
         {#each reminderKinds as kind (kind)}
           <Switch
             label={t(`settings.reminders.${kind}`)}
-            hint={t(`settings.reminders.${kind}.hint`)}
+            hint={reminderHints[kind]}
             checked={prefs.current.reminders[kind]}
             onchange={(checked) => setReminder(kind, checked)}
           />
@@ -466,7 +454,9 @@
             value={prefs.level}
             onchange={(value) => prefs.setLevel(value)}
           />
-          <span class="text-xs text-muted">{t(`settings.motion.hint.${prefs.level}`)}</span>
+          {#if motionHints[prefs.level]}
+            <span class="text-xs text-muted">{motionHints[prefs.level]}</span>
+          {/if}
           {#if prefs.current.motion === "auto"}
             <span class="text-xs text-muted">{t("settings.motion.followingDevice")}</span>
           {:else}
@@ -515,7 +505,7 @@
           {#each fxSwitches as name (name)}
             <Switch
               label={t(`settings.fx.${name}`)}
-              hint={t(`settings.fx.${name}.hint`)}
+              hint={fxHints[name]}
               checked={prefs.current.customFx[name]}
               onchange={(checked) => prefs.setFx(name, checked)}
             />
@@ -547,7 +537,6 @@
       <div class="border border-line">
         <Switch
           label={t("settings.shortcuts")}
-          hint={t("settings.shortcuts.hint")}
           checked={prefs.current.shortcuts}
           onchange={(checked) => prefs.set("shortcuts", checked)}
         />

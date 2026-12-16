@@ -48,7 +48,6 @@
           </li>
         {/each}
       </ul>
-      <p class="text-xs text-muted">{text().t("event.rank.note")}</p>
     </Section>
   {:else}
     <p class="lanes border border-dashed border-line2 p-5 text-sm text-muted">

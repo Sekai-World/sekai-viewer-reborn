@@ -176,7 +176,6 @@
                 >{text().f("now.same.gacha", { days: left.days, clock: left.clock })}</span
               >
               <span class="line-clamp-2 font-bold">{gacha.name}</span>
-              <span class="mt-auto text-xs text-muted">{text().t("now.same.gachaHint")}</span>
             </LayerLink>
           </li>
         {/each}
@@ -189,7 +188,6 @@
                 })}</span
               >
               <span class="line-clamp-2 font-bold">{data.nextLive.name}</span>
-              <span class="mt-auto text-xs text-muted">{text().t("now.same.liveHint")}</span>
             </LayerLink>
           </li>
         {/if}
@@ -202,7 +200,6 @@
                 })}</span
               >
               <span class="line-clamp-2 font-bold">{data.newestSong.title}</span>
-              <span class="mt-auto text-xs text-muted">{text().t("now.same.songHint")}</span>
             </LayerLink>
           </li>
         {/if}
@@ -259,7 +256,6 @@
           class="flex min-h-14 flex-col justify-center border border-line bg-surf px-3 py-2 hover:text-hi"
         >
           <span class="truncate font-bold">{find.label}</span>
-          <span class="text-xs text-muted">{text().t("now.lastSeen.hint")}</span>
         </a>
       </section>
     {/if}

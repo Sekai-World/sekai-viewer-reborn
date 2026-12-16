@@ -630,7 +630,6 @@
             copied ? "model.copied" : "model.copyLink"
           )}
         </Chip>
-        <p class="text-xs text-muted">{text().t("model.copyLinkHint")}</p>
       </div>
     </section>
   </div>

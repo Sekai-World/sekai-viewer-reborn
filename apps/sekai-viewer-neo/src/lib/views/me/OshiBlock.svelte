@@ -55,12 +55,9 @@
 
 <!-- Phones -->
 <section class="flex flex-col gap-2 lg:hidden" aria-labelledby="me-oshi">
-  <div class="flex min-h-8 items-center gap-2">
-    <h2 id="me-oshi" class="tick-heading min-w-0 flex-1 truncate text-[15px] font-black">
-      {text().t("me.oshi.title")}
-    </h2>
-    <span class="shrink-0 text-xs text-muted">{text().t("me.oshi.local")}</span>
-  </div>
+  <h2 id="me-oshi" class="tick-heading flex min-h-8 items-center truncate text-[15px] font-black">
+    {text().t("me.oshi.title")}
+  </h2>
   <div class="flex flex-col gap-3 border border-line bg-surf p-3">
     <ul class="no-scrollbar flex gap-3 overflow-x-auto">
       {#each local.data.oshi as id (id)}
@@ -95,9 +92,6 @@
       </li>
     </ul>
     {@render confirmRow("border-line bg-bg", "bg-brand text-brand-fg")}
-    <p class="text-xs text-muted">
-      {local.data.oshi.length > 0 ? text().t("me.oshi.hint") : text().t("me.oshi.empty")}
-    </p>
   </div>
 </section>
 
@@ -142,13 +136,10 @@
       class="flex size-16 items-center justify-center rounded-full border-2 border-dashed border-brand-fg/70 text-2xl"
       aria-hidden="true">+</span
     >
-    <span class="text-[13px] font-bold">
-      {local.data.oshi.length > 0 ? text().t("me.oshi.pick") : text().t("me.oshi.empty")}
-    </span>
+    <span class="text-[13px] font-bold">{text().t("me.oshi.pick")}</span>
   </button>
   {@render confirmRow("basis-full border-brand-fg/40 bg-brand-fg/10", "bg-brand-fg text-brand")}
   <div class="ml-auto flex flex-col items-end gap-2">
-    <span class="font-mono text-[11px] opacity-90">{text().t("me.oshi.localAll")}</span>
     <div class="flex gap-1.5">
       <button
         type="button"

@@ -105,11 +105,8 @@
 {/snippet}
 
 <div class="flex flex-col gap-3">
-  <span class="flex flex-col gap-0.5">
-    <span class="text-sm font-bold">
-      {t("settings.theme")} · <span class="text-hi">{chosenName}</span>
-    </span>
-    <span class="text-xs text-muted">{t("settings.themeHint")}</span>
+  <span class="text-sm font-bold">
+    {t("settings.theme")} · <span class="text-hi">{chosenName}</span>
   </span>
   <div
     role="radiogroup"

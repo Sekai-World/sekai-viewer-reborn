@@ -67,12 +67,9 @@
                 href={`/find${find.query ? `?${find.query.replace(/^\?/, "")}` : ""}`}
                 class="flex min-h-14 items-center gap-3 bg-surf px-3 py-2 hover:text-hi"
               >
-                <span class="flex min-w-0 flex-1 flex-col">
-                  <span class="truncate font-bold"
-                    >{text().f("me.history.lastFind", { query: find.label })}</span
-                  >
-                  <span class="text-xs text-muted">{text().t("me.history.lastFindHint")}</span>
-                </span>
+                <span class="min-w-0 flex-1 truncate font-bold"
+                  >{text().f("me.history.lastFind", { query: find.label })}</span
+                >
                 <span aria-hidden="true">›</span>
               </a>
             </li>

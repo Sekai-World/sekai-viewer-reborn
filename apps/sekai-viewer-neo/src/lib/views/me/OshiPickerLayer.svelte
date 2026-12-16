@@ -13,7 +13,6 @@
 </script>
 
 <div data-reveal class="flex flex-col gap-4 p-4 pb-8 lg:p-5">
-  <p class="text-sm text-muted">{text().t("me.oshi.pickHint")}</p>
   <CharacterPicker
     selected={local.data.oshi}
     ontoggle={local.toggleOshi}
@@ -21,7 +20,7 @@
     label={text().t("me.oshi.title")}
   />
   <p class="min-h-5 text-sm font-bold" role="status">
-    {local.data.oshi.length > 0 ? chosen : text().t("me.oshi.none")}
+    {chosen}
   </p>
   <button
     type="button"

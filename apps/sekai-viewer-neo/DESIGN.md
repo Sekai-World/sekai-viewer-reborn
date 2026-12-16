@@ -15,7 +15,11 @@ non-visual helpers: `env-url`, `shared-settings`, `character-colors`, `i18n-pend
   judgment line as "now", notes as timeline items, framed cards) are drawn with CSS and SVG.
   Never ship game UI assets as decoration.
 - **Plain, purposeful copy.** No filler, no invented content. A page that is not built yet
-  says so in one line.
+  says so in one line. No explanatory lines by default: a control, link or list carries a muted
+  line under it only when its name cannot say something the visitor needs (a non-obvious
+  condition, a calculation's assumptions, what a destructive action deletes, why an option is
+  off). No "tap X to…" for ordinary controls, no "saved on this device" notes, no subtitle that
+  repeats the title. Errors and empty states say what happened in one line.
 - **Fast to operate with a thumb, a mouse or a keyboard.** Every action is reachable by touch
   (44 px targets), pointer and keyboard, and every motion can be turned off.
 
@@ -376,4 +380,4 @@ overwriting.
 
 Me › My oshi is edited where it is: "+" opens a sheet with the 26 characters by unit (a tap adds
 or takes out, saved at once), and each oshi has a remove button that asks once before taking it
-out. Tapping an oshi's avatar still opens the character.
+out. Tapping an oshi's avatar still opens the character. The empty oshi box on Now opens the same sheet.
