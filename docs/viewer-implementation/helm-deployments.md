@@ -280,10 +280,17 @@ Before turning it on for a host, Cloudflare needs:
    `src/lib/region-query.ts`, `src/lib/spoiler-query.ts` and
    `src/lib/card-list-view.ts`).
 
-5. A purge of everything on the host after each deploy: cached HTML names that
-   build's `/_app/immutable/` files, cached data can name its `siteVersion`,
-   and both can be served stale for up to 7 days (the `catalogue` tier's
-   `stale-while-revalidate`).
+5. A purge by cache tag `site-pages` after each deploy (or of everything on
+   the host, if purge by tag is unavailable on the zone's plan; the zone owner
+   must confirm which applies): cached HTML names that build's
+   `/_app/immutable/` files, cached data can name its `siteVersion`, and both
+   can be served stale for up to 7 days (the `catalogue` tier's
+   `stale-while-revalidate`). With `PAGE_CACHE` on, every page,
+   `__data.json` and endpoint answer the edge may keep carries
+   `Cache-Tag: site-pages` (`PAGE_CACHE_TAG` in `page-cache.ts`); composed
+   pictures (`/img/`) and `private, no-store` answers carry none, so the
+   purge leaves the versioned pictures cached. classic-site sends the same tag,
+   so the purge also drops its pages (they are fetched again on demand).
 
 ### Composed card pictures
 
@@ -431,7 +438,16 @@ its URL is read. Server-side reads need an absolute base URL, so with a path-onl
 `SEKAI_REMOTE_ASSET_BASE_URL`, or every picture answers 502.
 
 A 200 carries a strong `ETag`, and a request whose `If-None-Match` names it
-gets a 304. Both carry `Cache-Control: public, max-age=31536000, immutable`
+gets a 304. A complete picture's ETag is a hash of its canonical URL
+(`getPictureEtag` in `@platform/image-composer/server`), so a request naming
+it (strong or `W/`) is answered 304 after the switch, `Referer` and URL checks
+without reading or composing anything: Cloudflare's revalidation after the
+30-day edge TTL costs no render. The URL is immutable and only a complete 200
+sends that ETag, so the 304 holds even if the art has since left the store. A
+picture drawn without an optional layer has the ETag `"partial-…"` of its
+bytes, never the complete one, so its revalidation renders again and a later
+complete picture replaces it. `If-None-Match: *` is answered only after a
+render (304 for a picture that exists, 404 for one whose art is missing). Both carry `Cache-Control: public, max-age=31536000, immutable`
 (a URL never changes its picture; a new look gets a new `v`), and with
 `PAGE_CACHE` on also
 `Cloudflare-CDN-Cache-Control: max-age=2592000, stale-while-revalidate=31536000`.
@@ -489,7 +505,9 @@ Managed Challenge.
 The Cache Rule and the cache key above must cover `/img/` with every parameter
 listed for composed images under the cache key. Cloudflare caches `.webp` by default and honours the origin's
 `Cache-Control`, so pictures are kept at the edge even with `PAGE_CACHE` off.
-A post-deploy purge also drops them; they are re-composed on demand.
+The post-deploy purge by the `site-pages` tag leaves them cached, since they
+carry no `Cache-Tag`; a purge of everything on the host drops them too, and
+they are re-composed on demand.
 
 `envFrom` and `extraEnv` can
 be set per app for simple Secret/ConfigMap references and additional

@@ -2,12 +2,13 @@
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  getPictureEtag,
   PictureRendererBusyError,
   PictureRenderTimeoutError,
   PictureSourceMissingError,
   type RenderedPicture
 } from "@platform/image-composer/server";
-import type { PictureSpec } from "@platform/image-composer";
+import { parsePictureUrl, type PictureSpec } from "@platform/image-composer";
 import {
   createComposedImageHandler,
   type ComposedImageRenderer
@@ -56,6 +57,14 @@ const HONOR_PATH = "/img/honor/regular/en/main.webp";
 const BONDS_PATH = "/img/honor/bonds/en/main.webp";
 const BONDS_QUERY = "?u1=21&u2=26&w=honorname_2126_01_03&r=3&lv=2&v=1";
 
+/** The complete-picture ETag of a canonical `/img/…` URL. */
+const etagOf = (target: string): string => {
+  const url = new URL(target, "https://site.example.test");
+  const parsed = parsePictureUrl(url.pathname.slice("/img/".length), url.search);
+  if (!parsed.ok) throw new Error(`not a picture URL: ${target}`);
+  return getPictureEtag(parsed.spec);
+};
+
 const picture: RenderedPicture = {
   body: new Uint8Array([82, 73, 70, 70]),
   etag: '"picture-etag"',
@@ -63,7 +72,13 @@ const picture: RenderedPicture = {
   complete: true
 };
 
-const fakeRenderer = (render: ComposedImageRenderer["render"] = async () => picture) => ({
+/** A renderer of `picture`, tagged as the real one tags a complete picture. */
+const fakeRenderer = (
+  render: ComposedImageRenderer["render"] = async (spec) => ({
+    ...picture,
+    etag: getPictureEtag(spec)
+  })
+) => ({
   render: vi.fn(render)
 });
 
@@ -306,23 +321,93 @@ describe("composed image answers", () => {
       "cache-control": IMAGE_BROWSER_CACHE_CONTROL,
       "content-length": "4",
       "content-type": "image/webp",
-      etag: '"picture-etag"'
+      etag: etagOf(`${PATH}${QUERY}`)
     });
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(picture.body);
   });
 
-  it.each(['"picture-etag"', 'W/"picture-etag"', '"other", "picture-etag"', "*"])(
-    "answers If-None-Match %s with 304 and the cache headers",
-    async (ifNoneMatch) => {
+  it.each([
+    ["the ETag", (etag: string) => etag],
+    ["the weak ETag", (etag: string) => `W/${etag}`],
+    ["a list with the ETag", (etag: string) => `"other", ${etag}`],
+    ["the ETag and *", (etag: string) => `*, ${etag}`]
+  ])(
+    "answers If-None-Match naming %s of the complete picture with 304, without a render",
+    async (_label, ifNoneMatch) => {
+      const etag = etagOf(`${PATH}${QUERY}`);
+      const renderer = fakeRenderer();
       const response = await answer(`${PATH}${QUERY}`, {
-        headers: { "if-none-match": ifNoneMatch }
+        renderer,
+        headers: { "if-none-match": ifNoneMatch(etag) }
       });
       expect(response.status).toBe(304);
       expect(await response.text()).toBe("");
-      expect(response.headers.get("etag")).toBe('"picture-etag"');
-      expect(response.headers.get("cache-control")).toBe(IMAGE_BROWSER_CACHE_CONTROL);
+      expect(Object.fromEntries(response.headers)).toEqual({
+        "cache-control": IMAGE_BROWSER_CACHE_CONTROL,
+        etag
+      });
+      expect(renderer.render).not.toHaveBeenCalled();
     }
   );
+
+  it("tells the complete ETag of each URL apart", async () => {
+    const renderer = fakeRenderer();
+    const response = await answer(`${PATH}?r=4&a=pure&v=2`, {
+      renderer,
+      headers: { "if-none-match": etagOf(`${PATH}${QUERY}`) }
+    });
+    expect(response.status).toBe(200);
+    expect(renderer.render).toHaveBeenCalledOnce();
+  });
+
+  // RFC 9110: `*` is false only when a current representation exists, which only a render tells.
+  it("renders for If-None-Match *: 304 for a picture that exists, 404 for one that does not", async () => {
+    const renderer = fakeRenderer();
+    const response = await answer(`${PATH}${QUERY}`, {
+      renderer,
+      headers: { "if-none-match": "*" }
+    });
+    expect(response.status).toBe(304);
+    expect(response.headers.get("etag")).toBe(etagOf(`${PATH}${QUERY}`));
+    expect(renderer.render).toHaveBeenCalledOnce();
+
+    const missing = fakeRenderer(async () => {
+      throw new PictureSourceMissingError("thumbnail/chara/res001_no001_normal.webp");
+    });
+    const absent = await answer(`${PATH}${QUERY}`, {
+      renderer: missing,
+      headers: { "if-none-match": "*" }
+    });
+    expect(absent.status).toBe(404);
+    expect(absent.headers.get("etag")).toBeNull();
+    expect(missing.render).toHaveBeenCalledOnce();
+  });
+
+  it("checks the gates before the ETag shortcut", async () => {
+    const ifNoneMatch = { "if-none-match": `*, ${etagOf(`${PATH}${QUERY}`)}` };
+    const renderer = fakeRenderer();
+    publicEnv.PUBLIC_COMPOSED_CARD_THUMBNAILS = "false";
+    expect((await answer(`${PATH}${QUERY}`, { renderer, headers: ifNoneMatch })).status).toBe(404);
+    publicEnv.PUBLIC_COMPOSED_CARD_THUMBNAILS = "true";
+    const refused = await answer(`${PATH}${QUERY}`, {
+      renderer,
+      allowedReferers: "site.example.test",
+      headers: { ...ifNoneMatch, referer: "https://hotlinker.test/" }
+    });
+    expect(refused.status).toBe(403);
+    for (const [target, status] of [
+      [`${PATH}?a=cool&r=4&v=2`, 400],
+      [`${PATH}${QUERY}&w=1`, 400],
+      [`${PATH}?r=4&a=cool&v=3`, 404],
+      [`/img/card/banner/en/res001_no001_normal.webp${QUERY}`, 404]
+    ] as const) {
+      const response = await answer(target, { renderer, headers: ifNoneMatch });
+      expect(response.status, target).toBe(status);
+      expect(response.headers.get("cache-control")).toBe(NO_STORE_CONTROL);
+      expect(response.headers.get("etag")).toBeNull();
+    }
+    expect(renderer.render).not.toHaveBeenCalled();
+  });
 
   it("sends the picture for another ETag", async () => {
     const response = await answer(`${PATH}${QUERY}`, { headers: { "if-none-match": '"old"' } });
@@ -330,18 +415,24 @@ describe("composed image answers", () => {
   });
 
   it("keeps a picture drawn without an optional layer briefly, 200 and 304 alike", async () => {
-    const renderer = fakeRenderer(async () => ({ ...picture, complete: false }));
+    const renderer = fakeRenderer(async () => ({
+      ...picture,
+      etag: '"partial-picture"',
+      complete: false
+    }));
     const response = await answer(`${PATH}${QUERY}`, { renderer });
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe(IMAGE_PARTIAL_BROWSER_CACHE_CONTROL);
     expect(response.headers.get("cache-control")).not.toContain("immutable");
-    expect(response.headers.get("etag")).toBe('"picture-etag"');
+    expect(response.headers.get("etag")).toBe('"partial-picture"');
+    // Its ETag is not the complete one, so its revalidation renders again.
     const revalidation = await answer(`${PATH}${QUERY}`, {
       renderer,
-      headers: { "if-none-match": '"picture-etag"' }
+      headers: { "if-none-match": '"partial-picture"' }
     });
     expect(revalidation.status).toBe(304);
     expect(revalidation.headers.get("cache-control")).toBe(IMAGE_PARTIAL_BROWSER_CACHE_CONTROL);
+    expect(renderer.render).toHaveBeenCalledTimes(2);
   });
 
   it("answers a render past its deadline with 502", async () => {
@@ -559,6 +650,8 @@ describe("GET /img/[...path]", () => {
 
     const partial = await get(target);
     expect(partial.status).toBe(200);
+    expect(partial.headers.get("etag")).toMatch(/^"partial-[\w-]{43}"$/);
+    expect(partial.headers.get("etag")).not.toBe(etagOf(target));
     expect(partial.headers.get("cache-control")).toBe(IMAGE_PARTIAL_BROWSER_CACHE_CONTROL);
     expect(partial.headers.get("cloudflare-cdn-cache-control")).toBe(
       IMAGE_PARTIAL_EDGE_CACHE_CONTROL
@@ -620,12 +713,16 @@ describe("GET /img/[...path]", () => {
     const response = await get(`${PATH}${QUERY}`);
     expect(response.headers.get("cache-control")).toBe(IMAGE_BROWSER_CACHE_CONTROL);
     expect(response.headers.get("cloudflare-cdn-cache-control")).toBe(IMAGE_EDGE_CACHE_CONTROL);
+    expect(response.headers.get("etag")).toBe(etagOf(`${PATH}${QUERY}`));
 
+    vi.mocked(fetch).mockClear();
     const revalidation = await get(`${PATH}${QUERY}`, {
       "if-none-match": response.headers.get("etag")!
     });
     expect(revalidation.status).toBe(304);
     expect(revalidation.headers.get("cloudflare-cdn-cache-control")).toBe(IMAGE_EDGE_CACHE_CONTROL);
+    // Answered from the URL alone: no art was read.
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("answers art missing from both buckets with 404 no-store", async () => {

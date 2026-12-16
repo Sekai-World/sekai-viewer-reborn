@@ -24,6 +24,7 @@ import {
   isDegradedLoadValue,
   isNotFoundRender,
   NO_STORE_CONTROL,
+  PAGE_CACHE_TAG,
   getFirstScreenBudgetMs,
   isPageCacheEligible,
   PAGE_CACHE_HOLD_MS,
@@ -120,8 +121,10 @@ describe("page cache tiers", () => {
     });
     expect(getEdgeCacheHeaders("live")).toEqual({
       "cache-control": "public, max-age=0",
-      "cloudflare-cdn-cache-control": "max-age=60, stale-while-revalidate=3600"
+      "cloudflare-cdn-cache-control": "max-age=60, stale-while-revalidate=3600",
+      "cache-tag": "site-pages"
     });
+    expect(PAGE_CACHE_TAG).toBe("site-pages");
     expect(NO_STORE_CONTROL).toBe("private, no-store");
     // `s-maxage` would turn Cloudflare's stale-while-revalidate off.
     for (const value of Object.values(EDGE_CACHE_CONTROL)) expect(value).not.toContain("s-maxage");
@@ -268,6 +271,7 @@ describe("applyPageCache", () => {
     expect(applyPageCache(pageEvent(), response)).toBe(response);
     expect(response.headers.get("cache-control")).toBe("public, max-age=0");
     expect(response.headers.get("cloudflare-cdn-cache-control")).toBe(EDGE_CACHE_CONTROL.catalogue);
+    expect(response.headers.get("cache-tag")).toBe(PAGE_CACHE_TAG);
     expect(response.headers.has("vary")).toBe(false);
   });
 
@@ -276,6 +280,7 @@ describe("applyPageCache", () => {
     expect(applyPageCache(pageEvent(), response)).toBe(response);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(response.headers.has("cloudflare-cdn-cache-control")).toBe(false);
+    expect(response.headers.has("cache-tag")).toBe(false);
   });
 
   it("copies a redirect with immutable headers to mark it", () => {
@@ -292,6 +297,7 @@ describe("applyPageCache", () => {
       expect(applyPageCache(pageEvent({ userAgent: "Discordbot" }), response)).toBe(response);
       expect(response.headers.has("cache-control")).toBe(false);
       expect(response.headers.has("cloudflare-cdn-cache-control")).toBe(false);
+      expect(response.headers.has("cache-tag")).toBe(false);
     }
   });
 });
@@ -562,6 +568,7 @@ describe("jsonForEdge", () => {
       "content-type": "application/json",
       ...getEdgeCacheHeaders(tier)
     });
+    expect(response.headers.get("cache-tag")).toBe(PAGE_CACHE_TAG);
     await expect(response.text()).resolves.toBe('{"items":[1]}');
   });
 
@@ -773,6 +780,7 @@ describe("applyDataCache", () => {
       ...kitHeaders("application/json"),
       ...getEdgeCacheHeaders("catalogue")
     });
+    expect(response.headers.get("cache-tag")).toBe(PAGE_CACHE_TAG);
     await expect(response.text()).resolves.toBe(text);
   });
 

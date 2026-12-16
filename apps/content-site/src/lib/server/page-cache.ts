@@ -48,12 +48,20 @@ export const IMAGE_BROWSER_CACHE_CONTROL = "public, max-age=31536000, immutable"
 export const IMAGE_PARTIAL_BROWSER_CACHE_CONTROL = "public, max-age=300";
 export const IMAGE_PARTIAL_EDGE_CACHE_CONTROL = "max-age=300";
 
-/** The headers of a response the edge may keep under `profile`. */
+/**
+ * The `Cache-Tag` of every page, `__data.json` and endpoint answer the edge may keep, so a deploy
+ * can purge them by tag and leave the composed images (`/img/…`, untagged) cached: their URLs
+ * are versioned and never need a purge.
+ */
+export const PAGE_CACHE_TAG = "site-pages";
+
+/** The headers of a response the edge may keep under `profile`, tagged `PAGE_CACHE_TAG`. */
 export const getEdgeCacheHeaders = (
   profile: keyof typeof EDGE_CACHE_CONTROL
 ): Record<string, string> => ({
   "cache-control": EDGE_CACHED_BROWSER_CONTROL,
-  [CDN_CACHE_CONTROL_HEADER]: EDGE_CACHE_CONTROL[profile]
+  [CDN_CACHE_CONTROL_HEADER]: EDGE_CACHE_CONTROL[profile],
+  "cache-tag": PAGE_CACHE_TAG
 });
 
 /**

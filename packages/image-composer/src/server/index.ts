@@ -24,7 +24,10 @@ export {
 
 export type RenderedPicture = Readonly<{
   body: Uint8Array<ArrayBuffer>;
-  /** A strong ETag of the bytes, quotes included. */
+  /**
+   * A strong ETag, quotes included: `getPictureEtag(spec)` for a complete picture, and for one
+   * that left an optional layer out `"partial-…"` of its bytes, which never equals it.
+   */
   etag: string;
   contentType: "image/webp";
   /**
@@ -72,8 +75,19 @@ export class PictureRenderTimeoutError extends Error {
   }
 }
 
-const createEtag = (body: Uint8Array): string =>
-  `"${createHash("sha256").update(body).digest("base64url")}"`;
+const sha256 = (input: Uint8Array | string): string =>
+  createHash("sha256").update(input).digest("base64url");
+
+/**
+ * The strong ETag of the complete picture of `spec`, quotes included: a hash of its canonical URL
+ * (`buildPictureUrl`), which names the kind, region, every parameter and the composition version.
+ * It needs no render, so a revalidation of a complete picture can be answered without one.
+ */
+export const getPictureEtag = (spec: PictureSpec): string =>
+  `"${sha256(buildPictureUrl(spec, ""))}"`;
+
+/** The ETag of a picture that left an optional layer out: its own bytes, never `getPictureEtag`. */
+const createPartialEtag = (body: Uint8Array): string => `"partial-${sha256(body)}"`;
 
 /** At most `limit` places, each handed over to the first waiting entry once it is freed. */
 const createPlaces = (limit: number) => {
@@ -167,7 +181,12 @@ export const createPictureRenderer = ({
         composePicture(layout, remoteLayers)
           .then(
             ({ body, complete }) =>
-              resolve({ body, etag: createEtag(body), contentType: "image/webp", complete }),
+              resolve({
+                body,
+                etag: complete ? getPictureEtag(spec) : createPartialEtag(body),
+                contentType: "image/webp",
+                complete
+              }),
             reject
           )
           .catch(reject)

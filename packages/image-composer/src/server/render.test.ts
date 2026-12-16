@@ -16,6 +16,7 @@ import {
   DEFAULT_MAX_CONCURRENT_RENDERS,
   DEFAULT_MAX_QUEUED_RENDERS,
   DEFAULT_RENDER_TIMEOUT_MS,
+  getPictureEtag,
   PictureRendererBusyError,
   PictureRenderTimeoutError,
   PictureSourceMissingError,
@@ -607,6 +608,7 @@ describe("createPictureRenderer", () => {
     expect(b).toBe(a);
     expect(a.contentType).toBe("image/webp");
     expect(a.etag).toMatch(/^"[\w-]{43}"$/);
+    expect(a.etag).toBe(getPictureEtag(spec({ region: "jp" })));
 
     // Nothing is kept once answered: the next request renders again, to the same bytes.
     const again = await renderer.render(spec({ region: "jp" }));

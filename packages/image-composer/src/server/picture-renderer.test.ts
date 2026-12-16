@@ -1,7 +1,10 @@
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CardThumbnailSpec } from "../card-thumbnail";
+import { buildPictureUrl } from "../picture-url";
 import {
   createPictureRenderer,
+  getPictureEtag,
   PictureRendererBusyError,
   PictureRenderTimeoutError,
   PictureSourceMissingError
@@ -69,6 +72,31 @@ const gatedDraws = () => {
     started[index]!.resolve({ body: new Uint8Array([index]), complete: true });
   return { started, finish };
 };
+
+describe("createPictureRenderer ETags", () => {
+  const renderWith = (complete: boolean, body = new Uint8Array([7])) => {
+    vi.mocked(composePicture).mockResolvedValue({ body, complete });
+    return createPictureRenderer({ fetchRemoteLayer: async () => ART }).render(picture(0));
+  };
+
+  it("tags a complete picture with the hash of its canonical URL, before any render", async () => {
+    const url = buildPictureUrl(picture(0), "");
+    const etag = `"${createHash("sha256").update(url).digest("base64url")}"`;
+    expect(getPictureEtag(picture(0))).toBe(etag);
+    expect(getPictureEtag(picture(1))).not.toBe(etag);
+    await expect(renderWith(true)).resolves.toMatchObject({ etag, complete: true });
+    // Other bytes for the same URL keep the URL's ETag.
+    await expect(renderWith(true, new Uint8Array([8]))).resolves.toMatchObject({ etag });
+  });
+
+  it("tags a picture that left a layer out by its bytes, never with the complete ETag", async () => {
+    const body = new Uint8Array([7]);
+    const partial = await renderWith(false, body);
+    expect(partial.etag).toBe(`"partial-${createHash("sha256").update(body).digest("base64url")}"`);
+    expect(partial.etag).not.toBe(getPictureEtag(picture(0)));
+    expect((await renderWith(false, new Uint8Array([8]))).etag).not.toBe(partial.etag);
+  });
+});
 
 describe("createPictureRenderer stages", () => {
   beforeEach(() => {
