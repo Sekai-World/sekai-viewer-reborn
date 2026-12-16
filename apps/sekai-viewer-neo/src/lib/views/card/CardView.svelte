@@ -122,7 +122,8 @@
     />
   {/if}
 
-  <div class="grid grid-cols-3 gap-2">
+  <!-- Power and debut are as wide as their figures; the skill takes the rest and wraps. -->
+  <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-2">
     <StatTile label={text().t("card.power")} value={formatNumber(data.max?.total, text().locale)} />
     <StatTile
       label={text().t("card.skill")}
