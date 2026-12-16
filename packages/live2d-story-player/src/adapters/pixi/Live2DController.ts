@@ -243,6 +243,7 @@ export class Live2DController extends Live2DPlayer {
   };
   step_until_checkpoint = async (step: number, opts?: { silent?: boolean }) => {
     this.replay_silent = opts?.silent ?? false;
+    this.animate.instant = this.replay_silent;
     try {
       const snippets = this.scenarioData.Snippets;
 
@@ -306,6 +307,7 @@ export class Live2DController extends Live2DPlayer {
       return current >= snippets.length - 1 ? -1 : current;
     } finally {
       this.replay_silent = false;
+      this.animate.instant = false;
     }
   };
   /**
@@ -359,6 +361,8 @@ export class Live2DController extends Live2DPlayer {
       "Live2DController",
       `apply motion${to_last_frame ? " last frame" : ""}: ${costume}|${motion}|${expression}`
     );
+    // A silent replay (seeking) only needs where each motion ends, not to play it out.
+    const last_frame = to_last_frame || this.replay_silent;
     const model_data = this.modelData.find((n) => n.costume === costume);
     const current_model = this.current_costume.find((p) => p.costume === costume);
     const model_obj = this.layers.live2d.find(costume);
@@ -380,7 +384,7 @@ export class Live2DController extends Live2DPlayer {
           costume,
           motion,
           expression,
-          to_last_frame
+          last_frame
         )
       );
     } else {

@@ -145,6 +145,54 @@ const forgivingAudio = (HowlClass: typeof Howl): AudioAdapter => ({
   }
 });
 
+type ImageAdapter = NonNullable<
+  NonNullable<NonNullable<PixiStoryRuntimeOptions["loadOptions"]>["media"]>["image"]
+>;
+
+/** A transparent pixel: what a missing picture shows. */
+const BLANK_IMAGE =
+  "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
+/**
+ * Pictures that fail to load (a background missing from the asset host) stay blank instead of
+ * stopping the whole stage, as sounds do.
+ */
+const forgivingImage: ImageAdapter = {
+  create: () => new Image(),
+  load: (image, url, signal) =>
+    new Promise<void>((resolve, reject) => {
+      const clear = (): void => {
+        image.onload = null;
+        image.onerror = null;
+        signal.removeEventListener("abort", abort);
+      };
+      const abort = (): void => {
+        clear();
+        reject(signal.reason instanceof Error ? signal.reason : new Error("Aborted"));
+      };
+      if (signal.aborted) {
+        abort();
+        return;
+      }
+      image.onload = () => {
+        clear();
+        resolve();
+      };
+      image.onerror = () => {
+        image.onerror = null;
+        image.src = BLANK_IMAGE;
+      };
+      signal.addEventListener("abort", abort, { once: true });
+      image.crossOrigin = "anonymous";
+      image.src = url;
+    }),
+  release: (image) => {
+    image.onload = null;
+    image.onerror = null;
+    image.src = "";
+  }
+};
+
 const loadPhases = [
   Live2DLoadProgressType.Media,
   Live2DLoadProgressType.ModelData,
@@ -210,7 +258,7 @@ export const createStage = (options: StageOptions): Stage => {
             seVolume: SE_VOLUME,
             textAnimation: options.textAnimation
           },
-          loadOptions: { media: { audio: forgivingAudio(HowlClass) } },
+          loadOptions: { media: { audio: forgivingAudio(HowlClass), image: forgivingImage } },
           // The stage keeps the controller to replay to any line (see `seekStep`).
           createController: (application, size, loaded) => {
             controller = new pixi.Live2DController(

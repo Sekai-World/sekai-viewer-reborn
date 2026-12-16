@@ -263,6 +263,7 @@ const createAnimationController = () => {
   });
   return {
     abort_controller: abortController,
+    instant: false,
     abort: vi.fn(() => abortController.abort()),
     reset_abort: vi.fn(),
     wrapper: vi.fn(async (step: (ticker: Ticker) => void, finish: (ticker: Ticker) => boolean) => {
