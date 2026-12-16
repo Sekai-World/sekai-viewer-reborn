@@ -54,7 +54,7 @@
 </script>
 
 <header
-  class="hidden min-h-(--shell-top) items-center gap-6 bg-brand px-6 text-brand-fg lg:sticky lg:top-0 lg:z-30 lg:flex"
+  class="hidden min-h-(--shell-top) items-center gap-6 bg-brand [view-transition-name:shell-header] px-6 text-brand-fg lg:sticky lg:top-0 lg:z-30 lg:flex"
 >
   <a href="/" class="w-44 shrink-0" aria-label={text().t("header.home")}><Wordmark size="lg" /></a>
   <form role="search" action="/find" class="max-w-160 min-w-0 flex-1" onsubmit={submit}>

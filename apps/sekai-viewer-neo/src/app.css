@@ -45,8 +45,8 @@
   /* Shell metrics: the desktop header height and navigation width; layers align to them. */
   --shell-top: 72px;
   --shell-left: 200px;
-  /* Room the phone dock takes at the bottom (search row + entries + safe area). */
-  --dock-space: calc(132px + env(safe-area-inset-bottom));
+  /* Room the phone dock takes at the bottom (border, the entries row and the safe area). */
+  --dock-space: calc(53px + max(env(safe-area-inset-bottom), 12px));
 
   color-scheme: light;
 }
@@ -242,6 +242,19 @@
 }
 :root[data-nav-dir][data-page="fade"]::view-transition-new(page) {
   animation: var(--dur-quick) var(--m-ease-out) both fade-in;
+}
+/* The dock and the desktop header are their own groups so they paint above the page snapshot
+   (content scrolled under them must not show over them while the page changes); they switch
+   at once, while their current-entry pills glide in groups of their own. */
+::view-transition-group(dock),
+::view-transition-group(shell-header),
+::view-transition-new(dock),
+::view-transition-new(shell-header) {
+  animation: none;
+}
+::view-transition-old(dock),
+::view-transition-old(shell-header) {
+  display: none;
 }
 /* The wipe (PageSweep.svelte) is only in the new state and animates itself, live. */
 ::view-transition-group(wipe),

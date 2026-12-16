@@ -99,9 +99,8 @@ visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`
 | < 1024 px      | Brand bar (56 px) that scrolls away; fixed **dock** at the bottom                                    |
 | ≥ 1024 px (lg) | Sticky header (`--shell-top`, 72 px) with the search field; left navigation (`--shell-left`, 200 px) |
 
-- The **dock** holds the search row and the five entries, in thumb reach. The search row folds
-  away while the visitor scrolls down and comes back on any scroll up; on the find page it
-  stays folded because the page has its own field.
+- The **dock** holds the five entries, in thumb reach, at a fixed height. It has no search row:
+  Find is its own entry and its page opens with the search field at the top.
 - Content pads by `--dock-space` on phones so the dock never covers it; everything respects
   the safe-area insets.
 - No page titles are added where the content already says what the page is.
@@ -262,8 +261,8 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
 
 ### Cost rules
 
-- Animate `transform` and `opacity` only. The exceptions are the theme spread (a one-off
-  `clip-path` on the View Transition snapshot) and the dock's folding row.
+- Animate `transform` and `opacity` only. The exception is the theme spread (a one-off
+  `clip-path` on the View Transition snapshot).
 - No blur, no large shadows, no filters, no animated layout properties.
 - Infinite animations run only while visible: they pause off screen
   (IntersectionObserver) and when the tab is hidden.
