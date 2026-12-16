@@ -1,6 +1,7 @@
 <script lang="ts">
   // Me › My oshi (spec II.5): avatars on phones; on desktops a band with each oshi's newest card
-  // and birthday, and the backup buttons (D4).
+  // and birthday, and the backup buttons (D4). "+" opens the picker layer over Me; each oshi has
+  // a remove button that asks once before taking the character out.
   import { daysUntil, regionTimeZones, type MonthDay, type Region } from "@platform/sekai-domain";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import { characterName } from "#lib/content-labels.js";
@@ -25,6 +26,13 @@
   const text = useText();
   const now = Date.now();
   let exported = $state<string | null>(null);
+  /** The oshi whose remove button was tapped, waiting for the confirmation. */
+  let removing = $state<number | null>(null);
+
+  const confirmRemove = (): void => {
+    if (removing !== null && local.isOshi(removing)) local.toggleOshi(removing);
+    removing = null;
+  };
 
   const birthdayLabel = (id: number): string | null => {
     const birthday = birthdays[id];
@@ -56,33 +64,37 @@
   <div class="flex flex-col gap-3 border border-line bg-surf p-3">
     <ul class="no-scrollbar flex gap-3 overflow-x-auto">
       {#each local.data.oshi as id (id)}
-        <li>
+        <li class="relative">
           <a
             href={`/characters?c=${id}`}
             class="press flex w-16 flex-col items-center gap-1 hover:text-hi"
             use:hit
           >
-            <CharAvatar {id} size={48} />
+            <CharAvatar {id} size={48} selected={removing === id} />
             <span class="w-full truncate text-center text-xs font-bold"
               >{characterName(text(), id)}</span
             >
           </a>
+          {@render removeButton(id, "right-0.5 top-0 border-line bg-surf text-muted")}
         </li>
       {/each}
       <li>
-        <a
-          href="/characters"
+        <button
+          type="button"
           class="press flex w-16 flex-col items-center gap-1 text-muted hover:text-hi"
+          aria-label={text().t("me.oshi.pick")}
           use:hit
+          onclick={() => openLayer("oshi")}
         >
           <span
             class="flex size-12 items-center justify-center rounded-full border-2 border-dashed border-line2 text-xl"
             aria-hidden="true">+</span
           >
           <span class="text-xs font-bold">{text().t("me.oshi.add")}</span>
-        </a>
+        </button>
       </li>
     </ul>
+    {@render confirmRow("border-line bg-bg", "bg-brand text-brand-fg")}
     <p class="text-xs text-muted">
       {local.data.oshi.length > 0 ? text().t("me.oshi.hint") : text().t("me.oshi.empty")}
     </p>
@@ -101,9 +113,12 @@
     {@const latest = cards ? latestCardOf(cards, id, now) : null}
     {@const birthday = birthdayLabel(id)}
     <div class="flex min-w-60 items-center gap-3">
-      <a href={`/characters?c=${id}`} class="press shrink-0 rounded-full" use:hit>
-        <CharAvatar {id} size={64} alt={characterName(text(), id)} class="ring-3 ring-brand-fg" />
-      </a>
+      <span class="relative shrink-0">
+        <a href={`/characters?c=${id}`} class="press flex rounded-full" use:hit>
+          <CharAvatar {id} size={64} alt={characterName(text(), id)} class="ring-3 ring-brand-fg" />
+        </a>
+        {@render removeButton(id, "-top-1 -right-1 border-brand-fg bg-brand text-brand-fg")}
+      </span>
       <span class="flex min-w-0 flex-col gap-0.5">
         <span class="text-[17px] font-black">{characterName(text(), id)}</span>
         {#if latest}
@@ -117,17 +132,21 @@
       </span>
     </div>
   {/each}
-  <a href="/characters" class="press flex items-center gap-2.5 hover:underline" use:hit>
+  <button
+    type="button"
+    class="press flex items-center gap-2.5 text-left hover:underline"
+    use:hit
+    onclick={() => openLayer("oshi")}
+  >
     <span
       class="flex size-16 items-center justify-center rounded-full border-2 border-dashed border-brand-fg/70 text-2xl"
       aria-hidden="true">+</span
     >
     <span class="text-[13px] font-bold">
-      {local.data.oshi.length > 0
-        ? text().t("me.oshi.addFromCharacter")
-        : text().t("me.oshi.empty")}
+      {local.data.oshi.length > 0 ? text().t("me.oshi.pick") : text().t("me.oshi.empty")}
     </span>
-  </a>
+  </button>
+  {@render confirmRow("basis-full border-brand-fg/40 bg-brand-fg/10", "bg-brand-fg text-brand")}
   <div class="ml-auto flex flex-col items-end gap-2">
     <span class="font-mono text-[11px] opacity-90">{text().t("me.oshi.localAll")}</span>
     <div class="flex gap-1.5">
@@ -151,3 +170,38 @@
     {/if}
   </div>
 </section>
+
+{#snippet removeButton(id: number, place: string)}
+  <button
+    type="button"
+    class={[
+      "press absolute flex size-6 items-center justify-center rounded-full border text-sm leading-none font-black",
+      place
+    ]}
+    aria-label={text().f("me.oshi.remove", { name: characterName(text(), id) })}
+    use:hit
+    onclick={() => (removing = id)}>×</button
+  >
+{/snippet}
+
+{#snippet confirmRow(look: string, yes: string)}
+  {#if removing !== null}
+    <div class={["flex flex-wrap items-center gap-2 border p-2.5", look]} role="alert">
+      <span class="min-w-0 flex-1 text-sm font-bold"
+        >{text().f("me.oshi.removeConfirm", { name: characterName(text(), removing) })}</span
+      >
+      <button
+        type="button"
+        class={["chamfer press min-h-9 px-3.5 text-xs font-black", yes]}
+        use:hit
+        onclick={confirmRemove}>{text().t("me.oshi.removeYes")}</button
+      >
+      <button
+        type="button"
+        class="chamfer press min-h-9 border border-current px-3.5 text-xs font-bold"
+        use:hit
+        onclick={() => (removing = null)}>{text().t("me.oshi.removeNo")}</button
+      >
+    </div>
+  {/if}
+{/snippet}

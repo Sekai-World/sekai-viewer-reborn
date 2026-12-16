@@ -365,3 +365,7 @@ oshi, favorites (cards, songs, stories), owned cards, the compare list (3 cards 
 reading progress, recently viewed, the last Find, the event planner and live reminders.
 Settings › Local data exports it as a backup file and restores one by merging, never by
 overwriting.
+
+Me › My oshi is edited where it is: "+" opens a sheet with the 26 characters by unit (a tap adds
+or takes out, saved at once), and each oshi has a remove button that asks once before taking it
+out. Tapping an oshi's avatar still opens the character.

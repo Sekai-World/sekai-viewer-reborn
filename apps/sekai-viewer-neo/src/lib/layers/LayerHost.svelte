@@ -6,6 +6,7 @@
   import SettingsLayer from "#lib/components/SettingsLayer.svelte";
   import ShortcutsLayer from "#lib/components/ShortcutsLayer.svelte";
   import ImportLayer from "#lib/views/me/ImportLayer.svelte";
+  import OshiPickerLayer from "#lib/views/me/OshiPickerLayer.svelte";
   import ContentLayer from "./ContentLayer.svelte";
   import LayerFrame from "./LayerFrame.svelte";
   import { closeLayersTo, closeTopLayer } from "./controller.js";
@@ -83,6 +84,8 @@
       <ShortcutsLayer />
     {:else if entry.id === "import"}
       <ImportLayer />
+    {:else if entry.id === "oshi"}
+      <OshiPickerLayer />
     {/if}
   </LayerFrame>
 {/each}

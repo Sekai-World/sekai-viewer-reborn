@@ -14,6 +14,7 @@ export const layerRegistry = {
   gachaPool: { presentation: "sheet", titleKey: "layer.gachaPool" },
   virtualLive: { presentation: "sheet", titleKey: "layer.virtualLive" },
   import: { presentation: "sheet", titleKey: "layer.import" },
+  oshi: { presentation: "sheet", titleKey: "layer.oshi" },
   reader: { presentation: "full", titleKey: "layer.reader" },
   model: { presentation: "full", titleKey: "layer.model" }
 } as const satisfies Record<string, { presentation: LayerPresentation; titleKey: string }>;
