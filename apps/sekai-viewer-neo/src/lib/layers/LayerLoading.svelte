@@ -9,18 +9,45 @@
   let { loading, label }: { loading: boolean; label: string } = $props();
 
   const wipe = $derived(!prefs.reducedMotion && prefs.fx.page === "wipe");
-  // "hold" while loading; "exit" once the content is in, until the panel has swept off.
+  // "hold" while loading; "exit" once the content is in, until the panel has swept off. Even
+  // content that is in at once keeps the panel (or the bar) up for a moment: it never flashes.
+  const MIN_HOLD_MS = 400;
   let phase = $state<"hold" | "exit" | null>(null);
+  let heldSince = 0;
+  let anchor = $state<HTMLElement>();
+
+  // The content's own entrance (rising blocks) waits under the panel, as under the page wipe.
+  $effect(() => {
+    const body = anchor?.parentElement;
+    if (!body) return;
+    body.toggleAttribute("data-loading-cover", phase === "hold" && wipe);
+    return () => body.removeAttribute("data-loading-cover");
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
   $effect(() => {
     const done = !loading;
     const fade = wipe;
     untrack(() => {
-      if (!done) phase = "hold";
-      else if (phase === "hold") phase = fade ? "exit" : null;
+      clearTimeout(timer);
+      if (!done) {
+        if (phase !== "hold") heldSince = performance.now();
+        phase = "hold";
+        return;
+      }
+      if (phase !== "hold") return;
+      const leave = (): void => {
+        phase = fade ? "exit" : null;
+      };
+      const left = MIN_HOLD_MS * prefs.scale - (performance.now() - heldSince);
+      if (left <= 0) leave();
+      else timer = setTimeout(leave, left);
     });
+    return () => clearTimeout(timer);
   });
 </script>
+
+<span hidden bind:this={anchor}></span>
 
 {#if phase !== null && wipe}
   <div

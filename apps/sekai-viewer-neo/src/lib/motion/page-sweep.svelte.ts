@@ -3,10 +3,13 @@
 // that it waits once loading takes a while), and sweeps off once the new page is in place.
 import type { NavDirection } from "./page-transition.js";
 
-/** `--dur-wipe` at speed 1: covering takes 40 % of it, the minimum hold 18 %, leaving 42 %. */
+/**
+ * `--dur-wipe` at speed 1: covering takes 40 % of it, leaving 42 %. However fast the next page
+ * is, the panel holds for half of it (240 ms) so its name can be read: it never just flashes.
+ */
 export const WIPE_MS = 480;
 const COVER = 0.4;
-const HOLD = 0.18;
+const HOLD = 0.5;
 const EXIT = 0.42;
 /** After covering, how long loading may take before the panel shows that it waits. */
 export const WAIT_AFTER_MS = 350;

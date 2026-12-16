@@ -167,8 +167,9 @@ link can be shared.
 - The layer opens at once, before its data is in. Until then its body shows the page-change
   effect the visitor chose (`LayerLoading.svelte`): with the panel wipe, the panel with the
   layer's name fills the body, its stripes running and the bar under the name sweeping, and
-  sweeps off once the content is in; otherwise the thin running bar along the top of the
-  body over a placeholder.
+  sweeps off once the content is in (0.4 s at least, so it never just flashes; the content's
+  blocks rise as it leaves); otherwise the thin running bar along the top of the body over a
+  placeholder, for as long at least.
 - A view's own choices (a tab, a difficulty, the trained art) live in its URL query and change
   it in place, without a new history entry.
 - The page under the layers keeps its own URL in the history entry: everything about the page
@@ -248,7 +249,8 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
   destination's name sweeps across the content area toward the entry chosen (later entry:
   from the left; earlier entry or Back: from the right). It starts the moment the visitor
   chooses, before the next page has loaded, and covers the area in 40 % of `--dur-wipe`; it
-  holds while the page loads (18 % at least), and the pages swap beneath it. If loading takes
+  holds while the page loads (half of `--dur-wipe` at least, so even a page that is ready at
+  once shows the panel long enough to read its name), and the pages swap beneath it. If loading takes
   over ≈ 0.35 s more, the panel shows that it waits: its stripes run and a bar under the name
   sweeps back and forth. Once the new page is in place, the panel sweeps off (42 %) and the
   new page's blocks (`data-reveal`), held while it covered them, rise one after another

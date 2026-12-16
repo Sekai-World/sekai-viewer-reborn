@@ -591,7 +591,8 @@ main[aria-busy="true"] [data-results] {
 /* While the launch animation plays (src/app.html) or the page wipe covers the content area,
    the page's own entrance waits. */
 :root.intro :is([data-reveal] > *, .wordmark-letter),
-:root[data-sweep-cover] [data-reveal] > * {
+:root[data-sweep-cover] [data-reveal] > *,
+[data-loading-cover] [data-reveal] > * {
   animation-play-state: paused;
 }
 :root[data-fx~="reveal"] [data-reveal] > :nth-child(2) {

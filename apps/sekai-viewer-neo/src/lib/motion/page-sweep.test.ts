@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_COVER_MS, PageSweepTimeline, WAIT_AFTER_MS } from "./page-sweep.svelte.js";
 
-// At speed 1: covering takes 192 ms, the minimum hold 86.4 ms, leaving 201.6 ms.
+// At speed 1: covering takes 192 ms, the minimum hold 240 ms, leaving 201.6 ms.
 describe("PageSweepTimeline", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
@@ -23,7 +23,7 @@ describe("PageSweepTimeline", () => {
     expect(covered).toBe(true);
 
     sweep.end();
-    await vi.advanceTimersByTimeAsync(80);
+    await vi.advanceTimersByTimeAsync(235);
     expect(sweep.current?.phase).toBe("cover");
     await vi.advanceTimersByTimeAsync(10);
     expect(sweep.current?.phase).toBe("exit");
@@ -48,7 +48,7 @@ describe("PageSweepTimeline", () => {
   it("retargets a panel that already covers, without covering again", async () => {
     const sweep = new PageSweepTimeline(() => 1);
     sweep.start("Library", "forward");
-    await vi.advanceTimersByTimeAsync(400);
+    await vi.advanceTimersByTimeAsync(450);
     const id = sweep.current?.id;
     sweep.start("Me", "forward");
     expect(sweep.current).toMatchObject({ id, label: "Me" });
@@ -61,7 +61,7 @@ describe("PageSweepTimeline", () => {
     const sweep = new PageSweepTimeline(() => 1);
     sweep.start("Library", "forward");
     sweep.end();
-    await vi.advanceTimersByTimeAsync(300);
+    await vi.advanceTimersByTimeAsync(450);
     expect(sweep.current?.phase).toBe("exit");
     const id = sweep.current?.id;
     sweep.start("Now", "back");
