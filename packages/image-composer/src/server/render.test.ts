@@ -12,6 +12,7 @@ import { getCardGachaResultLayout } from "../card-gacha-result";
 import { STATIC_LAYER_NAMES, type PictureLayout, type StaticLayerName } from "../layout";
 import {
   createPictureRenderer,
+  DEFAULT_MAX_CONCURRENT_READS,
   DEFAULT_MAX_CONCURRENT_RENDERS,
   DEFAULT_MAX_QUEUED_RENDERS,
   DEFAULT_RENDER_TIMEOUT_MS,
@@ -626,7 +627,8 @@ describe("createPictureRenderer", () => {
     expect(fetchRemoteLayer).toHaveBeenCalledTimes(2);
   });
 
-  it("renders a few different pictures at once, queues a bounded number more and refuses the rest", async () => {
+  it("reads a few different pictures at once, queues a bounded number more and refuses the rest", async () => {
+    expect(DEFAULT_MAX_CONCURRENT_READS).toBe(8);
     expect(DEFAULT_MAX_CONCURRENT_RENDERS).toBe(4);
     expect(DEFAULT_MAX_QUEUED_RENDERS).toBe(64);
     const art = await solidArt(GREEN);
@@ -640,7 +642,7 @@ describe("createPictureRenderer", () => {
     });
     const renderer = createPictureRenderer({
       fetchRemoteLayer,
-      maxConcurrentRenders: 2,
+      maxConcurrentReads: 2,
       maxQueuedRenders: 1
     });
 
@@ -701,7 +703,7 @@ describe("createPictureRenderer deadline", () => {
     const { fetchRemoteLayer, release } = gatedFetcher(art);
     const renderer = createPictureRenderer({
       fetchRemoteLayer,
-      maxConcurrentRenders: 1,
+      maxConcurrentReads: 1,
       maxQueuedRenders: 1,
       renderTimeoutMs: 1000
     });
@@ -743,7 +745,7 @@ describe("createPictureRenderer deadline", () => {
     );
     const renderer = createPictureRenderer({
       fetchRemoteLayer,
-      maxConcurrentRenders: 1,
+      maxConcurrentReads: 1,
       maxQueuedRenders: 4,
       renderTimeoutMs: 1000
     });

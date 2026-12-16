@@ -64,39 +64,19 @@ const OPAQUE_WEBP_OPTIONS = { quality: 82, effort: 4 } as const;
 
 type RawImage = Readonly<{ data: Buffer; width: number; height: number }>;
 
-/** Reads a remote layer once per render, however many layers draw it. */
+/** The bytes of a remote layer, already read; null for an `optional` layer that no region has. */
 type RemoteReader = (
   source: Extract<LayerSource, { kind: "remote" }>
 ) => Promise<Uint8Array | null>;
 
-const createRemoteReader = (
-  fetchRemoteLayer: RemoteLayerFetcher,
-  signal: AbortSignal | undefined
-): RemoteReader => {
-  const reads = new Map<string, Promise<Uint8Array | null>>();
-  return (source) => {
-    const optional = source.optional === true;
-    const id = `${optional ? "?" : ""}${source.regions.join(",")}|${source.key}`;
-    let read = reads.get(id);
-    if (read === undefined) {
-      read = (async () => {
-        for (const region of source.regions) {
-          signal?.throwIfAborted();
-          const bytes = await fetchRemoteLayer({
-            key: source.key,
-            region,
-            ...(optional ? { optional } : {}),
-            ...(signal === undefined ? {} : { signal })
-          });
-          if (bytes !== null) return bytes;
-        }
-        return null;
-      })();
-      reads.set(id, read);
-    }
-    return read;
-  };
-};
+/**
+ * A layout's remote layers, read by `loadRemoteLayers`: each source's bytes, or null for an
+ * `optional` source that no region has.
+ */
+export type LoadedRemoteLayers = ReadonlyMap<string, Uint8Array | null>;
+
+const getRemoteSourceId = (source: Extract<LayerSource, { kind: "remote" }>): string =>
+  `${source.optional === true ? "?" : ""}${source.regions.join(",")}|${source.key}`;
 
 /** The source's bytes, or null for an `optional` remote layer that no region has. */
 const readSource = async (
@@ -402,21 +382,68 @@ const drawLayer = async (
 const OPAQUE_BACKGROUND = { r: 255, g: 255, b: 255 } as const;
 
 /**
- * Draws a layout, bottom layer first, and encodes it as lossy WebP, with alpha unless the layout
- * is `opaque` (then any pixel not fully opaque is flattened onto `OPAQUE_BACKGROUND`). Layers are
- * read and resized concurrently; a remote layer is read from its regions in order, once however
- * many layers draw it. `complete` is false when an optional layer was left out.
+ * Reads a layout's remote layers, concurrently, each from its regions in order and once however
+ * many layers draw it. Settles only once every read has settled, so no read outlives it; rejects
+ * with the first failure in layer order, with `PictureSourceMissingError` for a required layer no
+ * region has, or with the signal's reason once it is aborted.
  */
-export const renderPicture = async (
+export const loadRemoteLayers = async (
   layout: PictureLayout,
   fetchRemoteLayer: RemoteLayerFetcher,
   { signal }: RenderPictureOptions = {}
+): Promise<LoadedRemoteLayers> => {
+  const reads = new Map<string, Promise<Uint8Array | null>>();
+  for (const { source } of layout.layers) {
+    if (source.kind !== "remote") continue;
+    const id = getRemoteSourceId(source);
+    if (reads.has(id)) continue;
+    const optional = source.optional === true;
+    reads.set(
+      id,
+      (async () => {
+        for (const region of source.regions) {
+          signal?.throwIfAborted();
+          const bytes = await fetchRemoteLayer({
+            key: source.key,
+            region,
+            ...(optional ? { optional } : {}),
+            ...(signal === undefined ? {} : { signal })
+          });
+          if (bytes !== null) return bytes;
+        }
+        if (optional) return null;
+        throw new PictureSourceMissingError(source.key);
+      })()
+    );
+  }
+  const settled = await Promise.allSettled(reads.values());
+  const failed = settled.find((result) => result.status === "rejected");
+  if (failed !== undefined) throw failed.reason;
+  signal?.throwIfAborted();
+  const ids = [...reads.keys()];
+  return new Map(
+    settled.map((result, index) => [
+      ids[index]!,
+      result.status === "fulfilled" ? result.value : null
+    ])
+  );
+};
+
+/**
+ * Draws a layout from its remote layers already read, bottom layer first, and encodes it as lossy
+ * WebP, with alpha unless the layout is `opaque` (then any pixel not fully opaque is flattened onto
+ * `OPAQUE_BACKGROUND`). Layers are resized concurrently. `complete` is false when an optional layer
+ * was left out.
+ */
+export const composePicture = async (
+  layout: PictureLayout,
+  remoteLayers: LoadedRemoteLayers
 ): Promise<RenderedLayout> => {
-  const readRemote = createRemoteReader(fetchRemoteLayer, signal);
+  const readRemote: RemoteReader = async (source) =>
+    remoteLayers.get(getRemoteSourceId(source)) ?? null;
   const drawn = await Promise.all(
     layout.layers.map((layer) => drawLayer(layer, layout, readRemote))
   );
-  signal?.throwIfAborted();
   // Composited to raw pixels first: in one sharp pipeline `flatten` would apply to the empty
   // input, before the composite.
   const canvas = await toRawImage(
@@ -441,3 +468,11 @@ export const renderPicture = async (
   ).toBuffer();
   return { body: new Uint8Array(encoded), complete: !drawn.includes("omitted") };
 };
+
+/** Reads a layout's remote layers (`loadRemoteLayers`), then draws it (`composePicture`). */
+export const renderPicture = async (
+  layout: PictureLayout,
+  fetchRemoteLayer: RemoteLayerFetcher,
+  options: RenderPictureOptions = {}
+): Promise<RenderedLayout> =>
+  composePicture(layout, await loadRemoteLayers(layout, fetchRemoteLayer, options));

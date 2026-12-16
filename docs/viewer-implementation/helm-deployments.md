@@ -414,14 +414,18 @@ from every bucket. An unreadable or undecodable art read
 answers 502, and so does a redirect from the asset origin; a 403 for required
 art counts as missing (the next bucket is tried), and the first one is logged
 once, since a 403 can also mean the origin refuses the server.
-Each process renders at most 4 different pictures at once (concurrent requests
-for the same picture share one render) and keeps up to 64 more waiting for a
-free place, so a page of thumbnails is served in turn; beyond that a request
-answers 503 with `Retry-After: 1`. A request has 10 s from its arrival, waiting
-included: still waiting then, it leaves the queue and answers 503 with
-`Retry-After: 1`; still rendering, it answers 502 and its remote reads are
-aborted (the decoding under way finishes in the background and keeps its
-place until then). With the switch off, every `/img/` request answers 404 before
+Concurrent requests for the same picture share one render. A render reads the
+picture's art, then draws it, each stage with its own places: each process
+reads the art of at most 8 different pictures at once and draws (decodes,
+composes and encodes) at most 4 at once, so a picture waiting on the asset
+origin never holds a drawing place. Up to 64 more pictures wait for a place,
+in both stages together (a picture that has its art and waits to draw counts),
+so a page of thumbnails is served in turn; while 64 wait, a new request
+answers 503 with `Retry-After: 1`. At most 76 pictures are in a process at
+once. A request has 10 s from its arrival, both waits included: still waiting
+then, it leaves the queue and answers 503 with `Retry-After: 1`; still reading,
+it answers 502 and its reads are aborted; still drawing, it answers 502 (the
+decoding under way finishes in the background and keeps its place until then). With the switch off, every `/img/` request answers 404 before
 its URL is read. Server-side reads need an absolute base URL, so with a path-only
 `PUBLIC_REMOTE_ASSET_BASE_URL` (such as `/storage`) set an absolute
 `SEKAI_REMOTE_ASSET_BASE_URL`, or every picture answers 502.
