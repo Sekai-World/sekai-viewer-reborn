@@ -1,6 +1,7 @@
 <script lang="ts">
   // A dense list row that opens its content as a layer: an image, a title, a meta line and a
-  // value on the right (a date, a level).
+  // value on the right (a date, a level). A badge (On air) follows the title; on phones it sits
+  // above the value instead, so the title keeps its width.
   import type { Snippet } from "svelte";
   import LayerLink from "../LayerLink.svelte";
 
@@ -34,9 +35,14 @@
   <span class="flex min-w-0 flex-1 flex-col gap-0.5">
     <span class="flex min-w-0 items-center gap-2">
       <span class="truncate font-bold">{title}</span>
-      {#if badge}{@render badge()}{/if}
+      {#if badge}<span class="hidden sm:contents">{@render badge()}</span>{/if}
     </span>
     {#if meta}<span class="truncate text-xs text-muted">{meta}</span>{/if}
   </span>
-  {#if value}<span class="shrink-0 font-mono text-xs text-muted">{value}</span>{/if}
+  {#if value || badge}
+    <span class="flex shrink-0 flex-col items-end gap-1">
+      {#if badge}<span class="contents sm:hidden">{@render badge()}</span>{/if}
+      {#if value}<span class="font-mono text-xs text-muted">{value}</span>{/if}
+    </span>
+  {/if}
 </LayerLink>
