@@ -112,10 +112,11 @@ export enum CharacterLayoutDepthType {
   Back = 3
 }
 
+/** The game's `LayoutMoveSpeedType` values (JP 7.1.1 il2cpp dump): Normal is 0. */
 export enum CharacterLayoutMoveSpeedType {
-  Slow = 0,
-  Normal = 1,
-  Fast = 2
+  Normal = 0,
+  Fast = 1,
+  Slow = 2
 }
 
 export interface LayoutData {
