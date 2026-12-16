@@ -42,7 +42,6 @@ describe("prefs", () => {
     savePref("hideSpoilers", false, "");
     savePref("timeZone", "server", "");
     savePref("storyFontSize", "l", "");
-    savePref("hideJpFirst", false, "");
     savePref("reminders", { eventEnd: false, birthday: true, oshiCard: true, live: false }, "");
     expect(readPrefs()).toEqual({
       themeMode: "dark",
@@ -56,7 +55,6 @@ describe("prefs", () => {
       hideSpoilers: false,
       timeZone: "server",
       storyFontSize: "l",
-      hideJpFirst: false,
       reminders: { eventEnd: false, birthday: true, oshiCard: true, live: false }
     });
   });
@@ -101,7 +99,7 @@ describe("prefs", () => {
     const changed: Prefs = {
       ...defaultPrefs,
       region: "tw",
-      hideJpFirst: false,
+      hideSpoilers: false,
       reminders: { ...defaultPrefs.reminders, oshiCard: true, live: true },
       // Custom effects count only while the level is Custom.
       customFx: { ...defaultPrefs.customFx, notes: false }
@@ -114,14 +112,14 @@ describe("prefs", () => {
     savePref("themeMode", "dark", "");
     savePref("region", "tw", "");
     savePref("accent", "amber", "");
-    savePref("hideJpFirst", false, "");
+    savePref("hideSpoilers", false, "");
     savePref("reminders", { ...defaultPrefs.reminders, live: true }, "");
     for (const key of Object.keys(defaultPrefs) as (keyof Prefs)[]) {
       savePref(key, defaultPrefs[key], "");
     }
     expect(readPrefs()).toEqual(defaultPrefs);
     expect(localStorage.getItem("neo_reminders")).toBeNull();
-    expect(localStorage.getItem("neo_jp_first")).toBeNull();
+    expect(localStorage.getItem("neo_spoilers")).toBeNull();
   });
 
   it("shows times in the visitor's zone or the server's", () => {

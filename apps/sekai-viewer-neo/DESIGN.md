@@ -214,7 +214,7 @@ link can be shared.
   of the site is open (no push server); one missed by under 15 minutes still shows when a tab
   opens, and each shows once across reloads and tabs (`neo_reminders_shown`). Data comes from
   the public, edge-cached `/api/schedule/<region>` plus local data (`src/lib/reminders`).
-  Saved in localStorage: `neo_reminders`, `neo_jp_first`.
+  Saved in localStorage: `neo_reminders`.
 
 ## Motion
 
@@ -381,13 +381,14 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   layer always show it, with the trained stars, and the card layer offers no art choice.
 - Unit filters use unit icons, not logos.
 - Region-exclusive content is labeled "Exclusive", never "Limited".
-- Settings › Spoilers › "Hide content that isn't public yet" (on by default): lists ask the API
+- Settings › Spoilers has one switch, "Hide what isn't out on your server yet" (on by default,
+  `neo_spoilers`), covering both cases below; there is no separate switch for JP content.
+- Content early in the chosen server's data: lists ask the API
   for unreleased cards, songs, costumes and events too (`spoiler=true`) and show each as a
   placeholder with only its release date: no art, no name, no link (`src/lib/spoilers.ts`). An
   event counts as public from its start. A direct link still opens the item. Gachas and virtual
   lives are announced ahead in the game and stay as they are.
-- Settings › Spoilers › "Hide Japan-first content" (on by default; disabled on JP): on another
-  server, a JP card, event or song page, or its story, that the chosen server does not have yet
+- JP content not out on the chosen server yet (servers other than JP): a JP card, event or song page, or its story, that the chosen server does not have yet
   (or has with a later date) folds into "Out on JP first" with "Show anyway" (`JpFirstFold`,
   `/api/available/…`). The check runs in the browser; server-rendered pages never fold.
 - Game data shaping and formulas (power, skills, gacha rates, event points, schedules) live in

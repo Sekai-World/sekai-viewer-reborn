@@ -60,7 +60,6 @@ export const THEME_STORAGE_KEY = "neo_theme";
 export const SPOILERS_STORAGE_KEY = "neo_spoilers";
 export const TIME_ZONE_STORAGE_KEY = "neo_time_zone";
 export const STORY_FONT_STORAGE_KEY = "neo_story_font";
-export const JP_FIRST_STORAGE_KEY = "neo_jp_first";
 export const REMINDERS_STORAGE_KEY = "neo_reminders";
 /** The derived palette as CSS, so the head script can apply it before first paint. */
 export const THEME_CSS_STORAGE_KEY = "neo_theme_css";
@@ -75,10 +74,11 @@ export type Prefs = {
   /** Single-key shortcuts (settings › Keyboard); Ctrl K / ⌘K and Esc work either way. */
   shortcuts: boolean;
   region: Region;
-  /** Content not public yet (cards, stories, events early in the data) shows only its date. */
+  /**
+   * Hide what is not out on the chosen server yet: content early in its data shows only its
+   * date, and on a server other than JP, JP content not out there yet folds until tapped.
+   */
   hideSpoilers: boolean;
-  /** On a server other than JP, JP content not out there yet folds until tapped. */
-  hideJpFirst: boolean;
   timeZone: TimeZoneMode;
   storyFontSize: StoryFontSize;
   reminders: ReminderPrefs;
@@ -94,7 +94,6 @@ export const defaultPrefs: Readonly<Prefs> = {
   shortcuts: true,
   region: "jp",
   hideSpoilers: true,
-  hideJpFirst: true,
   timeZone: "local",
   storyFontSize: "m",
   reminders: { eventEnd: true, birthday: true, oshiCard: false, live: false }
@@ -158,7 +157,6 @@ export const readPrefs = (): Prefs => {
       defaultPrefs.region
     ),
     hideSpoilers: readStorage(SPOILERS_STORAGE_KEY) !== "off",
-    hideJpFirst: readStorage(JP_FIRST_STORAGE_KEY) !== "off",
     timeZone: pick(timeZoneModes, readStorage(TIME_ZONE_STORAGE_KEY), defaultPrefs.timeZone),
     storyFontSize: pick(
       storyFontSizes,
@@ -207,9 +205,6 @@ export const savePref = <K extends keyof Prefs>(
       break;
     case "storyFontSize":
       writeStorage(STORY_FONT_STORAGE_KEY, value === "m" ? null : (value as string));
-      break;
-    case "hideJpFirst":
-      writeStorage(JP_FIRST_STORAGE_KEY, value === false ? "off" : null);
       break;
     case "reminders":
       writeStorage(
@@ -263,7 +258,6 @@ export const settingStorageKeys = [
   SPOILERS_STORAGE_KEY,
   TIME_ZONE_STORAGE_KEY,
   STORY_FONT_STORAGE_KEY,
-  JP_FIRST_STORAGE_KEY,
   REMINDERS_STORAGE_KEY
 ] as const;
 

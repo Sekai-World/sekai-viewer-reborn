@@ -289,13 +289,6 @@
           checked={prefs.current.hideSpoilers}
           onchange={(checked) => prefs.set("hideSpoilers", checked)}
         />
-        <Switch
-          label={t("settings.spoilers.jpFirst")}
-          hint={prefs.current.region === "jp" ? t("settings.spoilers.jpFirstJp") : undefined}
-          checked={prefs.current.hideJpFirst}
-          disabled={prefs.current.region === "jp"}
-          onchange={(checked) => prefs.set("hideJpFirst", checked)}
-        />
       </div>
     </section>
 

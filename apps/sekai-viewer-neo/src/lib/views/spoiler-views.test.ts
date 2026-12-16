@@ -4,7 +4,7 @@ import { createRawSnippet } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  current: { hideSpoilers: true, hideJpFirst: true, region: "tw" }
+  current: { hideSpoilers: true, region: "tw" }
 }));
 vi.mock("#lib/prefs/prefs.svelte.js", () => ({ prefs: state }));
 vi.mock("#lib/i18n/context.js", () => ({
