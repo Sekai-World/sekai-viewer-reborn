@@ -95,6 +95,7 @@ export const GET: RequestHandler = async ({ params, fetch, setHeaders }) => {
       prefix: card.prefix,
       characterId: card.characterId,
       rarity: card.rarity,
+      initialTrained: card.initialTrained,
       attr: card.attr,
       assetBundleName: card.assetBundleName,
       releaseAt: card.releaseAt

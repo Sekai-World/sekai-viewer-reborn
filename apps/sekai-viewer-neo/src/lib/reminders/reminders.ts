@@ -23,6 +23,7 @@ export type Schedule = {
     readonly prefix: string;
     readonly characterId: number | null;
     readonly rarity: string | null;
+    readonly initialTrained?: boolean;
     readonly attr: string | null;
     readonly assetBundleName: string | null;
     readonly releaseAt: number | null;

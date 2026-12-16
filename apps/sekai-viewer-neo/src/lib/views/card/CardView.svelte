@@ -4,6 +4,7 @@
   // A card (DESIGN.md › Layers; spec III.1): its art, stats, skill, stories and what it relates to.
   import {
     canTrain,
+    trainedOnly,
     characterColor,
     formatSkillDescription,
     unitOfCharacter
@@ -29,8 +30,12 @@
 
   const card = $derived(data.card);
   const region = $derived(data.region);
-  const trainable = $derived(canTrain(card.rarity));
-  const trained = $derived(trainable && view.url().searchParams.get("art") === "trained");
+  // A card that comes trained has only its trained art: no choice to offer.
+  const onlyTrained = $derived(trainedOnly(card));
+  const trainable = $derived(canTrain(card.rarity) && !onlyTrained);
+  const trained = $derived(
+    onlyTrained || (trainable && view.url().searchParams.get("art") === "trained")
+  );
   const unit = $derived(card.character?.unit ?? unitOfCharacter(card.characterId ?? 0));
   const name = $derived(characterName(text(), card.characterId));
   const color = $derived(characterColor(card.characterId));

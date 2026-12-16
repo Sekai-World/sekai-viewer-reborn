@@ -376,6 +376,9 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
 - Card thumbnails always show the frame, the stars and the attribute (`CardThumb`). Card art
   comes from the JP asset bucket first, then the card's own region (cards released only
   outside Japan).
+- A 3★ or 4★ card that comes already trained (`initialSpecialTrainingStatus: "done"`,
+  `trainedOnly` in `@platform/sekai-domain`) has only its trained art: thumbnails and the card
+  layer always show it, with the trained stars, and the card layer offers no art choice.
 - Unit filters use unit icons, not logos.
 - Region-exclusive content is labeled "Exclusive", never "Limited".
 - Settings › Spoilers › "Hide content that isn't public yet" (on by default): lists ask the API

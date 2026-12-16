@@ -18,7 +18,14 @@ import { error } from "@sveltejs/kit";
 /** A card as lists show it. */
 export type CardListItem = Pick<
   Card,
-  "id" | "prefix" | "assetBundleName" | "attr" | "rarity" | "characterId" | "releaseAt"
+  | "id"
+  | "prefix"
+  | "assetBundleName"
+  | "attr"
+  | "rarity"
+  | "initialTrained"
+  | "characterId"
+  | "releaseAt"
 > & { readonly skillKind: string | null; readonly supportUnit: string | null };
 
 export const toCardListItem = (card: Card): CardListItem => ({
@@ -27,6 +34,7 @@ export const toCardListItem = (card: Card): CardListItem => ({
   assetBundleName: card.assetBundleName,
   attr: card.attr,
   rarity: card.rarity,
+  initialTrained: card.initialTrained,
   characterId: card.characterId,
   releaseAt: card.releaseAt,
   skillKind: card.skill?.kind ?? null,

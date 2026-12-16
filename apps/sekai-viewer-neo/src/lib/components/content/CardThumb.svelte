@@ -14,13 +14,15 @@
   import attrHappyUrl from "@platform/image-composer/assets/card-icons/icon_attribute_happy_64.png";
   import attrMysteriousUrl from "@platform/image-composer/assets/card-icons/icon_attribute_mysterious_64.png";
   import attrPureUrl from "@platform/image-composer/assets/card-icons/icon_attribute_pure_64.png";
-  import { canTrain, rarityStars, type Region } from "@platform/sekai-domain";
+  import { canTrain, rarityStars, trainedOnly, type Region } from "@platform/sekai-domain";
   import { assets } from "#lib/data/assets.js";
 
   export type ThumbCard = {
     readonly assetBundleName: string | null;
     readonly attr: string | null;
     readonly rarity: string | null;
+    /** Comes already trained: only the trained art exists (`trainedOnly`). */
+    readonly initialTrained?: boolean;
   };
 
   let {
@@ -33,7 +35,7 @@
     class: className = ""
   }: {
     card: ThumbCard;
-    /** Shows the trained art (3★ and 4★ only). */
+    /** Shows the trained art (3★ and 4★ only; always for a card that comes trained). */
     trained?: boolean;
     region?: Region;
     alt?: string;
@@ -59,7 +61,7 @@
     pure: attrPureUrl
   };
 
-  const showTrained = $derived(trained && canTrain(card.rarity));
+  const showTrained = $derived((trained && canTrain(card.rarity)) || trainedOnly(card));
   const stars = $derived(rarityStars(card.rarity));
   const star = $derived(
     card.rarity === "rarity_birthday"

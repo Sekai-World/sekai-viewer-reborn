@@ -6,6 +6,7 @@ import {
   parseBirthday,
   unitOfCharacter,
   canTrain,
+  trainedOnly,
   createAssetUrls,
   createMasterApi,
   formatRegionList,
@@ -124,6 +125,10 @@ describe("cards", () => {
     expect(rarityStars(null)).toBe(0);
     expect(canTrain("rarity_3")).toBe(true);
     expect(canTrain("rarity_birthday")).toBe(false);
+    expect(trainedOnly({ rarity: "rarity_4", initialTrained: true })).toBe(true);
+    expect(trainedOnly({ rarity: "rarity_4", initialTrained: false })).toBe(false);
+    expect(trainedOnly({ rarity: "rarity_2", initialTrained: true })).toBe(false);
+    expect(trainedOnly({ rarity: "rarity_3" })).toBe(false);
   });
 
   it("groups parameters by level", () => {

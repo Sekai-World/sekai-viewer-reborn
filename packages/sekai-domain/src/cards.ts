@@ -23,6 +23,15 @@ export const rarityStars = (rarity: string | null): number => {
 export const canTrain = (rarity: string | null): boolean =>
   rarity === "rarity_3" || rarity === "rarity_4";
 
+/**
+ * A 3★ or 4★ card that comes already trained (`initialSpecialTrainingStatus: "done"`): it has
+ * only the trained art, never the untrained one.
+ */
+export const trainedOnly = (card: {
+  readonly rarity: string | null;
+  readonly initialTrained?: boolean;
+}): boolean => canTrain(card.rarity) && card.initialTrained === true;
+
 export type CardCharacter = {
   readonly id: number;
   readonly firstName: string | null;

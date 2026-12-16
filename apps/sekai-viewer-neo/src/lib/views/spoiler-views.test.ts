@@ -29,6 +29,7 @@ const card = (releaseAt: number) => ({
   assetBundleName: "res001_no001",
   attr: "cool",
   rarity: "rarity_4",
+  initialTrained: false,
   characterId: 17,
   releaseAt,
   skillKind: null,
