@@ -177,6 +177,22 @@
   }
 }
 
+/* Every tap shows while it is held, at every animation level (press and hits may be off): a
+   held control fades a little. */
+:where(
+  a[href],
+  button:not(:disabled),
+  summary,
+  select,
+  [role="button"],
+  [role="tab"],
+  [role="radio"],
+  [role="switch"],
+  [role="option"]
+):active {
+  opacity: 0.72;
+}
+
 /* The playfield lanes behind heroes. */
 @utility lanes {
   background-image: repeating-linear-gradient(90deg, var(--lane) 0 1px, transparent 1px 48px);
@@ -388,10 +404,15 @@
   background: var(--brand-tint);
   animation: calc(900ms * var(--motion-scale)) ease-in-out infinite wipe-wait;
 }
-.wipe[data-phase="wait"] .wipe-wait {
+/* Inside a layer that is loading (src/lib/layers/LayerLoading.svelte) the panel is already in
+   place as the layer opens, and it is not part of the page's view transition. */
+.wipe-layer {
+  view-transition-name: none;
+}
+.wipe:is([data-phase="wait"], [data-phase="hold"]) .wipe-wait {
   opacity: 1;
 }
-.wipe[data-phase="wait"] .wipe-stripes {
+.wipe:is([data-phase="wait"], [data-phase="hold"]) .wipe-stripes {
   animation: calc(700ms * var(--motion-scale)) linear infinite wipe-run;
 }
 @keyframes wipe-in {
@@ -429,7 +450,17 @@
   }
 }
 
-/* A navigation without the wipe that takes a while: a thin running bar over the content. */
+/* Results under a page's filters (`data-results`) dim while the next ones load, so a tap on a
+   filter changes the page at once. */
+[data-results] {
+  transition: opacity var(--dur-quick) var(--m-ease-out);
+}
+main[aria-busy="true"] [data-results] {
+  opacity: 0.5;
+}
+
+/* A navigation without the wipe, or a reload of the page's data: a thin running bar over the
+   content, from the moment it starts. */
 .nav-progress {
   overflow: hidden;
   background: color-mix(in oklab, var(--brand) 25%, transparent);

@@ -17,19 +17,22 @@
   <div class="flex flex-col items-center gap-1 py-2">
     <button
       type="button"
-      class="chamfer press min-h-11 bg-surf px-5 text-sm font-bold ring-1 ring-line2 ring-inset hover:text-hi disabled:opacity-60"
+      class="chamfer press relative min-h-11 overflow-hidden bg-surf px-5 text-sm font-bold ring-1 ring-line2 ring-inset hover:text-hi disabled:text-muted"
       disabled={list.loading}
       aria-busy={list.loading}
       use:hit
       onclick={() => void list.more()}
     >
-      {text().t("content.loadMore")}
+      {text().t(list.loading ? "content.loadingMore" : "content.loadMore")}
       <span class="ml-1 font-mono text-xs text-muted"
         >{formatNumber(list.items.length, text().locale)} / {formatNumber(
           list.total,
           text().locale
         )}</span
       >
+      {#if list.loading}
+        <span class="nav-progress absolute inset-x-0 bottom-0 h-0.75" aria-hidden="true"></span>
+      {/if}
     </button>
     {#if list.failed}
       <p class="text-xs text-muted" role="status">{text().t("library.loadFailed")}</p>

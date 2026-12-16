@@ -4,7 +4,13 @@
   import SpoilerTile from "../library/SpoilerTile.svelte";
   // Characters (spec II.3): pick one of the 26, see who they are and their cards, songs,
   // stories and events. `/characters?c=<id>&tab=cards|songs|story|events`.
-  import { characterColor, daysUntil, storyPath, unitMembers } from "@platform/sekai-domain";
+  import {
+    characterColor,
+    daysUntil,
+    isCharacterId,
+    storyPath,
+    unitMembers
+  } from "@platform/sekai-domain";
   import { untrack } from "svelte";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
@@ -19,6 +25,7 @@
   import { pageUrl } from "#lib/layers/controller.js";
   import { local } from "#lib/local/local-store.svelte.js";
   import { navigate } from "#lib/navigate.js";
+  import { pendingUrl } from "#lib/pending-url.svelte.js";
   import type { CardListItem } from "#lib/server/loaders/cards.js";
   import type { CharacterPageData, CharacterTab } from "#lib/server/loaders/characters.js";
   import LayerLink from "../LayerLink.svelte";
@@ -106,6 +113,22 @@
     { value: "events" as const, label: text().t("characters.tab.events") }
   ]);
 
+  // While another character, tab or rarity loads, the picker, the tabs and the chips show the
+  // one asked for; the content under them is the loaded one.
+  const pending = $derived(pendingUrl("/characters"));
+  const pickedId = $derived.by(() => {
+    const asked = Number(pending?.searchParams.get("c"));
+    return pending && isCharacterId(asked) ? asked : id;
+  });
+  const shownTab = $derived.by((): CharacterTab => {
+    if (!pending || pickedId !== id) return data.tab;
+    const asked = pending.searchParams.get("tab");
+    return tabs.find((tab) => tab.value === asked)?.value ?? "cards";
+  });
+  const shownRarity = $derived(
+    pending && pickedId === id ? pending.searchParams.get("rarity") : data.rarity
+  );
+
   const actionClass =
     "chamfer press inline-flex min-h-10 items-center gap-1.5 bg-surf px-3 text-sm font-bold ring-1 ring-line2 ring-inset hover:text-hi";
 </script>
@@ -120,7 +143,7 @@
     <CharacterPicker
       layout="strip"
       label={text().t("nav.characters")}
-      selected={[id]}
+      selected={[pickedId]}
       hrefFor={(other) => `/characters?c=${other}`}
       size={44}
     />
@@ -129,7 +152,7 @@
     <CharacterPicker
       layout="wrap"
       label={text().t("nav.characters")}
-      selected={[id]}
+      selected={[pickedId]}
       hrefFor={(other) => `/characters?c=${other}`}
       size={40}
     />
@@ -165,11 +188,11 @@
     label={text().f("characters.tabsLabel", { name })}
     idPrefix="character-tab"
     {tabs}
-    value={data.tab}
+    value={shownTab}
     onchange={setTab}
   />
 
-  <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+  <div data-results class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
     <div
       role="tabpanel"
       aria-labelledby={`character-tab-${data.tab}`}
@@ -178,15 +201,15 @@
       {#if data.tab === "cards"}
         <div class="flex flex-wrap items-center gap-1.5">
           <Chip
-            pressed={data.rarity === null}
+            pressed={shownRarity === null}
             onclick={() => navigate(tabHref("cards"), { replace: true, reset: false })}
             >{text().t("characters.rarityAll")}</Chip
           >
           {#each ["rarity_4", "rarity_3", "rarity_2", "rarity_1", "rarity_birthday"] as rarity (rarity)}
             <Chip
-              pressed={data.rarity === rarity}
+              pressed={shownRarity === rarity}
               onclick={() =>
-                navigate(tabHref("cards", data.rarity === rarity ? "" : `&rarity=${rarity}`), {
+                navigate(tabHref("cards", shownRarity === rarity ? "" : `&rarity=${rarity}`), {
                   replace: true,
                   reset: false
                 })}>{rarityName(text(), rarity)}</Chip

@@ -11,7 +11,8 @@
   import { replaceTopHref } from "./controller.js";
   import type { LayerEntry } from "./layers.js";
 
-  let { entry }: { entry: LayerEntry } = $props();
+  let { entry, onloading }: { entry: LayerEntry; onloading?: (loading: boolean) => void } =
+    $props();
   const text = useText();
 
   setViewContext({
@@ -48,6 +49,10 @@
   });
 
   const View = $derived(viewComponents[entry.id]);
+  const waiting = $derived(!failed && (loaded === null || loaded.path !== path));
+  $effect(() => {
+    onloading?.(waiting);
+  });
 </script>
 
 {#if failed}

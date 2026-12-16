@@ -48,17 +48,21 @@
     libraryParams,
     liveTypes,
     moreHref,
+    parseLibraryQuery,
     sortOptions,
     type LibraryCategory,
     type LibraryQuery,
     type SortOption
   } from "./library-query.js";
+  import { pendingUrl } from "#lib/pending-url.svelte.js";
   import { MoreList } from "./more-list.svelte.js";
 
   let { data }: { data: { region: Region; query: LibraryQuery; page: LibraryPage } } = $props();
   const text = useText();
 
-  const query = $derived(data.query);
+  // The controls show the query being loaded; the rows are the loaded ones (`data.page`).
+  const pending = $derived(pendingUrl("/library"));
+  const query = $derived(pending ? parseLibraryQuery(pending.searchParams) : data.query);
   const region = $derived(data.region);
   const cat = $derived(query.cat);
   const now = Date.now();
@@ -158,7 +162,7 @@
     () => ""
   );
   $effect.pre(() => {
-    const current = query;
+    const current = data.query;
     const href = (page: number): string => moreHref(current, page, region);
     list.reset(data.page, href);
   });
@@ -407,377 +411,382 @@
       </div>
     {/if}
 
-    {#if list.items.length === 0}
-      <p class="border border-line bg-surf px-4 py-6 text-sm text-muted">
-        {text().t("content.empty")}
-      </p>
-    {:else if gridCats.has(cat)}
-      <ul
-        class={[
-          "grid gap-3",
-          cat === "stamps"
-            ? "grid-cols-4 sm:grid-cols-6 lg:grid-cols-[repeat(auto-fill,minmax(112px,1fr))]"
-            : "grid-cols-3 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]"
-        ]}
-      >
-        {#if data.page.cat === "costumes"}
-          {#each rows<(typeof data.page.items)[number]>() as costume (costume.id)}
-            {@const until = hiddenUntil(costume)}
-            <li class="flex flex-col gap-1">
-              {#if until !== null}
-                <SpoilerTile at={until} />
-              {:else}
-                <Thumb
-                  src={assets.costumeThumbnail(costume.thumbnailAssetBundleName, "jp")}
-                  alt={costume.name}
-                  fit="contain"
-                  class="lanes aspect-square border border-line bg-surf"
-                />
-                <span class="line-clamp-2 text-xs font-bold">{costume.name}</span>
-                {#if costume.designer}
-                  <span class="truncate text-[11px] text-muted"
-                    >{text().f("library.costume.designer", { name: costume.designer })}</span
-                  >
+    <div data-results class="flex flex-col gap-3">
+      {#if list.items.length === 0}
+        <p class="border border-line bg-surf px-4 py-6 text-sm text-muted">
+          {text().t("content.empty")}
+        </p>
+      {:else if gridCats.has(data.page.cat)}
+        <ul
+          class={[
+            "grid gap-3",
+            data.page.cat === "stamps"
+              ? "grid-cols-4 sm:grid-cols-6 lg:grid-cols-[repeat(auto-fill,minmax(112px,1fr))]"
+              : "grid-cols-3 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]"
+          ]}
+        >
+          {#if data.page.cat === "costumes"}
+            {#each rows<(typeof data.page.items)[number]>() as costume (costume.id)}
+              {@const until = hiddenUntil(costume)}
+              <li class="flex flex-col gap-1">
+                {#if until !== null}
+                  <SpoilerTile at={until} />
+                {:else}
+                  <Thumb
+                    src={assets.costumeThumbnail(costume.thumbnailAssetBundleName, "jp")}
+                    alt={costume.name}
+                    fit="contain"
+                    class="lanes aspect-square border border-line bg-surf"
+                  />
+                  <span class="line-clamp-2 text-xs font-bold">{costume.name}</span>
+                  {#if costume.designer}
+                    <span class="truncate text-[11px] text-muted"
+                      >{text().f("library.costume.designer", { name: costume.designer })}</span
+                    >
+                  {/if}
                 {/if}
-              {/if}
-            </li>
-          {/each}
-        {:else if data.page.cat === "stamps"}
-          {#each rows<(typeof data.page.items)[number]>() as stamp (stamp.id)}
-            <li class="flex flex-col gap-1">
-              <Thumb
-                src={assets.stamp(stamp.assetBundleName, region)}
-                alt={stamp.name}
-                fit="contain"
-                class="aspect-square border border-line bg-surf"
-              />
-              <span class="line-clamp-2 text-[11px] text-muted">{stamp.name}</span>
-            </li>
-          {/each}
-        {:else if data.page.cat === "comics"}
-          {#each rows<(typeof data.page.items)[number]>() as comic (comic.id)}
-            <li class="flex flex-col gap-1">
-              <a
-                href={assets.comic(comic.assetBundleName, region) ?? undefined}
-                target="_blank"
-                rel="noopener"
-                class="block hover:outline-2 hover:outline-hi"
-              >
+              </li>
+            {/each}
+          {:else if data.page.cat === "stamps"}
+            {#each rows<(typeof data.page.items)[number]>() as stamp (stamp.id)}
+              <li class="flex flex-col gap-1">
                 <Thumb
-                  src={assets.comic(comic.assetBundleName, region)}
-                  alt={comic.title}
+                  src={assets.stamp(stamp.assetBundleName, region)}
+                  alt={stamp.name}
                   fit="contain"
                   class="aspect-square border border-line bg-surf"
                 />
-              </a>
-              <span class="line-clamp-2 text-xs font-bold">{comic.title}</span>
-            </li>
-          {/each}
-        {/if}
-      </ul>
-    {:else if data.page.cat === "honors"}
-      <ul class="grid grid-cols-1 gap-px border border-line bg-line lg:grid-cols-2">
-        {#each rows<(typeof data.page.items)[number]>() as honor (honor.id)}
-          <li class="flex min-h-16 items-center gap-3 bg-surf px-4 py-2">
-            {#if honor.assetBundleName && honor.honorType !== "event"}
-              <Thumb
-                src={assets.url("jp", `honor/${honor.assetBundleName}/degree_main.webp`)}
-                fit="contain"
-                class="aspect-19/4 w-32 bg-transparent"
-              />
-            {/if}
-            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span class="truncate font-bold">{honor.name}</span>
-              <span class="truncate text-xs text-muted"
-                >{[honor.groupName !== honor.name ? honor.groupName : null, honor.description]
-                  .filter(Boolean)
-                  .join(" · ")}</span
-              >
-            </span>
-          </li>
-        {/each}
-      </ul>
-    {:else}
-      <!-- Phones: dense rows. -->
-      <ul class="grid grid-cols-1 gap-px border border-line bg-line lg:hidden">
-        {#if data.page.cat === "cards"}
-          {#each rows<(typeof data.page.items)[number]>() as card (card.id)}
-            <li><CardRow {card} {region} /></li>
-          {/each}
-        {:else if data.page.cat === "songs"}
-          {#each rows<(typeof data.page.items)[number]>() as song (song.id)}
-            <li><SongRowView {song} {region} /></li>
-          {/each}
-        {:else if data.page.cat === "events"}
-          {#each rows<(typeof data.page.items)[number]>() as event (event.id)}
-            <li><EventRowView {event} {region} onAir={isOngoing(event, now)} /></li>
-          {/each}
-        {:else if data.page.cat === "gacha"}
-          {#each rows<(typeof data.page.items)[number]>() as gacha (gacha.id)}
-            <li>
-              <ContentRow
-                href={`/gacha/${region}/${gacha.id}`}
-                title={gacha.name}
-                meta={`${formatDate(gacha.startAt, text().locale)} – ${formatDate(gacha.endAt, text().locale)}`}
-              >
-                {#snippet thumb()}
-                  <Thumb src={assets.gachaBanner(gacha.id, region)} class="aspect-2/1 w-24" />
-                {/snippet}
-              </ContentRow>
-            </li>
-          {/each}
-        {:else if data.page.cat === "live"}
-          {#each rows<(typeof data.page.items)[number]>() as live (live.id)}
-            <li>
-              <ContentRow
-                href={`/live/${region}/${live.id}`}
-                title={live.name}
-                meta={liveTypeName(live.virtualLiveType)}
-                value={formatDate(live.startAt, text().locale)}
-              >
-                {#snippet thumb()}
+                <span class="line-clamp-2 text-[11px] text-muted">{stamp.name}</span>
+              </li>
+            {/each}
+          {:else if data.page.cat === "comics"}
+            {#each rows<(typeof data.page.items)[number]>() as comic (comic.id)}
+              <li class="flex flex-col gap-1">
+                <a
+                  href={assets.comic(comic.assetBundleName, region) ?? undefined}
+                  target="_blank"
+                  rel="noopener"
+                  class="block hover:outline-2 hover:outline-hi"
+                >
                   <Thumb
-                    src={assets.virtualLiveBanner(live.assetBundleName, region)}
-                    class="aspect-2/1 w-24"
+                    src={assets.comic(comic.assetBundleName, region)}
+                    alt={comic.title}
+                    fit="contain"
+                    class="aspect-square border border-line bg-surf"
                   />
-                {/snippet}
-              </ContentRow>
+                </a>
+                <span class="line-clamp-2 text-xs font-bold">{comic.title}</span>
+              </li>
+            {/each}
+          {/if}
+        </ul>
+      {:else if data.page.cat === "honors"}
+        <ul class="grid grid-cols-1 gap-px border border-line bg-line lg:grid-cols-2">
+          {#each rows<(typeof data.page.items)[number]>() as honor (honor.id)}
+            <li class="flex min-h-16 items-center gap-3 bg-surf px-4 py-2">
+              {#if honor.assetBundleName && honor.honorType !== "event"}
+                <Thumb
+                  src={assets.url("jp", `honor/${honor.assetBundleName}/degree_main.webp`)}
+                  fit="contain"
+                  class="aspect-19/4 w-32 bg-transparent"
+                />
+              {/if}
+              <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span class="truncate font-bold">{honor.name}</span>
+                <span class="truncate text-xs text-muted"
+                  >{[honor.groupName !== honor.name ? honor.groupName : null, honor.description]
+                    .filter(Boolean)
+                    .join(" · ")}</span
+                >
+              </span>
             </li>
           {/each}
-        {/if}
-      </ul>
-
-      <!-- Desktops: a sortable table; a row opens its layer, the table keeps its place. -->
-      <div class="hidden overflow-x-auto border border-line bg-surf lg:block">
-        <table class="w-full border-collapse text-sm">
+        </ul>
+      {:else}
+        <!-- Phones: dense rows. -->
+        <ul class="grid grid-cols-1 gap-px border border-line bg-line lg:hidden">
           {#if data.page.cat === "cards"}
-            <thead class="border-b border-line">
-              <tr>
-                {@render plainHeader("library.col.compare", true)}
-                {@render plainHeader("library.col.art", true)}
-                {@render sortHeader("prefix", "library.col.name")}
-                {@render plainHeader("library.col.character")}
-                {@render plainHeader("library.col.rarity")}
-                {@render plainHeader("library.col.attr")}
-                {@render plainHeader("library.col.skill")}
-                {@render sortHeader("releaseAt", "library.col.debut")}
-              </tr>
-            </thead>
-            <tbody>
-              {#each rows<(typeof data.page.items)[number]>() as card (card.id)}
-                {@const until = hiddenUntil(card)}
-                {#if until !== null}
-                  {@render spoilerRow(until, 8)}
-                {:else}
-                  <tr class="relative border-b border-line last:border-b-0 hover:bg-bg">
-                    <td class="{tdClass} relative z-10 w-10">
-                      <input
-                        type="checkbox"
-                        class="size-5 accent-(--brand)"
-                        checked={local.inCompare(card.id)}
-                        aria-label={text().f("library.compare.select", { name: card.prefix })}
-                        onchange={() => local.toggleCompare(card.id)}
-                      />
-                    </td>
-                    <td class="{tdClass} w-16"
-                      ><CardThumb
-                        {card}
-                        {region}
-                        class="w-12"
-                        ring={local.isOshi(card.characterId ?? 0)}
-                      /></td
-                    >
-                    <td class={tdClass}
-                      >{@render stretched(`/card/${region}/${card.id}`, card.prefix)}</td
-                    >
-                    <td class="{tdClass} whitespace-nowrap"
-                      >{characterName(text(), card.characterId)}</td
-                    >
-                    <td class="{tdClass} whitespace-nowrap font-mono"
-                      >{rarityName(text(), card.rarity)}</td
-                    >
-                    <td class="{tdClass} whitespace-nowrap">
-                      <span class="inline-flex items-center gap-1.5">
-                        <span
-                          class="size-2.5 rotate-45"
-                          style:background={attrColors[card.attr ?? ""]}
-                          aria-hidden="true"
-                        ></span>
-                        {attrName(text(), card.attr)}
-                      </span>
-                    </td>
-                    <td class="{tdClass} whitespace-nowrap">{skillName(text(), card.skillKind)}</td>
-                    <td class="{tdClass} whitespace-nowrap font-mono text-xs"
-                      >{formatDate(card.releaseAt, text().locale)}</td
-                    >
-                  </tr>
-                {/if}
-              {/each}
-            </tbody>
+            {#each rows<(typeof data.page.items)[number]>() as card (card.id)}
+              <li><CardRow {card} {region} /></li>
+            {/each}
           {:else if data.page.cat === "songs"}
-            <thead class="border-b border-line">
-              <tr>
-                {@render plainHeader("library.col.art", true)}
-                {@render sortHeader("pronunciation", "library.col.title")}
-                {@render plainHeader("library.col.unit")}
-                {@render plainHeader("library.col.composer")}
-                {@render plainHeader("library.col.master")}
-                {@render plainHeader("library.col.append")}
-                {@render sortHeader("publishedAt", "library.col.released")}
-              </tr>
-            </thead>
-            <tbody>
-              {#each rows<(typeof data.page.items)[number]>() as song (song.id)}
-                {@const until = hiddenUntil(song)}
-                {#if until !== null}
-                  {@render spoilerRow(until, 7)}
-                {:else}
-                  <tr class="relative border-b border-line last:border-b-0 hover:bg-bg">
-                    <td class="{tdClass} w-16">
-                      <Thumb
-                        src={assets.musicJacket(
-                          song.assetBundleName,
-                          musicAssetServer(region, song.availableRegions)
-                        )}
-                        class="size-12"
-                      />
-                    </td>
-                    <td class={tdClass}
-                      >{@render stretched(`/music/${region}/${song.id}`, song.title)}</td
-                    >
-                    <td class="{tdClass} whitespace-nowrap">
-                      {#if song.unit}
-                        <span class="inline-flex items-center gap-1.5">
-                          <span
-                            class="h-4 w-1.5"
-                            style:background={unitColorByCode[song.unit]}
-                            aria-hidden="true"
-                          ></span>
-                          {unitName(text(), song.unit)}
-                        </span>
-                      {:else}—{/if}
-                    </td>
-                    <td class={tdClass}>{song.composer ?? "—"}</td>
-                    <td class="{tdClass} font-mono">{song.masterLevel ?? "—"}</td>
-                    <td class="{tdClass} font-mono">{song.appendLevel ?? "—"}</td>
-                    <td class="{tdClass} whitespace-nowrap font-mono text-xs"
-                      >{formatDate(song.publishedAt, text().locale)}</td
-                    >
-                  </tr>
-                {/if}
-              {/each}
-            </tbody>
+            {#each rows<(typeof data.page.items)[number]>() as song (song.id)}
+              <li><SongRowView {song} {region} /></li>
+            {/each}
           {:else if data.page.cat === "events"}
-            <thead class="border-b border-line">
-              <tr>
-                {@render plainHeader("library.col.art", true)}
-                {@render plainHeader("library.col.name")}
-                {@render plainHeader("library.col.type")}
-                {@render plainHeader("library.col.unit")}
-                {@render sortHeader("startAt", "library.col.start")}
-                {@render plainHeader("library.col.days")}
-              </tr>
-            </thead>
-            <tbody>
-              {#each rows<(typeof data.page.items)[number]>() as event (event.id)}
-                {@const until = eventHiddenUntil(event)}
-                {#if until !== null}
-                  {@render spoilerRow(until, 6)}
-                {:else}
-                  <tr class="relative border-b border-line last:border-b-0 hover:bg-bg">
-                    <td class="{tdClass} w-28"
-                      ><Thumb
-                        src={assets.eventBanner(event.assetBundleName, region)}
-                        class="aspect-2/1 w-24"
-                      /></td
-                    >
-                    <td class={tdClass}
-                      >{@render stretched(`/event/${region}/${event.id}`, event.name)}</td
-                    >
-                    <td class="{tdClass} whitespace-nowrap"
-                      >{eventTypeName(text(), event.eventType)}</td
-                    >
-                    <td class="{tdClass} whitespace-nowrap"
-                      >{isUnitCode(event.unit) ? unitName(text(), event.unit) : "—"}</td
-                    >
-                    <td class="{tdClass} whitespace-nowrap font-mono text-xs"
-                      >{formatDate(event.startAt, text().locale)}</td
-                    >
-                    <td class="{tdClass} font-mono"
-                      >{formatNumber(eventDays(event), text().locale)}</td
-                    >
-                  </tr>
-                {/if}
-              {/each}
-            </tbody>
+            {#each rows<(typeof data.page.items)[number]>() as event (event.id)}
+              <li><EventRowView {event} {region} onAir={isOngoing(event, now)} /></li>
+            {/each}
           {:else if data.page.cat === "gacha"}
-            <thead class="border-b border-line">
-              <tr>
-                {@render plainHeader("library.col.art", true)}
-                {@render plainHeader("library.col.name")}
-                {@render sortHeader("startAt", "library.col.start")}
-                {@render plainHeader("library.col.end")}
-              </tr>
-            </thead>
-            <tbody>
-              {#each rows<(typeof data.page.items)[number]>() as gacha (gacha.id)}
-                <tr class="relative border-b border-line last:border-b-0 hover:bg-bg">
-                  <td class="{tdClass} w-28"
-                    ><Thumb
-                      src={assets.gachaBanner(gacha.id, region)}
-                      class="aspect-2/1 w-24"
-                    /></td
-                  >
-                  <td class={tdClass}
-                    >{@render stretched(`/gacha/${region}/${gacha.id}`, gacha.name)}</td
-                  >
-                  <td class="{tdClass} whitespace-nowrap font-mono text-xs"
-                    >{formatDate(gacha.startAt, text().locale)}</td
-                  >
-                  <td class="{tdClass} whitespace-nowrap font-mono text-xs"
-                    >{formatDate(gacha.endAt, text().locale)}</td
-                  >
-                </tr>
-              {/each}
-            </tbody>
+            {#each rows<(typeof data.page.items)[number]>() as gacha (gacha.id)}
+              <li>
+                <ContentRow
+                  href={`/gacha/${region}/${gacha.id}`}
+                  title={gacha.name}
+                  meta={`${formatDate(gacha.startAt, text().locale)} – ${formatDate(gacha.endAt, text().locale)}`}
+                >
+                  {#snippet thumb()}
+                    <Thumb src={assets.gachaBanner(gacha.id, region)} class="aspect-2/1 w-24" />
+                  {/snippet}
+                </ContentRow>
+              </li>
+            {/each}
           {:else if data.page.cat === "live"}
-            <thead class="border-b border-line">
-              <tr>
-                {@render plainHeader("library.col.art", true)}
-                {@render sortHeader("name", "library.col.name")}
-                {@render plainHeader("library.col.type")}
-                {@render sortHeader("startAt", "library.col.start")}
-                {@render plainHeader("library.col.end")}
-              </tr>
-            </thead>
-            <tbody>
-              {#each rows<(typeof data.page.items)[number]>() as live (live.id)}
-                <tr class="relative border-b border-line last:border-b-0 hover:bg-bg">
-                  <td class="{tdClass} w-28">
+            {#each rows<(typeof data.page.items)[number]>() as live (live.id)}
+              <li>
+                <ContentRow
+                  href={`/live/${region}/${live.id}`}
+                  title={live.name}
+                  meta={liveTypeName(live.virtualLiveType)}
+                  value={formatDate(live.startAt, text().locale)}
+                >
+                  {#snippet thumb()}
                     <Thumb
                       src={assets.virtualLiveBanner(live.assetBundleName, region)}
                       class="aspect-2/1 w-24"
                     />
-                  </td>
-                  <td class={tdClass}
-                    >{@render stretched(`/live/${region}/${live.id}`, live.name)}</td
-                  >
-                  <td class="{tdClass} whitespace-nowrap">{liveTypeName(live.virtualLiveType)}</td>
-                  <td class="{tdClass} whitespace-nowrap font-mono text-xs"
-                    >{formatDate(live.startAt, text().locale)}</td
-                  >
-                  <td class="{tdClass} whitespace-nowrap font-mono text-xs"
-                    >{formatDate(live.endAt, text().locale)}</td
-                  >
-                </tr>
-              {/each}
-            </tbody>
+                  {/snippet}
+                </ContentRow>
+              </li>
+            {/each}
           {/if}
-        </table>
-      </div>
-    {/if}
+        </ul>
 
-    <ShowMore {list} />
+        <!-- Desktops: a sortable table; a row opens its layer, the table keeps its place. -->
+        <div class="hidden overflow-x-auto border border-line bg-surf lg:block">
+          <table class="w-full border-collapse text-sm">
+            {#if data.page.cat === "cards"}
+              <thead class="border-b border-line">
+                <tr>
+                  {@render plainHeader("library.col.compare", true)}
+                  {@render plainHeader("library.col.art", true)}
+                  {@render sortHeader("prefix", "library.col.name")}
+                  {@render plainHeader("library.col.character")}
+                  {@render plainHeader("library.col.rarity")}
+                  {@render plainHeader("library.col.attr")}
+                  {@render plainHeader("library.col.skill")}
+                  {@render sortHeader("releaseAt", "library.col.debut")}
+                </tr>
+              </thead>
+              <tbody>
+                {#each rows<(typeof data.page.items)[number]>() as card (card.id)}
+                  {@const until = hiddenUntil(card)}
+                  {#if until !== null}
+                    {@render spoilerRow(until, 8)}
+                  {:else}
+                    <tr class="relative border-b border-line last:border-b-0 hover:bg-bg">
+                      <td class="{tdClass} relative z-10 w-10">
+                        <input
+                          type="checkbox"
+                          class="size-5 accent-(--brand)"
+                          checked={local.inCompare(card.id)}
+                          aria-label={text().f("library.compare.select", { name: card.prefix })}
+                          onchange={() => local.toggleCompare(card.id)}
+                        />
+                      </td>
+                      <td class="{tdClass} w-16"
+                        ><CardThumb
+                          {card}
+                          {region}
+                          class="w-12"
+                          ring={local.isOshi(card.characterId ?? 0)}
+                        /></td
+                      >
+                      <td class={tdClass}
+                        >{@render stretched(`/card/${region}/${card.id}`, card.prefix)}</td
+                      >
+                      <td class="{tdClass} whitespace-nowrap"
+                        >{characterName(text(), card.characterId)}</td
+                      >
+                      <td class="{tdClass} whitespace-nowrap font-mono"
+                        >{rarityName(text(), card.rarity)}</td
+                      >
+                      <td class="{tdClass} whitespace-nowrap">
+                        <span class="inline-flex items-center gap-1.5">
+                          <span
+                            class="size-2.5 rotate-45"
+                            style:background={attrColors[card.attr ?? ""]}
+                            aria-hidden="true"
+                          ></span>
+                          {attrName(text(), card.attr)}
+                        </span>
+                      </td>
+                      <td class="{tdClass} whitespace-nowrap"
+                        >{skillName(text(), card.skillKind)}</td
+                      >
+                      <td class="{tdClass} whitespace-nowrap font-mono text-xs"
+                        >{formatDate(card.releaseAt, text().locale)}</td
+                      >
+                    </tr>
+                  {/if}
+                {/each}
+              </tbody>
+            {:else if data.page.cat === "songs"}
+              <thead class="border-b border-line">
+                <tr>
+                  {@render plainHeader("library.col.art", true)}
+                  {@render sortHeader("pronunciation", "library.col.title")}
+                  {@render plainHeader("library.col.unit")}
+                  {@render plainHeader("library.col.composer")}
+                  {@render plainHeader("library.col.master")}
+                  {@render plainHeader("library.col.append")}
+                  {@render sortHeader("publishedAt", "library.col.released")}
+                </tr>
+              </thead>
+              <tbody>
+                {#each rows<(typeof data.page.items)[number]>() as song (song.id)}
+                  {@const until = hiddenUntil(song)}
+                  {#if until !== null}
+                    {@render spoilerRow(until, 7)}
+                  {:else}
+                    <tr class="relative border-b border-line last:border-b-0 hover:bg-bg">
+                      <td class="{tdClass} w-16">
+                        <Thumb
+                          src={assets.musicJacket(
+                            song.assetBundleName,
+                            musicAssetServer(region, song.availableRegions)
+                          )}
+                          class="size-12"
+                        />
+                      </td>
+                      <td class={tdClass}
+                        >{@render stretched(`/music/${region}/${song.id}`, song.title)}</td
+                      >
+                      <td class="{tdClass} whitespace-nowrap">
+                        {#if song.unit}
+                          <span class="inline-flex items-center gap-1.5">
+                            <span
+                              class="h-4 w-1.5"
+                              style:background={unitColorByCode[song.unit]}
+                              aria-hidden="true"
+                            ></span>
+                            {unitName(text(), song.unit)}
+                          </span>
+                        {:else}—{/if}
+                      </td>
+                      <td class={tdClass}>{song.composer ?? "—"}</td>
+                      <td class="{tdClass} font-mono">{song.masterLevel ?? "—"}</td>
+                      <td class="{tdClass} font-mono">{song.appendLevel ?? "—"}</td>
+                      <td class="{tdClass} whitespace-nowrap font-mono text-xs"
+                        >{formatDate(song.publishedAt, text().locale)}</td
+                      >
+                    </tr>
+                  {/if}
+                {/each}
+              </tbody>
+            {:else if data.page.cat === "events"}
+              <thead class="border-b border-line">
+                <tr>
+                  {@render plainHeader("library.col.art", true)}
+                  {@render plainHeader("library.col.name")}
+                  {@render plainHeader("library.col.type")}
+                  {@render plainHeader("library.col.unit")}
+                  {@render sortHeader("startAt", "library.col.start")}
+                  {@render plainHeader("library.col.days")}
+                </tr>
+              </thead>
+              <tbody>
+                {#each rows<(typeof data.page.items)[number]>() as event (event.id)}
+                  {@const until = eventHiddenUntil(event)}
+                  {#if until !== null}
+                    {@render spoilerRow(until, 6)}
+                  {:else}
+                    <tr class="relative border-b border-line last:border-b-0 hover:bg-bg">
+                      <td class="{tdClass} w-28"
+                        ><Thumb
+                          src={assets.eventBanner(event.assetBundleName, region)}
+                          class="aspect-2/1 w-24"
+                        /></td
+                      >
+                      <td class={tdClass}
+                        >{@render stretched(`/event/${region}/${event.id}`, event.name)}</td
+                      >
+                      <td class="{tdClass} whitespace-nowrap"
+                        >{eventTypeName(text(), event.eventType)}</td
+                      >
+                      <td class="{tdClass} whitespace-nowrap"
+                        >{isUnitCode(event.unit) ? unitName(text(), event.unit) : "—"}</td
+                      >
+                      <td class="{tdClass} whitespace-nowrap font-mono text-xs"
+                        >{formatDate(event.startAt, text().locale)}</td
+                      >
+                      <td class="{tdClass} font-mono"
+                        >{formatNumber(eventDays(event), text().locale)}</td
+                      >
+                    </tr>
+                  {/if}
+                {/each}
+              </tbody>
+            {:else if data.page.cat === "gacha"}
+              <thead class="border-b border-line">
+                <tr>
+                  {@render plainHeader("library.col.art", true)}
+                  {@render plainHeader("library.col.name")}
+                  {@render sortHeader("startAt", "library.col.start")}
+                  {@render plainHeader("library.col.end")}
+                </tr>
+              </thead>
+              <tbody>
+                {#each rows<(typeof data.page.items)[number]>() as gacha (gacha.id)}
+                  <tr class="relative border-b border-line last:border-b-0 hover:bg-bg">
+                    <td class="{tdClass} w-28"
+                      ><Thumb
+                        src={assets.gachaBanner(gacha.id, region)}
+                        class="aspect-2/1 w-24"
+                      /></td
+                    >
+                    <td class={tdClass}
+                      >{@render stretched(`/gacha/${region}/${gacha.id}`, gacha.name)}</td
+                    >
+                    <td class="{tdClass} whitespace-nowrap font-mono text-xs"
+                      >{formatDate(gacha.startAt, text().locale)}</td
+                    >
+                    <td class="{tdClass} whitespace-nowrap font-mono text-xs"
+                      >{formatDate(gacha.endAt, text().locale)}</td
+                    >
+                  </tr>
+                {/each}
+              </tbody>
+            {:else if data.page.cat === "live"}
+              <thead class="border-b border-line">
+                <tr>
+                  {@render plainHeader("library.col.art", true)}
+                  {@render sortHeader("name", "library.col.name")}
+                  {@render plainHeader("library.col.type")}
+                  {@render sortHeader("startAt", "library.col.start")}
+                  {@render plainHeader("library.col.end")}
+                </tr>
+              </thead>
+              <tbody>
+                {#each rows<(typeof data.page.items)[number]>() as live (live.id)}
+                  <tr class="relative border-b border-line last:border-b-0 hover:bg-bg">
+                    <td class="{tdClass} w-28">
+                      <Thumb
+                        src={assets.virtualLiveBanner(live.assetBundleName, region)}
+                        class="aspect-2/1 w-24"
+                      />
+                    </td>
+                    <td class={tdClass}
+                      >{@render stretched(`/live/${region}/${live.id}`, live.name)}</td
+                    >
+                    <td class="{tdClass} whitespace-nowrap">{liveTypeName(live.virtualLiveType)}</td
+                    >
+                    <td class="{tdClass} whitespace-nowrap font-mono text-xs"
+                      >{formatDate(live.startAt, text().locale)}</td
+                    >
+                    <td class="{tdClass} whitespace-nowrap font-mono text-xs"
+                      >{formatDate(live.endAt, text().locale)}</td
+                    >
+                  </tr>
+                {/each}
+              </tbody>
+            {/if}
+          </table>
+        </div>
+      {/if}
+
+      <ShowMore {list} />
+    </div>
 
     {#if cat === "cards" && local.data.compare.length > 0}
       <div

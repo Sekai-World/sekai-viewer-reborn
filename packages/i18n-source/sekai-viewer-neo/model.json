@@ -31,6 +31,7 @@
   "model.save": "Save as image (PNG)",
   "model.save.both": "Save both as one image (PNG)",
   "model.saveFailed": "The image could not be saved.",
+  "model.saving": "Saving…",
   "model.stage": "Model",
   "model.status": "Motion: {motion} · Expression: {expression}",
   "model.view": "View",

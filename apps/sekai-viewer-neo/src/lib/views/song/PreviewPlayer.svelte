@@ -11,18 +11,24 @@
   let currentTime = $state(0);
   let duration = $state(0);
   let failed = $state(false);
+  // From a tap on play until the sound starts (the file loads on first play), and whenever it
+  // stalls: the bar along the bottom runs instead of showing the progress.
+  let buffering = $state(false);
 
   // A new version starts from the beginning, stopped.
   $effect(() => {
     void src;
     failed = false;
+    buffering = false;
     currentTime = 0;
   });
 
   const toggle = (): void => {
     if (!audio || !src) return;
     if (audio.paused) {
+      buffering = true;
       audio.play().catch(() => {
+        buffering = false;
         failed = true;
       });
     } else audio.pause();
@@ -35,6 +41,7 @@
   type="button"
   class="chamfer press relative inline-flex min-h-11 shrink-0 items-center gap-2 overflow-hidden bg-brand px-4 text-sm font-bold text-brand-fg disabled:opacity-45"
   aria-pressed={!paused}
+  aria-busy={buffering}
   disabled={!src || failed}
   use:hit
   onclick={toggle}
@@ -43,11 +50,15 @@
   {text().t(
     failed ? "song.preview.unavailable" : paused ? "song.preview.play" : "song.preview.pause"
   )}
-  <span
-    class="absolute inset-x-0 bottom-0 h-0.75 origin-left bg-brand-tint"
-    style:transform={`scaleX(${progress})`}
-    aria-hidden="true"
-  ></span>
+  {#if buffering}
+    <span class="nav-progress absolute inset-x-0 bottom-0 h-0.75" aria-hidden="true"></span>
+  {:else}
+    <span
+      class="absolute inset-x-0 bottom-0 h-0.75 origin-left bg-brand-tint"
+      style:transform={`scaleX(${progress})`}
+      aria-hidden="true"
+    ></span>
+  {/if}
 </button>
 {#if src}
   <audio
@@ -57,6 +68,12 @@
     bind:duration
     {src}
     preload="none"
-    onerror={() => (failed = true)}
+    onwaiting={() => (buffering = !paused)}
+    onplaying={() => (buffering = false)}
+    onpause={() => (buffering = false)}
+    onerror={() => {
+      buffering = false;
+      failed = true;
+    }}
   ></audio>
 {/if}

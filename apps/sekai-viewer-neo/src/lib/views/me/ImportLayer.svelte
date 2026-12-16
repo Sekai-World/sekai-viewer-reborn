@@ -2,6 +2,7 @@
   // The bulk-add layer (spec III.9): marks many cards owned at once by unit and rarity, and
   // restores a backup file.
   import { unitCodes, unitColorByCode, unitMembers, type UnitCode } from "@platform/sekai-domain";
+  import { tick } from "svelte";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
   import Section from "#lib/components/content/Section.svelte";
@@ -50,6 +51,9 @@
 
   const readFile = async (file: File | undefined): Promise<void> => {
     if (!file) return;
+    // Back to idle first, so restoring the same file again shows its result again.
+    restore = "idle";
+    await tick();
     restore = restoreBackup(await file.text()) ? "done" : "invalid";
   };
   const ondrop = (event: DragEvent): void => {

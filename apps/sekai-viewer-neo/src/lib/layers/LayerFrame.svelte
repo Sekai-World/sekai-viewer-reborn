@@ -2,6 +2,7 @@
   import closeIcon from "@iconify-icons/mdi/close";
   import { onMount, type Snippet } from "svelte";
   import Icon from "#lib/components/Icon.svelte";
+  import LayerLoading from "./LayerLoading.svelte";
   import { useText } from "#lib/i18n/context.js";
   import { layerIn, layerOut } from "#lib/motion/layer-transition.js";
   import { dragOffsetFor, shouldDismiss } from "./drag.js";
@@ -20,6 +21,7 @@
     scale,
     onclose,
     oncrumb,
+    loading = false,
     children
   }: {
     presentation: LayerPresentation;
@@ -35,6 +37,8 @@
     scale: number;
     onclose: () => void;
     oncrumb: (depth: number) => void;
+    /** A content layer still loading its data: its body shows the loading effect. */
+    loading?: boolean;
     children: Snippet;
   } = $props();
 
@@ -177,7 +181,10 @@
       >
     </button>
   </header>
-  <div class="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
-    {@render children()}
+  <div class="relative flex min-h-0 flex-1 flex-col">
+    <div class="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-busy={loading}>
+      {@render children()}
+    </div>
+    <LayerLoading {loading} label={title} />
   </div>
 </div>

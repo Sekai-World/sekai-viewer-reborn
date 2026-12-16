@@ -5,6 +5,7 @@ import {
   SHARED_UI_LOCALE_COOKIE_NAME,
   writeSharedSettingCookie
 } from "@platform/ui-shell/shared-settings";
+import { trackLoad } from "#lib/loading.svelte.js";
 import { DEFAULT_UI_LOCALE, normalizeUiLocale, type SupportedUiLocale } from "./config.js";
 import { UI_LOCALE_DEPENDENCY } from "./client-locale.js";
 
@@ -16,7 +17,9 @@ export const showUiLocale = async (locale: SupportedUiLocale): Promise<void> => 
   activateUiLocale(locale);
   const changed = uiLocaleState.current !== locale;
   uiLocaleState.current = locale;
-  if (changed || locale !== DEFAULT_UI_LOCALE) await invalidate(UI_LOCALE_DEPENDENCY);
+  if (changed || locale !== DEFAULT_UI_LOCALE) {
+    await trackLoad(() => invalidate(UI_LOCALE_DEPENDENCY));
+  }
 };
 
 /** Saves the chosen language in the cookie shared with the other sites and shows it. */

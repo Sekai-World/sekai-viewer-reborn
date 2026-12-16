@@ -1,4 +1,5 @@
 import { refreshAll } from "$app/navigation";
+import { trackLoad } from "#lib/loading.svelte.js";
 import type { Region } from "./prefs.js";
 import { prefs } from "./prefs.svelte.js";
 
@@ -9,5 +10,5 @@ import { prefs } from "./prefs.svelte.js";
 export const setRegion = (region: Region): void => {
   if (prefs.current.region === region) return;
   prefs.set("region", region);
-  void refreshAll();
+  void trackLoad(refreshAll);
 };

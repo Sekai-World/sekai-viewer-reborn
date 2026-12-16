@@ -263,6 +263,7 @@
 
   let copied = $state(false);
   let saveFailed = $state(false);
+  let saving = $state(false);
   const ready = $derived(shown.every((slot) => slot.status === "ready"));
 
   /** Saves the stage as a PNG; side by side, both stages in one picture, Live2D on the left. */
@@ -270,6 +271,9 @@
     const stages = shown.map((slot) => slot.stage);
     if (stages.length === 0 || stages.some((stage) => stage === null)) return;
     saveFailed = false;
+    saving = true;
+    // Let the button show "Saving…" before the snapshots hold the main thread.
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
     const color =
       background === "transparent"
         ? null
@@ -288,6 +292,7 @@
     } catch {
       blob = null;
     }
+    saving = false;
     if (!blob) {
       saveFailed = true;
       return;
@@ -615,11 +620,12 @@
         <button
           type="button"
           class="chamfer press flex min-h-11 items-center justify-center gap-2 bg-brand px-3 text-sm font-bold text-brand-fg disabled:opacity-50"
-          disabled={!ready}
+          disabled={!ready || saving}
+          aria-busy={saving}
           onclick={save}
         >
           <Icon icon={download} size={18} />{text().t(
-            kind === "both" ? "model.save.both" : "model.save"
+            saving ? "model.saving" : kind === "both" ? "model.save.both" : "model.save"
           )}
         </button>
         {#if saveFailed}<p class="text-xs text-muted" role="status">

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { navigate } from "#lib/navigate.js";
   import "../app.css";
-  import { onNavigate } from "$app/navigation";
+  import { beforeNavigate, onNavigate } from "$app/navigation";
   import { navigating } from "$app/state";
   import { revealPendingUiText } from "@platform/i18n-runtime";
   import { onMount, tick, untrack, type Snippet } from "svelte";
@@ -33,6 +33,7 @@
   import { timeZoneFor } from "#lib/prefs/prefs.js";
   import { displayTimeZone } from "#lib/prefs/display-time-zone.svelte.js";
   import { requestSearchFocus } from "#lib/search-focus.js";
+  import { backgroundLoad } from "#lib/loading.svelte.js";
   import type { LayoutData } from "./$types";
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
@@ -62,6 +63,9 @@
 
   // ---- settings and language, in the browser only ----
   onMount(() => {
+    // iOS Safari applies :active (the held look of every control, app.css) only once the
+    // document listens for touches.
+    document.addEventListener("touchstart", () => {}, { passive: true });
     settleLayersAfterLoad();
     prefs.load();
     local.load();
@@ -102,11 +106,37 @@
   // Wipe: the panel covers the content area the moment a navigation starts, holds while the
   // next page loads and sweeps off once it is in place (PageSweepTimeline). Slide and fade run
   // as view transitions once the next page is loaded (data-page on <html>); while they wait,
-  // or for a page change without one, a thin bar shows that the page is loading.
+  // for a page change without one, for new results on the same page and for a reload of the
+  // page's data (a new server or language), a thin bar runs from the moment it starts.
   const sweep = new PageSweepTimeline(() => prefs.scale);
-  let slowLoad = $state(false);
-  let slowTimer: ReturnType<typeof setTimeout> | undefined;
-  const busy = $derived(sweep.covering || slowLoad);
+  let navLoading = $state(false);
+  const loading = $derived(navLoading || backgroundLoad.active);
+  const busy = $derived(sweep.covering || loading);
+  // The bar stays up for a moment even when the load is quick, so a tap always shows.
+  const BAR_MIN_MS = 350;
+  let barShown = $state(false);
+  let barSince = 0;
+  let barTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const on = loading;
+    untrack(() => {
+      clearTimeout(barTimer);
+      if (on) {
+        if (!barShown) barSince = performance.now();
+        barShown = true;
+        return;
+      }
+      const left = BAR_MIN_MS - (performance.now() - barSince);
+      if (left <= 0) barShown = false;
+      else barTimer = setTimeout(() => (barShown = false), left);
+    });
+  });
+
+  // `navigating` does not say whether a navigation is shallow; its beforeNavigate call does.
+  let shallowNav = false;
+  beforeNavigate((navigation) => {
+    shallowNav = navigation.shallow;
+  });
 
   $effect(() => {
     const to = navigating.to;
@@ -114,20 +144,21 @@
     const delta = navigating.type === "popstate" ? navigating.delta : undefined;
     const unload = navigating.willUnload;
     untrack(() => {
-      clearTimeout(slowTimer);
       if (!to) {
-        slowLoad = false;
+        navLoading = false;
         sweep.end();
         return;
       }
-      if (unload) return;
+      // Opening, closing or retabbing a layer is a shallow navigation: nothing loads for the
+      // page, and a content layer shows its own loading inside it (LayerLoading).
+      if (unload || shallowNav) return;
       const fromPath = from?.url.pathname;
       const toPath = to.url.pathname;
       if (changesPage(fromPath, toPath) && !prefs.reducedMotion && prefs.fx.page === "wipe") {
         const dir = navDirection(fromPath!, toPath, delta);
         sweep.start(labelFor(toPath), dir);
       } else if (!sweep.covering) {
-        slowTimer = setTimeout(() => (slowLoad = true), 300);
+        navLoading = true;
       }
     });
   });
@@ -135,7 +166,7 @@
   onNavigate((navigation) => {
     const from = navigation.from?.url.pathname;
     const to = navigation.to?.url.pathname;
-    if (!changesPage(from, to)) return;
+    if (navigation.shallow || !changesPage(from, to)) return;
     const root = document.documentElement;
     const transitions = !prefs.reducedMotion && !!document.startViewTransition;
     const swap = (dir: string): Promise<void> =>
@@ -226,7 +257,7 @@
 <div class="contents" inert={layers.length > 0}><Dock /></div>
 
 <PageSweep sweep={sweep.current} />
-{#if slowLoad}
+{#if barShown}
   <div
     class="nav-progress pointer-events-none fixed inset-x-0 top-0 z-35 h-0.75 lg:top-(--shell-top) lg:left-(--shell-left)"
     aria-hidden="true"

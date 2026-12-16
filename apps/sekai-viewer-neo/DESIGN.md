@@ -164,6 +164,11 @@ link can be shared.
 - Links to content use `LayerLink` (`src/lib/views`): a plain click opens the layer, a
   modified click (new tab) follows the URL. Its data is the page's own load, fetched with
   `preloadData` (also on hover or focus, ahead of the click).
+- The layer opens at once, before its data is in. Until then its body shows the page-change
+  effect the visitor chose (`LayerLoading.svelte`): with the panel wipe, the panel with the
+  layer's name fills the body, its stripes running and the bar under the name sweeping, and
+  sweeps off once the content is in; otherwise the thin running bar along the top of the
+  body over a placeholder.
 - A view's own choices (a tab, a difficulty, the trained art) live in its URL query and change
   it in place, without a new history entry.
 - The page under the layers keeps its own URL in the history entry: everything about the page
@@ -249,10 +254,16 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
   new page's blocks (`data-reveal`), held while it covered them, rise one after another
   (`--stagger`, at most 8). Another choice while it covers retargets it (new name, no new
   sweep). It gives up after 15 s. The content area reports `aria-busy` while covered. With
-  slide or fade, or for a change that only alters the query, a thin bar runs along the top of
-  the content area when loading takes over 0.3 s (a still bar with reduced motion). The header, navigation and dock stay; the current-entry mark glides to
-  its new place and its label pops with a spring. Opening or closing a layer is not a page
-  change.
+  slide or fade, for a change that only alters the query, and while the page's data reloads
+  for a new server, a new language or reset settings (`trackLoad`), a thin bar runs along
+  the top of the content area from the moment it starts, for 0.35 s at least (a still bar
+  with reduced motion). The header, navigation and dock stay; the current-entry mark glides
+  to its new place and its label pops with a spring. Opening or closing a layer is not a page
+  change: no wipe and no bar (a content layer shows its own loading, see Content layers).
+- **New results on the same page** (Library, Find, Characters): the filter, chip, tab or
+  character tapped shows as chosen at once (the controls read the address being loaded,
+  `pendingUrl`), so a second tap builds on the first; the results under them
+  (`data-results`) dim until the new ones are in.
 - **Tap hits** (`hit` action): pressing a navigation entry, a choice or a primary button
   bursts a ring and four diamond shards from the point of contact, like hitting a note. One
   short-lived element per tap, at most 6 at once.
@@ -335,7 +346,12 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
 
 - Targets are at least 44 × 44 px (40 px tall inside dense groups).
 - Hover styles exist only where the device can hover; nothing depends on hover.
-- Taps give immediate press feedback; no tap highlight flash.
+- Every tap shows while it is held, at every animation level: a held link or control fades a
+  little (`:active`, app.css), on top of the press shrink and tap hits when those are on. No
+  tap highlight flash.
+- Anything a tap starts that waits on the network shows it from the moment of the tap: the
+  wipe, the running bar, a layer's loading panel, or the control's own busy state ("Show
+  more", Save as image, a song preview while it buffers).
 
 ## Text and languages
 

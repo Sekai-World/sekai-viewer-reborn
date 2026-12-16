@@ -19,6 +19,9 @@
   const desktop = $derived(desktopQuery.current);
   const reduced = $derived(prefs.reducedMotion || !prefs.fx.layers);
 
+  // Which content layers are still loading their data, by entry key.
+  const loadingByKey = $state<Record<string, boolean>>({});
+
   const titleOf = (entry: LayerEntry): string => text().t(layerRegistry[entry.id].titleKey);
   const crumbsFor = (index: number) => [
     { label: pageLabel, depth: 0 },
@@ -75,9 +78,10 @@
     scale={prefs.scale}
     onclose={() => closeLayersTo(index)}
     oncrumb={closeLayersTo}
+    loading={entry.href !== undefined && (loadingByKey[entry.key] ?? true)}
   >
     {#if entry.href !== undefined}
-      <ContentLayer {entry} />
+      <ContentLayer {entry} onloading={(loading) => (loadingByKey[entry.key] = loading)} />
     {:else if entry.id === "settings"}
       <SettingsLayer />
     {:else if entry.id === "shortcuts"}

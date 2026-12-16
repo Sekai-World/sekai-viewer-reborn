@@ -24,12 +24,15 @@
   import SongRowView from "../library/SongRowView.svelte";
   import { moreHref } from "../library/library-query.js";
   import { MoreList } from "../library/more-list.svelte.js";
-  import { findHref, type FindConditions } from "./find-href.js";
+  import { pendingUrl } from "#lib/pending-url.svelte.js";
+  import { findHref, parseFindQuery, type FindConditions } from "./find-href.js";
 
   let { data }: { data: FindData } = $props();
   const text = useText();
 
-  const query = $derived(data.query);
+  // The controls show the conditions being loaded; the results are the loaded ones.
+  const pending = $derived(pendingUrl("/find"));
+  const query = $derived(pending ? parseFindQuery(pending.searchParams) : data.query);
   const region = $derived(data.region);
 
   const go = (change: Partial<FindConditions>): void => {
@@ -88,7 +91,8 @@
     () => ""
   );
   $effect.pre(() => {
-    const href = (page: number): string => moreHref(query, page, region);
+    const loadedQuery = data.query;
+    const href = (page: number): string => moreHref(loadedQuery, page, region);
     cards.reset(data.cards ?? empty, href);
   });
 
@@ -199,92 +203,94 @@
     </div>
   </section>
 
-  {#if data.cards}
-    <Section
-      title={text().t("find.cards")}
-      meta={text().f("find.cardsMeta", { count: cards.total })}
-    >
-      {#if cards.items.length > 0}
+  <div data-results class="flex flex-col gap-5">
+    {#if data.cards}
+      <Section
+        title={text().t("find.cards")}
+        meta={text().f("find.cardsMeta", { count: cards.total })}
+      >
+        {#if cards.items.length > 0}
+          <ul class="grid grid-cols-1 gap-px border border-line bg-line lg:grid-cols-2">
+            {#each cards.items as card (card.id)}
+              <li><CardRow {card} {region} /></li>
+            {/each}
+          </ul>
+          <ShowMore list={cards} />
+        {:else}
+          <p class="border border-line bg-surf px-4 py-6 text-sm text-muted">
+            {text().t("find.noCards")}
+          </p>
+        {/if}
+      </Section>
+    {/if}
+
+    {#if data.related}
+      {#await data.related}
+        <p class="text-sm text-muted" role="status">{text().t("find.loadingRelated")}</p>
+      {:then related}
+        {#if related.events.length > 0}
+          {@const shown = showAllEvents ? related.events : related.events.slice(0, PREVIEW)}
+          <Section
+            title={text().t("find.events")}
+            meta={formatNumber(related.events.length, text().locale)}
+          >
+            <ul class="grid grid-cols-1 gap-px border border-line bg-line lg:grid-cols-2">
+              {#each shown as event (event.id)}
+                <li><EventRowView {event} {region} /></li>
+              {/each}
+            </ul>
+            {#if shown.length < related.events.length}
+              <button
+                type="button"
+                class="self-start px-1 text-sm font-bold text-hi hover:underline"
+                onclick={() => (showAllEvents = true)}
+                >{text().f("find.showAll", { count: related.events.length })}</button
+              >
+            {/if}
+          </Section>
+        {/if}
+        {#if related.songs.length > 0}
+          {@const shown = showAllSongs ? related.songs : related.songs.slice(0, PREVIEW)}
+          <Section
+            title={text().t("find.songs")}
+            meta={formatNumber(related.songs.length, text().locale)}
+          >
+            <ul class="grid grid-cols-1 gap-px border border-line bg-line lg:grid-cols-2">
+              {#each shown as song (song.id)}
+                <li><SongRowView {song} {region} value="date" /></li>
+              {/each}
+            </ul>
+            {#if shown.length < related.songs.length}
+              <button
+                type="button"
+                class="self-start px-1 text-sm font-bold text-hi hover:underline"
+                onclick={() => (showAllSongs = true)}
+                >{text().f("find.showAll", { count: related.songs.length })}</button
+              >
+            {/if}
+          </Section>
+        {/if}
+      {/await}
+    {/if}
+
+    {#if data.query.characters.length > 0}
+      <Section title={text().t("find.stories")}>
         <ul class="grid grid-cols-1 gap-px border border-line bg-line lg:grid-cols-2">
-          {#each cards.items as card (card.id)}
-            <li><CardRow {card} {region} /></li>
+          {#each data.query.characters as id (id)}
+            <li>
+              <a
+                href={`/characters?c=${id}&tab=story`}
+                class="flex min-h-14 items-center gap-3 bg-surf px-4 py-2 hover:text-hi"
+              >
+                <span class="min-w-0 flex-1 truncate font-bold"
+                  >{text().f("find.storiesOf", { name: characterName(text(), id) })}</span
+                >
+                <span aria-hidden="true">›</span>
+              </a>
+            </li>
           {/each}
         </ul>
-        <ShowMore list={cards} />
-      {:else}
-        <p class="border border-line bg-surf px-4 py-6 text-sm text-muted">
-          {text().t("find.noCards")}
-        </p>
-      {/if}
-    </Section>
-  {/if}
-
-  {#if data.related}
-    {#await data.related}
-      <p class="text-sm text-muted" role="status">{text().t("find.loadingRelated")}</p>
-    {:then related}
-      {#if related.events.length > 0}
-        {@const shown = showAllEvents ? related.events : related.events.slice(0, PREVIEW)}
-        <Section
-          title={text().t("find.events")}
-          meta={formatNumber(related.events.length, text().locale)}
-        >
-          <ul class="grid grid-cols-1 gap-px border border-line bg-line lg:grid-cols-2">
-            {#each shown as event (event.id)}
-              <li><EventRowView {event} {region} /></li>
-            {/each}
-          </ul>
-          {#if shown.length < related.events.length}
-            <button
-              type="button"
-              class="self-start px-1 text-sm font-bold text-hi hover:underline"
-              onclick={() => (showAllEvents = true)}
-              >{text().f("find.showAll", { count: related.events.length })}</button
-            >
-          {/if}
-        </Section>
-      {/if}
-      {#if related.songs.length > 0}
-        {@const shown = showAllSongs ? related.songs : related.songs.slice(0, PREVIEW)}
-        <Section
-          title={text().t("find.songs")}
-          meta={formatNumber(related.songs.length, text().locale)}
-        >
-          <ul class="grid grid-cols-1 gap-px border border-line bg-line lg:grid-cols-2">
-            {#each shown as song (song.id)}
-              <li><SongRowView {song} {region} value="date" /></li>
-            {/each}
-          </ul>
-          {#if shown.length < related.songs.length}
-            <button
-              type="button"
-              class="self-start px-1 text-sm font-bold text-hi hover:underline"
-              onclick={() => (showAllSongs = true)}
-              >{text().f("find.showAll", { count: related.songs.length })}</button
-            >
-          {/if}
-        </Section>
-      {/if}
-    {/await}
-  {/if}
-
-  {#if query.characters.length > 0}
-    <Section title={text().t("find.stories")}>
-      <ul class="grid grid-cols-1 gap-px border border-line bg-line lg:grid-cols-2">
-        {#each query.characters as id (id)}
-          <li>
-            <a
-              href={`/characters?c=${id}&tab=story`}
-              class="flex min-h-14 items-center gap-3 bg-surf px-4 py-2 hover:text-hi"
-            >
-              <span class="min-w-0 flex-1 truncate font-bold"
-                >{text().f("find.storiesOf", { name: characterName(text(), id) })}</span
-              >
-              <span aria-hidden="true">›</span>
-            </a>
-          </li>
-        {/each}
-      </ul>
-    </Section>
-  {/if}
+      </Section>
+    {/if}
+  </div>
 </div>
