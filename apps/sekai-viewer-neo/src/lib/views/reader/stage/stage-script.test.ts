@@ -100,6 +100,25 @@ describe("stage map", () => {
     expect(stageMap(scenario).steps).toEqual([0, 5, 6, 7, 8]);
   });
 
+  it("stops at a choice only when it asks for one, as the player does", () => {
+    const withChoice = (value: string) => {
+      const scenario = data();
+      const choice = scenario.SpecialEffectData.length;
+      return {
+        ...scenario,
+        Snippets: [
+          { Action: 1, ProgressBehavior: WAIT, ReferenceIndex: 0, Delay: 0 },
+          { Action: 6, ProgressBehavior: WAIT, ReferenceIndex: choice, Delay: 0 },
+          { Action: 1, ProgressBehavior: WAIT, ReferenceIndex: 2, Delay: 0 },
+          { Action: 7, ProgressBehavior: WAIT, ReferenceIndex: 0, Delay: 0 }
+        ],
+        SpecialEffectData: [...scenario.SpecialEffectData, effect(23, value)]
+      } as typeof scenario;
+    };
+    expect(nextCheckpoint(withChoice("『はい』/『いいえ』"), 0)).toBe(1);
+    expect(nextCheckpoint(withChoice("『はい』"), 0)).toBe(2);
+  });
+
   it("finds the reader's lines, as many as the text reader shows", () => {
     const map = stageMap(data());
     expect(map.lines).toEqual([3, 4, 7, 8]);

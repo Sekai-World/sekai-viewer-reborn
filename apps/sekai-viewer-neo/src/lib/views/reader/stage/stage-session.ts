@@ -9,7 +9,10 @@ import {
   createStoryPlayer,
   Live2DAssetType,
   Live2DLoadProgressType,
+  SnippetAction,
+  SpecialEffectType,
   type ILive2DAssetUrl,
+  type IScenarioData,
   type StoryPlayerState
 } from "@platform/live2d-story-player";
 import type { Live2DController, PixiStoryRuntimeOptions } from "@platform/live2d-story-player/pixi";
@@ -62,7 +65,14 @@ export type Stage = {
   previous(): void;
   /** Plays from reader line `line`. */
   seek(line: number): void;
+  /**
+   * Skips to the end, as the game's Skip does: the chapter ends at once, unless a movie lies
+   * ahead; then it plays on from just before the movie.
+   */
+  skipToEnd(): void;
   setAuto(on: boolean): void;
+  /** The game's skip mode (fast-forward): the stage plays on by itself, fast and without voices. */
+  setFast(on: boolean): void;
   setVoice(on: boolean): void;
   setTextAnimation(on: boolean): void;
   /** Shows or hides the text box and captions, so only the stage shows. */
@@ -86,6 +96,15 @@ const BGM_VOLUME = 0.5;
 const SE_VOLUME = 0.8;
 /** How long Auto waits on an in-story choice before going on. */
 const AUTO_CHOICE_MS = 1500;
+
+/** The first movie effect after `step`, or -1. */
+const movieAfter = (data: IScenarioData, step: number): number =>
+  data.Snippets.findIndex(
+    (snippet, index) =>
+      index > step &&
+      snippet.Action === SnippetAction.SpecialEffect &&
+      data.SpecialEffectData[snippet.ReferenceIndex]?.EffectType === SpecialEffectType.Movie
+  );
 
 let cubismCore: Promise<void> | null = null;
 
@@ -219,6 +238,7 @@ export const createStage = (options: StageOptions): Stage => {
   let destroyed = false;
   let seeking = false;
   let auto = options.auto;
+  let fast = false;
   /** The step the line on stage was played from. */
   let from = 0;
   let choiceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -278,9 +298,9 @@ export const createStage = (options: StageOptions): Stage => {
               events.progress(sum / loadPhases.length);
             },
             onSelectable: (choices) => {
-              if (signal.aborted || seeking) return;
+              if (signal.aborted || seeking || fast) return;
               events.choices(choices);
-              if (auto) choiceTimer = setTimeout(() => next(), AUTO_CHOICE_MS);
+              if (auto) choiceTimer ??= setTimeout(() => next(), AUTO_CHOICE_MS);
             }
           }
         },
@@ -330,6 +350,7 @@ export const createStage = (options: StageOptions): Stage => {
     seeking = true;
     clearChoice();
     player.setAutoplay(false);
+    player.setFastForward(false);
     try {
       await settle();
       if (player.state === "finished") await player.restart();
@@ -343,7 +364,7 @@ export const createStage = (options: StageOptions): Stage => {
         index = 0;
       }
       while (index !== target && index !== -1) {
-        const pending = active.step_until_checkpoint(index, { silent: true });
+        const pending = active.step_until_checkpoint(index, { silent: true, stop_at: target });
         replaying = pending;
         index = await pending;
         replaying = null;
@@ -352,9 +373,46 @@ export const createStage = (options: StageOptions): Stage => {
       active.step = target;
     } finally {
       seeking = false;
-      if (!destroyed) player.setAutoplay(auto);
+      if (!destroyed) {
+        player.setAutoplay(auto);
+        player.setFastForward(fast);
+      }
     }
     if (!destroyed) void player.nextStep();
+  };
+
+  /**
+   * The game's Skip: the rest of the chapter replays silently and it ends, unless a movie lies
+   * ahead; then playback goes on from the snippet before it. (In the game a name input ahead
+   * would come first; this player has no name input, so it is not looked for.)
+   */
+  const skipToEnd = async (): Promise<void> => {
+    if (seeking || destroyed || controller === null || data === null) return;
+    seeking = true;
+    clearChoice();
+    player.setAutoplay(false);
+    player.setFastForward(false);
+    let movie = -1;
+    try {
+      // The part playing now ends first, so a movie inside it does not count as ahead.
+      await settle();
+      if (!destroyed && controller !== null) movie = movieAfter(data, controller.step);
+      if (movie === -1 && !destroyed && player.state === "ready") await player.skipToEnd();
+    } finally {
+      seeking = false;
+      if (!destroyed) {
+        player.setAutoplay(auto);
+        player.setFastForward(fast);
+      }
+    }
+    if (movie !== -1) {
+      await seekStep(movie - 1);
+      return;
+    }
+    if (destroyed || controller === null || player.state !== "finished") return;
+    from = controller.step;
+    events.line(lastLine);
+    events.status("finished");
   };
 
   const next = (): void => {
@@ -378,6 +436,14 @@ export const createStage = (options: StageOptions): Stage => {
     next,
     previous: () => void seekStep(previousStep(map, from)),
     seek: (line) => void seekStep(stepBeforeLine(map, line)),
+    skipToEnd: () => void skipToEnd(),
+    setFast: (on) => {
+      if (fast === on) return;
+      fast = on;
+      // Skip mode takes a waiting choice by itself.
+      if (on) clearChoice();
+      if (!seeking) player.setFastForward(on);
+    },
     setAuto: (on) => {
       auto = on;
       if (!seeking) player.setAutoplay(on);

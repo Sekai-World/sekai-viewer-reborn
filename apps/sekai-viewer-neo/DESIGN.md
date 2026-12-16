@@ -189,11 +189,15 @@ link can be shared.
   control; saved in `localStorage` `neo_reader`; Side by side becomes Stage on narrow screens).
   Stage plays the chapter with `@platform/live2d-story-player` in a 16:9 box as large as the
   window allows (edge to edge on phones); a tap, Space or Enter goes on, ← → step lines. Under
-  it: previous and next line, the line count, Skip (to the last line, after asking), Hide (the
+  it: previous and next line, the line count, Skip (after asking, it plays the rest silently and
+  ends the chapter, or stops before a movie ahead, as the game does), Hide (the
   text box; a tap brings it back), the log (the lines so far; choosing one plays from it, its
   speaker button replays the line's voice) and full screen. As in the game, a tap while Auto is
-  on stops Auto, Auto is kept (`neo_reader`; it starts on its own only on the stage), and
-  Continuous (a footer chip on the stage) opens the next chapter when one ends. Full screen
+  on stops Auto, Auto is kept (`neo_reader`; it starts on its own only on the stage), Fast (a
+  footer chip; the game's skip mode: moves at half time, text at once, no voices, going on by
+  itself) stops on a tap, and Continuous (a footer chip on the stage) opens the next chapter when
+  one ends. The stage follows the game client's own timings and rules (see the workspace
+  `docs/game-data-knowledge/stories-virtual-live-mysekai.md`). Full screen
   covers the window (the browser's own full screen where it has one, landscape locked where it
   can), with the count, Auto, Voice, Log, Hide, Skip and close over the stage; on a touch screen
   held upright the stage turns sideways to fill it. Esc closes the Skip question, brings hidden

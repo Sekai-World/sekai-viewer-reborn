@@ -10,6 +10,7 @@ import {
   Live2DAssetType,
   SeScenarioEffectType,
   SnippetAction,
+  simpleSelectableAsks,
   SnippetProgressBehavior,
   SoundPlayMode,
   SpecialEffectType,
@@ -74,7 +75,7 @@ export const playbackScenario = (raw: unknown): IScenarioData | null => {
       SideFromOffsetX: layout.OffsetX,
       SideTo: layout.PositionSide,
       SideToOffsetX: layout.OffsetX,
-      DepthType: CharacterLayoutDepthType.Top,
+      DepthType: CharacterLayoutDepthType.None,
       Character2dId: layout.Character2dId,
       CostumeType: layout.CostumeType,
       MotionName: layout.MotionName,
@@ -87,7 +88,7 @@ export const playbackScenario = (raw: unknown): IScenarioData | null => {
 
 // ---- lines and checkpoints ----
 
-/** Where playback can stop: a talk, a caption, full-screen text, a choice, or the end. */
+/** Where playback can stop: a talk, a caption, full-screen text, a choice that asks, or the end. */
 const isCheckpoint = (data: IScenarioData, step: number): boolean => {
   const snippets = data.Snippets;
   if (step >= snippets.length - 1) return true;
@@ -95,11 +96,12 @@ const isCheckpoint = (data: IScenarioData, step: number): boolean => {
   if (snippet.ProgressBehavior === SnippetProgressBehavior.Now) return false;
   if (snippet.Action === SnippetAction.Talk) return true;
   if (snippet.Action !== SnippetAction.SpecialEffect) return false;
-  const type = data.SpecialEffectData[snippet.ReferenceIndex]?.EffectType;
+  const effect = data.SpecialEffectData[snippet.ReferenceIndex];
+  const type = effect?.EffectType;
   return (
     type === SpecialEffectType.Telop ||
     type === SpecialEffectType.FullScreenText ||
-    type === SpecialEffectType.SimpleSelectable
+    (type === SpecialEffectType.SimpleSelectable && simpleSelectableAsks(effect.StringVal))
   );
 };
 

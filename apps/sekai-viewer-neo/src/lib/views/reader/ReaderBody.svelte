@@ -68,6 +68,8 @@
   let before = $state<StoryProgress | undefined>(undefined);
   let current = $state<number | null>(null);
   let auto = $state(false);
+  /** The stage's skip mode (fast-forward); not kept, as the game resets it. */
+  let fast = $state(false);
   let stage = $state<{ next(): void; previous(): void; seek(index: number): void }>();
   /** The line the stage starts from: where the visitor was when it opened. */
   let stageStart = $state<number | null>(null);
@@ -262,13 +264,14 @@
     }
     setCurrent(index);
     const line = lines[index];
+    // As the game's Auto: 0.5 s after the voice ends; without one, the text's typing time
+    // (0.06 s a character) and then 2.0 s.
     if (readerSettings.current.voice && line.kind !== "scene" && line.voice.length > 0) {
       playVoice(index, () => {
         timer = setTimeout(advance, 500);
       });
     } else {
-      const length = line.text.length;
-      timer = setTimeout(advance, line.kind === "scene" ? 900 : Math.min(6000, 1200 + 60 * length));
+      timer = setTimeout(advance, line.kind === "scene" ? 900 : 60 * line.text.length + 2000);
     }
   };
 
@@ -285,6 +288,10 @@
       clearTimer();
       stopVoice();
     }
+  };
+
+  const toggleFast = (): void => {
+    fast = !fast;
   };
 
   const toggleVoice = (): void => {
@@ -326,6 +333,7 @@
     clearTimer();
     stopVoice();
     auto = false;
+    fast = false;
     stageStart = current ?? marker;
     readerSettings.set("mode", next);
     if (next !== "stage" && current !== null) {
@@ -354,6 +362,7 @@
 
   /** The stage played to the end: with Continuous on, the next chapter plays. */
   const onStageEnd = (): void => {
+    fast = false;
     if (readerSettings.current.consecutive && next) goChapter(next);
   };
 
@@ -641,6 +650,7 @@
           startLine={stageStart}
           line={current}
           {auto}
+          {fast}
           voice={readerSettings.current.voice}
           bleed={mode === "stage"}
           {lines}
@@ -648,6 +658,7 @@
           onLine={onStageLine}
           onText={() => setMode("text")}
           onAuto={toggleAuto}
+          onFast={toggleFast}
           onVoice={toggleVoice}
           {onLogVoice}
           onEnd={onStageEnd}
@@ -721,6 +732,9 @@
       <div class="flex flex-1 flex-wrap items-center justify-center gap-1.5">
         {#if total > 0}
           <Chip pressed={auto} onclick={toggleAuto}>{text().t("reader.auto")}</Chip>
+          {#if mode !== "text"}
+            <Chip pressed={fast} onclick={toggleFast}>{text().t("reader.fast")}</Chip>
+          {/if}
           <Chip pressed={readerSettings.current.voice} onclick={toggleVoice}
             >{text().t("reader.voice")}</Chip
           >

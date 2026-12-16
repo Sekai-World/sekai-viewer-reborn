@@ -5,8 +5,8 @@
   // screen covers the window; on a phone held upright the stage turns sideways to fill it. The
   // player loads on demand (`stage/stage-session.ts`) and is torn down with this component, so
   // closing the reader or changing the chapter stops its sound. As in the game: a tap while Auto
-  // is on stops Auto, the text box can be hidden (a tap brings it back), the log replays a line's
-  // voice, and Skip goes to the last line after asking.
+  // or Fast (skip mode) is on stops it, the text box can be hidden (a tap brings it back), the log
+  // replays a line's voice, and Skip ends the chapter after asking.
   import chevronLeft from "@iconify-icons/mdi/chevron-left";
   import chevronRight from "@iconify-icons/mdi/chevron-right";
   import closeIcon from "@iconify-icons/mdi/close";
@@ -35,6 +35,7 @@
     startLine,
     line,
     auto,
+    fast,
     voice,
     bleed = false,
     lines,
@@ -42,6 +43,7 @@
     onLine,
     onText,
     onAuto,
+    onFast,
     onVoice,
     onLogVoice,
     onEnd
@@ -56,6 +58,8 @@
     /** The reader's current line, for the counter. */
     line: number | null;
     auto: boolean;
+    /** The game's skip mode (fast-forward). */
+    fast: boolean;
     voice: boolean;
     /** Edge to edge on narrow screens (the stage alone). */
     bleed?: boolean;
@@ -67,6 +71,7 @@
     /** Leaves the stage for the text. */
     onText: () => void;
     onAuto: () => void;
+    onFast: () => void;
     onVoice: () => void;
     /** Plays or stops a line's voice from the log. */
     onLogVoice: (index: number) => void;
@@ -148,6 +153,9 @@
     stage?.setAuto(auto && !logOpen && !askSkip);
   });
   $effect(() => {
+    stage?.setFast(fast && !logOpen && !askSkip);
+  });
+  $effect(() => {
     stage?.setUiVisible(!uiHidden);
   });
   $effect(() => {
@@ -167,16 +175,17 @@
 
   let uiHidden = $state(false);
   let askSkip = $state(false);
-  /** A tap brings hidden text back, stops Auto, or goes on. */
+  /** A tap brings hidden text back, stops Fast or Auto, or goes on. */
   const tap = (): void => {
     if (uiHidden) uiHidden = false;
+    else if (fast) onFast();
     else if (auto) onAuto();
     else next();
   };
   const skip = (): void => {
     askSkip = false;
     logOpen = false;
-    seek(total - 1);
+    stage?.skipToEnd();
   };
 
   // ---- full screen ----
@@ -329,7 +338,13 @@
           type="button"
           class="absolute inset-0 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-hi"
           aria-label={text().t(
-            uiHidden ? "reader.stage.showUi" : auto ? "reader.stage.stopAuto" : "reader.stage.next"
+            uiHidden
+              ? "reader.stage.showUi"
+              : fast
+                ? "reader.stage.stopFast"
+                : auto
+                  ? "reader.stage.stopAuto"
+                  : "reader.stage.next"
           )}
           onclick={tap}
         ></button>
@@ -372,6 +387,12 @@
             class={[overlayChip, auto ? "bg-brand text-brand-fg" : "bg-black/50 text-white"]}
             aria-pressed={auto}
             onclick={onAuto}>{text().t("reader.auto")}</button
+          >
+          <button
+            type="button"
+            class={[overlayChip, fast ? "bg-brand text-brand-fg" : "bg-black/50 text-white"]}
+            aria-pressed={fast}
+            onclick={onFast}>{text().t("reader.fast")}</button
           >
           <button
             type="button"

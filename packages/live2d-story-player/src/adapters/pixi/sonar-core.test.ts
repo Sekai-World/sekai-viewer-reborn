@@ -274,16 +274,19 @@ function createTalkController(talk: TalkData, textAnimation = true) {
           name: string,
           text: string,
           translated?: string | null,
-          onChar?: (char: string) => void
+          onCount?: (count: number) => void
         ) => Promise<void>
       >(async () => {}),
-      show: vi.fn(async () => {})
+      show: vi.fn(async () => {}),
+      window_open: false
     },
     live2d: {
       stop_speaking: vi.fn(),
       speak: vi.fn(),
       speak_text: vi.fn<(costumes: string[], open: () => number) => void>(),
-      stop_text_speaking: vi.fn()
+      stop_text_speaking: vi.fn(),
+      reset_mouth: vi.fn(),
+      arrange_depth: vi.fn()
     }
   };
   const controller = {
@@ -293,8 +296,13 @@ function createTalkController(talk: TalkData, textAnimation = true) {
     logger: createLogger(),
     events: { emit: vi.fn() },
     replay_silent: false,
+    animate: { fast: false },
+    part_talk: null,
+    close_window_on_advance: false,
+    talk_motions: [],
+    pending_talk_motions: [],
     settings: { text_animation: textAnimation, voice_volume: 0.8 },
-    audioAdapter: { setVolume: vi.fn(), play: vi.fn() },
+    audioAdapter: { setVolume: vi.fn(), play: vi.fn(), isPlaying: vi.fn(() => false) },
     resolveText: vi.fn((_kind: string, _index: number, original: string) => ({
       displayText: original,
       translatedText: null
@@ -323,47 +331,33 @@ function createLayoutData(Type: CharacterLayoutType): LayoutData {
 }
 
 describe("Sonar async ownership regressions", () => {
-  it("runs the dialog fade beside checkpoint actions and reports failure without delaying them", async () => {
-    const fade = deferred<void>();
-    const actionStarted = deferred<void>();
+  it("leaves the dialog alone before a long delay (the game has no such rule)", async () => {
     const scenario = createScenario([
       createSnippet(SnippetAction.None),
       createSnippet(SnippetAction.None, 0, 1.2)
     ]);
-    const logger = createLogger();
     const controller = new Live2DController({} as Application, [1280, 720], {
       scenarioData: scenario,
       scenarioResource: { image: [], video: [], audio: [] } as ILive2DScenarioResource,
       modelData: [],
       audioAdapter: {} as PixiStoryAudioAdapter,
-      logger
+      logger: createLogger()
     });
-    controller.animate = { reset_abort: vi.fn() } as unknown as Live2DController["animate"];
+    controller.animate = {
+      reset_abort: vi.fn(),
+      delay: vi.fn(async () => {})
+    } as unknown as Live2DController["animate"];
     controller.layers = {
-      dialog: { hide: vi.fn(() => fade.promise) }
+      dialog: { hide: vi.fn(async () => {}), root: { alpha: 1 } },
+      fullscreen_text: { close_pending: false }
     } as unknown as Live2DController["layers"];
     controller.live2d_load_model = vi.fn(async () => {});
-    controller.apply_action = vi.fn(async () => {
-      actionStarted.resolve(undefined);
-    });
+    controller.apply_action = vi.fn(async () => {});
     controller.wait_talk_sounds_finished = vi.fn(async () => {});
 
-    const error = new Error("dialog fade failed");
-    const result = controller.step_until_checkpoint(0).then(
-      () => ({ status: "fulfilled" as const }),
-      (reason: unknown) => ({ status: "rejected" as const, reason })
-    );
-
-    await actionStarted.promise;
-    expect(controller.layers.dialog.hide).toHaveBeenCalledWith(200);
-    await expect(result).resolves.toEqual({ status: "fulfilled" });
-    fade.reject(error);
-    await Promise.resolve();
-    expect(logger.warn).toHaveBeenCalledWith(
-      "Live2DController",
-      "Dialog hide failed during checkpoint advance:",
-      error
-    );
+    await expect(controller.step_until_checkpoint(0)).resolves.toBe(-1);
+    expect(controller.layers.dialog.hide).not.toHaveBeenCalled();
+    expect(controller.layers.dialog.root.alpha).toBe(1);
   });
 
   it("keeps delayed appearance motion detached from show and move timing", async () => {
@@ -380,6 +374,8 @@ describe("Sonar async ownership regressions", () => {
     );
     const live2d = {
       layout_mode: "normal" as const,
+      find: vi.fn(() => undefined),
+      arrange_depth: vi.fn(),
       show_model: vi.fn(() => show.promise),
       move: vi.fn(() => move.promise),
       set_position: vi.fn()
@@ -391,7 +387,6 @@ describe("Sonar async ownership regressions", () => {
       animate: { delay: vi.fn(() => delay.promise) },
       live2d_set_costume: vi.fn(() => "costume-a"),
       live2d_get_costume: vi.fn(() => "costume-a"),
-      live2d_set_appear: vi.fn(),
       live2d_track_appear: vi.fn(),
       apply_live2d_motion: applyMotion
     } as unknown as Live2DController;
@@ -402,14 +397,17 @@ describe("Sonar async ownership regressions", () => {
 
     expect(controller.layers.telop.hide).toHaveBeenCalledWith(500);
     await Promise.resolve();
-    expect(live2d.show_model).toHaveBeenCalledWith("costume-a", 200);
+    expect(live2d.show_model).toHaveBeenCalledWith("costume-a", 100);
+    expect(live2d.arrange_depth).toHaveBeenCalledWith(
+      "costume-a",
+      CharacterLayoutDepthType.Back,
+      true
+    );
     expect(live2d.move).toHaveBeenCalledOnce();
     expect(controller.animate.delay).toHaveBeenCalledWith(10);
     expect(applyMotion).toHaveBeenCalledTimes(1);
 
     show.resolve(undefined);
-    await Promise.resolve();
-    expect(controller.live2d_set_appear).toHaveBeenCalledWith(1);
     move.resolve(undefined);
     delay.resolve(undefined);
     await Promise.resolve();
@@ -446,38 +444,43 @@ describe("Sonar async ownership regressions", () => {
         telop: { hide: vi.fn(async () => {}) },
         live2d: {
           layout_mode: "normal" as const,
+          arrange_depth: vi.fn(),
           move: vi.fn(async () => {}),
           hide_model: hideModel
         }
       },
+      animate: { delay: vi.fn(async () => {}), scaled: vi.fn((ms: number) => ms) },
       live2d_get_costume: vi.fn(() => "costume-a"),
-      live2d_wait_appeared: vi.fn(() => appeared.promise),
-      live2d_stay: vi.fn(async () => {})
+      live2d_wait_appeared: vi.fn(() => appeared.promise)
     } as unknown as Live2DController;
 
     const done = action_layout(controller, createSnippet(SnippetAction.CharacterLayout));
     await Promise.resolve();
     await Promise.resolve();
     expect(controller.live2d_wait_appeared).toHaveBeenCalledWith(1);
-    expect(controller.live2d_stay).not.toHaveBeenCalled();
+    expect(controller.layers.live2d.move).not.toHaveBeenCalled();
     expect(hideModel).not.toHaveBeenCalled();
 
     appeared.resolve(undefined);
     await done;
-    expect(hideModel).toHaveBeenCalledWith("costume-a", 200);
+    expect(controller.layers.live2d.move).toHaveBeenCalledOnce();
+    // SideFrom differs from SideTo: the fade starts halfway through the 500 ms move less 100 ms.
+    expect(controller.animate.delay).toHaveBeenCalledWith(150);
+    expect(hideModel).toHaveBeenCalledWith("costume-a", 100);
   });
 
   it("reports a rejected telop hide without blocking an otherwise synchronous layout action", async () => {
     const hide = deferred<void>();
     const logger = createLogger();
     const controller = {
-      scenarioData: { LayoutData: [createLayoutData(CharacterLayoutType.ChangeDepth)] },
+      scenarioData: { LayoutData: [createLayoutData(CharacterLayoutType.Layer)] },
       logger,
       events: { emit: vi.fn() },
       layers: {
         telop: { hide: vi.fn(() => hide.promise) },
-        live2d: { layout_mode: "normal" as const }
-      }
+        live2d: { layout_mode: "normal" as const, arrange_depth: vi.fn() }
+      },
+      live2d_get_costume: vi.fn(() => "costume-a")
     } as unknown as Live2DController;
     const error = new Error("telop hide failed");
     const result = action_layout(controller, createSnippet(SnippetAction.CharacterLayout)).then(
@@ -496,7 +499,7 @@ describe("Sonar async ownership regressions", () => {
     );
   });
 
-  it("keeps talk motions concurrent with dialog animation and logs failures without delaying the talk", async () => {
+  it("starts talk motions with the window fade and logs failures without delaying the talk", async () => {
     const animation = deferred<void>();
     const show = deferred<void>();
     const motion = deferred<void>();
@@ -523,19 +526,22 @@ describe("Sonar async ownership regressions", () => {
       (reason: unknown) => ({ status: "rejected" as const, reason })
     );
 
-    await showStarted.promise;
-    expect(layers.dialog.animate).toHaveBeenCalledOnce();
-    show.resolve(undefined);
     await motionStarted.promise;
+    await showStarted.promise;
+    // The text starts once the closed window has faded open.
+    expect(layers.dialog.animate).not.toHaveBeenCalled();
+    show.resolve(undefined);
+    await vi.waitFor(() => expect(layers.dialog.animate).toHaveBeenCalledOnce());
     animation.resolve(undefined);
     await expect(outcome).resolves.toEqual({ status: "fulfilled" });
     motion.reject(error);
-    await Promise.resolve();
-    expect(logger.warn).toHaveBeenCalledWith(
-      "Live2DController",
-      "Talk motion failed:",
-      expect.anything(),
-      error
+    await vi.waitFor(() =>
+      expect(logger.warn).toHaveBeenCalledWith(
+        "Live2DController",
+        "Talk motion failed:",
+        expect.anything(),
+        error
+      )
     );
   });
 
@@ -552,11 +558,14 @@ describe("Sonar async ownership regressions", () => {
         _name: string,
         _text: string,
         _translated?: string | null,
-        onChar?: (c: string) => void
+        onCount?: (count: number) => void
       ) => {
         expect(open?.()).toBe(0);
-        onChar?.("ら");
-        expect(open?.()).toBeGreaterThan(0.5);
+        onCount?.(1);
+        expect(open?.()).toBeGreaterThan(0);
+        // The mouth shuts on the last letter.
+        onCount?.(4);
+        expect(open?.()).toBe(0);
         expect(layers.live2d.stop_text_speaking).not.toHaveBeenCalled();
       }
     );
@@ -573,6 +582,8 @@ describe("Sonar async ownership regressions", () => {
       );
       await action_talk(controller, createSnippet(SnippetAction.Talk));
       expect(layers.live2d.speak_text).not.toHaveBeenCalled();
+      // Close shuts the mouth.
+      expect(layers.live2d.reset_mouth).toHaveBeenCalledTimes(LipSync === 2 ? 1 : 0);
     }
   });
 
