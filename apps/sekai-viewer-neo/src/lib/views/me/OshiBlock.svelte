@@ -189,7 +189,7 @@
       >
       <button
         type="button"
-        class="chamfer press min-h-9 border border-current px-3.5 text-xs font-bold"
+        class="chamfer press min-h-9 border border-current px-3.5 text-xs font-bold [--chamfer-edge:currentColor]"
         use:hit
         onclick={() => (removing = null)}>{text().t("me.oshi.removeNo")}</button
       >

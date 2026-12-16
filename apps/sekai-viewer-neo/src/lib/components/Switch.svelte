@@ -34,7 +34,7 @@
   <span
     class={[
       "chamfer relative h-6 w-11 shrink-0 border transition-colors duration-(--dur-quick)",
-      checked ? "border-brand bg-brand" : "border-line2 bg-bg"
+      checked ? "border-brand bg-brand" : "border-line2 bg-bg [--chamfer-edge:var(--line2)]"
     ]}
     aria-hidden="true"
   >

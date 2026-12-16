@@ -92,7 +92,8 @@ visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`
   buttons) use the symmetric **chamfer**: top-left and bottom-right corners cut 7 px
   (`chamfer` utility). Never a parallelogram slant, never pills.
 - A `clip-path` would cut an outline, so chamfered elements draw their focus ring inside
-  (built into `chamfer`).
+  (built into `chamfer`). It also cuts a 1 px edge off at the corners, so `chamfer` draws the
+  cut edges in the ring's color (`ring-*`); a bordered chamfer sets `--chamfer-edge`.
 - Lists are rows separated by 1 px of `line` (`gap-px` over `bg-line`), inside a 1 px border.
 - The playfield `lanes` pattern (vertical lines every 48 px) backs heroes and empty states.
 

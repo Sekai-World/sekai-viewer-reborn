@@ -143,7 +143,14 @@
 /* ---- Shapes and interaction (DESIGN.md › Shape, Interaction) ---- */
 
 /* The symmetric chamfer: top-left and bottom-right corners cut. Tappable elements only. A
-   clip-path clips an outline, so chamfered elements draw their focus ring inside. */
+   clip-path clips an outline, so chamfered elements draw their focus ring inside.
+   The clip also cuts a 1 px edge (an inset ring or a border) off at the corners, so the
+   chamfer draws the two cut edges itself: in the ring's color (ring-*), or in --chamfer-edge
+   for a bordered element; nothing without either. */
+@property --chamfer-edge {
+  syntax: "*";
+  inherits: false;
+}
 @utility chamfer {
   --cut: 7px;
   clip-path: polygon(
@@ -154,6 +161,16 @@
     0 100%,
     0 var(--cut)
   );
+  --chamfer-line: var(--chamfer-edge, var(--tw-ring-color, transparent));
+  background-image:
+    linear-gradient(to bottom right, var(--chamfer-line) calc(50% + 1px), transparent 0),
+    linear-gradient(to top left, var(--chamfer-line) calc(50% + 1px), transparent 0);
+  background-size: var(--cut) var(--cut);
+  background-position:
+    top left,
+    bottom right;
+  background-repeat: no-repeat;
+  background-origin: border-box;
   &:focus-visible {
     outline: none;
     box-shadow:
