@@ -15,6 +15,7 @@ import {
   chromeColor,
   derivePalette,
   paletteCss,
+  PALETTE_VERSION,
   seedOf,
   type ThemePalette
 } from "#lib/theme/palette.js";
@@ -157,6 +158,7 @@ class PrefsState {
     writeStorage(
       THEME_CSS_STORAGE_KEY,
       JSON.stringify({
+        v: PALETTE_VERSION,
         css,
         light: chromeColor(this.palette, false),
         dark: chromeColor(this.palette, true),

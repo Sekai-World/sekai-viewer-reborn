@@ -1,8 +1,10 @@
 <script lang="ts">
   // A gacha (spec III.4): what it is and until when, its pick-up cards, the real rates, how many
   // pulls a pick-up takes, what it costs, a simulated ten-pull and what it relates to.
+  import { THUMB_GRID, THUMB_ROW_OF_5 } from "#lib/components/content/thumb-grid.js";
   import {
     chanceAtLeastOne,
+    gachaGallery,
     gachaStatus,
     isPermanentEnd,
     pullTarget,
@@ -24,6 +26,7 @@
   import { hit } from "#lib/motion/hit.js";
   import type { GachaData, GachaPoolCard } from "#lib/server/loaders/gachas.js";
   import LayerLink from "../LayerLink.svelte";
+  import GallerySection from "../gallery/GallerySection.svelte";
   import { useNow } from "../live/now.svelte.js";
   import { useView, withParam } from "../view-context.js";
   import PullChart from "./PullChart.svelte";
@@ -49,6 +52,20 @@
     void banner;
     bannerFailed = false;
   });
+
+  // The gacha screen's background (2520x1440, the character near the middle). Its file is
+  // usually `bg_gacha{id}_1.webp` and sometimes `bg_gacha{id}.webp`, so a failed load tries
+  // the other name once before the hero goes without it.
+  const backgrounds = $derived.by(() => {
+    const first = assets.gachaBackground(gacha.assetBundleName, gacha.id, region);
+    return first ? [first, first.replace(/_1\.webp$/, ".webp")] : [];
+  });
+  let backgroundTry = $state(0);
+  $effect(() => {
+    void backgrounds;
+    backgroundTry = 0;
+  });
+  const background = $derived(backgrounds[backgroundTry] ?? null);
 
   $effect(() => {
     local.viewed({ kind: "gacha", href: `/gacha/${region}/${gacha.id}`, title: gacha.name });
@@ -138,6 +155,21 @@
     )
   );
 
+  // The item a draw option spends, as the game shows it; none for a free or pass pull.
+  const costIcon = (behavior: GachaData["behaviors"][number]): string | null => {
+    switch (behavior.costType) {
+      case "jewel":
+      case "paid_jewel":
+        return assets.commonMaterial("jewel", region);
+      case "gacha_ticket":
+        return assets.gachaTicket(behavior.costAssetBundleName, region);
+      default:
+        return null;
+    }
+  };
+
+  const newMark = assets.gachaNewMark();
+
   // The simulated ten-pulls of this visit, for this gacha only.
   type Trial = {
     id: number;
@@ -169,6 +201,8 @@
       : null
   );
 
+  const gallery = $derived(gachaGallery(assets, gacha, region));
+
   const percent = (value: number): string => formatPercent(value, text().locale);
   const legendOf = (which: "one" | "any"): string =>
     which === "any"
@@ -182,7 +216,19 @@
 
 <article class="flex flex-col gap-5 p-4 lg:p-5">
   <Hero class="-mx-4 -mt-4 border-x-0 border-t-0 lg:-mx-5 lg:-mt-5">
-    <div class="flex flex-col gap-2 p-4 pb-10 lg:p-5 lg:pb-10">
+    {#if background}
+      <img
+        src={background}
+        alt=""
+        class="pointer-events-none absolute inset-y-0 right-0 size-full object-cover object-center opacity-40 sm:w-3/4 sm:opacity-100"
+        onerror={() => (backgroundTry += 1)}
+      />
+      <span
+        class="pointer-events-none absolute inset-y-0 left-0 hidden w-[55%] bg-linear-to-r from-surf from-45% to-transparent sm:block"
+        aria-hidden="true"
+      ></span>
+    {/if}
+    <div class="relative flex flex-col gap-2 p-4 pb-10 lg:p-5 lg:pb-10">
       {#if banner && !bannerFailed}
         <img
           src={banner}
@@ -219,7 +265,7 @@
           ? text().f("gacha.oshiIn", { names: oshiNames.join(" · ") })
           : text().t("gacha.noOshi")}
       </p>
-      <ul class="grid grid-cols-4 gap-2 sm:grid-cols-6">
+      <ul class={[THUMB_GRID, "gap-2"]}>
         {#each data.pickups as card (card.id)}
           {@const oshi = card.characterId !== null && local.isOshi(card.characterId)}
           <li class="flex min-w-0 flex-col gap-1">
@@ -376,10 +422,18 @@
         {#each costGroups as group (group[0].id)}
           <li class="flex flex-col gap-0.5 bg-surf px-3 py-2">
             <span class="text-xs text-muted">{behaviorName(text(), group[0])}</span>
-            <span class="text-sm font-black">
-              {group
-                .map((behavior) => behaviorCost(text(), behavior))
-                .join(text().t("gacha.cost.or"))}
+            <span class="flex flex-wrap items-center gap-x-1 text-sm font-black">
+              {#each group as behavior, index (behavior.id)}
+                {#if index > 0}<span class="font-normal text-muted"
+                    >{text().t("gacha.cost.or").trim()}</span
+                  >{/if}
+                <span class="inline-flex items-center gap-1">
+                  {#if costIcon(behavior)}
+                    <img src={costIcon(behavior)} alt="" class="size-5 shrink-0" loading="lazy" />
+                  {/if}
+                  {behaviorCost(text(), behavior)}
+                </span>
+              {/each}
             </span>
           </li>
         {/each}
@@ -397,9 +451,12 @@
           onclick={pullTen}>{text().t(tally ? "gacha.trial.again" : "gacha.trial.pull")}</button
         >
       {/snippet}
-      <ul class="grid grid-cols-5 gap-1.5" aria-live="polite">
+      <ul class={[THUMB_ROW_OF_5, "gap-1.5"]} aria-live="polite">
         {#if tally}
           {#each tally.last as card, index (`${tally.runs}-${index}`)}
+            {@const isNew =
+              !local.isOwned(card.id) &&
+              tally.last.findIndex((other) => other.id === card.id) === index}
             <li class="pop-in relative" style:animation-delay={`calc(${index} * var(--stagger))`}>
               <LayerLink href={`/card/${region}/${card.id}`} class="block" title={card.prefix}>
                 <CardThumb
@@ -409,6 +466,13 @@
                   ring={card.characterId !== null && local.isOshi(card.characterId)}
                 />
               </LayerLink>
+              {#if isNew}
+                <img
+                  src={newMark}
+                  alt={text().t("gacha.trial.new")}
+                  class="pointer-events-none absolute -top-1 -left-1 w-3/5 -rotate-6"
+                />
+              {/if}
               {#if card.pickup}
                 <span
                   class="absolute top-0 right-0 bg-brand px-1 font-mono text-[10px] font-bold text-brand-fg"
@@ -455,6 +519,8 @@
       </p>
     </Section>
   {/if}
+
+  <GallerySection title={gacha.name} images={gallery} />
 
   <Section title={text().t("gacha.related")}>
     <ul class="flex flex-col gap-px border border-line bg-line">

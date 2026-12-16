@@ -22,9 +22,9 @@ describe("matchShortcut", () => {
 
   it("goes to the entries by their order", () => {
     expect(matchShortcut(press("1"), on)).toEqual({ type: "go", id: "now" });
-    expect(matchShortcut(press("4"), on)).toEqual({ type: "go", id: "library" });
-    expect(matchShortcut(press("5"), on)).toEqual({ type: "go", id: "me" });
-    expect(matchShortcut(press("6"), on)).toBeNull();
+    expect(matchShortcut(press("3"), on)).toEqual({ type: "go", id: "library" });
+    expect(matchShortcut(press("4"), on)).toEqual({ type: "go", id: "me" });
+    expect(matchShortcut(press("5"), on)).toBeNull();
   });
 
   it("focuses search with Ctrl K or ⌘K, even while typing or with single keys off", () => {

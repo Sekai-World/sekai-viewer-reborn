@@ -43,6 +43,15 @@ const rawGacha = {
       spinCount: 1
     },
     {
+      id: 4246,
+      gachaBehaviorType: "normal",
+      costResourceType: "gacha_ticket",
+      costResourceId: 1,
+      costResourceAssetbundleName: "gacha_ticket",
+      costResourceQuantity: 1,
+      spinCount: 1
+    },
+    {
       id: 4247,
       gachaBehaviorType: "over_rarity_3_once",
       costResourceType: "jewel",
@@ -75,7 +84,13 @@ describe("toGacha", () => {
       pickupIds: [1501]
     });
     expect(gacha?.rates.map((rate) => rate.rate)).toEqual([88.5, 8.5, 3]);
-    expect(gacha?.behaviors.map((behavior) => behavior.spinCount)).toEqual([1, 1, 10]);
+    expect(gacha?.behaviors.map((behavior) => behavior.spinCount)).toEqual([1, 1, 1, 10]);
+    expect(gacha?.behaviors.map((behavior) => behavior.costAssetBundleName)).toEqual([
+      null,
+      null,
+      "gacha_ticket",
+      null
+    ]);
     // Wish entries and zero weights leave the normal pool; repeated cards add up.
     expect(gacha?.pool).toEqual([
       { cardId: 2, weight: 1 },

@@ -92,6 +92,20 @@ export const filterGroups = (groups: readonly ModelGroup[], query: string): Mode
   });
 };
 
+/**
+ * What a phone picker shows: the chosen set (the first without one), or with a filter the
+ * matching items of every set.
+ */
+export const pickerGroups = (
+  groups: readonly ModelGroup[],
+  set: string | undefined,
+  query: string
+): ModelGroup[] => {
+  if (query.trim() !== "") return filterGroups(groups, query);
+  const chosen = groups.find((group) => group.key === set) ?? groups[0];
+  return chosen ? [chosen] : [];
+};
+
 /** Costume words with a UI name (`model.costume.word.<word>`); others are shown as they are. */
 export const COSTUME_WORDS = [
   "unit",

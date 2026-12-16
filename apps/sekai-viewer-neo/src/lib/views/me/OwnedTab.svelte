@@ -1,6 +1,7 @@
 <script lang="ts">
   // Me › Owned: every owned card as a toggle. Cards switched off stay in view (to switch back)
   // until the visitor leaves; cards added in bulk carry a "New" mark until toggled.
+  import { THUMB_GRID } from "#lib/components/content/thumb-grid.js";
   import { untrack } from "svelte";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
   import { characterName, rarityName } from "#lib/content-labels.js";
@@ -67,7 +68,7 @@
       {text().t("layer.failed")}
     </p>
   {:else}
-    <ul class="grid grid-cols-3 gap-x-2 gap-y-3 sm:grid-cols-5 xl:grid-cols-6">
+    <ul class={[THUMB_GRID, "gap-x-2 gap-y-3"]}>
       {#each visible as card (card.id)}
         {@const owned = local.isOwned(card.id)}
         {@const fresh = owned && local.data.ownedAddedAt[card.id] !== undefined}

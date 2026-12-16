@@ -9,6 +9,7 @@ import {
   type LayerEntry,
   type LayerId
 } from "./layers.js";
+import type { GalleryState } from "./gallery-state.js";
 
 let nextKey = 0;
 const newKey = (id: string): string => `${id}-${Date.now()}-${nextKey++}`;
@@ -39,6 +40,12 @@ export const openLayer = (id: LayerId): void => {
   const stack = currentLayers();
   const next = stackWithLayer(stack, id, newKey(id));
   if (next !== null) show(stack, next);
+};
+
+/** Opens the gallery viewer on top, showing `gallery`'s image at its `index`. */
+export const openGallery = (gallery: GalleryState): void => {
+  const stack = currentLayers();
+  show(stack, [...stack, { id: "gallery", key: newKey("gallery"), gallery }]);
 };
 
 /**

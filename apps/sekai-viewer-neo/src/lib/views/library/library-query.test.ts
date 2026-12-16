@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { eventDays, isOngoing } from "./event-time.js";
-import { libraryParams, moreHref, parseLibraryQuery, parseCharacters } from "./library-query.js";
+import {
+  allSectionHref,
+  libraryHref,
+  libraryParams,
+  librarySearchHref,
+  moreHref,
+  parseAllQuery,
+  parseCharacters,
+  parseLibraryQuery,
+  parseLibraryTab
+} from "./library-query.js";
 
 const parse = (search: string) => parseLibraryQuery(new URLSearchParams(search));
 
@@ -20,6 +30,7 @@ describe("library query", () => {
     expect(parse("cat=events&type=nope").type).toBeNull();
     expect(parse("cat=gacha&ongoing=1").ongoing).toBe(true);
     expect(parse("cat=honors&q=x").q).toBe("");
+    expect(parse("cat=costumes&q=x").q).toBe("x");
   });
 
   it("accepts only sorts the API supports", () => {
@@ -42,6 +53,65 @@ describe("library query", () => {
   it("reads character lists", () => {
     expect(parseCharacters("17,20,x,0,27,17")).toEqual([17, 20]);
     expect(parseCharacters(null)).toEqual([]);
+  });
+});
+
+describe("library tabs", () => {
+  const params = (search: string) => new URLSearchParams(search);
+  const none = parseAllQuery(params(""));
+
+  it("shows All without a category", () => {
+    expect(parseLibraryTab(params(""))).toBe("all");
+    expect(parseLibraryTab(params("cat=nope&q=x"))).toBe("all");
+    expect(parseLibraryTab(params("cat=songs"))).toBe("songs");
+  });
+
+  it("reads All's conditions as a card query without units or sorting", () => {
+    const query = parseAllQuery(params("c=17,20&attr=cute&rarity=rarity_4&unit=street&q=ミク"));
+    expect(query).toMatchObject({ cat: "cards", unit: null, attr: "cute", q: "ミク" });
+    expect(query.characters).toEqual([17, 20]);
+  });
+
+  it("writes All as the bare page, with only its own conditions", () => {
+    expect(libraryHref("all", { ...none, q: "  " })).toBe("/library");
+    expect(
+      libraryHref("all", {
+        ...none,
+        characters: [17, 20],
+        attr: "cute",
+        rarity: "rarity_4",
+        q: " ミク "
+      })
+    ).toBe(`/library?c=17%2C20&attr=cute&q=${encodeURIComponent("ミク")}`);
+    expect(libraryHref("songs", { ...parse("cat=songs&unit=street"), q: "x" })).toBe(
+      "/library?cat=songs&unit=street&q=x"
+    );
+  });
+
+  it("leads each All section to its category with the conditions it takes", () => {
+    const all = parseAllQuery(params("c=17&attr=cute&rarity=rarity_4&q=x"));
+    expect(allSectionHref("cards", all)).toBe(
+      "/library?cat=cards&c=17&rarity=rarity_4&attr=cute&q=x"
+    );
+    expect(allSectionHref("songs", all)).toBe("/library?cat=songs&unit=school_refusal&q=x");
+    expect(allSectionHref("costumes", all)).toBe("/library?cat=costumes&c=17&q=x");
+    expect(allSectionHref("gacha", all)).toBe("/library?cat=gacha");
+    const two = parseAllQuery(params("c=1,20"));
+    expect(allSectionHref("events", two)).toBe("/library?cat=events");
+    expect(allSectionHref("stamps", two)).toBe("/library?cat=stamps");
+    expect(allSectionHref("cards", two)).toBe("/library?cat=cards&c=1%2C20");
+  });
+
+  it("searches the tab in view, and All from elsewhere or where the API cannot search", () => {
+    const at = (path: string) => new URL(path, "https://example.test");
+    expect(librarySearchHref("x", at("/me"))).toBe("/library?q=x");
+    expect(librarySearchHref("x", null)).toBe("/library?q=x");
+    expect(librarySearchHref("x", at("/library?c=17&q=old"))).toBe("/library?c=17&q=x");
+    expect(librarySearchHref("x", at("/library?cat=songs&unit=street"))).toBe(
+      "/library?cat=songs&unit=street&q=x"
+    );
+    expect(librarySearchHref("x", at("/library?cat=gacha&ongoing=1"))).toBe("/library?q=x");
+    expect(librarySearchHref("", at("/library?cat=songs&q=old"))).toBe("/library?cat=songs");
   });
 });
 

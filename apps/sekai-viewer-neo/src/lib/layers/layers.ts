@@ -2,6 +2,7 @@
 // (SvelteKit shallow routing), so Back closes the top layer and a reload keeps the stack.
 // Content layers (a card, an event…) have their own URL: it shows in the address bar while the
 // layer is on top, and visiting it directly renders the same content as a full page.
+import { isGalleryState, type GalleryState } from "./gallery-state.js";
 
 /** Every layer the site can open, with how it is presented and the key of its title. */
 export const layerRegistry = {
@@ -13,10 +14,15 @@ export const layerRegistry = {
   gacha: { presentation: "sheet", titleKey: "layer.gacha" },
   gachaPool: { presentation: "sheet", titleKey: "layer.gachaPool" },
   virtualLive: { presentation: "sheet", titleKey: "layer.virtualLive" },
+  mysekaiMaterial: { presentation: "sheet", titleKey: "layer.mysekaiMaterial" },
+  mysekaiFixture: { presentation: "sheet", titleKey: "layer.mysekaiFixture" },
+  costume: { presentation: "sheet", titleKey: "layer.costume" },
+  unit: { presentation: "sheet", titleKey: "layer.unit" },
   import: { presentation: "sheet", titleKey: "layer.import" },
   oshi: { presentation: "sheet", titleKey: "layer.oshi" },
   reader: { presentation: "full", titleKey: "layer.reader" },
-  model: { presentation: "full", titleKey: "layer.model" }
+  model: { presentation: "full", titleKey: "layer.model" },
+  gallery: { presentation: "viewer", titleKey: "gallery.title" }
 } as const satisfies Record<string, { presentation: LayerPresentation; titleKey: string }>;
 
 /**
@@ -30,6 +36,10 @@ const contentPaths: readonly (readonly [RegExp, LayerId])[] = [
   [/^\/gacha\/[a-z]{2}\/\d+\/pool\/?$/, "gachaPool"],
   [/^\/gacha\/[a-z]{2}\/\d+\/?$/, "gacha"],
   [/^\/live\/[a-z]{2}\/\d+\/?$/, "virtualLive"],
+  [/^\/mysekai\/material\/[a-z]{2}\/\d+\/?$/, "mysekaiMaterial"],
+  [/^\/mysekai\/fixture\/[a-z]{2}\/\d+\/?$/, "mysekaiFixture"],
+  [/^\/costume\/[a-z]{2}\/\d+\/?$/, "costume"],
+  [/^\/unit\/[a-z]{2}\/[a-z_]+\/?$/, "unit"],
   [/^\/story\/[a-z]{2}\/[a-z]+\/[\w-]+\/?$/, "reader"],
   [/^\/model\/[\w-]+\/?$/, "model"]
 ];
@@ -41,8 +51,9 @@ export const contentLayerFor = (pathname: string): LayerId | null =>
 /**
  * `sheet`: a bottom sheet on phones, a side panel on desktops; the page stays in view.
  * `full`: the whole screen on phones, the content area on desktops.
+ * `viewer`: the whole window on every screen, over a dark scrim (the gallery's image viewer).
  */
-export type LayerPresentation = "sheet" | "full";
+export type LayerPresentation = "sheet" | "full" | "viewer";
 export type LayerId = keyof typeof layerRegistry;
 
 export type LayerEntry = {
@@ -51,6 +62,8 @@ export type LayerEntry = {
   readonly key: string;
   /** A content layer's URL (path and query, same origin). */
   readonly href?: string;
+  /** The gallery viewer's images (the `gallery` layer only). */
+  readonly gallery?: GalleryState;
 };
 
 export const isLayerId = (value: unknown): value is LayerId =>
@@ -64,7 +77,8 @@ export const readLayerStack = (state: App.PageState | undefined): LayerEntry[] =
       entry !== null &&
       isLayerId(entry.id) &&
       typeof entry.key === "string" &&
-      (entry.href === undefined || typeof entry.href === "string")
+      (entry.href === undefined || typeof entry.href === "string") &&
+      (entry.id === "gallery") === isGalleryState(entry.gallery)
   );
 
 /**

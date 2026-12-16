@@ -96,6 +96,25 @@ describe("assets", () => {
     expect(assets.musicChart("en", 7, "master")).toBe(
       "/storage/sekai-music-charts/en/0007/master.png"
     );
+    expect(assets.characterTrim(21)).toBe(
+      "/storage/sekai-jp-assets/character/character_trim/chr_trim_21.webp"
+    );
+  });
+
+  it("builds the card art and gacha background variants", () => {
+    expect(assets.cardSmall("res001_no001", true)).toBe(
+      "/storage/sekai-jp-assets/character/member_small/res001_no001/card_after_training.webp"
+    );
+    expect(assets.cardDeckCutout("res001_no001", false, "tw")).toBe(
+      "/storage/sekai-tc-assets/character/member_cutout/res001_no001/normal.webp"
+    );
+    expect(assets.cardGachaArt("res021_no002", false)).toBe(
+      "/storage/sekai-jp-assets/character/member_gacha/res021_no002/normal.webp"
+    );
+    expect(assets.gachaBackgroundPlain("ab_gacha_971", 971)).toBe(
+      "/storage/sekai-jp-assets/gacha/ab_gacha_971/screen/texture/bg_gacha971.webp"
+    );
+    expect(assets.cardSmall(null, false)).toBeNull();
   });
 
   it("reads JP music assets unless the song is region-exclusive", () => {

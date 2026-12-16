@@ -19,6 +19,8 @@ export type GachaBehavior = {
   /** `jewel` (crystals), `paid_jewel`, `gacha_ticket`; null for a free pull. */
   readonly costType: string | null;
   readonly costQuantity: number | null;
+  /** The ticket's asset name (`gacha_ticket`, `gacha_ticket_star4`…), for a ticket cost. */
+  readonly costAssetBundleName: string | null;
   readonly spinCount: number;
   /** How many times it can be used (per day for daily pulls); null without a limit. */
   readonly executeLimit: number | null;
@@ -75,6 +77,7 @@ const toBehavior = (raw: Record<string, unknown>): GachaBehavior | null => {
     spinnable: str(raw.gachaSpinnableType),
     costType: str(raw.costResourceType),
     costQuantity: num(raw.costResourceQuantity),
+    costAssetBundleName: str(raw.costResourceAssetbundleName),
     spinCount: Math.max(1, num(raw.spinCount) ?? 1),
     executeLimit: num(raw.executeLimit),
     groupId: num(raw.groupId),

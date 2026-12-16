@@ -2,6 +2,7 @@
   // A card (DESIGN.md › Layers; spec III.1): its art, stats, skill, stories and what it relates to.
   import {
     canTrain,
+    cardGallery,
     trainedOnly,
     characterColor,
     formatSkillDescription,
@@ -13,13 +14,25 @@
   import Hero from "#lib/components/content/Hero.svelte";
   import Section from "#lib/components/content/Section.svelte";
   import StatTile from "#lib/components/content/StatTile.svelte";
-  import { attrName, characterName, rarityName, skillName, unitName } from "#lib/content-labels.js";
+  import {
+    attrName,
+    characterName,
+    rarityName,
+    skillIcon,
+    skillName,
+    unitName
+  } from "#lib/content-labels.js";
   import { assets } from "#lib/data/assets.js";
   import { formatDate, formatNumber } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import { local } from "#lib/local/local-store.svelte.js";
   import type { CardDetailData } from "#lib/server/loaders/cards.js";
   import LayerLink from "../LayerLink.svelte";
+  import ContentRow from "../library/ContentRow.svelte";
+  import GallerySection from "../gallery/GallerySection.svelte";
+  import EventRowView from "../library/EventRowView.svelte";
+  import Thumb from "../library/Thumb.svelte";
+  import { liveTypeKey } from "../live/live-labels.js";
   import { useView, withParam } from "../view-context.js";
 
   let { data }: { data: CardDetailData } = $props();
@@ -37,6 +50,9 @@
   const unit = $derived(card.character?.unit ?? unitOfCharacter(card.characterId ?? 0));
   const name = $derived(characterName(text(), card.characterId));
   const color = $derived(characterColor(card.characterId));
+  const phrase = $derived(
+    card.gachaPhrase && card.gachaPhrase.trim() !== "-" ? card.gachaPhrase.trim() : null
+  );
   // Links among the card's actions look like its chips (Chip, not pressed).
   const action =
     "chamfer press inline-flex min-h-9 shrink-0 items-center gap-1.5 bg-surf px-3 text-sm font-bold whitespace-nowrap text-fg ring-1 ring-line2 ring-inset hover:text-hi";
@@ -67,6 +83,7 @@
   });
 
   const storyKinds = ["first_part", "second_part"] as const;
+  const gallery = $derived(cardGallery(assets, card, region));
 </script>
 
 <svelte:head>
@@ -107,6 +124,12 @@
         )}
       </p>
       <h2 class="text-xl/tight font-black">{card.prefix}</h2>
+      {#if phrase}
+        <!-- What the card says when it is pulled, in the server's language. -->
+        <blockquote class="mt-1 border-l-2 pl-2 text-sm text-soft" style:border-color={color}>
+          {phrase}
+        </blockquote>
+      {/if}
     </div>
   </header>
 
@@ -125,10 +148,15 @@
 
   <!-- Power and debut are as wide as their figures; the skill takes the rest and wraps. -->
   <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-2">
-    <StatTile label={text().t("card.power")} value={formatNumber(data.max?.total, text().locale)} />
+    <StatTile
+      label={text().t("card.power")}
+      value={formatNumber(data.max?.total, text().locale)}
+      icon={assets.totalPower()}
+    />
     <StatTile
       label={text().t("card.skill")}
       value={skillName(text(), card.skill?.kind)}
+      icon={skillIcon(card.skill?.kind)}
       mono={false}
     />
     <StatTile label={text().t("card.debut")} value={formatDate(card.releaseAt, text().locale)} />
@@ -172,31 +200,55 @@
     </div>
   </Section>
 
-  {#if data.events.length > 0 || data.gachas.length > 0}
-    <Section title={text().t("card.related")}>
+  <!-- What the card leads to: its event, the gachas that pick it up, the event's virtual live. -->
+  {#if data.events.length > 0}
+    <Section title={text().f("card.events", { count: data.events.length })}>
       <ul class="flex flex-col gap-px border border-line bg-line">
         {#each data.events as event (event.id)}
-          <li>
-            <LayerLink
-              href={`/event/${region}/${event.id}`}
-              class="flex min-h-14 items-center gap-3 bg-surf px-3 py-2 hover:text-hi"
-            >
-              <span class="w-20 shrink-0 text-xs text-muted">{text().t("card.fromEvent")}</span>
-              <span class="min-w-0 flex-1 truncate font-bold">{event.name}</span>
-              <span aria-hidden="true">›</span>
-            </LayerLink>
-          </li>
+          <li><EventRowView {event} {region} /></li>
         {/each}
+      </ul>
+    </Section>
+  {/if}
+
+  {#if data.gachas.length > 0}
+    <Section title={text().f("card.gachas", { count: data.gachas.length })}>
+      <ul class="flex flex-col gap-px border border-line bg-line">
         {#each data.gachas as gacha (gacha.id)}
           <li>
-            <LayerLink
+            <ContentRow
               href={`/gacha/${region}/${gacha.id}`}
-              class="flex min-h-14 items-center gap-3 bg-surf px-3 py-2 hover:text-hi"
+              title={gacha.name}
+              value={formatDate(gacha.startAt, text().locale)}
             >
-              <span class="w-20 shrink-0 text-xs text-muted">{text().t("card.recruitedIn")}</span>
-              <span class="min-w-0 flex-1 truncate font-bold">{gacha.name}</span>
-              <span aria-hidden="true">›</span>
-            </LayerLink>
+              {#snippet thumb()}
+                <Thumb src={assets.gachaBanner(gacha.id, region)} class="aspect-2/1 w-24" />
+              {/snippet}
+            </ContentRow>
+          </li>
+        {/each}
+      </ul>
+    </Section>
+  {/if}
+
+  {#if data.virtualLives.length > 0}
+    <Section title={text().f("card.lives", { count: data.virtualLives.length })}>
+      <ul class="flex flex-col gap-px border border-line bg-line">
+        {#each data.virtualLives as live (live.id)}
+          <li>
+            <ContentRow
+              href={`/live/${region}/${live.id}`}
+              title={live.name}
+              meta={text().t(liveTypeKey(live.type))}
+              value={formatDate(live.startAt, text().locale)}
+            >
+              {#snippet thumb()}
+                <Thumb
+                  src={assets.virtualLiveBanner(live.assetBundleName, region)}
+                  class="aspect-2/1 w-24"
+                />
+              {/snippet}
+            </ContentRow>
           </li>
         {/each}
       </ul>
@@ -208,6 +260,8 @@
       <p class="text-sm whitespace-pre-line text-soft">{card.flavorText}</p>
     </Section>
   {/if}
+
+  <GallerySection title={card.prefix} images={gallery} />
 
   <div class="flex flex-wrap gap-2">
     <!-- Toggles: the filled state says it is on; the words stay the same. -->
@@ -221,7 +275,7 @@
       {text().t("card.favorite")}
     </Chip>
     {#if card.characterId}
-      <a href={`/characters?c=${card.characterId}`} class={action}
+      <a href={`/characters?c=${card.characterId}&tab=cards`} class={action}
         >{text().f("card.characterCards", { name })} <span aria-hidden="true">›</span></a
       >
     {/if}

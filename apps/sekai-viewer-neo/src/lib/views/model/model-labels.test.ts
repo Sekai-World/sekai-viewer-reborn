@@ -8,7 +8,8 @@ import {
   groupParameters,
   live2dMotionLabel,
   parameterGroup,
-  parameterLabel
+  parameterLabel,
+  pickerGroups
 } from "./model-labels.js";
 
 describe("model labels", () => {
@@ -100,5 +101,21 @@ describe("model labels", () => {
       { key: "mouth", items: [{ id: "ParamMouthOpenY", index: 0, label: "Mouth Open Y" }] }
     ]);
     expect(groupParameters(params, "eye l").map(({ key }) => key)).toEqual(["eyes"]);
+  });
+
+  it("shows a picker's chosen set, or every set's matches while filtering", () => {
+    const groups = groupItems(
+      ["w-cute11-tilthead", "w-cute12-nod", "w-cool09-tilthead02", "w-cool10-wave"],
+      live2dMotionLabel
+    );
+    expect(pickerGroups(groups, "cool", "")).toEqual([groups[1]]);
+    // Without a set, or one the model lacks, the first.
+    expect(pickerGroups(groups, undefined, "")).toEqual([groups[0]]);
+    expect(pickerGroups(groups, "sad", " ")).toEqual([groups[0]]);
+    expect(pickerGroups(groups, "cool", "TILT")).toEqual([
+      { key: "cute", items: [{ name: "w-cute11-tilthead", label: "tilthead · 11" }] },
+      { key: "cool", items: [{ name: "w-cool09-tilthead02", label: "tilthead 02 · 09" }] }
+    ]);
+    expect(pickerGroups([], undefined, "")).toEqual([]);
   });
 });

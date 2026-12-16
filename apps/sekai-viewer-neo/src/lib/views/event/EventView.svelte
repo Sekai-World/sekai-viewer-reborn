@@ -1,7 +1,8 @@
 <script lang="ts">
   // An event (DESIGN.md › Layers; spec III.2): its header and five tabs — overview, ranking
   // borders, bonus, song pick and story. The tab lives in the view's URL (`?tab=`).
-  import { eventPhase } from "@platform/sekai-domain";
+  import { eventGallery, eventPhase } from "@platform/sekai-domain";
+  import EventArt from "#lib/components/content/EventArt.svelte";
   import Hero from "#lib/components/content/Hero.svelte";
   import OnAir from "#lib/components/content/OnAir.svelte";
   import Tabs from "#lib/components/content/Tabs.svelte";
@@ -11,6 +12,7 @@
   import { useText } from "#lib/i18n/context.js";
   import { local } from "#lib/local/local-store.svelte.js";
   import type { EventDetailData } from "#lib/server/loaders/events.js";
+  import GallerySection from "../gallery/GallerySection.svelte";
   import { loadCardIndex } from "../me/me-api.svelte.js";
   import { useClock } from "../now/clock.svelte.js";
   import { useView, withParam } from "../view-context.js";
@@ -75,10 +77,7 @@
     index === null ? [] : ownedBonusCards(index, local.data.owned, data.bonus, data.cards)
   );
   const ownedLoading = $derived(hasOwned && index === null && !indexFailed);
-
-  let artFailed = $state(false);
-  const background = $derived(assets.eventBackground(event.assetBundleName, region));
-  const logo = $derived(assets.eventLogo(event.assetBundleName, region));
+  const gallery = $derived(eventGallery(assets, event, region));
 
   $effect(() => {
     local.viewed({ kind: "event", href: `/event/${region}/${event.id}`, title: event.name });
@@ -91,24 +90,12 @@
 
 <article class="flex flex-col gap-4 p-4 lg:p-5">
   <Hero class="-mx-4 -mt-4 border-x-0 border-t-0 lg:-mx-5 lg:-mt-5">
-    <div class="relative aspect-16/7 w-full">
-      {#if background && !artFailed}
-        <img
-          src={background}
-          alt=""
-          class="absolute inset-0 size-full object-cover"
-          onerror={() => (artFailed = true)}
-        />
-      {/if}
-      {#if logo}
-        <img
-          src={logo}
-          alt={event.name}
-          class="absolute inset-x-[12%] top-[10%] bottom-[14%] m-auto max-h-[76%] object-contain"
-          onerror={(e) => ((e.currentTarget as HTMLImageElement).hidden = true)}
-        />
-      {/if}
-    </div>
+    <EventArt
+      assetBundleName={event.assetBundleName}
+      {region}
+      name={event.name}
+      class="aspect-2/1 w-full sm:aspect-16/7"
+    />
   </Hero>
 
   <header class="flex flex-col gap-1">
@@ -147,6 +134,7 @@
   <div role="tabpanel" aria-labelledby="event-tab-{tab}" class="flex flex-col gap-5">
     {#if tab === "overview"}
       <EventOverview {data} {now} {phase} {owned} {ownedLoading} {setTab} />
+      <GallerySection title={event.name} images={gallery} />
     {:else if tab === "rank"}
       <EventRanking {data} {now} />
     {:else if tab === "bonus"}

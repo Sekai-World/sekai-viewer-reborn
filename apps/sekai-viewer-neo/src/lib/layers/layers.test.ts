@@ -37,6 +37,29 @@ describe("readLayerStack", () => {
     } as unknown as App.PageState;
     expect(readLayerStack(state)).toEqual([settings]);
   });
+
+  it("keeps a gallery only with its images", () => {
+    const gallery: LayerEntry = {
+      id: "gallery",
+      key: "g",
+      gallery: {
+        title: "Card",
+        index: 1,
+        items: [
+          { key: "a", label: "A", sources: ["/a.webp"] },
+          { key: "b", label: "B", sources: ["/b.webp", "/b2.webp"] }
+        ]
+      }
+    };
+    const broken = [
+      { id: "gallery", key: "x" },
+      { ...gallery, gallery: { ...gallery.gallery, index: 2 } },
+      { ...gallery, gallery: { title: "Card", index: 0, items: [] } },
+      { id: "settings", key: "s", gallery: gallery.gallery }
+    ];
+    const state = { layers: [gallery, ...broken] } as unknown as App.PageState;
+    expect(readLayerStack(state)).toEqual([gallery]);
+  });
 });
 
 describe("stepsBackTo", () => {

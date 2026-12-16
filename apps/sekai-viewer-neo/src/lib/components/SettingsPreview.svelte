@@ -98,9 +98,9 @@
       {failed ? text().t("settings.preview.failed") : text().t("settings.preview.loading")}
     </p>
   {:else}
-    <div class="lanes flex flex-col gap-1.5 bg-hero p-3.5 text-white">
+    <div class="lanes flex flex-col gap-1.5 bg-hero p-3.5 text-brand-fg">
       <span class="flex items-center justify-between gap-2">
-        <span class="text-[11px] font-bold text-white/85"
+        <span class="text-[11px] font-bold text-brand-fg/85"
           >{text().f(onAir ? "settings.preview.event" : "settings.preview.latestEvent", {
             server
           })}</span

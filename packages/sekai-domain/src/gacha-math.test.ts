@@ -25,6 +25,7 @@ const behavior = (type: string, spinCount: number): GachaBehavior => ({
   spinnable: "any",
   costType: "jewel",
   costQuantity: 300 * spinCount,
+  costAssetBundleName: null,
   spinCount,
   executeLimit: null,
   groupId: null,

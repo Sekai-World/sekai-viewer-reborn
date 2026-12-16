@@ -5,4 +5,4 @@
   let { data }: { data: PageData } = $props();
 </script>
 
-{#key data.query.cat}<LibraryView {data} />{/key}
+<LibraryView {data} />

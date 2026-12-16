@@ -1,15 +1,6 @@
 {
-  "find.cards": "Cards",
-  "find.cardsMeta": "{count, plural, one {# card} other {# cards}} · new → old",
   "find.clear": "Clear all",
-  "find.events": "Events",
-  "find.label.attrRarity": "Attribute · Rarity",
   "find.label.characters": "Characters · pick several",
-  "find.loadingRelated": "Looking for events and songs…",
-  "find.noCards": "No cards match these conditions.",
   "find.remove": "Remove {label}",
-  "find.showAll": "Show all {count}",
-  "find.songs": "Songs",
-  "find.stories": "Stories",
-  "find.storiesOf": "Stories of {name}"
+  "find.stories": "Stories"
 }

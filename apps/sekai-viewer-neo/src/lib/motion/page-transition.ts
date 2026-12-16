@@ -4,7 +4,7 @@ export type NavDirection = "forward" | "back";
 
 /**
  * Which way a page change slides: toward a later navigation entry is forward, toward an earlier
- * one back. History steps follow their direction (`delta`); pages outside the five entries go
+ * one back. History steps follow their direction (`delta`); pages outside the entries go
  * forward.
  */
 export const navDirection = (fromPath: string, toPath: string, delta?: number): NavDirection => {

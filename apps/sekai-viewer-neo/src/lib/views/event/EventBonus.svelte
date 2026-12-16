@@ -1,6 +1,7 @@
 <script lang="ts">
   // Event › Bonus (spec III.2.c): the bonus characters and attribute, the visitor's owned cards
   // that match (full matches first) and the event's new cards.
+  import { THUMB_GRID } from "#lib/components/content/thumb-grid.js";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Section from "#lib/components/content/Section.svelte";
@@ -72,7 +73,7 @@
   meta={yours.length > 0 ? text().t("event.bonus.fullFirst") : undefined}
 >
   {#if ownedLoading}
-    <div class="grid grid-cols-4 gap-2 sm:grid-cols-6" aria-busy="true">
+    <div class={[THUMB_GRID, "gap-2"]} aria-busy="true">
       {#each [0, 1, 2, 3] as index (index)}<div
           class="aspect-square animate-pulse bg-line"
         ></div>{/each}
@@ -84,7 +85,7 @@
       {text().t(local.data.owned.length > 0 ? "event.bonus.noneMatch" : "event.bonus.empty")}
     </p>
   {:else}
-    <ul class="grid grid-cols-4 gap-2 sm:grid-cols-6">
+    <ul class={[THUMB_GRID, "gap-2"]}>
       {#each yours as card (card.id)}
         <li class="flex flex-col gap-1">
           <LayerLink href={`/card/${region}/${card.id}`} class="block" title={card.prefix}>
@@ -117,7 +118,7 @@
 
 {#if data.cards.length > 0}
   <Section title={text().t("event.bonus.newCards")}>
-    <ul class="grid grid-cols-4 gap-2 sm:grid-cols-6">
+    <ul class={[THUMB_GRID, "gap-2"]}>
       {#each data.cards as card (card.cardId)}
         <li>
           <LayerLink href={`/card/${region}/${card.cardId}`} class="block" title={card.prefix}>

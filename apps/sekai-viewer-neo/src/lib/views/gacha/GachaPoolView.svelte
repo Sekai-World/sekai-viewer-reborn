@@ -220,8 +220,7 @@
     ]}
     aria-pressed={have}
     aria-label={text().f("gacha.pool.ownedLabel", { card: card.prefix })}
-    onclick={() => local.toggleOwned(card.id)}
-    >{text().t(have ? "gacha.pool.have" : "gacha.pool.missing")}</button
+    onclick={() => local.toggleOwned(card.id)}>{text().t("gacha.pool.col.owned")}</button
   >
 {/snippet}
 

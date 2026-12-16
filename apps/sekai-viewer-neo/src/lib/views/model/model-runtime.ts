@@ -6,7 +6,16 @@
 
 import { asset } from "$app/paths";
 import type { AssetPath } from "$app/types";
+import type { Bone } from "@esotericsoftware/spine-pixi";
 import { assets } from "#lib/data/assets.js";
+import {
+  adjustBone,
+  defaultPlayback,
+  FRAME_SECONDS,
+  type BoneAdjustment,
+  type BoneKind,
+  type ChibiPlayback
+} from "./chibi-controls.js";
 import type { Live2dListItem } from "./model-list.js";
 
 /** How the visitor has moved the model: zoom factor and offset from the centre, in pixels. */
@@ -23,18 +32,35 @@ export type ModelParameter = {
   readonly initial: number;
 };
 
+/** A chibi's playback and the bones moved on top of its pose. */
+export type ChibiStageControls = {
+  hasBone(name: string): boolean;
+  setPlayback(playback: ChibiPlayback): void;
+  /** Plays one frame on while paused. */
+  step(): void;
+  setBones(adjustments: readonly BoneAdjustment[]): void;
+};
+
 /** A model on a stage the viewer controls. */
 export type ModelStage = {
   readonly motions: readonly string[];
   readonly expressions: readonly string[];
   /** The model's parameters (none for a chibi). */
   readonly parameters: readonly ModelParameter[];
-  playMotion(name: string): void;
-  playExpression(name: string): void;
+  /**
+   * Plays motion `name`, first downloading its file (Live2D loads each one when first chosen).
+   * Resolves true once it plays, false when its file could not load. A later choice on the same
+   * track (motion or expression) plays instead of one still downloading.
+   */
+  playMotion(name: string): Promise<boolean>;
+  /** Plays expression `name` as `playMotion` plays a motion. */
+  playExpression(name: string): Promise<boolean>;
   /** The parameters' values as last drawn, in the order of `parameters`. */
   parameterValues(): Float32Array;
   /** Holds parameter `id` at `value` over motions and physics; null lets it move again. */
   setParameter(id: string, value: number | null): void;
+  /** A chibi's playback and bone controls (none for Live2D). */
+  readonly chibi?: ChibiStageControls;
   setView(view: ModelView): void;
   /** Fits the canvas to its host after the host changed size. */
   resize(): void;
@@ -385,13 +411,28 @@ export const loadLive2dStage = async (
     drawn.set(core.values);
   });
 
-  const play = (slot: number, group: "Motion" | "Expression", index: number): void => {
-    if (index < 0) return;
-    void loaded.internalModel.parallelMotionManager[slot]?.startMotion(
-      group,
-      index,
-      cubism4.MotionPriority.FORCE
-    );
+  // Motions and expressions play on their own tracks (0, 1). Each file downloads when first
+  // chosen (the plugin keeps it after); only the track's latest choice starts once it is in.
+  const requests = [0, 0];
+  const play = async (
+    slot: number,
+    group: "Motion" | "Expression",
+    index: number
+  ): Promise<boolean> => {
+    if (index < 0) return false;
+    const request = ++requests[slot];
+    const motion = await loaded.internalModel.motionManager
+      .loadMotion(group, index)
+      .catch(() => undefined);
+    if (motion === undefined) return false;
+    if (request === requests[slot]) {
+      void loaded.internalModel.parallelMotionManager[slot]?.startMotion(
+        group,
+        index,
+        cubism4.MotionPriority.FORCE
+      );
+    }
+    return true;
   };
 
   return {
@@ -520,23 +561,85 @@ export const loadChibiStage = async (
   const local = object.getLocalBounds();
   const bounds = { left: local.x, top: local.y, width: local.width, height: local.height };
 
+  // Playback: the speed is the animation state's time scale; paused, the ticker leaves it.
+  let playback = defaultPlayback;
   const { app, canvas } = createApp(pixi, host);
   app.stage.addChild(object);
-  app.ticker.add(() => object.update(app.ticker.deltaMS / 1000));
+  app.ticker.add(() => {
+    if (!playback.paused) object.update(app.ticker.deltaMS / 1000);
+  });
   let view = initialView;
-  const layout = (): void => place(object, app.screen, bounds, 0.8, view);
+  // Flipped, the skeleton mirrors around its origin: so do its bounds.
+  const layout = (): void =>
+    place(
+      object,
+      app.screen,
+      playback.flip ? { ...bounds, left: -(bounds.left + bounds.width) } : bounds,
+      0.8,
+      view
+    );
   layout();
+
+  // Bones the visitor moved: applied each frame after the animation posed the skeleton (the
+  // runtime calls `updateWorldTransform` right after `state.apply`), then put back, so the next
+  // frame's animation starts from its own pose.
+  const skeletonState = object.skeleton;
+  const updateWorld = skeletonState.updateWorldTransform.bind(skeletonState);
+  let moved: { bone: Bone; kind: BoneKind; value: number }[] = [];
+  skeletonState.updateWorldTransform = () => {
+    if (moved.length === 0) {
+      updateWorld();
+      return;
+    }
+    const saved = moved.map(({ bone }) => [bone.rotation, bone.scaleX, bone.scaleY] as const);
+    for (const { bone, kind, value } of moved) adjustBone(bone, kind, value);
+    updateWorld();
+    moved.forEach(({ bone }, index) => {
+      const [rotation, scaleX, scaleY] = saved[index] ?? [bone.rotation, bone.scaleX, bone.scaleY];
+      bone.rotation = rotation;
+      bone.scaleX = scaleX;
+      bone.scaleY = scaleY;
+    });
+  };
 
   return {
     motions: animations,
     expressions: [],
     parameters: [],
+    // The animations come with the skeleton: nothing to download.
     playMotion: (name) => {
-      if (animations.includes(name)) object.state.setAnimation(0, name, true);
+      if (!animations.includes(name)) return Promise.resolve(false);
+      object.state.setAnimation(0, name, playback.loop);
+      return Promise.resolve(true);
     },
-    playExpression: () => {},
+    playExpression: () => Promise.resolve(false),
     parameterValues: () => new Float32Array(0),
     setParameter: () => {},
+    chibi: {
+      hasBone: (name) => skeletonState.findBone(name) !== null,
+      setPlayback: (next) => {
+        const flipped = next.flip !== playback.flip;
+        playback = next;
+        object.state.timeScale = next.speed;
+        const current = object.state.getCurrent(0);
+        if (current) current.loop = next.loop;
+        skeletonState.scaleX = next.flip ? -1 : 1;
+        if (flipped) layout();
+      },
+      step: () => {
+        // One frame of the animation, whatever the speed.
+        const speed = object.state.timeScale;
+        object.state.timeScale = 1;
+        object.update(FRAME_SECONDS);
+        object.state.timeScale = speed;
+      },
+      setBones: (adjustments) => {
+        moved = adjustments.flatMap(({ bone: name, kind, value }) => {
+          const bone = skeletonState.findBone(name);
+          return bone === null ? [] : [{ bone, kind, value }];
+        });
+      }
+    },
     setView: (next) => {
       view = next;
       layout();

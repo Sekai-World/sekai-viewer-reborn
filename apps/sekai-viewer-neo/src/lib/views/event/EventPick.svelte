@@ -3,6 +3,7 @@
   // visitor's team (the owned cards with the highest bonus), and a plan to reach a target with
   // the fewest plays, the shortest time or the least overflow. JP community formula, as the
   // tools site uses it (packages/sekai-domain › event-points, event-plan).
+  import { THUMB_ROW_OF_5 } from "#lib/components/content/thumb-grid.js";
   import {
     livePlayTime,
     musicDifficultyColors,
@@ -435,7 +436,7 @@
   <div class="flex flex-col gap-4">
     <Section title={text().t("event.pick.team")}>
       {#if team.length > 0}
-        <ul class="grid grid-cols-5 gap-1.5">
+        <ul class={[THUMB_ROW_OF_5, "gap-1.5"]}>
           {#each team as card (card.id)}
             <li class="flex flex-col gap-0.5">
               <LayerLink href={`/card/${region}/${card.id}`} class="block" title={card.prefix}>

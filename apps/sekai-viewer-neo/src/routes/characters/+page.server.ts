@@ -1,5 +1,5 @@
 import { isCharacterId } from "@platform/sekai-domain";
-import { isCharacterTab, loadCharacterPage } from "#lib/server/loaders/characters.js";
+import { loadCharacterPage, parseCharacterTab } from "#lib/server/loaders/characters.js";
 import { masterApi, pageRegion, withApi } from "#lib/server/api.js";
 import type { PageServerLoad } from "./$types";
 
@@ -8,11 +8,10 @@ const DEFAULT_CHARACTER = 21;
 
 export const load: PageServerLoad = ({ url, cookies, fetch }) => {
   const id = Number(url.searchParams.get("c"));
-  const tab = url.searchParams.get("tab");
   return withApi(() =>
     loadCharacterPage(masterApi(fetch), pageRegion(url, cookies), {
       id: isCharacterId(id) ? id : DEFAULT_CHARACTER,
-      tab: isCharacterTab(tab) ? tab : "cards",
+      tab: parseCharacterTab(url.searchParams.get("tab")),
       rarity: url.searchParams.get("rarity")
     })
   );

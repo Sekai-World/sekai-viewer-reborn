@@ -6,9 +6,11 @@ import {
   autoAccent,
   characterColor,
   characterIds,
+  DARK_BRAND_MAX_L,
   defaultThemeChoice,
   derivePalette,
   guaranteedPairs,
+  PALETTE_VERSION,
   paletteCss,
   parseThemeChoice,
   seedOf,
@@ -27,6 +29,9 @@ const extremes = [
   "#ff00ff"
 ];
 
+const lightness = (hex: string): number => rgbToOklch(hexToRgb(hex)).l;
+const hue = (hex: string): number => rgbToOklch(hexToRgb(hex)).h;
+
 describe("derivePalette", () => {
   it.each([...characterIds.map((id) => characterColor(id)), ...extremes])(
     "keeps every guaranteed contrast for %s in both modes",
@@ -40,11 +45,52 @@ describe("derivePalette", () => {
     }
   );
 
-  it("keeps a light seed's own color as its bright tone", () => {
-    // Len's yellow is too light for white text, so the brand darkens, but the tint keeps it.
-    const palette = derivePalette(characterColor(23));
-    expect(palette.light["brand-tint"]).toBe("#ffee11");
-    expect(contrast("#ffffff", palette.light.brand)).toBeGreaterThanOrEqual(4.5);
+  it.each([
+    ["Mizuki", 20],
+    ["Miku", 21],
+    ["Len", 23]
+  ] as const)("keeps %s's light color with dark text", (_name, id) => {
+    const seed = characterColor(id);
+    const { light, dark } = derivePalette(seed);
+    expect(Math.abs(lightness(light.brand) - lightness(seed))).toBeLessThanOrEqual(0.02);
+    expect(lightness(light.hero)).toBeGreaterThan(lightness(seed) - 0.06);
+    // Dark mode steps it down to the cap, keeping its hue.
+    expect(Math.abs(lightness(dark.brand) - DARK_BRAND_MAX_L)).toBeLessThanOrEqual(0.005);
+    expect(Math.abs(hue(dark.brand) - hue(seed))).toBeLessThan(3);
+    for (const tokens of [light, dark]) {
+      expect(tokens["brand-fg"]).toBe(light.fg);
+      expect(lightness(tokens["brand-fg"])).toBeLessThan(0.35);
+    }
+  });
+
+  it.each([...characterIds.map((id) => characterColor(id)), ...extremes])(
+    "caps a dark-text brand in dark mode and leaves the rest for %s",
+    (seed) => {
+      const { light, dark } = derivePalette(seed);
+      if (dark["brand-fg"] === "#ffffff") {
+        expect(dark.brand).toBe(light.brand);
+        return;
+      }
+      for (const surface of [dark.brand, dark.hero]) {
+        expect(lightness(surface)).toBeLessThanOrEqual(DARK_BRAND_MAX_L + 0.005);
+        expect(contrast(dark["brand-fg"], surface)).toBeGreaterThanOrEqual(4.5);
+      }
+      if (lightness(light.brand) <= DARK_BRAND_MAX_L) expect(dark.brand).toBe(light.brand);
+    }
+  );
+
+  it("gives white text only to a seed that is already dark", () => {
+    // Toya's blue and Luka's blue need the smaller change to carry white text.
+    for (const id of [12, 26] as const) {
+      const palette = derivePalette(characterColor(id));
+      expect(palette.light["brand-fg"]).toBe("#ffffff");
+      expect(palette.dark["brand-fg"]).toBe("#ffffff");
+      expect(Math.abs(lightness(palette.light.brand) - lightness(characterColor(id)))).toBeLessThan(
+        0.01
+      );
+    }
+    // Kanade's mauve sits between: it moves the least toward dark text.
+    expect(derivePalette(characterColor(17)).light["brand-fg"]).not.toBe("#ffffff");
   });
 
   it("is what src/app.css ships for the default theme", () => {
@@ -79,6 +125,11 @@ describe("theme choice", () => {
     for (const value of [null, "", "0", "27", "abcdef", "#abc", "miku"]) {
       expect(parseThemeChoice(value)).toEqual(defaultThemeChoice);
     }
+  });
+
+  it("applies a saved palette in the head script only at this derivation's version", () => {
+    const html = readFileSync(new URL("../../app.html", import.meta.url), "utf8");
+    expect(html).toContain(`theme.v === ${PALETTE_VERSION} &&`);
   });
 
   it("writes CSS that outranks the default tokens", () => {

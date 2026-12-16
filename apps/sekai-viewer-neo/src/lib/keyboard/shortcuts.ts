@@ -2,7 +2,7 @@ import { navEntries, type NavId } from "#lib/nav.js";
 import type { LayerId } from "#lib/layers/layers.js";
 
 // Desktop keyboard shortcuts (DESIGN.md › Keyboard). Only established web conventions (`/` and
-// Ctrl K / ⌘K for search, `?` for help, Esc) or keys that follow a visible order (1–5, the
+// Ctrl K / ⌘K for search, `?` for help, Esc) or keys that follow a visible order (1–4, the
 // entries top to bottom), so they mean the same in every interface language. Single keys are
 // ignored while the visitor types and can be turned off (WCAG 2.1.4); Ctrl K / ⌘K always works.
 

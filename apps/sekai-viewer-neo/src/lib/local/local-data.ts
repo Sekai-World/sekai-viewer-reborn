@@ -19,6 +19,10 @@ export type Viewed = {
   readonly at: number;
 };
 
+/**
+ * The last search: the library's query string (`c=17&q=…` for All, as `/find` had it, or
+ * `cat=songs&q=…`), its conditions as one line, and when.
+ */
 export type LastFind = { readonly query: string; readonly label: string; readonly at: number };
 
 export type PlannerInput = {

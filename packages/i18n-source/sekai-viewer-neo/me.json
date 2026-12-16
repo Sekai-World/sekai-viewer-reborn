@@ -22,7 +22,7 @@
   "me.history.continue": "Continue",
   "me.history.continueReading": "Continue reading",
   "me.history.empty": "Nothing here yet.",
-  "me.history.lastFind": "Last Find: {query}",
+  "me.history.lastFind": "Last search: {query}",
   "me.history.viewed": "Recently viewed",
   "me.import.add": "Add to owned · {count, plural, one {# card} other {# cards}}",
   "me.import.added": "Added {count, plural, one {# card} other {# cards}}.",

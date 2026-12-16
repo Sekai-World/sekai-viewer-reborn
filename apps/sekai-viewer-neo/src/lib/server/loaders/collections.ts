@@ -18,6 +18,10 @@ export type CollectionQuery = {
   readonly page?: number;
   readonly pageSize?: number;
   readonly character?: number | null;
+  /** Any of these characters (costumes and stamps; `character` wins when set). */
+  readonly characters?: readonly number[];
+  /** Name search (costumes and stamps). */
+  readonly name?: string;
   readonly sortBy?: string;
   readonly sortOrder?: "asc" | "desc";
 };
@@ -31,7 +35,8 @@ export const fetchCostumePage = async (
     await api.get(`costume3dOutfits/${region}/list`, {
       page: query.page ?? 1,
       page_size: query.pageSize ?? 48,
-      character_id: query.character ?? undefined,
+      character_id: query.character ?? (query.characters?.join(",") || undefined),
+      name: query.name || undefined,
       sort_by: query.sortBy ?? "publishedAt",
       sort_order: query.sortOrder ?? "desc"
     }),
@@ -62,7 +67,8 @@ export const fetchStampPage = async (
     await api.get(`stamps/${region}/list`, {
       page: query.page ?? 1,
       page_size: query.pageSize ?? 48,
-      character_id: query.character ?? undefined,
+      character_id: query.character ?? (query.characters?.join(",") || undefined),
+      name: query.name || undefined,
       sort_by: "id",
       sort_order: query.sortOrder ?? "desc"
     }),

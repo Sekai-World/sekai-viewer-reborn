@@ -1,5 +1,5 @@
-// The phone's dock search button leads to the find page and asks it to focus its field; the
-// page takes the request once on mount.
+// Search from another page leads to the library and asks it to focus its field; the page takes
+// the request once on mount.
 let requested = false;
 
 export const requestSearchFocus = (): void => {

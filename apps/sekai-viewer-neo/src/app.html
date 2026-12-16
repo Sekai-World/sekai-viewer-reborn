@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#008579" />
+    <meta name="theme-color" content="#33ccbb" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script>
       (() => {
@@ -102,10 +102,11 @@
         root.style.setProperty("--motion-scale", String(scale));
         // Theme color: the palette the app derived and saved (src/lib/theme/palette.ts), with
         // the accent Auto picks for it. The default theme saves nothing; its Auto accent is rose.
+        // A palette saved by an older derivation (v is not PALETTE_VERSION) waits for the app.
         let autoAccent = null;
         try {
           const theme = JSON.parse(readStorage("neo_theme_css"));
-          if (theme && typeof theme.css === "string") {
+          if (theme && theme.v === 2 && typeof theme.css === "string") {
             const style = document.createElement("style");
             style.id = "neo-theme";
             style.textContent = theme.css;
@@ -141,8 +142,12 @@
         display: grid;
         place-items: center;
         background:
-          repeating-linear-gradient(104deg, transparent 0 26px, rgb(255 255 255 / 0.05) 26px 30px),
-          var(--brand, #008579);
+          repeating-linear-gradient(
+            104deg,
+            transparent 0 26px,
+            color-mix(in srgb, var(--brand-fg, #0f2724) 5%, transparent) 26px 30px
+          ),
+          var(--brand, #33ccbb);
         clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
         animation: intro-exit calc(320ms * var(--motion-scale, 1)) cubic-bezier(0.7, 0, 0.84, 0)
           calc(980ms * var(--motion-scale, 1)) both;
@@ -158,7 +163,7 @@
         top: 0;
         bottom: 22%;
         width: 2px;
-        background: rgb(255 255 255 / 0.28);
+        background: color-mix(in srgb, var(--brand-fg, #0f2724) 28%, transparent);
         transform-origin: 50% 100%;
         animation: intro-lane calc(360ms * var(--motion-scale, 1)) cubic-bezier(0.2, 0.8, 0.2, 1)
           both;
@@ -184,7 +189,7 @@
         right: -24px;
         bottom: 22%;
         height: 4px;
-        background: var(--brand-tint, #5decda);
+        background: var(--brand-tint, #00635a);
         animation: intro-draw calc(380ms * var(--motion-scale, 1)) cubic-bezier(0.2, 0.8, 0.2, 1)
           calc(120ms * var(--motion-scale, 1)) both;
       }
@@ -194,7 +199,7 @@
         left: 108px;
         width: 72px;
         height: 14px;
-        background: #fff;
+        background: var(--brand-fg, #0f2724);
         clip-path: polygon(
           5px 0,
           100% 0,
@@ -217,7 +222,7 @@
         left: -6px;
         width: 12px;
         height: 12px;
-        background: var(--brand-tint, #5decda);
+        background: var(--brand-tint, #00635a);
         opacity: 0;
         animation: intro-shard calc(460ms * var(--motion-scale, 1)) cubic-bezier(0.2, 0.8, 0.2, 1)
           calc(560ms * var(--motion-scale, 1)) forwards;
@@ -228,7 +233,7 @@
         width: 80px;
         height: 80px;
         background: none;
-        border: 3px solid var(--brand-tint, #5decda);
+        border: 3px solid var(--brand-tint, #00635a);
         animation-name: intro-ring;
       }
       .intro-hit > i:nth-child(2) {
@@ -250,7 +255,7 @@
         align-items: center;
         justify-content: center;
         gap: 0.22em;
-        color: #fff;
+        color: var(--brand-fg, #0f2724);
         font:
           900 clamp(40px, 11vw, 72px) / 1 "Archivo Variable",
           "Arial Narrow",
@@ -265,7 +270,7 @@
           cubic-bezier(0.34, 1.3, 0.64, 1) calc(520ms * var(--motion-scale, 1)) both;
       }
       .intro-mark > span + span {
-        color: var(--brand-tint, #5decda);
+        color: var(--brand-tint, #00635a);
         animation-name: intro-slam-r;
         animation-delay: calc(580ms * var(--motion-scale, 1));
       }

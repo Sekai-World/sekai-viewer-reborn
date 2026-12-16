@@ -4,7 +4,6 @@ import { findNavEntry, navIndex } from "./nav.js";
 describe("findNavEntry", () => {
   it.each([
     ["/", "now"],
-    ["/find", "find"],
     ["/characters/21", "characters"],
     ["/library", "library"],
     ["/me", "me"]
@@ -13,7 +12,8 @@ describe("findNavEntry", () => {
   });
 
   it("matches whole path segments only", () => {
-    expect(findNavEntry("/finder")).toBeUndefined();
+    expect(findNavEntry("/library-old")).toBeUndefined();
+    expect(findNavEntry("/find")).toBeUndefined();
     expect(navIndex("/healthz")).toBe(-1);
   });
 });

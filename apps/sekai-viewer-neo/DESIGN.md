@@ -8,9 +8,9 @@ non-visual helpers: `env-url`, `shared-settings`, `character-colors`, `i18n-pend
 
 ## Principles
 
-- **One site.** Everything the viewer offers lives under five entries: Now, Find, Characters,
-  Library, Me. Tools and readers open as layers over the page you came from, not as other
-  sites.
+- **One site.** Everything the viewer offers lives under four entries: Now, Characters,
+  Library, Me. Search is part of the Library, not an entry of its own. Tools and readers open
+  as layers over the page you came from, not as other sites.
 - **The game's language, drawn by us.** Project Sekai motifs (the lanes of the playfield, the
   judgment line as "now", notes as timeline items, framed cards) are drawn with CSS and SVG.
   Never ship game UI assets as decoration.
@@ -39,9 +39,10 @@ color).
 | `fg`         | `#0f2724` | `#e8f4f2` | Text                                                 |
 | `muted`      | `#5a706c` | `#8fa8a4` | Secondary text, meta                                 |
 | `hi`         | `#008074` | `#33ccbb` | Highlight on `bg`/`surf`: icons, ticks, focus, hover |
-| `brand`      | `#008579` | `#00635a` | Brand bar, the chosen option, the current entry      |
-| `hero`       | `#00756a` | `#00544b` | Hero blocks                                          |
-| `brand-tint` | `#5decda` | `#5decda` | "VIEWER" in the wordmark, text on `brand`            |
+| `brand`      | `#33ccbb` | `#15bead` | Brand bar, the chosen option, the current entry      |
+| `hero`       | `#0fbcab` | `#00ad9d` | Hero blocks                                          |
+| `brand-fg`   | `#0f2724` | `#0f2724` | Text and marks on `brand` and `hero`                 |
+| `brand-tint` | `#00635a` | `#00574f` | "VIEWER" in the wordmark, text on `brand`            |
 | `now`        | `#e6005a` |           | "Happening now" only: countdowns, ON AIR, new marks  |
 
 - The theme color is the brand. `now` is the only other strong color and means "live right now";
@@ -49,7 +50,7 @@ color).
   color (see Theme color).
 - Unit and character colors appear only as ticks (a 6 px bar or a ring), never as fills
   behind text.
-- Text on `brand` is white; text never sits on `now`.
+- Text on `brand` and `hero` is `brand-fg` (dark ink on a light theme color, white on a dark one); text never sits on `now`.
 
 ### Theme color
 
@@ -59,17 +60,29 @@ visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`
 
 - `derivePalette()` (`src/lib/theme/palette.ts`) makes every color token from the chosen seed,
   in OKLCH, keeping its hue:
-  - `brand` and `hero`: the seed darkened until white text reads on it (4.5:1; dark mode 7:1),
-    so a light seed such as Len's yellow becomes a deep tone of itself.
-  - `brand-tint`: the seed's bright tone (at least its own lightness) for marks and large text
-    on `brand` (3:1).
+  - `brand` and `brand-fg`: the seed itself, with whichever text needs the smaller lightness
+    change to reach 4.5:1 on it: the palette's dark ink (light mode `fg`) or white. A light seed
+    (Mizuki, Miku, Len's yellow) keeps its own color under dark text; only a seed that is
+    already dark (Luka, Toya) takes white text. Only then does the seed's lightness move, as
+    little as it must, keeping its hue and as much chroma as sRGB holds.
+  - In dark mode a brand under dark text steps down to OKLCH lightness 0.72
+    (`DARK_BRAND_MAX_L`), so it sits calmer on the dark page without turning muddy; a brand
+    under white text, or one already below 0.72, is the same in both modes.
+  - `hero`: a step (0.05 L) deeper than `brand`, as far as `brand-fg` still reads on it (4.5:1).
+  - `brand-tint`: marks and large text on `brand` and `hero` (3:1): the seed's bright tone
+    under white text, its deep tone under dark text.
+  - Markup never puts `white` on `brand` or `hero`; it uses `brand-fg` (with opacity, such as
+    `text-brand-fg/80`). White stays on photos and black scrims only.
   - `hi`: the seed at the nearest lightness that reaches 4.5:1 on `bg` and `surf`.
   - Neutrals keep their lightness and take the seed's hue at a low chroma (grey for a grey
     seed).
 - `palette.test.ts` checks the contrasts for all 26 colors and extreme custom colors in both
-  modes, and that `src/app.css` ships the default palette.
+  modes, that light seeds keep their lightness under dark text and stay under the dark-mode
+  cap, and that `src/app.css` ships the default palette.
 - The choice is this site's own (`localStorage` `neo_theme`); the derived CSS is saved too
-  (`neo_theme_css`) so the head script applies it before first paint.
+  (`neo_theme_css`, with the derivation's `PALETTE_VERSION`) so the head script applies it
+  before first paint. The head script ignores a palette saved by another version, so a change
+  to these rules (bump `PALETTE_VERSION`) never keeps an old palette.
 - The `now` accent defaults to Auto: of rose, coral and amber, the one farthest from the theme
   color (`autoAccent()`, OKLab distance), so "happening now" always stands apart from the brand.
   For the default theme that is rose; the nearest any character gets is Akito's orange, 0.19 from
@@ -104,8 +117,8 @@ visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`
 | < 1024 px      | Brand bar (56 px) that scrolls away; fixed **dock** at the bottom                                    |
 | ≥ 1024 px (lg) | Sticky header (`--shell-top`, 72 px) with the search field; left navigation (`--shell-left`, 200 px) |
 
-- The **dock** holds the five entries, in thumb reach, at a fixed height. It has no search row:
-  Find is its own entry and its page opens with the search field at the top.
+- The **dock** holds the four entries, in thumb reach, at a fixed height. It has no search row:
+  the Library opens with the search field at the top.
 - Content pads by `--dock-space` on phones so the dock never covers it; everything respects
   the safe-area insets. A page's own bottom bar (the reader's footer) sticks just above the dock
   (`bottom: var(--dock-space)`), and to the window's bottom from `lg`.
@@ -119,13 +132,59 @@ visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`
 | Entry      | Path          | Key |
 | ---------- | ------------- | --- |
 | Now        | `/`           | `1` |
-| Find       | `/find`       | `2` |
-| Characters | `/characters` | `3` |
-| Library    | `/library`    | `4` |
-| Me         | `/me`         | `5` |
+| Characters | `/characters` | `2` |
+| Library    | `/library`    | `3` |
+| Me         | `/me`         | `4` |
 
 `src/lib/nav.ts` is the single list; the dock, the side navigation, the shortcuts and the page
 transitions read it. A path belongs to an entry when it is the entry's path or below it.
+
+### Library
+
+Find and the Library are one entry: the place to search and browse every kind of content
+(`src/lib/views/library`). The address is the state: `/library?cat=…&q=…&<filters>`; no `cat`
+is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` with the same query.
+
+- The **search field** is always at the top: on phones in the page (`#library-query`), from
+  `lg` the header's. Typing searches the tab in view and keeps its filters (the page updates in
+  place, the header's once the visitor pauses); in a category the API cannot search by name
+  (Gacha, Titles, Comics) it searches All. From any other page the field (or `/`, `Ctrl K`)
+  leads to All. A tab keeps the text when it can search it.
+- **Tabs**: All, then the categories in four groups, Content (Cards, Songs, Events, Gacha,
+  Virtual Lives), Collection (Costumes, Titles, Stamps, Comics), MySekai (Fixtures, Materials,
+  Photo frames, Secret shop, Sound tracks) and Game (Missions, News): chips on phones, a list
+  in the left column from `lg`.
+- **All** (formerly Find): characters (several, by unit, `CharacterPicker`, with "My oshi"
+  choosing every oshi at once once local data is in), attribute, and the text. The conditions
+  in force show as removable chips with "Clear all". All always shows an overview of every
+  kind, a few of each (`ALL_SECTION_SIZE`: cards 5 as framed thumbnails, events, songs, gacha
+  and virtual lives 3, costumes 4, stamps 6, comics 3), each from one master API request, side
+  by side and streamed after the first paint, newest first. A section's "Show more" opens its
+  category with the conditions that category takes. Characters narrow cards, costumes and
+  stamps by character, and events and songs by the characters' units; the text searches names;
+  the attribute narrows cards. A kind the API cannot narrow by a chosen condition is left out
+  (gacha, virtual lives and comics with characters; gacha and comics with text; events with an
+  attribute). Chosen characters also list their profile and stories. An empty section is
+  hidden.
+- **Categories** (Cards also takes an old All `rarity=`): a dense list on phones and a
+  sortable table from `lg`; costumes, stamps and
+  comics as image grids. Filters, as the master API supports them: Cards: character, rarity,
+  attribute, unit; Songs: unit; Events: type, unit; Gacha: running now; Virtual Lives: type;
+  Costumes and Stamps: character. Name search: Cards, Songs, Events, Virtual Lives, Costumes,
+  Stamps.
+- **MySekai, Missions and News** (`src/lib/views/extra`) keep their own conditions in the same
+  address (`/library?cat=fixtures&genre=2&q=…`): filter chips and selects above the results,
+  the count on the right. Fixtures, story missions and sound tracks load 48 at a time with Show
+  more. Name search: Fixtures, Materials, Secret shop, Sound tracks, News. A news item opens the
+  game's own notice page in a new tab. Sound tracks share one player: starting one stops the
+  last. Item icons sit in `ICON_GRID` (materials, rewards) and `FIXTURE_GRID` (fixtures) and never
+  stretch to fill the row.
+- The Songs tab's **Play all** queues every released song of its filter and order (Player).
+- The old content site's list paths redirect permanently (308) to `/library?cat=…`, keeping the
+  region and the filters Neo understands; its detail paths are served at the same URL.
+  `pnpm neo:check-routes` lists any old page without a Neo page or redirect and must pass.
+- A search (All with any condition, or a category with text) is saved as the last search
+  (Local data); Now and Me › History offer it again.
 
 ## Layers
 
@@ -137,6 +196,9 @@ navigating away (`src/lib/layers`).
 - **`full`**: the whole screen on phones (brand bar header); on desktops it covers the content
   area only, and the header and navigation stay usable (going to another entry leaves the
   layers behind).
+- **`viewer`**: the gallery's image viewer covers the whole window on every screen, over a dark
+  scrim (black, no blur), modal on desktops too. No layer header: the item's name and the
+  image's label, the count, Fit / Actual size, Open original, Download and close.
 - The stack lives in the history entry (`page.state.layers`, shallow routing): opening a layer
   is a new history entry, **Back closes the top layer**, and a reload keeps the stack.
   Opening a layer that is already open brings it back to the top.
@@ -151,6 +213,8 @@ navigating away (`src/lib/layers`).
   back up, moves the sheet instead of the content (not from inside something scrolled down,
   a sideways swipe, or a slider or text field). The close button is always there too.
 - Covered layers step back (phones: scale 0.94 and up 8 px; desktop panels: 24 px left).
+- For 400 ms after a layer closes, a click outside the layers is dropped, so a tap that closed
+  a layer never lands on what was under it (touch browsers send the click after the touch).
 
 ### Content layers
 
@@ -158,16 +222,19 @@ Game content opens as a layer with **its own URL**, which shows in the address b
 layer is on top. The same URL visited directly renders the same view as a full page, so every
 link can be shared.
 
-| Layer        | Kind    | URL                                                            |
-| ------------ | ------- | -------------------------------------------------------------- |
-| Card         | `sheet` | `/card/<region>/<id>`                                          |
-| Event        | `sheet` | `/event/<region>/<id>` (`?tab=rank`, `bonus`, `pick`, `story`) |
-| Song         | `sheet` | `/music/<region>/<id>`                                         |
-| Gacha        | `sheet` | `/gacha/<region>/<id>`                                         |
-| Gacha pool   | `sheet` | `/gacha/<region>/<id>/pool`                                    |
-| Virtual Live | `sheet` | `/live/<region>/<id>`                                          |
-| Story reader | `full`  | `/story/<region>/<kind>/<key>` (event, card, unit, character)  |
-| Model viewer | `full`  | `/model/card-<id>`, `/model/character-<id>`                    |
+| Layer        | Kind    | URL                                                                 |
+| ------------ | ------- | ------------------------------------------------------------------- |
+| Card         | `sheet` | `/card/<region>/<id>`                                               |
+| Event        | `sheet` | `/event/<region>/<id>` (`?tab=rank`, `bonus`, `pick`, `story`)      |
+| Song         | `sheet` | `/music/<region>/<id>`                                              |
+| Gacha        | `sheet` | `/gacha/<region>/<id>`                                              |
+| Gacha pool   | `sheet` | `/gacha/<region>/<id>/pool`                                         |
+| Virtual Live | `sheet` | `/live/<region>/<id>`                                               |
+| Costume      | `sheet` | `/costume/<region>/<id>` (`?color=`)                                |
+| Unit         | `sheet` | `/unit/<region>/<unit>`                                             |
+| MySekai item | `sheet` | `/mysekai/material/<region>/<id>`, `/mysekai/fixture/<region>/<id>` |
+| Story reader | `full`  | `/story/<region>/<kind>/<key>` (event, card, unit, character, live) |
+| Model viewer | `full`  | `/model/card-<id>`, `/model/character-<id>`                         |
 
 - Links to content use `LayerLink` (`src/lib/views`): a plain click opens the layer, a
   modified click (new tab) follows the URL. Its data is the page's own load, fetched with
@@ -185,7 +252,21 @@ link can be shared.
   it in place, without a new history entry.
 - The page under the layers keeps its own URL in the history entry: everything about the page
   (navigation highlight, header search) reads `pageUrl()`, never the address bar.
+- The header's server code is the server of what is in view: the region in the address bar (a
+  card, event… open as a layer or as the page, or `?region=`), else the chosen server.
 - A reload shows the top layer's URL as the page, and drops the layers it now covers.
+
+### Gallery
+
+The card, event and gacha layers have a Gallery section: every image of the item
+(`cardGallery`, `eventGallery`, `gachaGallery` in `@platform/sekai-domain`) as tiles at their own
+aspect ratio on the lanes, each labeled briefly ("Full art · Trained", "Banner"); an image that
+does not load drops its tile. Card images come from JP first, then the card's region; event
+images from the event's region, then JP; gacha images from the gacha's region only. A tile opens
+the `viewer` layer at that image (Back closes it): fit to the screen; wheel, pinch or a double tap
+zooms (to 1:1), a drag pans; ← →, the arrow buttons or a swipe step through the gallery; Open
+original (new tab) and Download (fetched, else the original opens). The gallery shows the card thumbnail as the bare file, without the frame (the one
+exception to framed thumbnails).
 
 ### Reader and model viewer
 
@@ -214,8 +295,15 @@ link can be shared.
 - Model viewer: Live2D and chibi share one full layer that fills the window: the name and
   costume with the kind choice on top; from 56rem (the view's width) the motion and expression
   lists left (with a filter), the stage in the middle, and the costume, background, zoom, Save
-  and Copy link right; narrower, the stage fills the screen over a panel with one chip row per
-  list (one set at a time, the set chosen in front), Costume (a sheet), Transparent and Save.
+  and Copy link right; narrower, the stage fills the screen over a panel: Motion and Expression
+  buttons showing the current item (Motion only for chibi), Costume (a sheet), Params, Transparent
+  (an icon) and Save. Motion and Expression open a picker sheet over the lower 55 % (the stage stays in view,
+  the scrim is clear): the list's name, a filter (across every set), the sets as chips (the
+  chosen one in front) and a 3-column grid; a tap plays the item and the sheet stays open, so
+  several can be tried. A chosen motion or expression downloads before it plays: the item turns
+  current at once with the running bar along its edge (`aria-busy`), on the panel button too;
+  a later choice replaces an earlier one still loading, and a failed one returns to the item
+  that last played and says so for 4 s.
   Motions, expressions and chibi animations are grouped by their set and named by their
   gesture (`model-labels.ts`: `w-cute11-tilthead` is "tilthead · 11" under "cute"; a unit's
   face set takes the unit's name); costumes are named from their asset words ("School uniform
@@ -228,7 +316,12 @@ link can be shared.
   have no display names, so a slider is named from its ID, `ParamEyeLOpen` → "Eye L Open";
   generated `…_ArtMesh<n>` physics chains are left out), following the motion until moved;
   a moved one holds its value over motions and physics until its reset or Reset all, and a new
-  model starts free. The character's avatar and name in the header open a picker of every
+  model starts free. For chibi the Parameters column (phones: the Params sheet) holds Playback
+  (play/pause, next frame of 1/30 s while paused, loop, flip, speed 0.25–2×) and sliders for the
+  bones its skeleton has, by Face (eye size, mouth size) and Body (head tilt, body tilt,
+  shadow size) (`chibi-controls.ts`): they move the bones on top of the animation's pose each
+  frame in the stage's own ticker, hold over animations and costumes until reset, and stay on
+  the device. The character's avatar and name in the header open a picker of every
   character by unit; choosing one opens that character's model with the same kind and
   background. Models belong to characters, not cards
   (neither the Live2D list nor `costume2ds` names a card), so the character page opens it and
@@ -239,6 +332,26 @@ link can be shared.
   is remembered (`localStorage` `neo_model`). Below 64rem the viewer shows the single view it
   came from. Each stage frees its Pixi app when its model changes or it leaves
   (`src/lib/views/model/stage-slot.svelte.ts`).
+
+### Player
+
+One audio element plays for the whole site (`src/lib/audio`), and one sound at a time: the
+player, a song preview and a story voice stop each other. The queue is kept on the device
+(localStorage `neo_player`), never the position: after a reload the current item waits,
+stopped, at its start. Lock-screen and media keys use the Media Session API.
+
+- While something is queued a mini-player shows: on phones a 56 px bar above the dock
+  (`--player-space` raises `--dock-space`), from `lg` the foot of the navigation column. A
+  progress line, the jacket, the title and version (opening `/player`), play/pause and next.
+  It is hidden on `/player`.
+- `/player` has no dock entry: what plays (version chips, seek bar, shuffle, previous, play,
+  next, repeat off / all / one), then the queue (tap to play, move up or down, remove, clear).
+- The song layer plays the chosen version's full song through it, skipping `fillerSec`, and can
+  add the song to the queue. Choosing another version while that song plays switches at the
+  same point; opening the layer never changes what plays.
+- A Virtual Live's MC parts are `live/<liveId>-<part>` stories, numbered in setlist order. The
+  reader shows them as text only ("MC n / total", voices per line), with no stage: the game
+  plays them in 3D.
 
 ### Settings
 
@@ -307,7 +420,7 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
   with reduced motion). The header, navigation and dock stay; the current-entry mark glides
   to its new place and its label pops with a spring. Opening or closing a layer is not a page
   change: no wipe and no bar (a content layer shows its own loading, see Content layers).
-- **New results on the same page** (Library, Find, Characters): the filter, chip, tab or
+- **New results on the same page** (Library, Characters): the filter, chip, tab or
   character tapped shows as chosen at once (the controls read the address being loaded,
   `pendingUrl`), so a second tap builds on the first; the results under them
   (`data-results`) dim until the new ones are in.
@@ -380,7 +493,7 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   | --------------- | ------------------------------------------------------------ | ---------------------- |
   | `/`             | Focus the search field                                       | GitHub, YouTube        |
   | `Ctrl K` / `⌘K` | Focus the search field (also with single keys off)           | Slack, Discord, Linear |
-  | `1`–`5`         | Go to an entry, in the order of the dock and side navigation | Visible order          |
+  | `1`–`4`         | Go to an entry, in the order of the dock and side navigation | Visible order          |
   | `?`             | Show the keyboard shortcuts                                  | GitHub, Gmail, YouTube |
   | `Esc`           | Close the top layer                                          | WAI-ARIA dialog        |
 
@@ -418,9 +531,10 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
 
 ## Game content
 
-- Card thumbnails always show the frame, the stars and the attribute (`CardThumb`). Card art
+- Card thumbnails always show the frame, the stars and the attribute (`CardThumb`), except in
+  a card's Gallery. Card art
   comes from the JP asset bucket first, then the card's own region (cards released only
-  outside Japan).
+  outside Japan). MySekai images always come from the JP bucket, whatever the region.
 - A 3★ or 4★ card that comes already trained (`initialSpecialTrainingStatus: "done"`,
   `trainedOnly` in `@platform/sekai-domain`) has only its trained art: thumbnails and the card
   layer always show it, with the trained stars, and the card layer offers no art choice.
@@ -439,13 +553,40 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
 - Game data shaping and formulas (power, skills, gacha rates, event points, schedules) live in
   `@platform/sekai-domain`, with tests; the app's loaders call it.
 - Shared content parts live in `src/lib/components/content/`: `CardThumb`, `CharAvatar`,
-  `Chip`, `Tabs`, `Section`, `StatTile`, `Hero`, `OnAir`.
+  `Chip`, `Tabs`, `Section`, `StatTile`, `Hero`, `OnAir`, `EventArt`.
+- Figures and skills carry the game's own marks where it has them: the total power microphone
+  (`thumbnail/total_power`) and the skill-type icons taken from the game's UI
+  (`src/lib/assets/game-icons/`), in `StatTile` before the value.
+- An event's art (`EventArt`) is laid out as the game's banner: the screen picture, which
+  carries the characters, fills the right three quarters from its top (faces stay whole), the
+  left fades into the surface (or `hero`) with the logo on it. It tops the event layer and the
+  Now hero; with neither picture it collapses.
+- Now › Upcoming lists what has not started yet, soonest first and at most 8 rows (what runs now
+  and when it ends is in the hero and "Happening at the same time"): event starts, gacha starts, Virtual Live shows, card releases, song releases and birthdays (45 days, opening the character); items of
+  one kind at the same time share a row (the names, then "+N"). Not-yet-public items follow the
+  spoiler setting (date and kind only).
+- The character page opens on Profile (tabs Profile, Cards, Songs, Story, Events; no `tab` is
+  Profile): the character's trimmed art (`character_trim`, JP bucket; contained, never cropped;
+  beside the rest from lg, above it on phones), the name in the server's language with its
+  reading as ruby and the English name when it differs, the introduction, then a two-column
+  list: unit, character color (a dot and its hex), a Virtual Singer's support units,
+  and the profile's facts (empty ones left out; the game's text-box line breaks joined). It ends
+  with the self-introduction story. Body measurements are not shown.
+- Event › Ranking: "Top 100" (place, the player's leader card, name, score and, while live, the
+  gap to the place above; 10 rows at a time) or "Borders" (every border the server's data has,
+  with points per hour while live), then "Over time": a chart of up to 5 chosen ranks (T10,
+  T100, T1000 and T5000 by default; `?chart=`; Clear leaves none, `?chart=none`), each graph
+  fetched when chosen, with a dashed
+  forecast to the end while live, from earlier events of the same type and length
+  (`ranking-forecast.ts`; a bracket at the end for the range that held about 80 % of finals in a backtest; World Link events
+  and the first 10 % keep a straight line at the recent speed).
 
 ## Local data
 
 What the visitor collects stays on the device (`src/lib/local`, localStorage `neo_local_*`):
 oshi, favorites (cards, songs, stories), owned cards, the compare list (3 cards at most),
-reading progress, recently viewed, the last Find, the event planner and live reminders.
+reading progress, recently viewed, the last search (`lastFind`, the Library's query), the event
+planner and live reminders. The player's queue (`neo_player`) is kept too, outside the backup.
 Settings › Local data exports it as a backup file and restores one by merging, never by
 overwriting.
 

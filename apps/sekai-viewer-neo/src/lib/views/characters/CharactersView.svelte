@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { THUMB_GRID } from "#lib/components/content/thumb-grid.js";
   import { hiddenUntil } from "#lib/spoilers.js";
   import SpoilerRow from "../library/SpoilerRow.svelte";
   import SpoilerTile from "../library/SpoilerTile.svelte";
   // Characters (spec II.3): pick one of the 26, see who they are and their cards, songs,
-  // stories and events. `/characters?c=<id>&tab=cards|songs|story|events`.
+  // stories and events. `/characters?c=<id>&tab=cards|songs|story|events` (no tab: profile).
   import {
     characterColor,
     daysUntil,
@@ -36,6 +37,7 @@
   import { moreHref, parseLibraryQuery } from "../library/library-query.js";
   import { MoreList } from "../library/more-list.svelte.js";
   import CharacterPicker from "./CharacterPicker.svelte";
+  import CharacterProfile from "./CharacterProfile.svelte";
   import CharacterTrack from "./CharacterTrack.svelte";
 
   let { data }: { data: CharacterPageData } = $props();
@@ -60,7 +62,7 @@
   });
 
   const tabHref = (tab: CharacterTab, extra = ""): string =>
-    `/characters?c=${id}${tab === "cards" ? "" : `&tab=${tab}`}${extra}`;
+    `/characters?c=${id}${tab === "profile" ? "" : `&tab=${tab}`}${extra}`;
   const setTab = (tab: CharacterTab): void =>
     navigate(tabHref(tab), { replace: true, reset: false });
 
@@ -107,6 +109,7 @@
   );
 
   const tabs = $derived([
+    { value: "profile" as const, label: text().t("characters.tab.profile") },
     { value: "cards" as const, label: text().t("characters.tab.cards") },
     { value: "songs" as const, label: text().t("characters.tab.songs") },
     { value: "story" as const, label: text().t("characters.tab.story") },
@@ -123,7 +126,7 @@
   const shownTab = $derived.by((): CharacterTab => {
     if (!pending || pickedId !== id) return data.tab;
     const asked = pending.searchParams.get("tab");
-    return tabs.find((tab) => tab.value === asked)?.value ?? "cards";
+    return tabs.find((tab) => tab.value === asked)?.value ?? "profile";
   });
   const shownRarity = $derived(
     pending && pickedId === id ? pending.searchParams.get("rarity") : data.rarity
@@ -158,7 +161,7 @@
     />
   </div>
 
-  <Hero {color}>
+  <Hero {color} fill>
     <div class="flex flex-wrap items-center gap-4 p-4 lg:p-5">
       <CharAvatar {id} size={88} alt="" />
       <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -179,7 +182,7 @@
         <LayerLink href={`/model/character-${id}?region=${region}`} class={actionClass}
           >{text().t("characters.model")}</LayerLink
         >
-        <a href={`/find?c=${id}`} class={actionClass}>{text().t("characters.openFind")}</a>
+        <a href={`/library?c=${id}`} class={actionClass}>{text().t("characters.openLibrary")}</a>
       </div>
     </div>
   </Hero>
@@ -198,7 +201,17 @@
       aria-labelledby={`character-tab-${data.tab}`}
       class="flex min-w-0 flex-col gap-3"
     >
-      {#if data.tab === "cards"}
+      {#if data.tab === "profile"}
+        <CharacterProfile
+          {id}
+          {region}
+          {name}
+          {unit}
+          profile={data.profile}
+          character={data.character}
+          {birthdayLabel}
+        />
+      {:else if data.tab === "cards"}
         <div class="flex flex-wrap items-center gap-1.5">
           <Chip
             pressed={shownRarity === null}
@@ -220,9 +233,7 @@
           >
         </div>
         {#if cards.items.length > 0}
-          <ul
-            class="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(104px,1fr))]"
-          >
+          <ul class={[THUMB_GRID, "gap-3"]}>
             {#each cards.items as card (card.id)}
               {@const until = hiddenUntil(card)}
               <li>

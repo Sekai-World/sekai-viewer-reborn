@@ -4,10 +4,13 @@ import {
   objs,
   parseBirthday,
   str,
+  unitCodes,
   unitOfCharacter,
+  type Json,
   type MasterApi,
   type MonthDay,
-  type Region
+  type Region,
+  type UnitCode
 } from "@platform/sekai-domain";
 import { optional } from "#lib/server/api.js";
 import { fetchCardPage, type CardPage } from "./cards.js";
@@ -20,11 +23,112 @@ import {
 import { CARD_PAGE_SIZE } from "#lib/card-paging.js";
 import { fetchAllSongs, songsSungBy, type SongRow } from "./library.js";
 
-export const characterTabs = ["cards", "songs", "story", "events"] as const;
+export const characterTabs = ["profile", "cards", "songs", "story", "events"] as const;
 export type CharacterTab = (typeof characterTabs)[number];
 
 export const isCharacterTab = (value: unknown): value is CharacterTab =>
   typeof value === "string" && (characterTabs as readonly string[]).includes(value);
+
+/** The tab a `?tab=` value asks for; none or an unknown one is the profile. */
+export const parseCharacterTab = (value: string | null): CharacterTab =>
+  isCharacterTab(value) ? value : "profile";
+
+/** The profile fields shown, in the order of the list. */
+export const profileFields = [
+  "birthday",
+  "height",
+  "school",
+  "schoolYear",
+  "characterVoice",
+  "hobby",
+  "specialSkill",
+  "favoriteFood",
+  "hatedFood",
+  "weak"
+] as const;
+export type ProfileField = (typeof profileFields)[number];
+
+/** A character's profile, in the server's language; a missing or blank value is null. */
+export type CharacterProfile = {
+  readonly introduction: string | null;
+} & { readonly [field in ProfileField]: string | null };
+
+// The game breaks profile lines for its own text box, often mid-word ("動画視\n聴"): join them
+// again, with nothing between Japanese or Chinese characters and a space elsewhere.
+const cjk = String.raw`\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー、。・，`;
+const cjkBreak = new RegExp(`(?<=[${cjk}])\\s*\\n\\s*(?=[${cjk}])`, "gu");
+const unwrap = (text: string): string => text.replace(cjkBreak, "").replace(/\s*\n\s*/g, " ");
+const profileText = (value: unknown): string | null => unwrap(str(value)?.trim() ?? "") || null;
+
+export const toCharacterProfile = (body: Record<string, unknown>): CharacterProfile => ({
+  introduction: profileText(body.introduction),
+  ...(Object.fromEntries(profileFields.map((field) => [field, profileText(body[field])])) as {
+    [field in ProfileField]: string | null;
+  })
+});
+
+/** One part of a name (family or given) with its reading, when the server has one. */
+export type NamePart = { readonly text: string; readonly ruby: string | null };
+
+/** Who the character is, from `gameCharacters` (and `gameCharacterUnits` for a Virtual Singer). */
+export type CharacterInfo = {
+  /** The name in the server's language, family name first as the game writes it. */
+  readonly name: readonly NamePart[];
+  /** The game's romanized name, when it is not just the name itself (EN). */
+  readonly englishName: string | null;
+  /** The units a Virtual Singer appears in besides their own, in the game's unit order. */
+  readonly supportUnits: readonly UnitCode[];
+};
+
+const nameText = (value: unknown): string | null => str(value)?.trim() || null;
+
+export const toCharacterInfo = (
+  character: Json,
+  characterUnits: readonly Json[] = []
+): CharacterInfo => {
+  const name = (
+    [
+      [character.firstName, character.firstNameRuby],
+      [character.givenName, character.givenNameRuby]
+    ] as const
+  ).flatMap(([text, ruby]) => {
+    const part = nameText(text);
+    return part ? [{ text: part, ruby: nameText(ruby) }] : [];
+  });
+  const english = [character.firstNameEnglish, character.givenNameEnglish]
+    .map(nameText)
+    .filter((part): part is string => part !== null)
+    .join(" ");
+  const plain = name.map((part) => part.text).join(" ");
+  const id = num(character.id);
+  const own = str(character.unit);
+  const units = new Set(
+    characterUnits
+      .filter((entry) => num(entry.gameCharacterId) === id)
+      .map((entry) => str(entry.unit))
+  );
+  return {
+    name,
+    englishName: english && english.toLowerCase() !== plain.toLowerCase() ? english : null,
+    supportUnits: unitCodes.filter((code) => code !== own && units.has(code))
+  };
+};
+
+const fetchCharacterInfo = async (
+  api: MasterApi,
+  region: Region,
+  id: number,
+  unit: UnitCode | null
+): Promise<CharacterInfo> => {
+  // Only a Virtual Singer appears in other units; the list has 56 rows, one page.
+  const [character, characterUnits] = await Promise.all([
+    api.get(`gameCharacters/${region}/${id}`),
+    unit === "piapro"
+      ? optional(() => api.get(`gameCharacterUnits/${region}/list`, { page_size: 100 }))
+      : Promise.resolve(null)
+  ]);
+  return toCharacterInfo(character, objs(characterUnits?.items));
+};
 
 /** The library's card page size, so "show more" continues where the first page ends. */
 export const CHARACTER_CARD_PAGE_SIZE = CARD_PAGE_SIZE;
@@ -106,8 +210,11 @@ export const loadCharacterPage = async (
     rarity && (cardRarities as readonly string[]).includes(rarity) ? rarity : null;
   const empty: CardPage = { items: [], total: 0, hasNext: false, page: 1 };
 
-  const [profile, events, cards, songs, unitChapters] = await Promise.all([
+  const [profile, character, events, cards, songs, unitChapters] = await Promise.all([
     optional(() => api.get(`gameCharacters/${region}/${id}/profile`)),
+    tab === "profile"
+      ? optional(() => fetchCharacterInfo(api, region, id, unit))
+      : Promise.resolve(null),
     optional(() => fetchAllEvents(api, region)),
     optional(() =>
       fetchCardPage(api, region, {
@@ -155,6 +262,9 @@ export const loadCharacterPage = async (
     unit,
     birthday,
     hasProfile: profile !== null,
+    // Only the profile tab shows it; the introduction is long, so other tabs leave it out.
+    profile: tab === "profile" && profile ? toCharacterProfile(profile) : null,
+    character,
     cards: cards ?? empty,
     songs: songs as SongRow[] | null,
     events: characterEvents,

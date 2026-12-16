@@ -1,0 +1,112 @@
+import { MasterApiError, type Json, type MasterApi } from "@platform/sekai-domain";
+import { describe, expect, it } from "vitest";
+import { loadCardEvents, toCardGachas } from "./cards.js";
+
+/** A fake API answering `events/<region>/<id>` from `events`; a missing ID fails like a 404. */
+const fakeApi = (events: Record<number, Json>) => {
+  const paths: string[] = [];
+  const api: MasterApi = {
+    get: (path) => {
+      paths.push(path);
+      const event = events[Number(path.split("/").at(-1))];
+      return event
+        ? Promise.resolve(event)
+        : Promise.reject(new MasterApiError(path, 404, "Not found"));
+    }
+  };
+  return { api, paths };
+};
+
+const summary = (id: number, startAt: number) => ({
+  id,
+  name: `Event ${id}`,
+  eventType: "marathon",
+  assetbundleName: `event_${id}`,
+  startAt,
+  aggregateAt: startAt + 10,
+  closedAt: startAt + 20
+});
+
+describe("loadCardEvents", () => {
+  it("reads each event once for its unit and virtual live, newest first", async () => {
+    const { api, paths } = fakeApi({
+      143: {
+        ...summary(143, 2_000),
+        unit: "idol",
+        virtualLive: {
+          id: 326,
+          name: "After live",
+          virtualLiveType: "normal",
+          assetbundleName: "vlentrance_00326",
+          startAt: 2_000,
+          endAt: 2_020
+        }
+      },
+      90: { ...summary(90, 1_000), unit: "none" }
+    });
+    const result = await loadCardEvents(api, "jp", [
+      { eventId: 90, event: summary(90, 1_000) },
+      { eventId: 143, event: summary(143, 2_000) },
+      { eventId: 143, event: summary(143, 2_000) }
+    ]);
+
+    expect(paths).toEqual(["events/jp/90", "events/jp/143"]);
+    expect(result.events.map((event) => [event.id, event.unit])).toEqual([
+      [143, "idol"],
+      [90, "none"]
+    ]);
+    expect(result.virtualLives).toEqual([
+      {
+        id: 326,
+        name: "After live",
+        type: "normal",
+        assetBundleName: "vlentrance_00326",
+        startAt: 2_000,
+        endAt: 2_020
+      }
+    ]);
+  });
+
+  it("keeps the detail's summary when the event cannot be read", async () => {
+    const { api } = fakeApi({});
+    const result = await loadCardEvents(api, "en", [{ eventId: 7, event: summary(7, 500) }]);
+
+    expect(result.events).toEqual([
+      {
+        id: 7,
+        name: "Event 7",
+        eventType: "marathon",
+        unit: null,
+        assetBundleName: "event_7",
+        startAt: 500,
+        aggregateAt: 510,
+        closedAt: 520,
+        bannerCharacterId: null
+      }
+    ]);
+    expect(result.virtualLives).toEqual([]);
+  });
+
+  it("asks nothing for a card without events", async () => {
+    const { api, paths } = fakeApi({});
+    expect(await loadCardEvents(api, "jp", undefined)).toEqual({ events: [], virtualLives: [] });
+    expect(paths).toEqual([]);
+  });
+});
+
+describe("toCardGachas", () => {
+  it("lists the detail's gachas newest first", () => {
+    expect(
+      toCardGachas([
+        { id: 577, name: "Me and my diva", assetbundleName: "ab_gacha_577", startAt: 1_000 },
+        { id: 686, name: "Rerun", assetbundleName: "ab_gacha_686", startAt: 3_000 },
+        { id: 647, name: "New Year", assetbundleName: "ab_gacha_647", startAt: 2_000 },
+        { name: "No ID" }
+      ])
+    ).toEqual([
+      { id: 686, name: "Rerun", startAt: 3_000 },
+      { id: 647, name: "New Year", startAt: 2_000 },
+      { id: 577, name: "Me and my diva", startAt: 1_000 }
+    ]);
+  });
+});

@@ -1,7 +1,21 @@
 // The library's categories, sorts and filters, and how they live in the URL
-// (`/library?cat=cards&sort=releaseAt&order=desc&rarity=rarity_4…`). The find and character
-// pages describe their card lists with the same query.
-import { cardAttributes, cardRarities, isCharacterId, isUnitCode } from "@platform/sekai-domain";
+// (`/library?cat=cards&sort=releaseAt&order=desc&rarity=rarity_4…`; no `cat` is All:
+// `/library?c=17,20&attr=cute&q=…`). The character page describes its card
+// list with the same query.
+import {
+  cardAttributes,
+  cardRarities,
+  isCharacterId,
+  isUnitCode,
+  unitOfCharacter,
+  type UnitCode
+} from "@platform/sekai-domain";
+import {
+  extraHref,
+  isExtraCategory,
+  parseExtraQuery,
+  searchableExtraCategories
+} from "../extra/extra-query.js";
 
 export const libraryCategories = [
   "cards",
@@ -18,6 +32,25 @@ export type LibraryCategory = (typeof libraryCategories)[number];
 
 export const isLibraryCategory = (value: unknown): value is LibraryCategory =>
   typeof value === "string" && (libraryCategories as readonly string[]).includes(value);
+
+/** The library's tabs: All (every category at once), then each category. */
+export type LibraryTab = "all" | LibraryCategory;
+
+/** The tab an address shows: its `cat`, or All. */
+export const parseLibraryTab = (params: URLSearchParams): LibraryTab => {
+  const cat = params.get("cat");
+  return isLibraryCategory(cat) ? cat : "all";
+};
+
+/** Categories the master API can search by name; text typed elsewhere searches All. */
+export const searchableCategories: ReadonlySet<LibraryCategory> = new Set([
+  "cards",
+  "songs",
+  "events",
+  "live",
+  "costumes",
+  "stamps"
+]);
 
 /** Categories shown as image grids; the rest are lists (tables on desktops). */
 export const gridCategories: ReadonlySet<LibraryCategory> = new Set([
@@ -138,11 +171,21 @@ export const parseLibraryQuery = (
     unit: filters.includes("unit") && isUnitCode(unit) ? unit : null,
     type: filters.includes("type") ? oneOf(types, params.get("type")) : null,
     ongoing: filters.includes("ongoing") && params.get("ongoing") === "1",
-    q:
-      cat === "cards" || cat === "songs" || cat === "events" || cat === "live"
-        ? (params.get("q") ?? "").trim().slice(0, 100)
-        : ""
+    q: searchableCategories.has(cat) ? (params.get("q") ?? "").trim().slice(0, 100) : ""
   };
+};
+
+/**
+ * All's conditions: characters (several), attribute and text, as the card list's query. A
+ * `rarity` from an older address is kept only for the Cards section's "Show more".
+ */
+export const parseAllQuery = (params: URLSearchParams): LibraryQuery => {
+  const cards = new URLSearchParams(params);
+  cards.set("cat", "cards");
+  cards.delete("unit");
+  cards.delete("sort");
+  cards.delete("order");
+  return { ...parseLibraryQuery(cards), page: 1 };
 };
 
 /** The URL parameters of a query, defaults left out. */
@@ -172,4 +215,62 @@ export const moreHref = (query: LibraryQuery, page: number, region: string): str
   const params = libraryParams({ ...query, page });
   params.set("region", region);
   return `/library/more?${params.toString()}`;
+};
+
+/** The address of a tab with `query`: All keeps only its own conditions and no `cat`. */
+export const libraryHref = (tab: LibraryTab, query: LibraryQuery): string => {
+  const q = query.q.trim();
+  if (tab !== "all") {
+    return `/library?${libraryParams({ ...query, cat: tab, q, page: 1 }).toString()}`;
+  }
+  const params = new URLSearchParams();
+  if (query.characters.length > 0) params.set("c", query.characters.join(","));
+  if (query.attr) params.set("attr", query.attr);
+  if (q) params.set("q", q);
+  const search = params.toString();
+  return search ? `/library?${search}` : "/library";
+};
+
+/**
+ * A section of All leads to its category with the conditions the category takes: the text
+ * where it can search, the characters (cards: all; costumes and stamps: one), their unit (songs
+ * and events: one), the attribute and rarity (cards).
+ */
+export const allSectionHref = (cat: LibraryCategory, all: LibraryQuery): string => {
+  const filters = categoryFilters[cat];
+  const units = [
+    ...new Set(
+      all.characters.map(unitOfCharacter).filter((unit): unit is UnitCode => unit !== null)
+    )
+  ];
+  const oneCharacter = filters.includes("character") && all.characters.length === 1;
+  return libraryHref(cat, {
+    ...parseLibraryQuery(new URLSearchParams({ cat })),
+    q: searchableCategories.has(cat) ? all.q : "",
+    characters: cat === "cards" || oneCharacter ? all.characters : [],
+    attr: filters.includes("attr") ? all.attr : null,
+    rarity: filters.includes("rarity") ? all.rarity : null,
+    unit: cat !== "cards" && filters.includes("unit") && units.length === 1 ? units[0] : null
+  });
+};
+
+/**
+ * Where text typed in a search field leads: on the library, the tab in view with its filters
+ * (All for a category the API cannot search); elsewhere, All.
+ */
+export const librarySearchHref = (q: string, current: URL | null): string => {
+  const params = current?.pathname === "/library" ? current.searchParams : new URLSearchParams();
+  const cat = params.get("cat");
+  if (isExtraCategory(cat) && searchableExtraCategories.has(cat)) {
+    const next = new URLSearchParams(params);
+    next.set("q", q);
+    next.delete("page");
+    return extraHref(parseExtraQuery(cat, next));
+  }
+  const tab = parseLibraryTab(params);
+  if (tab !== "all" && searchableCategories.has(tab)) {
+    return libraryHref(tab, { ...parseLibraryQuery(params), q });
+  }
+  const conditions = parseAllQuery(tab === "all" ? params : new URLSearchParams());
+  return libraryHref("all", { ...conditions, q });
 };

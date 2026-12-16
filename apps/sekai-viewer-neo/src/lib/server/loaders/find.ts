@@ -1,75 +1,150 @@
-import type { MasterApi, Region } from "@platform/sekai-domain";
+import {
+  toCard,
+  unitOfCharacter,
+  type ComicSummary,
+  type CostumeSummary,
+  type MasterApi,
+  type Region,
+  type StampSummary,
+  type UnitCode
+} from "@platform/sekai-domain";
 import type { LibraryQuery } from "#lib/views/library/library-query.js";
 import { optional } from "#lib/server/api.js";
-import { fetchAllEvents, fetchEventPage, type EventRow } from "./events-list.js";
-import { bannerEvents } from "./characters.js";
+import { toCardListItem, type CardListItem } from "./cards.js";
+import { fetchComicPage, fetchCostumePage, fetchStampPage } from "./collections.js";
+import { fetchEventPage, toListPage, type EventRow, type ListPage } from "./events-list.js";
 import {
-  fetchAllSongs,
-  fetchLibraryPage,
   fetchSongPage,
-  songsSungBy,
+  toGachaRow,
+  toLiveRow,
+  type GachaRow,
+  type LiveRow,
   type SongRow
 } from "./library.js";
 
-/** Text folded for matching: width, case and spacing. */
-export const foldText = (value: string): string =>
-  value.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+/** How many items each section of All shows; "Show more" leads to the category. */
+export const ALL_SECTION_SIZE = {
+  cards: 5,
+  events: 3,
+  gacha: 3,
+  songs: 3,
+  live: 3,
+  costumes: 4,
+  stamps: 6,
+  comics: 3
+} as const;
 
-const matches = (name: string, q: string): boolean => !q || foldText(name).includes(foldText(q));
+/** A section's first items, null when the API fails; the section itself is null when it cannot
+ * apply the conditions (no character or name filter for its kind). */
+type Section<T> = Promise<ListPage<T> | null> | null;
 
-export type FindRelated = {
-  readonly events: EventRow[];
-  readonly songs: SongRow[];
+export type AllSections = {
+  readonly cards: Section<CardListItem>;
+  readonly events: Section<EventRow>;
+  readonly gacha: Section<GachaRow>;
+  readonly songs: Section<SongRow>;
+  readonly live: Section<LiveRow>;
+  readonly costumes: Section<CostumeSummary>;
+  readonly stamps: Section<StampSummary>;
+  readonly comics: Section<ComicSummary>;
 };
+
+/** The units of `characters`, without repeats. */
+export const unitsOf = (characters: readonly number[]): UnitCode[] => [
+  ...new Set(characters.map(unitOfCharacter).filter((unit): unit is UnitCode => unit !== null))
+];
 
 /**
- * Events and songs that match the characters and text of a find query: events the characters
- * lead (on the banner), songs they sing. With text only, the API matches the names.
+ * The library's All tab: the first items of every kind, one request each, side by side and
+ * streamed so the page never waits for them. Characters narrow cards, costumes and stamps by
+ * character and events and songs by the characters' units; the text searches names; the
+ * attribute narrows cards. A kind the API cannot narrow by an active condition is left out:
+ * gachas, virtual lives and comics with characters, gachas and comics with text, events with an
+ * attribute (the event list cannot filter by its bonus attribute).
  */
-export const findRelated = async (
-  api: MasterApi,
-  region: Region,
-  characters: readonly number[],
-  q: string
-): Promise<FindRelated> => {
-  if (characters.length === 0 && !q) return { events: [], songs: [] };
-  const [events, songs] = await Promise.all([
-    optional(async () => {
-      if (characters.length === 0)
-        return (await fetchEventPage(api, region, { name: q, pageSize: 100 })).items;
-      const all = await fetchAllEvents(api, region);
-      return characters
-        .flatMap((id) => bannerEvents(all, id))
-        .filter((event) => matches(event.name, q));
-    }),
-    optional(async () =>
-      characters.length > 0
-        ? songsSungBy(await fetchAllSongs(api, region), characters).filter((song) =>
-            matches(song.title, q)
-          )
-        : (await fetchSongPage(api, region, { name: q, pageSize: 100 })).items
-    )
-  ]);
-  return {
-    events: [...new Map((events ?? []).map((event) => [event.id, event])).values()].sort(
-      (a, b) => (b.startAt ?? 0) - (a.startAt ?? 0)
+export const loadAll = (api: MasterApi, region: Region, query: LibraryQuery) => {
+  const { characters, attr, q } = query;
+  const units = unitsOf(characters);
+  const byCharacter = characters.length > 0;
+  const blank = !byCharacter && !attr && !q;
+  const name = q || undefined;
+  const size = ALL_SECTION_SIZE;
+
+  const sections: AllSections = {
+    cards: optional(async () =>
+      toListPage(
+        await api.get(`cards/${region}/list`, {
+          page: 1,
+          page_size: size.cards,
+          character: characters.join(",") || undefined,
+          attr: attr ?? undefined,
+          name,
+          spoiler: true,
+          sort_by: "releaseAt",
+          sort_order: "desc"
+        }),
+        (value) => {
+          const card = toCard(value);
+          return card && toCardListItem(card);
+        }
+      )
     ),
-    songs: songs ?? []
+    events: attr
+      ? null
+      : optional(() =>
+          fetchEventPage(api, region, {
+            pageSize: size.events,
+            name,
+            unit: byCharacter ? units : undefined
+          })
+        ),
+    gacha:
+      byCharacter || q
+        ? null
+        : optional(async () =>
+            toListPage(
+              await api.get(`gachas/${region}/list`, {
+                page: 1,
+                page_size: size.gacha,
+                sort_by: "startAt",
+                sort_order: "desc"
+              }),
+              toGachaRow
+            )
+          ),
+    songs: optional(() =>
+      fetchSongPage(api, region, {
+        pageSize: size.songs,
+        name,
+        units: byCharacter ? units : undefined
+      })
+    ),
+    live: byCharacter
+      ? null
+      : optional(async () =>
+          toListPage(
+            await api.get(`virtualLives/${region}/list`, {
+              page: 1,
+              page_size: size.live,
+              name,
+              sort_by: "startAt",
+              sort_order: "desc"
+            }),
+            toLiveRow
+          )
+        ),
+    costumes: optional(() =>
+      fetchCostumePage(api, region, { pageSize: size.costumes, characters, name })
+    ),
+    stamps: optional(() =>
+      fetchStampPage(api, region, { pageSize: size.stamps, characters, name })
+    ),
+    comics:
+      byCharacter || q
+        ? null
+        : optional(() => fetchComicPage(api, region, { pageSize: size.comics }))
   };
+  return { region, query, blank, sections };
 };
 
-/** The find page: matching cards now, related events and songs streamed after. */
-export const loadFind = async (api: MasterApi, region: Region, query: LibraryQuery) => {
-  const blank = query.characters.length === 0 && !query.attr && !query.rarity && !query.q;
-  if (blank) return { region, query, blank, cards: null, related: null };
-  const cards = await fetchLibraryPage(api, region, { ...query, cat: "cards", page: 1 });
-  return {
-    region,
-    query,
-    blank,
-    cards: cards.cat === "cards" ? cards : null,
-    related: findRelated(api, region, query.characters, query.q)
-  };
-};
-
-export type FindData = Awaited<ReturnType<typeof loadFind>>;
+export type AllData = ReturnType<typeof loadAll>;

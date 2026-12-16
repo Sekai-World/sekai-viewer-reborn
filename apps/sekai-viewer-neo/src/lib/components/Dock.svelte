@@ -12,7 +12,7 @@
   aria-label={text().t("nav.label")}
   class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg [view-transition-name:dock] px-3 pt-2 pb-[max(env(safe-area-inset-bottom),12px)] lg:hidden"
 >
-  <ul class="grid grid-cols-5 gap-1">
+  <ul class="grid grid-cols-4 gap-1">
     {#each navEntries as entry (entry.id)}
       {@const active = current?.id === entry.id}
       <li>

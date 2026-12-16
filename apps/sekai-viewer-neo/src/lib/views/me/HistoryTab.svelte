@@ -64,7 +64,7 @@
             {@const find = local.data.lastFind}
             <li>
               <a
-                href={`/find${find.query ? `?${find.query.replace(/^\?/, "")}` : ""}`}
+                href={`/library${find.query ? `?${find.query.replace(/^\?/, "")}` : ""}`}
                 class="flex min-h-14 items-center gap-3 bg-surf px-3 py-2 hover:text-hi"
               >
                 <span class="min-w-0 flex-1 truncate font-bold"

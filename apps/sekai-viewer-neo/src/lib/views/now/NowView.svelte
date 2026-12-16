@@ -1,13 +1,16 @@
 <script lang="ts">
   // Now (spec II.1, desktop D1): the event on air (or the latest and the next), quick ways into
-  // it, what runs at the same time, your oshi, what's coming, and on desktops the week timeline.
+  // it, what runs at the same time, your oshi, what's coming, and on desktops
+  // the week timeline.
+  import CardThumb from "#lib/components/content/CardThumb.svelte";
   import { characterName } from "#lib/content-labels.js";
-  import { formatDateTime, formatMonthDay, remaining } from "#lib/format.js";
+  import { formatDateTime, formatMonthDay, formatTime, remaining } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import { local } from "#lib/local/local-store.svelte.js";
+  import { prefs } from "#lib/prefs/prefs.svelte.js";
   import { eventHiddenUntil } from "#lib/spoilers.js";
   import type { NowData } from "#lib/server/loaders/now.js";
-  import { eventPhase } from "@platform/sekai-domain";
+  import { characterColor, eventPhase } from "@platform/sekai-domain";
   import { onMount } from "svelte";
   import LayerLink from "../LayerLink.svelte";
   import { ownedBonusCards, type IndexCard } from "../event/event-data.js";
@@ -16,6 +19,7 @@
   import OshiPanel from "./OshiPanel.svelte";
   import WeekTimeline from "./WeekTimeline.svelte";
   import { useClock } from "./clock.svelte.js";
+  import { buildUpcoming, type UpcomingKind } from "./upcoming.js";
 
   let { data }: { data: NowData } = $props();
   const text = useText();
@@ -68,33 +72,15 @@
       : []
   );
 
-  type Upcoming = { key: string; at: number; label: string; href: string | null };
-  const upcoming: Upcoming[] = $derived(
-    [
-      ...(data.next && data.next.startAt !== null
-        ? [
-            {
-              key: `e${data.next.id}`,
-              at: data.next.startAt,
-              label: nextHidden
-                ? text().t("spoilers.placeholder")
-                : text().f("now.upcoming.event", { name: data.next.name }),
-              href: nextHidden ? null : `/event/${region}/${data.next.id}`
-            }
-          ]
-        : []),
-      ...data.upcomingBirthdays.map((birthday) => ({
-        key: `b${birthday.characterId}`,
-        at: birthday.at,
-        label: text().f("now.upcoming.birthday", {
-          name: characterName(text(), birthday.characterId)
-        }),
-        href: null
-      }))
-    ]
-      .sort((left, right) => left.at - right.at)
-      .slice(0, 6)
-  );
+  const upcoming = $derived(buildUpcoming(data, now, prefs.current.hideSpoilers));
+  const kindLabels: Record<UpcomingKind, string> = $derived({
+    eventStart: text().t("now.upcoming.kind.eventStart"),
+    gachaStart: text().t("now.upcoming.kind.gachaStart"),
+    live: text().t("now.upcoming.kind.live"),
+    cards: text().t("now.upcoming.kind.cards"),
+    song: text().t("now.upcoming.kind.song"),
+    birthday: text().t("now.upcoming.kind.birthday")
+  });
 
   const cardClass =
     "flex w-64 shrink-0 snap-start flex-col gap-1 border border-line bg-surf p-3 hover:text-hi lg:w-auto";
@@ -219,24 +205,67 @@
       {:else}
         <ul class="flex flex-col gap-px border border-line bg-line">
           {#each upcoming as item (item.key)}
+            {@const hidden =
+              item.kind === "cards"
+                ? item.cards?.length === 0
+                : item.name === null && item.kind !== "birthday"}
             <li>
+              {#snippet body()}
+                <span class="flex w-12 shrink-0 flex-col font-mono text-xs text-muted">
+                  <span>{formatMonthDay(item.at, text().locale)}</span>
+                  {#if item.kind !== "birthday"}<span class="text-[11px]"
+                      >{formatTime(item.at, text().locale)}</span
+                    >{/if}
+                </span>
+                <span
+                  class={[
+                    "w-1.5 shrink-0 self-stretch",
+                    item.kind === "birthday" ? "" : hidden ? "bg-line2" : "bg-hi"
+                  ]}
+                  style:background={item.kind === "birthday"
+                    ? characterColor(item.characterIds?.[0])
+                    : undefined}
+                  aria-hidden="true"
+                ></span>
+                <span class="flex min-w-0 flex-1 flex-col">
+                  <span class="text-[11px] text-muted">{kindLabels[item.kind]}</span>
+                  {#if item.kind === "birthday" || (!hidden && item.kind !== "cards")}
+                    {@const names =
+                      item.kind === "birthday"
+                        ? (item.characterIds ?? []).map((id) => characterName(text(), id))
+                        : [item.name ?? "", ...item.others]}
+                    <span class="flex min-w-0 items-baseline gap-1.5" title={names.join(", ")}>
+                      <span class="truncate text-sm font-bold">{names.join(", ")}</span>
+                      {#if item.count > 1}<span class="shrink-0 font-mono text-xs text-muted"
+                          >{text().f("now.upcoming.more", { count: item.count - 1 })}</span
+                        >{/if}
+                    </span>
+                  {:else if hidden}
+                    <span class="truncate text-sm text-muted"
+                      >{text().t("spoilers.placeholder")}</span
+                    >
+                  {:else if item.kind === "cards"}
+                    <span class="flex flex-wrap gap-1 pt-0.5">
+                      {#each item.cards ?? [] as card (card.id)}
+                        <LayerLink href={`/card/${region}/${card.id}`} class="press block">
+                          <CardThumb {card} {region} class="w-10" alt={card.prefix} />
+                        </LayerLink>
+                      {/each}
+                    </span>
+                  {/if}
+                </span>
+              {/snippet}
               {#if item.href}
                 <LayerLink
                   href={item.href}
                   class="flex min-h-11 items-center gap-3 bg-surf px-3 py-2 hover:text-hi"
                 >
-                  <span class="w-14 shrink-0 font-mono text-xs text-muted"
-                    >{formatMonthDay(item.at, text().locale)}</span
-                  >
-                  <span class="min-w-0 flex-1 truncate text-sm font-bold">{item.label}</span>
+                  {@render body()}
                   <span aria-hidden="true">›</span>
                 </LayerLink>
               {:else}
                 <div class="flex min-h-11 items-center gap-3 bg-surf px-3 py-2">
-                  <span class="w-14 shrink-0 font-mono text-xs text-muted"
-                    >{formatMonthDay(item.at, text().locale)}</span
-                  >
-                  <span class="min-w-0 flex-1 truncate text-sm">{item.label}</span>
+                  {@render body()}
                 </div>
               {/if}
             </li>
@@ -252,7 +281,7 @@
           {text().t("now.lastSeen.title")}
         </h3>
         <a
-          href={`/find?${find.query}`}
+          href={`/library?${find.query}`}
           class="flex min-h-14 flex-col justify-center border border-line bg-surf px-3 py-2 hover:text-hi"
         >
           <span class="truncate font-bold">{find.label}</span>

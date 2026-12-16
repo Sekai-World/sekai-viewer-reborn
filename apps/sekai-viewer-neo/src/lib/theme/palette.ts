@@ -105,8 +105,13 @@ const tintNeutral = (base: string, seed: Oklch): string => {
   return toneAt({ l: neutral.l, c: chroma, h: seed.h }, neutral.l);
 };
 
+const lightness = (hex: string): number => rgbToOklch(hexToRgb(hex)).l;
+
 const mix = (hex: string, percent: number): string =>
   `color-mix(in srgb, ${hex} ${percent}%, transparent)`;
+
+/** The highest OKLCH lightness of a brand surface with dark text in dark mode. */
+export const DARK_BRAND_MAX_L = 0.72;
 
 /** Every theme token, in light and dark mode, for a seed color. */
 export const derivePalette = (seedHex: string): ThemePalette => {
@@ -116,15 +121,30 @@ export const derivePalette = (seedHex: string): ThemePalette => {
   const darkBg = tintNeutral(neutralBase.dark.bg, seed);
   const darkSurf = tintNeutral(neutralBase.dark.surf, seed);
 
-  // Brand surfaces carry white text: the seed's hue, darkened until white reads on it.
-  const lightBrand = toneWithContrast(seed, seed.l, ["#ffffff"], 4.5, -1);
-  const darkBrand = toneWithContrast(seed, seed.l, ["#ffffff"], 7, -1);
-  const lightBrandL = rgbToOklch(hexToRgb(lightBrand)).l;
-  const darkBrandL = rgbToOklch(hexToRgb(darkBrand)).l;
-  // The bright tone of the seed for marks and large text on brand surfaces (3:1).
-  const tintStart = Math.max(seed.l, 0.86);
-  const lightTint = toneWithContrast(seed, tintStart, [lightBrand], 3, 1);
-  const darkTint = toneWithContrast(seed, tintStart, [darkBrand], 3, 1);
+  // Brand surfaces keep the seed and take whichever text needs the smaller lightness change
+  // to read on it (4.5:1): the palette's dark ink on a light seed, white on a dark one.
+  const ink = tintNeutral(neutralBase.light.fg, seed);
+  const forWhite = toneWithContrast(seed, seed.l, ["#ffffff"], 4.5, -1);
+  const forInk = toneWithContrast(seed, seed.l, [ink], 4.5, 1);
+  const inkText = Math.abs(lightness(forInk) - seed.l) < Math.abs(lightness(forWhite) - seed.l);
+  const brandFg = inkText ? ink : "#ffffff";
+  const surfaces = (brand: string) => {
+    const brandL = lightness(brand);
+    // Hero blocks sit a step deeper than the brand bar, as far as their text allows.
+    const hero = toneWithContrast(seed, Math.max(0, brandL - 0.05), [brandFg], 4.5, 1);
+    // Marks and large text on brand surfaces (3:1): the seed's bright tone under white text,
+    // its deep tone under dark text.
+    const tint = inkText
+      ? toneWithContrast(seed, brandL, [brand, hero], 3, -1)
+      : toneWithContrast(seed, Math.max(seed.l, 0.86), [brand, hero], 3, 1);
+    return { brand, hero, "brand-fg": brandFg, "brand-tint": tint };
+  };
+  const lightSurfaces = surfaces(inkText ? forInk : forWhite);
+  // On the dark page a light brand steps down to DARK_BRAND_MAX_L, keeping its hue and as much
+  // chroma as fits, so it sits calmer without turning muddy; dark seeds stay as they are.
+  const darkSurfaces = inkText
+    ? surfaces(toneWithContrast(seed, Math.min(seed.l, DARK_BRAND_MAX_L), [ink], 4.5, 1))
+    : lightSurfaces;
   // Highlights sit on the page: 4.5:1 against the background and the surface.
   const lightHi = toneWithContrast(seed, seed.l, [lightBg, lightSurf], 4.5, -1);
   const darkHi = toneWithContrast(seed, seed.l, [darkBg, darkSurf], 4.5, 1);
@@ -138,10 +158,7 @@ export const derivePalette = (seedHex: string): ThemePalette => {
     muted: tintNeutral(neutralBase.light.muted, seed),
     soft: tintNeutral(neutralBase.light.soft, seed),
     hi: lightHi,
-    brand: lightBrand,
-    hero: toneAt(seed, lightBrandL - 0.05),
-    "brand-fg": "#ffffff",
-    "brand-tint": lightTint,
+    ...lightSurfaces,
     lane: mix(lightHi, 9),
     scrim: mix(tintNeutral(neutralBase.light.fg, seed), 45)
   };
@@ -154,15 +171,18 @@ export const derivePalette = (seedHex: string): ThemePalette => {
     muted: tintNeutral(neutralBase.dark.muted, seed),
     soft: tintNeutral(neutralBase.dark.soft, seed),
     hi: darkHi,
-    brand: darkBrand,
-    hero: toneAt(seed, darkBrandL - 0.05),
-    "brand-fg": "#ffffff",
-    "brand-tint": darkTint,
+    ...darkSurfaces,
     lane: mix(darkHi, 8),
     scrim: "rgb(0 0 0 / 0.62)"
   };
   return { light, dark };
 };
+
+/**
+ * The derivation's version, saved with the palette CSS; the head script in src/app.html applies
+ * only a palette of this version, so a change to the rules never keeps an old saved palette.
+ */
+export const PALETTE_VERSION = 2;
 
 const declarations = (tokens: ThemeTokens): string =>
   themeTokenNames.map((name) => `--${name}:${tokens[name]};`).join("");
@@ -205,6 +225,7 @@ export const guaranteedPairs = (tokens: ThemeTokens) =>
     { text: tokens["brand-fg"], on: tokens.brand, min: 4.5 },
     { text: tokens["brand-fg"], on: tokens.hero, min: 4.5 },
     { text: tokens["brand-tint"], on: tokens.brand, min: 3 },
+    { text: tokens["brand-tint"], on: tokens.hero, min: 3 },
     { text: tokens.hi, on: tokens.bg, min: 4.5 },
     { text: tokens.hi, on: tokens.surf, min: 4.5 },
     { text: tokens.fg, on: tokens.bg, min: 7 },

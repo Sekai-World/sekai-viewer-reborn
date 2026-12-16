@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ModelStage } from "./model-runtime.js";
-import { StageSlot } from "./stage-slot.svelte.js";
+import { FAILED_NOTE_MS, StageSlot } from "./stage-slot.svelte.js";
 
 const fakeStage = (): ModelStage => ({
   motions: ["pose_default", "wave"],
   expressions: [],
   parameters: [],
-  playMotion: vi.fn(),
-  playExpression: vi.fn(),
+  playMotion: vi.fn(async () => true),
+  playExpression: vi.fn(async () => true),
   parameterValues: () => new Float32Array(0),
   setParameter: vi.fn(),
   setView: vi.fn(),
@@ -97,5 +97,79 @@ describe("stage slot", () => {
     fail[0](new Error("404"));
     await settle();
     expect(slot.status).toBe("failed");
+  });
+
+  /** A ready slot whose stage downloads each motion and expression until the test settles it. */
+  const readySlot = async () => {
+    const { load, loads } = manualLoader();
+    const slot = new StageSlot(load);
+    const detach = slot.attach("v2_01ichika_unit", () => {})(host);
+    const downloads: { name: string; settle: (played: boolean) => void }[] = [];
+    const download = (name: string) =>
+      new Promise<boolean>((resolve) => downloads.push({ name, settle: resolve }));
+    const stage = { ...fakeStage(), playMotion: vi.fn(download), playExpression: vi.fn(download) };
+    loads[0].finish(stage);
+    await settle();
+    return { slot, stage, downloads, detach };
+  };
+
+  it("marks a choice current at once and loading until it plays", async () => {
+    const { slot, downloads } = await readySlot();
+    const played = slot.playMotion("w-cute11-tilthead");
+    expect(slot.motion).toBe("w-cute11-tilthead");
+    expect(slot.loading.motion).toBe("w-cute11-tilthead");
+    expect(slot.loading.expression).toBeNull();
+    downloads[0].settle(true);
+    await expect(played).resolves.toBe(true);
+    expect(slot.loading.motion).toBeNull();
+    expect(slot.motion).toBe("w-cute11-tilthead");
+    expect(slot.failed).toBeNull();
+  });
+
+  it("lets a later choice take over the loading mark", async () => {
+    const { slot, downloads } = await readySlot();
+    const first = slot.playMotion("w-cute11-tilthead");
+    void slot.playMotion("w-cool09-nod");
+    expect(slot.loading.motion).toBe("w-cool09-nod");
+    // The first one failing late changes nothing: the second is still on its way.
+    downloads[0].settle(false);
+    await expect(first).resolves.toBe(true);
+    expect(slot.motion).toBe("w-cool09-nod");
+    expect(slot.loading.motion).toBe("w-cool09-nod");
+    expect(slot.failed).toBeNull();
+    downloads[1].settle(true);
+    await settle();
+    expect(slot.loading.motion).toBeNull();
+  });
+
+  it("goes back to what played before when a choice cannot load, and says so briefly", async () => {
+    const { slot, downloads } = await readySlot();
+    vi.useFakeTimers();
+    try {
+      const first = slot.playExpression("face_smile_01");
+      downloads[0].settle(true);
+      await first;
+      const played = slot.playExpression("face_band_cry_02");
+      downloads[1].settle(false);
+      await expect(played).resolves.toBe(false);
+      expect(slot.expression).toBe("face_smile_01");
+      expect(slot.loading.expression).toBeNull();
+      expect(slot.failed).toBe("expression");
+      await vi.advanceTimersByTimeAsync(FAILED_NOTE_MS);
+      expect(slot.failed).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("drops the loading mark when the model goes", async () => {
+    const { slot, downloads, detach } = await readySlot();
+    const played = slot.playMotion("w-cute11-tilthead");
+    if (typeof detach === "function") detach();
+    expect(slot.loading.motion).toBeNull();
+    expect(slot.motion).toBeNull();
+    downloads[0].settle(false);
+    await expect(played).resolves.toBe(true);
+    expect(slot.failed).toBeNull();
   });
 });

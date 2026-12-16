@@ -1,5 +1,6 @@
 <script lang="ts">
   // Me › Favorites: the cards, songs and stories the visitor saved.
+  import { THUMB_GRID } from "#lib/components/content/thumb-grid.js";
   import type { Region } from "@platform/sekai-domain";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
   import Section from "#lib/components/content/Section.svelte";
@@ -67,7 +68,7 @@
         title={text().t("me.favorites.cards")}
         meta={String(local.data.favoriteCards.length)}
       >
-        <ul class="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6">
+        <ul class={[THUMB_GRID, "gap-2"]}>
           {#each cards as card (card.id)}
             <li>
               <LayerLink href={`/card/${region}/${card.id}`} class="block" title={card.prefix}>

@@ -44,7 +44,13 @@
   "now.timeline.now": "NOW",
   "now.timeline.title": "This week",
   "now.upcoming.birthday": "{name}'s birthday",
-  "now.upcoming.event": "Event · {name}",
+  "now.upcoming.kind.birthday": "Birthday",
+  "now.upcoming.kind.cards": "New cards",
+  "now.upcoming.kind.eventStart": "Event starts",
+  "now.upcoming.kind.gachaStart": "Gacha starts",
+  "now.upcoming.kind.live": "Virtual Live",
+  "now.upcoming.kind.song": "New song",
+  "now.upcoming.more": "+{count}",
   "now.upcoming.none": "Nothing announced yet.",
   "now.upcoming.title": "Upcoming"
 }

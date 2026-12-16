@@ -9,11 +9,15 @@ import {
   toCardEpisodes,
   toCardPowers,
   toTrainingBonus,
+  toVirtualLiveListItem,
   type Card,
   type MasterApi,
-  type Region
+  type Region,
+  type VirtualLiveListItem
 } from "@platform/sekai-domain";
 import { error } from "@sveltejs/kit";
+import { optional } from "#lib/server/api.js";
+import { toEventRow, type EventRow } from "./events-list.js";
 
 /** A card as lists show it. */
 export type CardListItem = Pick<
@@ -137,39 +141,64 @@ export const loadCardDetail = async (api: MasterApi, region: Region, id: number)
       })()
     : null;
 
-  const events = objs(detail.events)
-    .map((entry) => {
-      const event = obj(entry.event);
-      const eventId = num(entry.eventId) ?? num(event?.id);
-      return eventId === null
-        ? null
-        : {
-            id: eventId,
-            name: str(event?.name) ?? "",
-            eventType: str(event?.eventType),
-            assetBundleName: str(event?.assetbundleName),
-            startAt: time(event?.startAt),
-            closedAt: time(event?.closedAt),
-            bonusRate: num(entry.bonusRate)
-          };
-    })
-    .filter((event) => event !== null);
+  const { events, virtualLives } = await loadCardEvents(api, region, detail.events);
+  const gachas = toCardGachas(detail.gachas);
 
-  const gachas = objs(detail.gachas)
+  return { region, card, max, powers, episodes, events, gachas, virtualLives };
+};
+
+/** A gacha that picks the card up, as the card layer lists it. */
+export type CardGacha = {
+  readonly id: number;
+  readonly name: string;
+  readonly startAt: number | null;
+};
+
+const newestFirst = (a: { startAt: number | null }, b: { startAt: number | null }): number =>
+  (b.startAt ?? 0) - (a.startAt ?? 0);
+
+/** The detail's gachas (those that pick the card up), newest first. */
+export const toCardGachas = (value: unknown): CardGacha[] =>
+  objs(value)
     .map((gacha) => {
-      const gachaId = num(gacha.id);
-      return gachaId === null
-        ? null
-        : {
-            id: gachaId,
-            name: str(gacha.name) ?? "",
-            assetBundleName: str(gacha.assetbundleName),
-            startAt: time(gacha.startAt)
-          };
+      const id = num(gacha.id);
+      return id === null ? null : { id, name: str(gacha.name) ?? "", startAt: time(gacha.startAt) };
     })
-    .filter((gacha) => gacha !== null);
+    .filter((gacha) => gacha !== null)
+    .sort(newestFirst);
 
-  return { region, card, max, powers, episodes, events, gachas };
+/**
+ * The card's events (the detail's `eventCards` rows) as list rows, and their virtual lives. Each
+ * event is read once more (`events/<region>/<id>`, a small record) for its unit and the summary of
+ * its virtual live (`events.virtualLiveId`); when that read fails, the row keeps the detail's
+ * summary and the event shows no virtual live.
+ */
+export const loadCardEvents = async (
+  api: MasterApi,
+  region: Region,
+  rows: unknown
+): Promise<{ events: EventRow[]; virtualLives: VirtualLiveListItem[] }> => {
+  const summaries = objs(rows)
+    .map((row) => {
+      const event = obj(row.event);
+      const id = num(row.eventId) ?? num(event?.id);
+      return id === null ? null : { id, event };
+    })
+    .filter((row) => row !== null)
+    .filter((row, index, all) => all.findIndex((other) => other.id === row.id) === index);
+  const full = await Promise.all(
+    summaries.map(({ id }) => optional(() => api.get(`events/${region}/${id}`)))
+  );
+  const events = summaries
+    .map(({ id, event }, index) => toEventRow(full[index] ?? { ...event, id }))
+    .filter((event) => event !== null)
+    .sort(newestFirst);
+  const virtualLives = full
+    .map((event) => toVirtualLiveListItem(event?.virtualLive))
+    .filter((live) => live !== null)
+    .filter((live, index, all) => all.findIndex((other) => other.id === live.id) === index)
+    .sort(newestFirst);
+  return { events, virtualLives };
 };
 
 export type CardDetailData = Awaited<ReturnType<typeof loadCardDetail>>;

@@ -121,6 +121,8 @@ export type SongQuery = {
   readonly pageSize?: number;
   readonly name?: string;
   readonly unit?: UnitCode | null;
+  /** Songs of any of these units (`unit` wins when set). */
+  readonly units?: readonly UnitCode[];
   readonly sortBy?: string;
   readonly sortOrder?: "asc" | "desc";
 };
@@ -135,7 +137,9 @@ export const fetchSongPage = async (
       page: query.page ?? 1,
       page_size: query.pageSize ?? 50,
       name: query.name || undefined,
-      tag: query.unit ? musicTagByUnit[query.unit] : undefined,
+      tag: query.unit
+        ? musicTagByUnit[query.unit]
+        : query.units?.map((unit) => musicTagByUnit[unit]).join(",") || undefined,
       // Unreleased songs and cards too: shown as dated placeholders (src/lib/spoilers.ts).
       spoiler: true,
       sort_by: query.sortBy ?? "publishedAt",
@@ -261,6 +265,7 @@ export const fetchLibraryPage = async (
           page,
           pageSize,
           character: query.characters[0] ?? null,
+          name: query.q,
           sortBy,
           sortOrder
         }))
@@ -277,6 +282,7 @@ export const fetchLibraryPage = async (
           page,
           pageSize,
           character: query.characters[0] ?? null,
+          name: query.q,
           sortOrder
         }))
       };

@@ -59,7 +59,8 @@
     {text().t("me.oshi.title")}
   </h2>
   <div class="flex flex-col gap-3 border border-line bg-surf p-3">
-    <ul class="no-scrollbar flex gap-3 overflow-x-auto">
+    <!-- Padded so the chosen ring (2 px + 2 px offset) is not clipped by the scroller. -->
+    <ul class="no-scrollbar -m-1 flex gap-3 overflow-x-auto p-1">
       {#each local.data.oshi as id (id)}
         <li class="relative">
           <a

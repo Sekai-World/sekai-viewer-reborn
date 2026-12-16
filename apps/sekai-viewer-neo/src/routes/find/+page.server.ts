@@ -1,9 +1,5 @@
-import { loadFind } from "#lib/server/loaders/find.js";
-import { masterApi, pageRegion, withApi } from "#lib/server/api.js";
-import { parseFindQuery } from "#lib/views/find/find-href.js";
+import { redirect } from "@sveltejs/kit";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = ({ url, cookies, fetch }) => {
-  const query = parseFindQuery(url.searchParams);
-  return withApi(() => loadFind(masterApi(fetch), pageRegion(url, cookies), query));
-};
+// Find became the library's All tab; old links and saved searches keep their conditions.
+export const load: PageServerLoad = ({ url }) => redirect(308, `/library${url.search}`);

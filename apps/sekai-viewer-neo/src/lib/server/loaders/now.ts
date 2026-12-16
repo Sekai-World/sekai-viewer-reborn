@@ -17,10 +17,12 @@ import {
   type Region
 } from "@platform/sekai-domain";
 import { optional } from "../api.js";
+import { fetchCardPage } from "./cards.js";
 
 // Now (spec II.1): the current event (or the latest and the next), what runs beside it, the
-// characters' birthdays, and the week around today for the desktop timeline. A few list pages
-// side by side; no full-list scans.
+// characters' birthdays, the week around today for the desktop timeline, and what is announced
+// ahead (the lists ask for unreleased items too, `spoiler=true`; the view hides them per
+// Settings › Spoilers). A few small list pages side by side; no full-list scans.
 
 const DAY_MS = 86_400_000;
 /** The desktop timeline: from four days ago to six days ahead. */
@@ -29,6 +31,8 @@ const WINDOW_AFTER = 6 * DAY_MS;
 /** Gachas that run longer than this are permanent ones, not "happening now". */
 const SHORT_GACHA_MS = 60 * DAY_MS;
 const UPCOMING_BIRTHDAY_DAYS = 45;
+/** The newest cards: the latest release and the ones announced ahead. */
+const CARD_PAGE_SIZE = 16;
 
 export type NowGacha = {
   readonly id: number;
@@ -45,6 +49,13 @@ export type NowLive = {
   readonly endAt: number | null;
   /** The next show, or the first show in the timeline window. */
   readonly showAt: number | null;
+};
+
+export type NowSong = {
+  readonly id: number;
+  readonly title: string;
+  readonly assetBundleName: string | null;
+  readonly publishedAt: number | null;
 };
 
 export type NowBirthday = {
@@ -83,11 +94,12 @@ const overlaps = (start: number | null, end: number | null, from: number, to: nu
 export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) => {
   const from = now - WINDOW_BEFORE;
   const to = now + WINDOW_AFTER;
-  const [eventList, gachaList, liveList, songList, profiles] = await Promise.all([
+  const [eventList, gachaList, liveList, songList, profiles, cardPage] = await Promise.all([
     optional(() =>
       api.get(`events/${region}/list`, {
         page: 1,
-        page_size: 6,
+        page_size: 8,
+        spoiler: true,
         sort_by: "startAt",
         sort_order: "desc"
       })
@@ -96,6 +108,7 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
       api.get(`gachas/${region}/list`, {
         page: 1,
         page_size: 30,
+        spoiler: true,
         sort_by: "startAt",
         sort_order: "desc"
       })
@@ -104,6 +117,7 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
       api.get(`virtualLives/${region}/list`, {
         page: 1,
         page_size: 10,
+        spoiler: true,
         sort_by: "startAt",
         sort_order: "desc"
       })
@@ -111,12 +125,20 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
     optional(() =>
       api.get(`musics/${region}/list`, {
         page: 1,
-        page_size: 5,
+        page_size: 10,
+        spoiler: true,
         sort_by: "publishedAt",
         sort_order: "desc"
       })
     ),
-    optional(() => api.get(`characterProfiles/${region}/list`, { page: 1, page_size: 30 }))
+    optional(() => api.get(`characterProfiles/${region}/list`, { page: 1, page_size: 30 })),
+    optional(() =>
+      fetchCardPage(api, region, {
+        pageSize: CARD_PAGE_SIZE,
+        sortBy: "releaseAt",
+        sortOrder: "desc"
+      })
+    )
   ]);
 
   // ---- events: the current one, else the latest that started, and the next known ----
@@ -130,10 +152,10 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
       return phase === "ongoing" || phase === "aggregating";
     }) ?? null;
   const latest = current ? null : (started[0] ?? null);
-  const next =
-    events
-      .filter((event) => eventPhase(event, now) === "upcoming")
-      .sort((left, right) => (left.startAt ?? 0) - (right.startAt ?? 0))[0] ?? null;
+  const upcomingEvents = events
+    .filter((event) => eventPhase(event, now) === "upcoming")
+    .sort((left, right) => (left.startAt ?? 0) - (right.startAt ?? 0));
+  const next = upcomingEvents[0] ?? null;
   const hero = current ?? latest;
 
   // ---- gachas running now (not the permanent ones) and in the timeline window ----
@@ -148,6 +170,7 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
     })
     .filter((gacha): gacha is NowGacha => gacha !== null);
   const currentGachas = gachas.filter((gacha) => gacha.startAt <= now && now < gacha.endAt);
+  const upcomingGachas = gachas.filter((gacha) => gacha.startAt > now);
   const windowGachas = gachas.filter((gacha) => overlaps(gacha.startAt, gacha.endAt, from, to));
 
   // ---- virtual lives: the next show of the ones running in the window ----
@@ -187,16 +210,21 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
       .filter((live) => live.showAt !== null && live.showAt >= now)
       .sort((left, right) => (left.showAt ?? 0) - (right.showAt ?? 0))[0] ?? null;
 
-  // ---- the newest song already out ----
-  const newestSong =
-    objs(songList?.items)
-      .map((song) => ({
-        id: num(song.id),
-        title: str(song.title) ?? "",
-        assetBundleName: str(song.assetbundleName),
-        publishedAt: time(song.publishedAt)
-      }))
-      .find((song) => song.id !== null && (song.publishedAt ?? 0) <= now) ?? null;
+  // ---- songs: the newest already out, and the ones announced ahead ----
+  const songs = objs(songList?.items)
+    .map((song) => ({
+      id: num(song.id),
+      title: str(song.title) ?? "",
+      assetBundleName: str(song.assetbundleName),
+      publishedAt: time(song.publishedAt)
+    }))
+    .filter((song): song is NowSong => song.id !== null);
+  const newestSong = songs.find((song) => (song.publishedAt ?? 0) <= now) ?? null;
+  const upcomingSongs = songs.filter((song) => (song.publishedAt ?? 0) > now);
+
+  // ---- cards: the ones ahead ----
+  const cards = cardPage?.items ?? [];
+  const upcomingCards = cards.filter((card) => (card.releaseAt ?? 0) > now);
 
   // ---- birthdays ----
   const timeZone = regionTimeZones[region];
@@ -227,6 +255,7 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
     current,
     latest,
     next,
+    upcomingEvents,
     bonus: {
       characters: eventBonusCharacters(deck),
       attr: eventBonusAttr(deck),
@@ -237,10 +266,13 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
       overlaps(event.startAt, event.aggregateAt ?? event.closedAt, from, to)
     ),
     currentGachas,
+    upcomingGachas,
     windowGachas,
     lives,
     nextLive,
-    newestSong: newestSong?.id ? (newestSong as typeof newestSong & { id: number }) : null,
+    newestSong,
+    upcomingSongs,
+    upcomingCards,
     birthdays,
     upcomingBirthdays: birthdays.filter((birthday) => birthday.daysLeft <= UPCOMING_BIRTHDAY_DAYS)
   };
