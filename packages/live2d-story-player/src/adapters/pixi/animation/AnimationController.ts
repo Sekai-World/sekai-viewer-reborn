@@ -7,6 +7,12 @@ export default class AnimationController {
    * end at once, so the stage reaches the line without playing every transition out.
    */
   instant = false;
+  /**
+   * The game's skip mode (fast-forward): moves and most effects take `timeMultiplierInSkipMode`
+   * (0.5) of their time. Background changes, blur and camera moves keep theirs (`unscaled`).
+   */
+  fast = false;
+  static readonly SKIP_MODE_TIME_MULTIPLIER = 0.5;
 
   constructor() {
     this.abort_controller = new AbortController();
@@ -52,7 +58,18 @@ export default class AnimationController {
     return wait_finish;
   };
 
-  progress_wrapper = async (apply: (progress: number) => void, time_ms: number) => {
+  /** `time_ms` as it plays now: halved in skip mode unless `unscaled`. */
+  scaled = (time_ms: number, opts?: { unscaled?: boolean }) =>
+    this.fast && !opts?.unscaled
+      ? time_ms * AnimationController.SKIP_MODE_TIME_MULTIPLIER
+      : time_ms;
+
+  progress_wrapper = async (
+    apply: (progress: number) => void,
+    duration_ms: number,
+    opts?: { unscaled?: boolean }
+  ) => {
+    const time_ms = this.scaled(duration_ms, opts);
     let progress = 0;
     apply(0);
     if (time_ms >= 30 && !this.instant) {
