@@ -205,13 +205,19 @@ export default class Dialog extends BaseLayer {
     }
   }
 
-  async animate(cn: string, text: string, translatedText?: string | null) {
+  async animate(
+    cn: string,
+    text: string,
+    translatedText?: string | null,
+    on_char?: (char: string) => void
+  ) {
     await this.draw(cn, "");
     for (let i = 1; i <= text.length; i++) {
       // if aborted, jump to full text
       const aborted = this.animation_controller.abort_controller.signal.aborted;
       // new text
       this.draw_new_text(aborted ? text : text.slice(0, i), translatedText);
+      if (!aborted) on_char?.(text[i - 1]);
       await this.animation_controller.delay(50);
       if (aborted) break;
     }

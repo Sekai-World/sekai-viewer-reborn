@@ -31,6 +31,8 @@ export default class Live2D extends BaseLayer {
   layout_mode: "normal" | "three_models" = "normal";
   audioAdapter: PixiStoryAudioAdapter;
   private lipSyncConnection: PixiStoryLipSyncConnection | undefined;
+  /** Stops the mouth that moves with the text (a line without voice, `LipSync` Text). */
+  private textMouth: (() => void) | undefined;
   current_sound?: Howl;
   constructor(data: ILive2DLayerData) {
     super(data);
@@ -252,7 +254,37 @@ export default class Live2D extends BaseLayer {
     this.audioAdapter.setVolume(sound, volume);
     this.audioAdapter.play(sound);
   };
+  /**
+   * Moves the mouths of `costumes` while a line without voice types out (`LipSync` Text): the
+   * mouth opens with each new character and closes between them, and shuts when it stops.
+   */
+  speak_text = (costumes: string[], open: () => number) => {
+    this.stop_text_speaking();
+    const models = costumes.map((c) => this.find(c)).filter((m) => !!m);
+    if (models.length === 0) return;
+    const hooks = models.map((model) => {
+      const internal = model.internalModel as unknown as {
+        on(event: "beforeModelUpdate", listener: () => void): void;
+        off(event: "beforeModelUpdate", listener: () => void): void;
+        coreModel: { setParameterValueById(id: string, value: number, weight?: number): void };
+      };
+      const listener = () => internal.coreModel.setParameterValueById("ParamMouthOpenY", open(), 1);
+      internal.on("beforeModelUpdate", listener);
+      model.removeFromParent();
+      this.structure.live2d.addChild(model);
+      return () => {
+        internal.off("beforeModelUpdate", listener);
+        if (!model.destroyed) this.reset_lipsync_param(model);
+      };
+    });
+    this.textMouth = () => hooks.forEach((off) => off());
+  };
+  stop_text_speaking = () => {
+    this.textMouth?.();
+    this.textMouth = undefined;
+  };
   stop_speaking = () => {
+    this.stop_text_speaking();
     this.lipSyncConnection?.disconnect();
     this.lipSyncConnection = undefined;
     if (this.current_sound) {

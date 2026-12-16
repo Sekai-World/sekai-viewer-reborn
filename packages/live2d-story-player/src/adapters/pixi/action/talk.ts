@@ -2,6 +2,7 @@ import type { Live2DController } from "../Live2DController.js";
 import type { Snippet } from "../../../model/scenario-types.js";
 import { Live2DAssetType } from "../player-types.js";
 import { setSoundGain } from "../audio-volume.js";
+import { LipSyncMode } from "../../../model/scenario-types.js";
 
 type PromiseOutcome = { status: "fulfilled" } | { status: "rejected"; reason: unknown };
 
@@ -31,8 +32,22 @@ export default async function action_talk(controller: Live2DController, action: 
       translatedText
     );
   } else {
+    // A line without voice moves the speakers' mouths with the text (`LipSync` Text).
+    const text_lip_sync =
+      action_detail.LipSync === LipSyncMode.Text && action_detail.Voices.length === 0;
+    const mouth = text_lip_sync ? textMouth() : null;
+    if (mouth) {
+      controller.layers.live2d.stop_speaking();
+      controller.layers.live2d.speak_text(talkingCostumes(controller, action_detail), mouth.open);
+    }
+    const typing = controller.layers.dialog.animate(
+      action_detail.WindowDisplayName,
+      displayText,
+      translatedText,
+      mouth?.char
+    );
     dialog_outcome = settle(
-      controller.layers.dialog.animate(action_detail.WindowDisplayName, displayText, translatedText)
+      mouth ? typing.finally(() => controller.layers.live2d.stop_text_speaking()) : typing
     );
   }
 
@@ -58,12 +73,10 @@ export default async function action_talk(controller: Live2DController, action: 
       (s) => s.identifier === action_detail.Voices[0].VoiceId && s.type === Live2DAssetType.Talk
     );
     if (sound) {
-      const costumes = action_detail.TalkCharacters.map((c) =>
-        controller.live2d_get_costume(c.Character2dId)
-      ).filter((i) => i !== undefined);
+      const costumes = talkingCostumes(controller, action_detail);
       setSoundGain(sound.data, action_detail.Voices[0].Volume);
       const volume = action_detail.Voices[0].Volume * controller.settings.voice_volume;
-      if (costumes.length > 0 && action_detail.LipSync == 1) {
+      if (costumes.length > 0 && action_detail.LipSync === LipSyncMode.Voice) {
         controller.layers.live2d.speak(costumes, sound.data, volume);
         controller.logger.log("Live2DController", "Talk/speak", costumes, sound.data);
       } else {
@@ -83,4 +96,26 @@ export default async function action_talk(controller: Live2DController, action: 
   // non-blocking alongside voice playback and report failures independently.
   const failure = await dialog_outcome;
   if (failure?.status === "rejected") throw failure.reason;
+}
+
+const talkingCostumes = (
+  controller: Live2DController,
+  talk: Live2DController["scenarioData"]["TalkData"][number]
+): string[] =>
+  talk.TalkCharacters.map((c) => controller.live2d_get_costume(c.Character2dId)).filter(
+    (i) => i !== undefined
+  );
+
+/** How long the mouth stays open for one typed character, in ms. */
+const TEXT_MOUTH_MS = 100;
+
+/** The mouth for a line without voice: it opens as a character types and closes after it. */
+function textMouth() {
+  let last = -Infinity;
+  return {
+    char: (char: string) => {
+      if (char.trim() !== "") last = performance.now();
+    },
+    open: () => Math.max(0, 1 - (performance.now() - last) / TEXT_MOUTH_MS)
+  };
 }

@@ -62,11 +62,7 @@ export interface TalkData {
   WindowDisplayName: string;
   Body: string;
   TalkTention: number;
-  /**
-   * - 0: No voice, No lip sync
-   * - 1: Lip sync with voice
-   * - 2: Not lip sync with voice (text in "()", monologue)
-   */
+  /** A `LipSyncMode`: Text (a line without voice; the mouth moves with the text), Voice, Close. */
   LipSync: number;
   MotionChangeFrom: number;
   Motions: Motion[];
@@ -78,6 +74,16 @@ export interface TalkData {
   EffectReferenceIdx: number;
   RequirePlaySound: number;
   SoundReferenceIdx: number;
+}
+
+/** The game's `LipSyncMode` values (JP 7.1.1 il2cpp dump). */
+export enum LipSyncMode {
+  /** The mouth moves with the text (a line without voice). */
+  Text = 0,
+  /** The mouth follows the voice. */
+  Voice = 1,
+  /** The mouth stays as the motion has it. */
+  Close = 2
 }
 
 export enum CharacterLayoutType {

@@ -269,10 +269,22 @@ function createTalkController(talk: TalkData, textAnimation = true) {
     telop: { hide: vi.fn(async () => {}) },
     dialog: {
       draw: vi.fn(async () => {}),
-      animate: vi.fn(async () => {}),
+      animate: vi.fn<
+        (
+          name: string,
+          text: string,
+          translated?: string | null,
+          onChar?: (char: string) => void
+        ) => Promise<void>
+      >(async () => {}),
       show: vi.fn(async () => {})
     },
-    live2d: { stop_speaking: vi.fn(), speak: vi.fn() }
+    live2d: {
+      stop_speaking: vi.fn(),
+      speak: vi.fn(),
+      speak_text: vi.fn<(costumes: string[], open: () => number) => void>(),
+      stop_text_speaking: vi.fn()
+    }
   };
   const controller = {
     scenarioData: { TalkData: [talk] },
@@ -525,6 +537,43 @@ describe("Sonar async ownership regressions", () => {
       expect.anything(),
       error
     );
+  });
+
+  it("moves the speaker's mouth with the text on a line without voice", async () => {
+    const { controller, layers } = createTalkController(
+      createTalkData({ LipSync: 0, TalkCharacters: [{ Character2dId: 1 }] })
+    );
+    let open: (() => number) | undefined;
+    layers.live2d.speak_text.mockImplementation((_costumes: string[], mouth: () => number) => {
+      open = mouth;
+    });
+    layers.dialog.animate.mockImplementation(
+      async (
+        _name: string,
+        _text: string,
+        _translated?: string | null,
+        onChar?: (c: string) => void
+      ) => {
+        expect(open?.()).toBe(0);
+        onChar?.("ら");
+        expect(open?.()).toBeGreaterThan(0.5);
+        expect(layers.live2d.stop_text_speaking).not.toHaveBeenCalled();
+      }
+    );
+
+    await action_talk(controller, createSnippet(SnippetAction.Talk));
+    expect(layers.live2d.speak_text).toHaveBeenCalledWith(["costume-a"], expect.any(Function));
+    expect(layers.live2d.stop_text_speaking).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the mouth to the voice or the motion on other lines", async () => {
+    for (const LipSync of [1, 2]) {
+      const { controller, layers } = createTalkController(
+        createTalkData({ LipSync, TalkCharacters: [{ Character2dId: 1 }] })
+      );
+      await action_talk(controller, createSnippet(SnippetAction.Talk));
+      expect(layers.live2d.speak_text).not.toHaveBeenCalled();
+    }
   });
 
   it("waits for drawing in silent talk and propagates draw failure before showing the dialog", async () => {
