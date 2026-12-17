@@ -5,7 +5,7 @@
 // failed read keeps the last list.
 import { PUBLIC_KOFI_URL } from "$app/env/public";
 import { obj, objs, str } from "@platform/sekai-domain";
-import { sekaiApiBase } from "#lib/server/sekai-api.js";
+import { payloadOf, sekaiApiBase } from "#lib/server/sekai-api.js";
 import { kofiUrl } from "#lib/support-links.js";
 import type { SupporterTier } from "#lib/supporters.js";
 
@@ -17,9 +17,9 @@ const sortedNames = (items: readonly Record<string, unknown>[]): string[] =>
     ...new Set(items.map((item) => str(item.name)?.trim()).filter((name): name is string => !!name))
   ].sort((a, b) => a.localeCompare(b));
 
-/** The tiers of a `supporters/kofi` response: members by tier name, then the tips. */
+/** The tiers of a `supporters/kofi` response (`data` in the envelope): members by tier, then tips. */
 export const kofiTiers = (body: unknown): SupporterTier[] => {
-  const root = obj(body);
+  const root = obj(payloadOf(body));
   const members = objs(root?.members);
   const titles = [...new Set(members.map((member) => str(member.tier)?.trim() || null))].sort(
     (a, b) => (a === null ? 1 : b === null ? -1 : a.localeCompare(b))

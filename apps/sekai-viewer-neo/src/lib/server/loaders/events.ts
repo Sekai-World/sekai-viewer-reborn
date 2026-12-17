@@ -1,4 +1,4 @@
-import { sekaiApiBase } from "#lib/server/sekai-api.js";
+import { payloadOf, sekaiApiBase } from "#lib/server/sekai-api.js";
 import {
   arr,
   eventBonusAttr,
@@ -73,13 +73,6 @@ const getJson = async (fetch: typeof globalThis.fetch, url: string): Promise<unk
 };
 
 /** Unwraps sekai-api's `{ status, data }` envelope. */
-const payloadOf = (value: unknown): unknown => {
-  const envelope = obj(value);
-  return envelope && typeof envelope.status === "string" && "data" in envelope
-    ? envelope.data
-    : value;
-};
-
 export type SnapshotTime = { readonly at: number; readonly raw: string };
 
 /** The snapshot times of `/event/{id}/rankings/time`, oldest first, each once. */

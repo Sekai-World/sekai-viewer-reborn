@@ -52,7 +52,11 @@ describe("loadKofiSupporters", () => {
 
   it("reads sekai-api's list once and caches it", async () => {
     const { loadKofiSupporters } = await load();
-    const fetcher = respond({ members: [], tips: [{ name: "Sora" }] });
+    const fetcher = respond({
+      status: "success",
+      data: { members: [], tips: [{ name: "Sora" }] },
+      message: null
+    });
     const first = await loadKofiSupporters(fetcher as unknown as typeof fetch);
     await loadKofiSupporters(fetcher as unknown as typeof fetch);
     expect(first?.[0]?.names).toEqual(["Sora"]);
