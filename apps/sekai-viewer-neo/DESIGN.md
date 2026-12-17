@@ -197,7 +197,8 @@ is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` wit
   attribute). Chosen characters also list their profile and stories. An empty section is
   hidden.
 - **Categories** (Cards also takes an old All `rarity=`): a dense list on phones and a
-  sortable table from `lg`; costumes, stamps and
+  sortable table from `lg` (a song shows its levels as tiles in the difficulty colours, on the
+  row's right and in the table's Levels column); costumes, stamps and
   comics as image grids (a comic, in Comics or All, opens the image viewer on it, stepping
   through the comics shown). A card row on phones shows the character's avatar, the rarity, the
   attribute icon and the skill icon in place of their names (each named for screen readers and
@@ -393,7 +394,10 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   next, repeat off / all / one), then the queue (tap to play, move up or down, remove, clear).
 - The song layer plays the chosen version's full song through it, skipping `fillerSec`, and can
   add the song to the queue. Choosing another version while that song plays switches at the
-  same point; opening the layer never changes what plays.
+  same point; opening the layer never changes what plays. Its player is one card under the
+  version choice: the version's name and a Full song / Preview switch, then a large play button
+  in the unit's color, a heavier seek bar with a square handle and, for the full song, add to
+  queue. The preview plays its clip through the same controls; switching to Full stops it.
 - A Virtual Live's MC parts are `live/<liveId>-<part>` stories, numbered in setlist order. The
   reader shows them as text only ("MC n / total", voices per line), with no stage: the game
   plays them in 3D.

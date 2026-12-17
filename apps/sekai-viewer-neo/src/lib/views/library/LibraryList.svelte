@@ -44,6 +44,7 @@
   import EventRowView from "./EventRowView.svelte";
   import ShowMore from "./ShowMore.svelte";
   import SongRowView from "./SongRowView.svelte";
+  import LevelTiles from "./LevelTiles.svelte";
   import Thumb from "./Thumb.svelte";
   import { openComic } from "./comic-viewer.js";
   import {
@@ -618,8 +619,7 @@
                 {@render sortHeader("pronunciation", "library.col.title")}
                 {@render plainHeader("library.col.unit")}
                 {@render plainHeader("library.col.composer")}
-                {@render plainHeader("library.col.master")}
-                {@render plainHeader("library.col.append")}
+                {@render plainHeader("library.col.levels")}
                 {@render sortHeader("publishedAt", "library.col.released")}
               </tr>
             </thead>
@@ -650,8 +650,7 @@
                     {:else}—{/if}
                   </td>
                   <td class={tdClass}>{song.composer ?? "—"}</td>
-                  <td class="{tdClass} font-mono">{song.masterLevel ?? "—"}</td>
-                  <td class="{tdClass} font-mono">{song.appendLevel ?? "—"}</td>
+                  <td class={tdClass}><LevelTiles levels={song.levels} /></td>
                   <td class="{tdClass} whitespace-nowrap font-mono text-xs"
                     >{formatDate(song.publishedAt, text().locale)}</td
                   >

@@ -24,8 +24,7 @@
   import type { MusicDetailData } from "#lib/server/loaders/musics.js";
   import { useView, withParam } from "../view-context.js";
   import DifficultyPicker from "./DifficultyPicker.svelte";
-  import FullPlayer from "./FullPlayer.svelte";
-  import PreviewPlayer from "./PreviewPlayer.svelte";
+  import SongPlayer from "./SongPlayer.svelte";
   import { audioLength } from "./audio-length.js";
   import { difficultyLabelKeys, videoLabelKeys } from "./song-labels.js";
   import { singerName, singersName, vocalKindName } from "./vocal-label.js";
@@ -181,24 +180,17 @@
 
   {#if data.vocals.length > 0}
     <div class="flex flex-col gap-2">
-      <div class="flex flex-wrap items-center gap-2">
-        <PreviewPlayer src={preview} />
-        {#if kinds.length > 1}
-          <div class="min-w-64 flex-1">
-            <Segmented
-              label={text().t("song.version")}
-              options={kinds.map((kind) => ({ value: kind, label: kindLabel(kind) }))}
-              value={vocal?.kind ?? kinds[0]}
-              onchange={(kind) => {
-                const first = data.vocals.find((item) => item.kind === kind);
-                setParam("vocal", first && first !== data.vocals[0] ? String(first.id) : null);
-              }}
-            />
-          </div>
-        {:else}
-          <span class="text-sm font-bold text-muted">{kindLabel(kinds[0])}</span>
-        {/if}
-      </div>
+      {#if kinds.length > 1}
+        <Segmented
+          label={text().t("song.version")}
+          options={kinds.map((kind) => ({ value: kind, label: kindLabel(kind) }))}
+          value={vocal?.kind ?? kinds[0]}
+          onchange={(kind) => {
+            const first = data.vocals.find((item) => item.kind === kind);
+            setParam("vocal", first && first !== data.vocals[0] ? String(first.id) : null);
+          }}
+        />
+      {/if}
       {#if sameKind.length > 1}
         <div class="flex flex-wrap gap-1.5" role="group" aria-label={kindLabel(sameKind[0].kind)}>
           {#each sameKind as item (item.id)}
@@ -211,7 +203,7 @@
           {/each}
         </div>
       {/if}
-      <FullPlayer {data} {vocal} {length} />
+      <SongPlayer {data} {vocal} {length} {preview} {color} />
     </div>
   {/if}
 

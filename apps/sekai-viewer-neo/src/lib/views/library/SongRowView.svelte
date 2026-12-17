@@ -9,6 +9,7 @@
   import { isUnreleased } from "#lib/spoilers.js";
   import UnitIcon from "#lib/components/content/UnitIcon.svelte";
   import ContentRow from "./ContentRow.svelte";
+  import LevelTiles from "./LevelTiles.svelte";
   import Thumb from "./Thumb.svelte";
 
   let {
@@ -28,16 +29,15 @@
     >{/if}
 {/snippet}
 
+{#snippet levelTiles()}<LevelTiles levels={song.levels} />{/snippet}
+
 <ContentRow
   href={`/music/${region}/${song.id}`}
   title={song.title}
   meta={[song.unit ? unitName(text(), song.unit) : null, song.composer].filter(Boolean).join(" · ")}
   details={song.unit ? unitDetails : undefined}
-  value={value === "level"
-    ? song.masterLevel !== null
-      ? `MASTER ${song.masterLevel}`
-      : undefined
-    : formatDate(song.publishedAt, text().locale)}
+  value={value === "date" ? formatDate(song.publishedAt, text().locale) : undefined}
+  end={value === "level" && song.levels.length > 0 ? levelTiles : undefined}
   tick={song.unit ? unitColorByCode[song.unit] : null}
 >
   {#snippet thumb()}

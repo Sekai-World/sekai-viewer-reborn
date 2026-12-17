@@ -8,7 +8,8 @@
     time,
     total,
     onseek,
-    disabled = false
+    disabled = false,
+    thick = false
   }: {
     /** Seconds played. */
     time: number;
@@ -16,6 +17,8 @@
     total: number;
     onseek: (seconds: number) => void;
     disabled?: boolean;
+    /** A heavier bar and a square handle (the song layer's player). */
+    thick?: boolean;
   } = $props();
   const text = useText();
 
@@ -29,7 +32,12 @@
 
 <div class="flex min-w-0 flex-1 flex-col gap-1">
   <div class="relative h-11">
-    <div class="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 overflow-hidden bg-line">
+    <div
+      class={[
+        "absolute inset-x-0 top-1/2 -translate-y-1/2 overflow-hidden bg-line",
+        thick ? "h-2" : "h-1"
+      ]}
+    >
       <div
         class="h-full origin-left bg-hi"
         style:transform={`scaleX(${ratio})`}
@@ -37,11 +45,11 @@
       ></div>
     </div>
     <div
-      class="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2"
+      class="pointer-events-none absolute inset-x-0 top-1/2 h-0"
       style:transform={`translateX(${ratio * 100}%)`}
       aria-hidden="true"
     >
-      <span class="block h-3.5 w-1.5 -translate-1/2 bg-hi"></span>
+      <span class={["block -translate-1/2 bg-hi", thick ? "size-4" : "h-3.5 w-1.5"]}></span>
     </div>
     <input
       type="range"

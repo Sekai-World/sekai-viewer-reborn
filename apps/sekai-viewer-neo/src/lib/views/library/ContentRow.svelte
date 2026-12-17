@@ -13,7 +13,8 @@
     tick,
     thumb,
     details,
-    badge
+    badge,
+    end
   }: {
     href: string;
     title: string;
@@ -25,6 +26,8 @@
     /** In place of the meta line: icons and short facts on one line. */
     details?: Snippet;
     badge?: Snippet;
+    /** In place of the value: something richer than text (a song's level tiles). */
+    end?: Snippet;
   } = $props();
 </script>
 
@@ -44,10 +47,12 @@
         >{@render details()}</span
       >{:else if meta}<span class="truncate text-xs text-muted">{meta}</span>{/if}
   </span>
-  {#if value || badge}
+  {#if value || badge || end}
     <span class="flex shrink-0 flex-col items-end gap-1">
       {#if badge}<span class="contents sm:hidden">{@render badge()}</span>{/if}
-      {#if value}<span class="font-mono text-xs text-muted">{value}</span>{/if}
+      {#if end}{@render end()}{:else if value}<span class="font-mono text-xs text-muted"
+          >{value}</span
+        >{/if}
     </span>
   {/if}
 </LayerLink>
