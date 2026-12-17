@@ -1,6 +1,8 @@
 <script lang="ts">
   // A song (DESIGN.md › Layers; spec III.3): jacket and credits, a preview and the full song of
   // each vocal version, its difficulties and singers, and what it relates to.
+  import NotOut from "#lib/components/content/NotOut.svelte";
+  import { isUnreleased } from "#lib/spoilers.js";
   import {
     formatRegionList,
     musicChartRegion,
@@ -158,6 +160,7 @@
               {unitName(text(), music.unit)}
             </span>
           {/if}
+          {#if isUnreleased(music)}<NotOut />{/if}
           {#if exclusive}
             <span class="border border-line2 bg-surf px-1.5 py-px text-[11px] text-fg"
               >{text().t("content.region.exclusive")}</span

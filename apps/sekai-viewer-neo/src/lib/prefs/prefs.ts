@@ -24,7 +24,8 @@ import {
 } from "#lib/theme/palette.js";
 
 // The visitor's settings. Theme mode and region use the cookies shared with the other sites;
-// the theme color, motion and the accent are this site's own and stay in localStorage. The inline script in
+// "show unreleased" is this site's own cookie, since the server reads it; the theme color, motion
+// and the accent are this site's own and stay in localStorage. The inline script in
 // src/app.html reads the same names before first paint: keep them in step.
 
 export const themeModes = ["auto", "light", "dark"] as const;
@@ -57,10 +58,15 @@ export const SPEED_STORAGE_KEY = "neo_speed";
 export const ACCENT_STORAGE_KEY = "neo_accent";
 export const SHORTCUTS_STORAGE_KEY = "neo_shortcuts";
 export const THEME_STORAGE_KEY = "neo_theme";
-export const SPOILERS_STORAGE_KEY = "neo_spoilers";
 export const TIME_ZONE_STORAGE_KEY = "neo_time_zone";
 export const STORY_FONT_STORAGE_KEY = "neo_story_font";
 export const REMINDERS_STORAGE_KEY = "neo_reminders";
+/**
+ * Settings › Spoilers, as a cookie of this site only: the server reads it to ask the master API
+ * for unreleased items too (`spoiler=true`).
+ */
+export const UNRELEASED_COOKIE_NAME = "neo_unreleased";
+const UNRELEASED_MAX_AGE = 60 * 60 * 24 * 400;
 /** The derived palette as CSS, so the head script can apply it before first paint. */
 export const THEME_CSS_STORAGE_KEY = "neo_theme_css";
 
@@ -75,10 +81,11 @@ export type Prefs = {
   shortcuts: boolean;
   region: Region;
   /**
-   * Hide what is not out on the chosen server yet: content early in its data shows only its
-   * date, and on a server other than JP, JP content not out there yet folds until tapped.
+   * Show what is not out on the chosen server yet (off by default): lists then include content
+   * early in its data, and on a server other than JP, JP content not out there yet opens
+   * without folding.
    */
-  hideSpoilers: boolean;
+  showUnreleased: boolean;
   timeZone: TimeZoneMode;
   storyFontSize: StoryFontSize;
   reminders: ReminderPrefs;
@@ -93,7 +100,7 @@ export const defaultPrefs: Readonly<Prefs> = {
   accent: "auto",
   shortcuts: true,
   region: "jp",
-  hideSpoilers: true,
+  showUnreleased: false,
   timeZone: "local",
   storyFontSize: "m",
   reminders: { eventEnd: true, birthday: true, oshiCard: false, live: false }
@@ -156,7 +163,7 @@ export const readPrefs = (): Prefs => {
       readCookie(cookie, SHARED_PREFERRED_REGION_COOKIE_NAME),
       defaultPrefs.region
     ),
-    hideSpoilers: readStorage(SPOILERS_STORAGE_KEY) !== "off",
+    showUnreleased: readCookie(cookie, UNRELEASED_COOKIE_NAME) === "on",
     timeZone: pick(timeZoneModes, readStorage(TIME_ZONE_STORAGE_KEY), defaultPrefs.timeZone),
     storyFontSize: pick(
       storyFontSizes,
@@ -165,6 +172,16 @@ export const readPrefs = (): Prefs => {
     ),
     reminders: parseReminders(readStorage(REMINDERS_STORAGE_KEY))
   };
+};
+
+const writeUnreleasedCookie = (on: boolean): void => {
+  try {
+    document.cookie = on
+      ? `${UNRELEASED_COOKIE_NAME}=on; Path=/; Max-Age=${UNRELEASED_MAX_AGE}; SameSite=Lax`
+      : `${UNRELEASED_COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax`;
+  } catch {
+    // Cookies can be unavailable in privacy-restricted contexts; the setting then lasts the visit.
+  }
 };
 
 export const savePref = <K extends keyof Prefs>(
@@ -197,8 +214,8 @@ export const savePref = <K extends keyof Prefs>(
     case "accent":
       writeStorage(ACCENT_STORAGE_KEY, value === "auto" ? null : (value as string));
       break;
-    case "hideSpoilers":
-      writeStorage(SPOILERS_STORAGE_KEY, value === false ? "off" : null);
+    case "showUnreleased":
+      writeUnreleasedCookie(value === true);
       break;
     case "timeZone":
       writeStorage(TIME_ZONE_STORAGE_KEY, value === "local" ? null : (value as string));
@@ -255,7 +272,6 @@ export const settingStorageKeys = [
   ACCENT_STORAGE_KEY,
   SHORTCUTS_STORAGE_KEY,
   THEME_STORAGE_KEY,
-  SPOILERS_STORAGE_KEY,
   TIME_ZONE_STORAGE_KEY,
   STORY_FONT_STORAGE_KEY,
   REMINDERS_STORAGE_KEY

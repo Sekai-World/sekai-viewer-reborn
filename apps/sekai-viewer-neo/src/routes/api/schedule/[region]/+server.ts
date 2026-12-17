@@ -37,7 +37,12 @@ export const GET: RequestHandler = async ({ params, fetch, setHeaders }) => {
       })
     ),
     optional(() =>
-      fetchCardPage(api, region, { pageSize: 40, sortBy: "releaseAt", sortOrder: "desc" })
+      fetchCardPage(api, region, {
+        pageSize: 40,
+        sortBy: "releaseAt",
+        sortOrder: "desc",
+        spoiler: true
+      })
     ),
     optional(() =>
       api.get(`virtualLives/${region}/list`, {

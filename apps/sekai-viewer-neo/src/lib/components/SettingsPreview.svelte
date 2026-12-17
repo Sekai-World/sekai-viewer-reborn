@@ -13,7 +13,6 @@
   import { storyFontPx } from "#lib/prefs/prefs.js";
   import { prefs } from "#lib/prefs/prefs.svelte.js";
   import type { Schedule } from "#lib/reminders/reminders.js";
-  import { hiddenUntil } from "#lib/spoilers.js";
   import { characterColor } from "@platform/sekai-domain";
 
   const text = useText();
@@ -69,7 +68,9 @@
       .filter((item) => item.releaseAt !== null && item.releaseAt > now)
       .sort((a, b) => (a.releaseAt ?? 0) - (b.releaseAt ?? 0))[0] ?? null
   );
-  const unreleasedUntil = $derived(unreleased ? hiddenUntil(unreleased, now) : null);
+  const unreleasedUntil = $derived(
+    unreleased && !prefs.current.showUnreleased ? unreleased.releaseAt : null
+  );
   const show = $derived.by(() => {
     const shows = (current?.lives ?? []).flatMap((live) =>
       live.shows.filter((at) => at > now).map((at) => ({ id: live.id, name: live.name, at }))
@@ -165,7 +166,7 @@
       </span>
       <span class="text-xs text-muted"
         >{text().t(
-          prefs.current.hideSpoilers
+          prefs.current.showUnreleased
             ? "settings.preview.unreleasedOn"
             : "settings.preview.unreleasedOff"
         )}</span

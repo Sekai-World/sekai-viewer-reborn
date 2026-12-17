@@ -10,6 +10,7 @@ import {
   type Region,
   type StampSummary
 } from "@platform/sekai-domain";
+import { listSpoiler } from "../api.js";
 import { toListPage, type ListPage } from "./events-list.js";
 
 // Library collections: costumes, honors (titles), stamps and comics.
@@ -37,6 +38,7 @@ export const fetchCostumePage = async (
       page_size: query.pageSize ?? 48,
       character_id: query.character ?? (query.characters?.join(",") || undefined),
       name: query.name || undefined,
+      spoiler: listSpoiler(),
       sort_by: query.sortBy ?? "publishedAt",
       sort_order: query.sortOrder ?? "desc"
     }),
@@ -69,6 +71,7 @@ export const fetchStampPage = async (
       page_size: query.pageSize ?? 48,
       character_id: query.character ?? (query.characters?.join(",") || undefined),
       name: query.name || undefined,
+      spoiler: listSpoiler(),
       sort_by: "id",
       sort_order: query.sortOrder ?? "desc"
     }),

@@ -16,7 +16,7 @@ import {
   type VirtualLiveListItem
 } from "@platform/sekai-domain";
 import { error } from "@sveltejs/kit";
-import { optional } from "#lib/server/api.js";
+import { listSpoiler, optional } from "#lib/server/api.js";
 import { toEventRow, type EventRow } from "./events-list.js";
 
 /** A card as lists show it. */
@@ -56,6 +56,8 @@ export type CardQuery = {
   readonly name?: string;
   readonly sortBy?: "releaseAt" | "id";
   readonly sortOrder?: "asc" | "desc";
+  /** Unreleased cards too, whatever the visitor chose (for responses shared by everyone). */
+  readonly spoiler?: true;
 };
 
 export type CardPage = {
@@ -83,8 +85,7 @@ export const fetchCardPage = async (
     unit: csv(query.unit),
     skill: csv(query.skill),
     name: query.name || undefined,
-    // Unreleased cards too: the lists show them as a dated placeholder (src/lib/spoilers.ts).
-    spoiler: true,
+    spoiler: query.spoiler ?? listSpoiler(),
     sort_by: query.sortBy ?? "releaseAt",
     sort_order: query.sortOrder ?? "desc"
   });

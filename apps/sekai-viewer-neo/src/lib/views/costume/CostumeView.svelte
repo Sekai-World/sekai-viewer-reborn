@@ -1,6 +1,8 @@
 <script lang="ts">
   // A 3D outfit: its name, designer and release, who wears it, and its parts in the chosen
   // color (`?color=`), each with the characters who wear that part and how it is obtained.
+  import NotOut from "#lib/components/content/NotOut.svelte";
+  import { isUnreleased } from "#lib/spoilers.js";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
   import Section from "#lib/components/content/Section.svelte";
@@ -46,6 +48,7 @@
       class="lanes size-24 border border-line bg-surf"
     />
     <div class="flex min-w-0 flex-1 flex-col gap-1">
+      {#if isUnreleased(costume)}<NotOut class="self-start" />{/if}
       <h2 class="text-xl/tight font-black">{costume.name}</h2>
       {#if costume.designer}
         <p class="text-sm text-muted">

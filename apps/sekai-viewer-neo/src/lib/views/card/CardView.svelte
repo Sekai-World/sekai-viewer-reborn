@@ -1,5 +1,7 @@
 <script lang="ts">
   // A card (DESIGN.md › Layers; spec III.1): its art, stats, skill, stories and what it relates to.
+  import NotOut from "#lib/components/content/NotOut.svelte";
+  import { isUnreleased } from "#lib/spoilers.js";
   import {
     canTrain,
     cardGallery,
@@ -123,6 +125,7 @@
           card.rarity
         )}
       </p>
+      {#if isUnreleased(card)}<NotOut class="self-start" />{/if}
       <h2 class="text-xl/tight font-black">{card.prefix}</h2>
       {#if phrase}
         <!-- What the card says when it is pulled, in the server's language. -->

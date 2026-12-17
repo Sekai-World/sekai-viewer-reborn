@@ -16,6 +16,7 @@ import {
   type UnitCode
 } from "@platform/sekai-domain";
 import type { LibraryQuery } from "#lib/views/library/library-query.js";
+import { listSpoiler } from "../api.js";
 import { toCardListItem, type CardListItem } from "./cards.js";
 import { fetchComicPage, fetchCostumePage, fetchHonorPage, fetchStampPage } from "./collections.js";
 import {
@@ -140,8 +141,7 @@ export const fetchSongPage = async (
       tag: query.unit
         ? musicTagByUnit[query.unit]
         : query.units?.map((unit) => musicTagByUnit[unit]).join(",") || undefined,
-      // Unreleased songs and cards too: shown as dated placeholders (src/lib/spoilers.ts).
-      spoiler: true,
+      spoiler: listSpoiler(),
       sort_by: query.sortBy ?? "publishedAt",
       sort_order: query.sortOrder ?? "desc"
     }),
@@ -194,7 +194,7 @@ export const fetchLibraryPage = async (
             rarity: query.rarity ?? undefined,
             unit: query.unit ?? undefined,
             name: query.q || undefined,
-            spoiler: true,
+            spoiler: listSpoiler(),
             sort_by: sortBy ?? "releaseAt",
             sort_order: sortOrder ?? "desc"
           }),

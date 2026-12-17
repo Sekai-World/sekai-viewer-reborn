@@ -4,7 +4,7 @@ import { createRawSnippet } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  current: { hideSpoilers: true, region: "tw" }
+  current: { showUnreleased: false, region: "tw" }
 }));
 vi.mock("#lib/prefs/prefs.svelte.js", () => ({ prefs: state }));
 vi.mock("#lib/i18n/context.js", () => ({
@@ -36,19 +36,18 @@ const card = (releaseAt: number) => ({
   supportUnit: null
 });
 
-describe("spoiler placeholders", () => {
-  it("shows an unreleased card as its date only", () => {
+describe("Not out yet badge", () => {
+  it("marks a card that is not out yet, and still shows it", () => {
     render(CardRow, { card: card(Date.now() + 86_400_000), region: "jp" });
-    expect(screen.getByText("spoilers.placeholder")).toBeTruthy();
-    expect(screen.queryByText("Secret card")).toBeNull();
-    expect(document.querySelector("img")).toBeNull();
-    expect(document.querySelector("a")).toBeNull();
+    expect(screen.getAllByText("spoilers.notOut").length).toBeGreaterThan(0);
+    expect(screen.getByText("Secret card")).toBeTruthy();
+    expect(document.querySelector("a")).toBeTruthy();
   });
 
-  it("shows a released card in full", () => {
+  it("shows a released card without the badge", () => {
     render(CardRow, { card: card(Date.now() - 1000), region: "jp" });
     expect(screen.getByText("Secret card")).toBeTruthy();
-    expect(screen.queryByText("spoilers.placeholder")).toBeNull();
+    expect(screen.queryByText("spoilers.notOut")).toBeNull();
   });
 });
 
@@ -75,6 +74,16 @@ describe("JpFirstFold", () => {
     );
     render(JpFirstFold, { pathname: "/event/jp/150", children });
     expect(await screen.findByText("JP content")).toBeTruthy();
+  });
+
+  it("opens a JP page directly when unreleased content is shown", () => {
+    state.current.showUnreleased = true;
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    render(JpFirstFold, { pathname: "/event/jp/228", children });
+    expect(screen.getByText("JP content")).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+    state.current.showUnreleased = false;
   });
 
   it("leaves other pages alone", () => {

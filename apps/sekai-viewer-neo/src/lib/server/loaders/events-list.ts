@@ -1,4 +1,5 @@
 import { num, obj, objs, str, time, type MasterApi, type Region } from "@platform/sekai-domain";
+import { listSpoiler } from "../api.js";
 
 /** An event as lists show it. */
 export type EventRow = {
@@ -82,8 +83,7 @@ export const fetchEventPage = async (
       name: query.name || undefined,
       unit: csv(query.unit),
       event_type: csv(query.eventType),
-      // Events not started yet too: the lists show them as a dated placeholder.
-      spoiler: true,
+      spoiler: listSpoiler(),
       sort_by: query.sortBy ?? "startAt",
       sort_order: query.sortOrder ?? "desc"
     }),

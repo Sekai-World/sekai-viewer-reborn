@@ -1,6 +1,7 @@
 <script lang="ts">
   // An event (DESIGN.md › Layers; spec III.2): its header and five tabs — overview, ranking
   // borders, bonus, song pick and story. The tab lives in the view's URL (`?tab=`).
+  import NotOut from "#lib/components/content/NotOut.svelte";
   import { eventGallery, eventPhase } from "@platform/sekai-domain";
   import EventArt from "#lib/components/content/EventArt.svelte";
   import Hero from "#lib/components/content/Hero.svelte";
@@ -111,6 +112,7 @@
           >{text().f("content.remaining", { days: left.days, clock: left.clock })}</span
         >
       {:else if phase === "upcoming" && toStart}
+        <NotOut />
         <span class="font-mono"
           >{text().f("event.startsIn", { days: toStart.days, clock: toStart.clock })}</span
         >

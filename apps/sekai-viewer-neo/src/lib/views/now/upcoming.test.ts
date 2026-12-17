@@ -1,8 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { EventSummary } from "@platform/sekai-domain";
 import type { CardListItem } from "#lib/server/loaders/cards.js";
-
-vi.mock("#lib/prefs/prefs.svelte.js", () => ({ prefs: { current: { hideSpoilers: true } } }));
 
 const { buildUpcoming } = await import("./upcoming.js");
 type Source = import("./upcoming.js").UpcomingSource;
@@ -72,8 +70,7 @@ describe("buildUpcoming", () => {
         ],
         upcomingBirthdays: [{ characterId: 21, month: 8, day: 31, at: now + 6 * HOUR, daysLeft: 1 }]
       }),
-      now,
-      false
+      now
     );
     expect(items.map((item) => [item.kind, item.href])).toEqual([
       // The running event and gacha 7 end in this window, but their ends are not listed: the
@@ -88,46 +85,15 @@ describe("buildUpcoming", () => {
     expect(items.find((item) => item.kind === "eventStart")?.name).toBe("Event 2");
   });
 
-  it("groups cards released together and shows them while spoilers are shown", () => {
+  it("groups cards released together", () => {
     const at = now + 3 * HOUR;
     const items = buildUpcoming(
       source({ upcomingCards: [card(12, at), card(11, at), card(20, now + 9 * HOUR)] }),
-      now,
-      false
+      now
     );
     expect(items.map((item) => [item.at, item.cards?.map((c) => c.id)])).toEqual([
       [at, [11, 12]],
       [now + 9 * HOUR, [20]]
-    ]);
-  });
-
-  it("keeps only the date of unreleased events, cards and songs while spoilers are hidden", () => {
-    const items = buildUpcoming(
-      source({
-        upcomingEvents: [event(2, now + HOUR, now + 99 * HOUR)],
-        upcomingCards: [card(11, now + 2 * HOUR)],
-        upcomingSongs: [
-          { id: 9, title: "Song 9", assetBundleName: null, publishedAt: now + 3 * HOUR }
-        ],
-        upcomingGachas: [
-          {
-            id: 8,
-            name: "Gacha 8",
-            gachaType: null,
-            startAt: now + 4 * HOUR,
-            endAt: now + 99 * HOUR
-          }
-        ]
-      }),
-      now,
-      true
-    );
-    expect(items.map((item) => [item.kind, item.name, item.href, item.cards?.length])).toEqual([
-      ["eventStart", null, null, undefined],
-      ["cards", null, null, 0],
-      ["song", null, null, undefined],
-      // Gachas are announced ahead in the game and stay as they are.
-      ["gachaStart", "Gacha 8", "/gacha/jp/8", undefined]
     ]);
   });
 
@@ -157,7 +123,6 @@ describe("buildUpcoming", () => {
         }))
       }),
       now,
-      true,
       3
     );
     expect(
@@ -173,7 +138,7 @@ describe("buildUpcoming", () => {
       ],
       ["birthday", "/characters?c=2", 2, [], [2, 3]]
     ]);
-    // Hidden songs released together stay one dated row without names.
+    // Songs released together are one row, named by the first.
     const songs = buildUpcoming(
       source({
         upcomingSongs: [8, 9].map((id) => ({
@@ -183,11 +148,10 @@ describe("buildUpcoming", () => {
           publishedAt: now + 6 * HOUR
         }))
       }),
-      now,
-      true
+      now
     );
     expect(songs.map((item) => [item.name, item.href, item.count, item.others])).toEqual([
-      [null, null, 2, []]
+      ["Song 8", "/music/jp/8", 2, ["Song 9"]]
     ]);
   });
 
@@ -207,7 +171,6 @@ describe("buildUpcoming", () => {
         ]
       }),
       now,
-      true,
       2
     );
     expect(items.map((item) => item.key)).toEqual(["l2", "l3"]);

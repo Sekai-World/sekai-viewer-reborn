@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { eventHiddenUntil, hiddenUntil } from "#lib/spoilers.js";
   // One library category (spec II.4): a dense list on phones and a sortable table on desktops;
   // image categories as grids. `/library?cat=…&sort=…&order=…&q=…&<filters>`.
+  import NotOut from "#lib/components/content/NotOut.svelte";
+  import { eventUnreleased, isUnreleased } from "#lib/spoilers.js";
   import sortIcon from "@iconify-icons/mdi/swap-vertical";
   import {
     cardAttributes,
@@ -41,7 +42,6 @@
   import EventRowView from "./EventRowView.svelte";
   import ShowMore from "./ShowMore.svelte";
   import SongRowView from "./SongRowView.svelte";
-  import SpoilerTile from "./SpoilerTile.svelte";
   import Thumb from "./Thumb.svelte";
   import {
     categoryFilters,
@@ -190,19 +190,6 @@
   <th scope="col" class={thClass}>
     <span class={srOnly ? "sr-only" : ""}>{text().t(labelKey)}</span>
   </th>
-{/snippet}
-
-{#snippet spoilerRow(at: number, span: number)}
-  <tr class="border-b border-line last:border-b-0">
-    <td colspan={span} class="{tdClass} text-muted">
-      <span class="flex items-center gap-3">
-        <span class="lanes size-12 shrink-0 border border-dashed border-line2" aria-hidden="true"
-        ></span>
-        <span class="flex-1 font-bold">{text().t("spoilers.placeholder")}</span>
-        <span class="font-mono text-xs">{formatDate(at, text().locale)}</span>
-      </span>
-    </td>
-  </tr>
 {/snippet}
 
 {#snippet stretched(href: string, label: string)}
@@ -359,30 +346,26 @@
       >
         {#if data.page.cat === "costumes"}
           {#each rows<(typeof data.page.items)[number]>() as costume (costume.id)}
-            {@const until = hiddenUntil(costume)}
             <li class="flex flex-col gap-1">
-              {#if until !== null}
-                <SpoilerTile at={until} />
-              {:else}
-                <LayerLink
-                  href={`/costume/${region}/${costume.id}`}
-                  class="group flex flex-col gap-1"
+              <LayerLink
+                href={`/costume/${region}/${costume.id}`}
+                class="group flex flex-col gap-1"
+              >
+                <Thumb
+                  src={assets.costumeThumbnail(costume.thumbnailAssetBundleName, "jp")}
+                  alt={costume.name}
+                  fit="contain"
+                  class="lanes aspect-square border border-line bg-surf group-hover:border-hi"
+                />
+                {#if isUnreleased(costume)}<NotOut class="self-start" />{/if}
+                <span class="line-clamp-2 text-xs font-bold group-hover:text-hi"
+                  >{costume.name}</span
                 >
-                  <Thumb
-                    src={assets.costumeThumbnail(costume.thumbnailAssetBundleName, "jp")}
-                    alt={costume.name}
-                    fit="contain"
-                    class="lanes aspect-square border border-line bg-surf group-hover:border-hi"
-                  />
-                  <span class="line-clamp-2 text-xs font-bold group-hover:text-hi"
-                    >{costume.name}</span
-                  >
-                </LayerLink>
-                {#if costume.designer}
-                  <span class="truncate text-[11px] text-muted"
-                    >{text().f("library.costume.designer", { name: costume.designer })}</span
-                  >
-                {/if}
+              </LayerLink>
+              {#if costume.designer}
+                <span class="truncate text-[11px] text-muted"
+                  >{text().f("library.costume.designer", { name: costume.designer })}</span
+                >
               {/if}
             </li>
           {/each}
@@ -509,53 +492,51 @@
             </thead>
             <tbody>
               {#each rows<(typeof data.page.items)[number]>() as card (card.id)}
-                {@const until = hiddenUntil(card)}
-                {#if until !== null}
-                  {@render spoilerRow(until, 8)}
-                {:else}
-                  <tr class="relative border-b border-line last:border-b-0 hover:bg-bg">
-                    <td class="{tdClass} relative z-10 w-10">
-                      <input
-                        type="checkbox"
-                        class="size-5 accent-(--brand)"
-                        checked={local.inCompare(card.id)}
-                        aria-label={text().f("library.compare.select", { name: card.prefix })}
-                        onchange={() => local.toggleCompare(card.id)}
-                      />
-                    </td>
-                    <td class="{tdClass} w-16"
-                      ><CardThumb
-                        {card}
-                        {region}
-                        class="w-12"
-                        ring={local.isOshi(card.characterId ?? 0)}
-                      /></td
-                    >
-                    <td class={tdClass}
-                      >{@render stretched(`/card/${region}/${card.id}`, card.prefix)}</td
-                    >
-                    <td class="{tdClass} whitespace-nowrap"
-                      >{characterName(text(), card.characterId)}</td
-                    >
-                    <td class="{tdClass} whitespace-nowrap font-mono"
-                      >{rarityName(text(), card.rarity)}</td
-                    >
-                    <td class="{tdClass} whitespace-nowrap">
-                      <span class="inline-flex items-center gap-1.5">
-                        <span
-                          class="size-2.5 rotate-45"
-                          style:background={attrColors[card.attr ?? ""]}
-                          aria-hidden="true"
-                        ></span>
-                        {attrName(text(), card.attr)}
-                      </span>
-                    </td>
-                    <td class="{tdClass} whitespace-nowrap">{skillName(text(), card.skillKind)}</td>
-                    <td class="{tdClass} whitespace-nowrap font-mono text-xs"
-                      >{formatDate(card.releaseAt, text().locale)}</td
-                    >
-                  </tr>
-                {/if}
+                <tr class="relative border-b border-line last:border-b-0 hover:bg-bg">
+                  <td class="{tdClass} relative z-10 w-10">
+                    <input
+                      type="checkbox"
+                      class="size-5 accent-(--brand)"
+                      checked={local.inCompare(card.id)}
+                      aria-label={text().f("library.compare.select", { name: card.prefix })}
+                      onchange={() => local.toggleCompare(card.id)}
+                    />
+                  </td>
+                  <td class="{tdClass} w-16"
+                    ><CardThumb
+                      {card}
+                      {region}
+                      class="w-12"
+                      ring={local.isOshi(card.characterId ?? 0)}
+                    /></td
+                  >
+                  <td class={tdClass}
+                    >{@render stretched(
+                      `/card/${region}/${card.id}`,
+                      card.prefix
+                    )}{#if isUnreleased(card)}<NotOut class="ml-2 align-middle" />{/if}</td
+                  >
+                  <td class="{tdClass} whitespace-nowrap"
+                    >{characterName(text(), card.characterId)}</td
+                  >
+                  <td class="{tdClass} whitespace-nowrap font-mono"
+                    >{rarityName(text(), card.rarity)}</td
+                  >
+                  <td class="{tdClass} whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1.5">
+                      <span
+                        class="size-2.5 rotate-45"
+                        style:background={attrColors[card.attr ?? ""]}
+                        aria-hidden="true"
+                      ></span>
+                      {attrName(text(), card.attr)}
+                    </span>
+                  </td>
+                  <td class="{tdClass} whitespace-nowrap">{skillName(text(), card.skillKind)}</td>
+                  <td class="{tdClass} whitespace-nowrap font-mono text-xs"
+                    >{formatDate(card.releaseAt, text().locale)}</td
+                  >
+                </tr>
               {/each}
             </tbody>
           {:else if data.page.cat === "songs"}
@@ -572,43 +553,41 @@
             </thead>
             <tbody>
               {#each rows<(typeof data.page.items)[number]>() as song (song.id)}
-                {@const until = hiddenUntil(song)}
-                {#if until !== null}
-                  {@render spoilerRow(until, 7)}
-                {:else}
-                  <tr class="relative border-b border-line last:border-b-0 hover:bg-bg">
-                    <td class="{tdClass} w-16">
-                      <Thumb
-                        src={assets.musicJacket(
-                          song.assetBundleName,
-                          musicAssetServer(region, song.availableRegions)
-                        )}
-                        class="size-12"
-                      />
-                    </td>
-                    <td class={tdClass}
-                      >{@render stretched(`/music/${region}/${song.id}`, song.title)}</td
-                    >
-                    <td class="{tdClass} whitespace-nowrap">
-                      {#if song.unit}
-                        <span class="inline-flex items-center gap-1.5">
-                          <span
-                            class="h-4 w-1.5"
-                            style:background={unitColorByCode[song.unit]}
-                            aria-hidden="true"
-                          ></span>
-                          {unitName(text(), song.unit)}
-                        </span>
-                      {:else}—{/if}
-                    </td>
-                    <td class={tdClass}>{song.composer ?? "—"}</td>
-                    <td class="{tdClass} font-mono">{song.masterLevel ?? "—"}</td>
-                    <td class="{tdClass} font-mono">{song.appendLevel ?? "—"}</td>
-                    <td class="{tdClass} whitespace-nowrap font-mono text-xs"
-                      >{formatDate(song.publishedAt, text().locale)}</td
-                    >
-                  </tr>
-                {/if}
+                <tr class="relative border-b border-line last:border-b-0 hover:bg-bg">
+                  <td class="{tdClass} w-16">
+                    <Thumb
+                      src={assets.musicJacket(
+                        song.assetBundleName,
+                        musicAssetServer(region, song.availableRegions)
+                      )}
+                      class="size-12"
+                    />
+                  </td>
+                  <td class={tdClass}
+                    >{@render stretched(
+                      `/music/${region}/${song.id}`,
+                      song.title
+                    )}{#if isUnreleased(song)}<NotOut class="ml-2 align-middle" />{/if}</td
+                  >
+                  <td class="{tdClass} whitespace-nowrap">
+                    {#if song.unit}
+                      <span class="inline-flex items-center gap-1.5">
+                        <span
+                          class="h-4 w-1.5"
+                          style:background={unitColorByCode[song.unit]}
+                          aria-hidden="true"
+                        ></span>
+                        {unitName(text(), song.unit)}
+                      </span>
+                    {:else}—{/if}
+                  </td>
+                  <td class={tdClass}>{song.composer ?? "—"}</td>
+                  <td class="{tdClass} font-mono">{song.masterLevel ?? "—"}</td>
+                  <td class="{tdClass} font-mono">{song.appendLevel ?? "—"}</td>
+                  <td class="{tdClass} whitespace-nowrap font-mono text-xs"
+                    >{formatDate(song.publishedAt, text().locale)}</td
+                  >
+                </tr>
               {/each}
             </tbody>
           {:else if data.page.cat === "events"}
@@ -624,34 +603,32 @@
             </thead>
             <tbody>
               {#each rows<(typeof data.page.items)[number]>() as event (event.id)}
-                {@const until = eventHiddenUntil(event)}
-                {#if until !== null}
-                  {@render spoilerRow(until, 6)}
-                {:else}
-                  <tr class="relative border-b border-line last:border-b-0 hover:bg-bg">
-                    <td class="{tdClass} w-28"
-                      ><Thumb
-                        src={assets.eventBanner(event.assetBundleName, region)}
-                        class="aspect-2/1 w-24"
-                      /></td
-                    >
-                    <td class={tdClass}
-                      >{@render stretched(`/event/${region}/${event.id}`, event.name)}</td
-                    >
-                    <td class="{tdClass} whitespace-nowrap"
-                      >{eventTypeName(text(), event.eventType)}</td
-                    >
-                    <td class="{tdClass} whitespace-nowrap"
-                      >{isUnitCode(event.unit) ? unitName(text(), event.unit) : "—"}</td
-                    >
-                    <td class="{tdClass} whitespace-nowrap font-mono text-xs"
-                      >{formatDate(event.startAt, text().locale)}</td
-                    >
-                    <td class="{tdClass} font-mono"
-                      >{formatNumber(eventDays(event), text().locale)}</td
-                    >
-                  </tr>
-                {/if}
+                <tr class="relative border-b border-line last:border-b-0 hover:bg-bg">
+                  <td class="{tdClass} w-28"
+                    ><Thumb
+                      src={assets.eventBanner(event.assetBundleName, region)}
+                      class="aspect-2/1 w-24"
+                    /></td
+                  >
+                  <td class={tdClass}
+                    >{@render stretched(
+                      `/event/${region}/${event.id}`,
+                      event.name
+                    )}{#if eventUnreleased(event)}<NotOut class="ml-2 align-middle" />{/if}</td
+                  >
+                  <td class="{tdClass} whitespace-nowrap"
+                    >{eventTypeName(text(), event.eventType)}</td
+                  >
+                  <td class="{tdClass} whitespace-nowrap"
+                    >{isUnitCode(event.unit) ? unitName(text(), event.unit) : "—"}</td
+                  >
+                  <td class="{tdClass} whitespace-nowrap font-mono text-xs"
+                    >{formatDate(event.startAt, text().locale)}</td
+                  >
+                  <td class="{tdClass} font-mono"
+                    >{formatNumber(eventDays(event), text().locale)}</td
+                  >
+                </tr>
               {/each}
             </tbody>
           {:else if data.page.cat === "gacha"}

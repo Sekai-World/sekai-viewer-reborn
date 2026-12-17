@@ -10,7 +10,7 @@
   import { hit } from "#lib/motion/hit.js";
   import { regions } from "#lib/prefs/prefs.js";
   import { prefs } from "#lib/prefs/prefs.svelte.js";
-  import { setRegion } from "#lib/prefs/region.js";
+  import { setRegion, setShowUnreleased } from "#lib/prefs/region.js";
 
   const text = useText();
 </script>
@@ -28,9 +28,9 @@
       />
     </div>
     <Switch
-      label={text().t("settings.spoilers.hide")}
-      checked={prefs.current.hideSpoilers}
-      onchange={(checked) => prefs.set("hideSpoilers", checked)}
+      label={text().t("settings.spoilers.show")}
+      checked={prefs.current.showUnreleased}
+      onchange={setShowUnreleased}
     />
     <button
       type="button"

@@ -25,7 +25,7 @@ const PAGE_SIZE = 100;
 
 /** Every card of a region, in ID order: one page, then the rest at once. */
 export const fetchAllCards = async (api: MasterApi, region: Region): Promise<CardListItem[]> => {
-  const query = { pageSize: PAGE_SIZE, sortBy: "id", sortOrder: "asc" } as const;
+  const query = { pageSize: PAGE_SIZE, sortBy: "id", sortOrder: "asc", spoiler: true } as const;
   const first = await fetchCardPage(api, region, query);
   const pages = Math.ceil(first.total / PAGE_SIZE);
   const rest = await Promise.all(

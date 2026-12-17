@@ -34,7 +34,7 @@
       units,
       rarities: chosenRarities,
       excluded,
-      releasedBy: prefs.current.hideSpoilers ? Date.now() : null
+      releasedBy: prefs.current.showUnreleased ? null : Date.now()
     })
   );
   const owned = $derived(new Set(local.data.owned));

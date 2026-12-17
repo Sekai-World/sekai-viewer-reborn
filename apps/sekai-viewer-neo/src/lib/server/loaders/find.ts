@@ -9,7 +9,7 @@ import {
   type UnitCode
 } from "@platform/sekai-domain";
 import type { LibraryQuery } from "#lib/views/library/library-query.js";
-import { optional } from "#lib/server/api.js";
+import { listSpoiler, optional } from "#lib/server/api.js";
 import { toCardListItem, type CardListItem } from "./cards.js";
 import { fetchComicPage, fetchCostumePage, fetchStampPage } from "./collections.js";
 import { fetchEventPage, toListPage, type EventRow, type ListPage } from "./events-list.js";
@@ -79,7 +79,7 @@ export const loadAll = (api: MasterApi, region: Region, query: LibraryQuery) => 
           character: characters.join(",") || undefined,
           attr: attr ?? undefined,
           name,
-          spoiler: true,
+          spoiler: listSpoiler(),
           sort_by: "releaseAt",
           sort_order: "desc"
         }),

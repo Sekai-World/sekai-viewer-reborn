@@ -7,8 +7,6 @@
   import { formatDateTime, formatMonthDay, formatTime, remaining } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import { local } from "#lib/local/local-store.svelte.js";
-  import { prefs } from "#lib/prefs/prefs.svelte.js";
-  import { eventHiddenUntil } from "#lib/spoilers.js";
   import type { NowData } from "#lib/server/loaders/now.js";
   import { characterColor, eventPhase } from "@platform/sekai-domain";
   import { onMount } from "svelte";
@@ -40,8 +38,6 @@
 
   const hero = $derived(data.current ?? data.latest);
   const live = $derived(data.current !== null && eventPhase(data.current, now) === "ongoing");
-  // Settings › Spoilers: an event not started yet shows only its date.
-  const nextHidden = $derived(data.next !== null && eventHiddenUntil(data.next, now) !== null);
 
   // "You have N": owned cards of the bonus characters (the owned list is local).
   let index = $state<IndexCard[] | null>(null);
@@ -83,7 +79,7 @@
       : []
   );
 
-  const upcoming = $derived(buildUpcoming(data, now, prefs.current.hideSpoilers));
+  const upcoming = $derived(buildUpcoming(data, now));
   const kindLabels: Record<UpcomingKind, string> = $derived({
     eventStart: text().t("now.upcoming.kind.eventStart"),
     gachaStart: text().t("now.upcoming.kind.gachaStart"),
@@ -119,17 +115,7 @@
           {/each}
         </nav>
       {/if}
-      {#if !data.current && data.next && nextHidden}
-        <div
-          class="flex min-h-14 items-center gap-3 border border-line bg-surf px-3 py-2 text-muted"
-        >
-          <span class="w-20 shrink-0 text-xs">{text().t("now.next")}</span>
-          <span class="min-w-0 flex-1 truncate font-bold">{text().t("spoilers.placeholder")}</span>
-          <span class="shrink-0 font-mono text-xs"
-            >{formatDateTime(data.next.startAt, text().locale)}</span
-          >
-        </div>
-      {:else if !data.current && data.next}
+      {#if !data.current && data.next}
         <LayerLink
           href={`/event/${region}/${data.next.id}`}
           class="flex min-h-14 items-center gap-3 border border-line bg-surf px-3 py-2 hover:text-hi"
@@ -216,10 +202,6 @@
       {:else}
         <ul class="flex flex-col gap-px border border-line bg-line">
           {#each upcoming as item (item.key)}
-            {@const hidden =
-              item.kind === "cards"
-                ? item.cards?.length === 0
-                : item.name === null && item.kind !== "birthday"}
             <li>
               {#snippet body()}
                 <span class="flex w-12 shrink-0 flex-col font-mono text-xs text-muted">
@@ -229,10 +211,7 @@
                     >{/if}
                 </span>
                 <span
-                  class={[
-                    "w-1.5 shrink-0 self-stretch",
-                    item.kind === "birthday" ? "" : hidden ? "bg-line2" : "bg-hi"
-                  ]}
+                  class={["w-1.5 shrink-0 self-stretch", item.kind === "birthday" ? "" : "bg-hi"]}
                   style:background={item.kind === "birthday"
                     ? characterColor(item.characterIds?.[0])
                     : undefined}
@@ -240,7 +219,7 @@
                 ></span>
                 <span class="flex min-w-0 flex-1 flex-col">
                   <span class="text-[11px] text-muted">{kindLabels[item.kind]}</span>
-                  {#if item.kind === "birthday" || (!hidden && item.kind !== "cards")}
+                  {#if item.kind !== "cards"}
                     {@const names =
                       item.kind === "birthday"
                         ? (item.characterIds ?? []).map((id) => characterName(text(), id))
@@ -251,11 +230,7 @@
                           >{text().f("now.upcoming.more", { count: item.count - 1 })}</span
                         >{/if}
                     </span>
-                  {:else if hidden}
-                    <span class="truncate text-sm text-muted"
-                      >{text().t("spoilers.placeholder")}</span
-                    >
-                  {:else if item.kind === "cards"}
+                  {:else}
                     <span class="flex flex-wrap gap-1 pt-0.5">
                       {#each item.cards ?? [] as card (card.id)}
                         <LayerLink href={`/card/${region}/${card.id}`} class="press block">

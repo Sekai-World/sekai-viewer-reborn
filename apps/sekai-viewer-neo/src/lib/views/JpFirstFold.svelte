@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Settings › Spoilers (the one switch, `hideSpoilers`): a JP page (a card, an event, a song, their
+  // Settings › Spoilers (the one switch, `showUnreleased`, off by default): a JP page (a card, an event, a song, their
   // stories) opened while another server is chosen folds until tapped when that server does not
   // have it yet. The check runs in the browser only (`/api/available/…`); while it runs, the
   // content stays folded.
@@ -15,7 +15,7 @@
 
   const target = $derived(jpFirstTarget(pathname));
   const region = $derived(prefs.current.region);
-  const checks = $derived(checksJpFirst(target, region, prefs.current.hideSpoilers));
+  const checks = $derived(checksJpFirst(target, region, !prefs.current.showUnreleased));
 
   /** The chosen server's release time of what this page shows; undefined while checking. */
   let result = $state<{ key: string; at: number | null; failed: boolean } | undefined>();

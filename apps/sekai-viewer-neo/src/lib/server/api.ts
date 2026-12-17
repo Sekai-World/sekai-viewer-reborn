@@ -1,4 +1,5 @@
 import { SEKAI_MASTER_API_BASE_URL } from "$app/env/private";
+import { getRequestEvent } from "$app/server";
 import { error } from "@sveltejs/kit";
 import {
   createMasterApi,
@@ -9,10 +10,18 @@ import {
   type Region
 } from "@platform/sekai-domain";
 import { SHARED_PREFERRED_REGION_COOKIE_NAME } from "@platform/ui-shell/shared-settings";
+import { UNRELEASED_COOKIE_NAME } from "#lib/prefs/prefs.js";
 
 /** The master API through a load's own `fetch`. */
 export const masterApi = (fetch: typeof globalThis.fetch): MasterApi =>
   createMasterApi({ baseUrl: SEKAI_MASTER_API_BASE_URL ?? "", fetch });
+
+/**
+ * A list request's `spoiler`: true when the visitor chose to see unreleased content (settings ›
+ * Spoilers, `neo_unreleased`); otherwise left out, and the API leaves unreleased items out.
+ */
+export const listSpoiler = (): true | undefined =>
+  getRequestEvent().cookies.get(UNRELEASED_COOKIE_NAME) === "on" || undefined;
 
 /** The region named by the route, or a 404. */
 export const routeRegion = (value: string): Region => {

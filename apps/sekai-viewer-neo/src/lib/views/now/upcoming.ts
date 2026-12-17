@@ -1,11 +1,10 @@
-// Now › Upcoming: what is announced ahead, soonest first. Unreleased events, cards and songs keep
-// only their date while Settings › Spoilers hides them (src/lib/spoilers.ts); gachas and virtual
-// lives are announced ahead in the game and show as they are. Items of one kind at the same time
+// Now › Upcoming: what is announced ahead, soonest first. Events, cards and songs not out yet come
+// only when the visitor chose to see them (settings › Spoilers; the server leaves them out
+// otherwise); gachas and virtual lives are announced ahead in the game. Items of one kind at the same time
 // (a festival's gachas closing together, twins' birthdays) are one row.
 
 import type { CardListItem } from "#lib/server/loaders/cards.js";
 import type { NowData } from "#lib/server/loaders/now.js";
-import { unreleasedUntil } from "#lib/spoilers.js";
 
 export type UpcomingKind = "eventStart" | "gachaStart" | "live" | "cards" | "song" | "birthday";
 
@@ -13,20 +12,20 @@ export type UpcomingItem = {
   readonly key: string;
   readonly kind: UpcomingKind;
   readonly at: number;
-  /** The item's name; null while it is a hidden spoiler, and for a birthday or a card release. */
+  /** The item's name; null for a birthday or a card release. */
   readonly name: string | null;
   /**
    * Where it leads (the first item's): its layer, or for a birthday the character's page; null
-   * for a hidden spoiler or a card release.
+   * for a card release.
    */
   readonly href: string | null;
   /** How many items of this kind happen at this time; the row stands for all of them. */
   readonly count: number;
-  /** The names of the other items of the row (none while hidden). */
+  /** The names of the other items of the row. */
   readonly others: readonly string[];
   /** A birthday's characters. */
   readonly characterIds?: readonly number[];
-  /** A card release's cards (empty while hidden); each opens its own layer. */
+  /** A card release's cards; each opens its own layer. */
   readonly cards?: readonly CardListItem[];
 };
 
@@ -48,7 +47,6 @@ export const UPCOMING_LIMIT = 8;
 export const buildUpcoming = (
   data: UpcomingSource,
   now: number,
-  hideSpoilers: boolean,
   limit = UPCOMING_LIMIT
 ): UpcomingItem[] => {
   const { region } = data;
@@ -56,13 +54,12 @@ export const buildUpcoming = (
 
   for (const event of data.upcomingEvents) {
     if (event.startAt === null || event.startAt <= now) continue;
-    const hidden = unreleasedUntil(event.startAt, hideSpoilers, now) !== null;
     items.push({
       key: `es${event.id}`,
       kind: "eventStart",
       at: event.startAt,
-      name: hidden ? null : event.name,
-      href: hidden ? null : `/event/${region}/${event.id}`
+      name: event.name,
+      href: `/event/${region}/${event.id}`
     });
   }
 
@@ -95,26 +92,24 @@ export const buildUpcoming = (
     releases.set(card.releaseAt, [...(releases.get(card.releaseAt) ?? []), card]);
   }
   for (const [at, cards] of releases) {
-    const hidden = unreleasedUntil(at, hideSpoilers, now) !== null;
     items.push({
       key: `c${at}`,
       kind: "cards",
       at,
       name: null,
       href: null,
-      cards: hidden ? [] : [...cards].sort((left, right) => left.id - right.id)
+      cards: [...cards].sort((left, right) => left.id - right.id)
     });
   }
 
   for (const song of data.upcomingSongs) {
     if (song.publishedAt === null || song.publishedAt <= now) continue;
-    const hidden = unreleasedUntil(song.publishedAt, hideSpoilers, now) !== null;
     items.push({
       key: `s${song.id}`,
       kind: "song",
       at: song.publishedAt,
-      name: hidden ? null : song.title,
-      href: hidden ? null : `/music/${region}/${song.id}`
+      name: song.title,
+      href: `/music/${region}/${song.id}`
     });
   }
 

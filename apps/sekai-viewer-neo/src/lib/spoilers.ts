@@ -1,22 +1,15 @@
-// Settings › Spoilers.
-// 1. "Hide content that isn't public yet": cards, songs, costumes and events the master data
-//    already holds but the game has not released yet show in lists as a placeholder with only
-//    their release date. A direct link still opens them. Gachas and virtual lives are announced
-//    ahead in the game and stay as they are.
-// 2. "Hide Japan-first content": on a server other than JP, a JP page (/…/jp/…) of a card, an
-//    event, a song or their stories that is not out on the chosen server yet folds until tapped.
+// Settings › Spoilers, one switch ("show what isn't out on your server yet", off by default).
+// 1. Content the master data already holds but the game has not released yet (cards, songs,
+//    costumes, events): the server leaves it out of lists unless the visitor opted in
+//    (`listSpoiler`); when shown, it carries a "Not out yet" badge. A direct link still opens it.
+//    Gachas and virtual lives are announced ahead in the game and always show.
+// 2. Japan-first content: on a server other than JP, a JP page (/…/jp/…) of a card, an event, a
+//    song or their stories that is not out on the chosen server yet folds until tapped, unless
+//    the visitor opted in.
 
-import { prefs } from "#lib/prefs/prefs.svelte.js";
 import type { Region } from "#lib/prefs/prefs.js";
 
 type Dated = { readonly releaseAt?: number | null; readonly publishedAt?: number | null };
-
-/** `at` when it is still ahead and spoilers are hidden, else null. */
-export const unreleasedUntil = (
-  at: number | null | undefined,
-  hide: boolean,
-  now: number
-): number | null => (hide && typeof at === "number" && at > now ? at : null);
 
 /** A card's or a costume's release time, or a song's publication time. */
 export const releaseTimeOf = (item: unknown): number | null => {
@@ -25,19 +18,17 @@ export const releaseTimeOf = (item: unknown): number | null => {
   return releaseAt ?? publishedAt ?? null;
 };
 
-/** The date a list shows instead of `item` (a card, a song, a costume), or null to show it. */
-export const hiddenUntil = (item: unknown, now: number = Date.now()): number | null =>
-  unreleasedUntil(releaseTimeOf(item), prefs.current.hideSpoilers, now);
+/** Whether a card, a costume or a song is not out yet: its release is still ahead. */
+export const isUnreleased = (item: unknown, now: number = Date.now()): boolean => {
+  const at = releaseTimeOf(item);
+  return at !== null && at > now;
+};
 
-/** The date a list shows instead of an event (public from its start), or null to show it. */
-export const eventHiddenUntil = (
+/** Whether an event is not out yet: it counts as out from its start. */
+export const eventUnreleased = (
   event: { readonly startAt: number | null },
   now: number = Date.now()
-): number | null => unreleasedUntil(event.startAt, prefs.current.hideSpoilers, now);
-
-/** Whether `item` is unreleased content the visitor chose not to see. */
-export const isHiddenSpoiler = (item: unknown, now: number = Date.now()): boolean =>
-  hiddenUntil(item, now) !== null;
+): boolean => event.startAt !== null && event.startAt > now;
 
 /** What a JP page shows, as the availability check on another server asks for it. */
 export type JpFirstTarget = { readonly kind: "card" | "event" | "music"; readonly id: number };
@@ -60,7 +51,7 @@ export const jpFirstTarget = (pathname: string): JpFirstTarget | null => {
   return null;
 };
 
-/** Whether a JP page may need folding: another server is chosen and the switch is on. */
+/** Whether a JP page may need folding: another server is chosen and unreleased content is hidden. */
 export const checksJpFirst = (
   target: JpFirstTarget | null,
   region: Region,

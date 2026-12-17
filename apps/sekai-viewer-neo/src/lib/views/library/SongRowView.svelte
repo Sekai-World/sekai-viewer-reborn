@@ -5,9 +5,9 @@
   import { formatDate } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import type { SongRow } from "#lib/server/loaders/library.js";
+  import NotOut from "#lib/components/content/NotOut.svelte";
+  import { isUnreleased } from "#lib/spoilers.js";
   import ContentRow from "./ContentRow.svelte";
-  import SpoilerRow from "./SpoilerRow.svelte";
-  import { hiddenUntil } from "#lib/spoilers.js";
   import Thumb from "./Thumb.svelte";
 
   let {
@@ -16,33 +16,29 @@
     value = "level"
   }: { song: SongRow; region: Region; value?: "level" | "date" } = $props();
   const text = useText();
-  const until = $derived(hiddenUntil(song));
 </script>
 
-{#if until !== null}
-  <SpoilerRow at={until} />
-{:else}
-  <ContentRow
-    href={`/music/${region}/${song.id}`}
-    title={song.title}
-    meta={[song.unit ? unitName(text(), song.unit) : null, song.composer]
-      .filter(Boolean)
-      .join(" · ")}
-    value={value === "level"
-      ? song.masterLevel !== null
-        ? `MASTER ${song.masterLevel}`
-        : undefined
-      : formatDate(song.publishedAt, text().locale)}
-    tick={song.unit ? unitColorByCode[song.unit] : null}
-  >
-    {#snippet thumb()}
-      <Thumb
-        src={assets.musicJacket(
-          song.assetBundleName,
-          musicAssetServer(region, song.availableRegions)
-        )}
-        class="size-12"
-      />
-    {/snippet}
-  </ContentRow>
-{/if}
+<ContentRow
+  href={`/music/${region}/${song.id}`}
+  title={song.title}
+  meta={[song.unit ? unitName(text(), song.unit) : null, song.composer].filter(Boolean).join(" · ")}
+  value={value === "level"
+    ? song.masterLevel !== null
+      ? `MASTER ${song.masterLevel}`
+      : undefined
+    : formatDate(song.publishedAt, text().locale)}
+  tick={song.unit ? unitColorByCode[song.unit] : null}
+>
+  {#snippet thumb()}
+    <Thumb
+      src={assets.musicJacket(
+        song.assetBundleName,
+        musicAssetServer(region, song.availableRegions)
+      )}
+      class="size-12"
+    />
+  {/snippet}
+  {#snippet badge()}
+    {#if isUnreleased(song)}<NotOut />{/if}
+  {/snippet}
+</ContentRow>

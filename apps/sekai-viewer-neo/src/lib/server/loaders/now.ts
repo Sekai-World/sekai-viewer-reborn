@@ -16,13 +16,14 @@ import {
   type MasterApi,
   type Region
 } from "@platform/sekai-domain";
-import { optional } from "../api.js";
+import { listSpoiler, optional } from "../api.js";
 import { fetchCardPage } from "./cards.js";
 
 // Now (spec II.1): the current event (or the latest and the next), what runs beside it, the
 // characters' birthdays, the week around today for the desktop timeline, and what is announced
-// ahead (the lists ask for unreleased items too, `spoiler=true`; the view hides them per
-// Settings › Spoilers). A few small list pages side by side; no full-list scans.
+// ahead. Gachas and virtual lives are announced ahead in the game and always come; events, cards
+// and songs not out yet come only when the visitor chose to see them (settings › Spoilers,
+// `listSpoiler`). A few small list pages side by side; no full-list scans.
 
 const DAY_MS = 86_400_000;
 /** The desktop timeline: from four days ago to six days ahead. */
@@ -99,7 +100,7 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
       api.get(`events/${region}/list`, {
         page: 1,
         page_size: 8,
-        spoiler: true,
+        spoiler: listSpoiler(),
         sort_by: "startAt",
         sort_order: "desc"
       })
@@ -126,7 +127,7 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
       api.get(`musics/${region}/list`, {
         page: 1,
         page_size: 10,
-        spoiler: true,
+        spoiler: listSpoiler(),
         sort_by: "publishedAt",
         sort_order: "desc"
       })

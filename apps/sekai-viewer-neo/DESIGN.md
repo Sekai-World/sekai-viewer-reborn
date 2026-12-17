@@ -565,13 +565,16 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   layer always show it, with the trained stars, and the card layer offers no art choice.
 - Unit filters use unit icons, not logos.
 - Region-exclusive content is labeled "Exclusive", never "Limited".
-- Settings › Spoilers has one switch, "Hide what isn't out on your server yet" (on by default,
-  `neo_spoilers`), covering both cases below; there is no separate switch for JP content.
-- Content early in the chosen server's data: lists ask the API
-  for unreleased cards, songs, costumes and events too (`spoiler=true`) and show each as a
-  placeholder with only its release date: no art, no name, no link (`src/lib/spoilers.ts`). An
-  event counts as public from its start. A direct link still opens the item. Gachas and virtual
-  lives are announced ahead in the game and stay as they are.
+- Settings › Spoilers has one switch, "Show what isn't out on your server yet" (off by default,
+  the `neo_unreleased` cookie, which the server reads), covering both cases below; there is no
+  separate switch for JP content.
+- Content early in the chosen server's data (cards, songs, costumes, events): off, the server
+  leaves it out of every list (no `spoiler` on the request; gachas and virtual lives are
+  announced ahead in the game and always come). On, lists include it and each such item carries
+  a dashed "Not out yet" badge (`NotOut`), on rows, tiles and its own page, so it is never
+  mistaken for released content (`src/lib/spoilers.ts`). An event counts as out from its start.
+  A direct link still opens the item. Responses shared by everyone (`/api/schedule`,
+  `/api/me/*/cards`) always include it and filter in the browser.
 - JP content not out on the chosen server yet (servers other than JP): a JP card, event or song page, or its story, that the chosen server does not have yet
   (or has with a later date) folds into "Out on JP first" with "Show anyway" (`JpFirstFold`,
   `/api/available/…`). The check runs in the browser; server-rendered pages never fold.
@@ -588,8 +591,8 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   Now hero; with neither picture it collapses.
 - Now › Upcoming lists what has not started yet, soonest first and at most 8 rows (what runs now
   and when it ends is in the hero and "Happening at the same time"): event starts, gacha starts, Virtual Live shows, card releases, song releases and birthdays (45 days, opening the character); items of
-  one kind at the same time share a row (the names, then "+N"). Not-yet-public items follow the
-  spoiler setting (date and kind only).
+  one kind at the same time share a row (the names, then "+N"). Events, cards and songs not out
+  yet are listed only when the spoiler switch is on.
 - Now ends with News (the server's five newest notices already out, each opening the game's
   page in a new tab; "All news" opens Library › News) and Game versions (every server's app,
   data and asset versions from `versions`, the server in view first). Both stream in after the

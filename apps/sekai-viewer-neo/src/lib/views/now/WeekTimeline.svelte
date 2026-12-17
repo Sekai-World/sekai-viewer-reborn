@@ -5,7 +5,6 @@
   import { characterName } from "#lib/content-labels.js";
   import { formatDateTime, formatMonthDay, formatTime } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
-  import { eventHiddenUntil } from "#lib/spoilers.js";
   import type { NowData } from "#lib/server/loaders/now.js";
   import LayerLink from "../LayerLink.svelte";
 
@@ -39,13 +38,11 @@
   });
   const events: Long[] = $derived(
     data.timelineEvents.map((event) => {
-      // Settings › Spoilers: an event not started yet shows only its dates.
-      const name = eventHiddenUntil(event) === null ? event.name : text().t("spoilers.placeholder");
       return {
         key: `e${event.id}`,
         href: `/event/${data.region}/${event.id}`,
-        label: name,
-        title: `${name} · ${formatDateTime(event.startAt, text().locale)} → ${formatDateTime(
+        label: event.name,
+        title: `${event.name} · ${formatDateTime(event.startAt, text().locale)} → ${formatDateTime(
           event.aggregateAt ?? event.closedAt,
           text().locale
         )}`,

@@ -17,7 +17,7 @@ import {
   type UnitCode
 } from "@platform/sekai-domain";
 import { error } from "@sveltejs/kit";
-import { optional } from "../api.js";
+import { listSpoiler, optional } from "../api.js";
 
 /** A song as lists show it. */
 export type MusicListItem = Pick<
@@ -115,8 +115,7 @@ export const fetchMusicPage = async (
       ...filters(query),
       page,
       page_size: pageSize,
-      // Unreleased songs too: the lists show them as a dated placeholder (src/lib/spoilers.ts).
-      spoiler: true,
+      spoiler: listSpoiler(),
       sort_by: "publishedAt",
       sort_order: order
     });

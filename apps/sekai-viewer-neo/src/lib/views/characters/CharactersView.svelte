@@ -1,10 +1,9 @@
 <script lang="ts">
+  import NotOut from "#lib/components/content/NotOut.svelte";
+  import { isUnreleased } from "#lib/spoilers.js";
   import cakeIcon from "@iconify-icons/mdi/cake-variant";
   import Icon from "#lib/components/Icon.svelte";
   import { THUMB_GRID } from "#lib/components/content/thumb-grid.js";
-  import { hiddenUntil } from "#lib/spoilers.js";
-  import SpoilerRow from "../library/SpoilerRow.svelte";
-  import SpoilerTile from "../library/SpoilerTile.svelte";
   // Characters (spec II.3): pick one of the 26, see who they are and their cards, songs,
   // stories and events. `/characters?c=<id>&tab=cards|songs|story|events` (no tab: profile).
   import {
@@ -253,19 +252,15 @@
         {#if cards.items.length > 0}
           <ul class={[THUMB_GRID, "gap-3"]}>
             {#each cards.items as card (card.id)}
-              {@const until = hiddenUntil(card)}
               <li>
-                {#if until !== null}
-                  <SpoilerTile at={until} />
-                {:else}
-                  <LayerLink
-                    href={`/card/${region}/${card.id}`}
-                    class="flex flex-col gap-1 hover:text-hi"
-                  >
-                    <CardThumb {card} {region} alt={card.prefix} />
-                    <span class="line-clamp-2 text-xs font-bold">{card.prefix}</span>
-                  </LayerLink>
-                {/if}
+                <LayerLink
+                  href={`/card/${region}/${card.id}`}
+                  class="flex flex-col gap-1 hover:text-hi"
+                >
+                  <CardThumb {card} {region} alt={card.prefix} />
+                  {#if isUnreleased(card)}<NotOut class="self-start" />{/if}
+                  <span class="line-clamp-2 text-xs font-bold">{card.prefix}</span>
+                </LayerLink>
               </li>
             {/each}
           </ul>
@@ -338,15 +333,13 @@
             <ul class="grid grid-cols-1 gap-px border border-line bg-line">
               {#each data.cardStories as story (story.cardId)}
                 {@const card = data.cards.items.find((item) => item.id === story.cardId)}
-                {@const until = card ? hiddenUntil(card) : null}
-                {#if until !== null}
-                  <li><SpoilerRow at={until} /></li>
-                {:else if card}
+                {#if card}
                   <li class="flex min-h-16 items-center gap-3 bg-surf px-4 py-2">
                     <LayerLink href={`/card/${region}/${card.id}`} class="w-12 shrink-0">
                       <CardThumb {card} {region} alt={card.prefix} />
                     </LayerLink>
                     <span class="min-w-0 flex-1 truncate font-bold">{card.prefix}</span>
+                    {#if isUnreleased(card)}<NotOut />{/if}
                     {#each story.parts as part (part)}
                       <LayerLink
                         href={`/story/${region}/card/${card.id}-${part}`}

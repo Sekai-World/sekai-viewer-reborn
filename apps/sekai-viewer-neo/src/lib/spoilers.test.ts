@@ -1,44 +1,29 @@
-import { describe, expect, it, vi } from "vitest";
-
-const state = vi.hoisted(() => ({ hideSpoilers: true }));
-vi.mock("#lib/prefs/prefs.svelte.js", () => ({ prefs: { current: state } }));
-
-const {
+import { describe, expect, it } from "vitest";
+import {
   checksJpFirst,
-  eventHiddenUntil,
-  hiddenUntil,
-  isHiddenSpoiler,
+  eventUnreleased,
   isJpFirst,
-  jpFirstTarget,
-  unreleasedUntil
-} = await import("./spoilers.js");
+  isUnreleased,
+  jpFirstTarget
+} from "./spoilers.js";
 
 describe("spoilers", () => {
   const now = 1_000;
 
-  it("shows only the release date of cards, songs and costumes still ahead", () => {
-    expect(hiddenUntil({ releaseAt: 2_000 }, now)).toBe(2_000);
-    expect(hiddenUntil({ publishedAt: 3_000 }, now)).toBe(3_000);
-    expect(hiddenUntil({ releaseAt: 500 }, now)).toBeNull();
-    expect(hiddenUntil({ releaseAt: 1_000 }, now)).toBeNull();
-    expect(hiddenUntil({ startAt: 2_000 }, now)).toBeNull();
-    expect(hiddenUntil({ releaseAt: null }, now)).toBeNull();
-    expect(hiddenUntil(null, now)).toBeNull();
-    expect(isHiddenSpoiler({ releaseAt: 2_000 }, now)).toBe(true);
+  it("calls cards, songs and costumes not out while their release is ahead", () => {
+    expect(isUnreleased({ releaseAt: 2_000 }, now)).toBe(true);
+    expect(isUnreleased({ publishedAt: 3_000 }, now)).toBe(true);
+    expect(isUnreleased({ releaseAt: 500 }, now)).toBe(false);
+    expect(isUnreleased({ releaseAt: 1_000 }, now)).toBe(false);
+    expect(isUnreleased({ startAt: 2_000 }, now)).toBe(false);
+    expect(isUnreleased({ releaseAt: null }, now)).toBe(false);
+    expect(isUnreleased(null, now)).toBe(false);
   });
 
-  it("treats an event as public from its start", () => {
-    expect(eventHiddenUntil({ startAt: 2_000 }, now)).toBe(2_000);
-    expect(eventHiddenUntil({ startAt: 900 }, now)).toBeNull();
-    expect(eventHiddenUntil({ startAt: null }, now)).toBeNull();
-  });
-
-  it("shows everything when the setting is off", () => {
-    state.hideSpoilers = false;
-    expect(hiddenUntil({ releaseAt: 2_000 }, now)).toBeNull();
-    expect(eventHiddenUntil({ startAt: 2_000 }, now)).toBeNull();
-    expect(unreleasedUntil(2_000, false, now)).toBeNull();
-    state.hideSpoilers = true;
+  it("treats an event as out from its start", () => {
+    expect(eventUnreleased({ startAt: 2_000 }, now)).toBe(true);
+    expect(eventUnreleased({ startAt: 900 }, now)).toBe(false);
+    expect(eventUnreleased({ startAt: null }, now)).toBe(false);
   });
 
   it("finds the card, event or song of a JP page", () => {
@@ -52,7 +37,7 @@ describe("spoilers", () => {
     expect(jpFirstTarget("/story/jp/unit/3-1")).toBeNull();
   });
 
-  it("checks JP pages only on another server with the switch on", () => {
+  it("checks JP pages only on another server while unreleased content is hidden", () => {
     const target = { kind: "card", id: 1 } as const;
     expect(checksJpFirst(target, "tw", true)).toBe(true);
     expect(checksJpFirst(target, "jp", true)).toBe(false);

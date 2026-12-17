@@ -3,6 +3,8 @@
   // (characters, attribute) and the search field's text; the query lives in the URL
   // (`/library?c=17,20&attr=cute&q=…`). Results: a few of every kind that matches, each
   // leading to its category for the rest (`src/lib/server/loaders/find.ts`).
+  import NotOut from "#lib/components/content/NotOut.svelte";
+  import { isUnreleased } from "#lib/spoilers.js";
   import close from "@iconify-icons/mdi/close";
   import { cardAttributes } from "@platform/sekai-domain";
   import Icon from "#lib/components/Icon.svelte";
@@ -20,13 +22,11 @@
   import type { AllData } from "#lib/server/loaders/find.js";
   import type { ListPage } from "#lib/server/loaders/library.js";
   import { pendingUrl } from "#lib/pending-url.svelte.js";
-  import { hiddenUntil } from "#lib/spoilers.js";
   import CharacterPicker from "../characters/CharacterPicker.svelte";
   import LayerLink from "../LayerLink.svelte";
   import ContentRow from "./ContentRow.svelte";
   import EventRowView from "./EventRowView.svelte";
   import SongRowView from "./SongRowView.svelte";
-  import SpoilerTile from "./SpoilerTile.svelte";
   import Thumb from "./Thumb.svelte";
   import { isOngoing } from "./event-time.js";
   import {
@@ -141,7 +141,7 @@
   <section class="flex flex-col gap-2" aria-labelledby="find-characters">
     <div class="flex min-h-9 items-center gap-2">
       <h2 id="find-characters" class="text-xs font-bold text-muted">
-        {text().t("find.label.characters")}
+        {text().t("nav.characters")}
       </h2>
       {#if oshi.length > 0}
         <Chip pressed={oshiChosen} onclick={() => go({ characters: oshiChosen ? [] : [...oshi] })}
@@ -150,7 +150,7 @@
       {/if}
     </div>
     <CharacterPicker
-      label={text().t("find.label.characters")}
+      label={text().t("nav.characters")}
       selected={query.characters}
       ontoggle={toggleCharacter}
       size={40}
@@ -207,19 +207,15 @@
             {#snippet action()}{@render more("cards", page)}{/snippet}
             <ul class={[THUMB_GRID, "gap-3"]}>
               {#each page.items as card (card.id)}
-                {@const until = hiddenUntil(card)}
                 <li>
-                  {#if until !== null}
-                    <SpoilerTile at={until} />
-                  {:else}
-                    <LayerLink
-                      href={`/card/${region}/${card.id}`}
-                      class="flex flex-col gap-1 hover:text-hi"
-                    >
-                      <CardThumb {card} {region} alt={card.prefix} />
-                      <span class="line-clamp-2 text-xs font-bold">{card.prefix}</span>
-                    </LayerLink>
-                  {/if}
+                  <LayerLink
+                    href={`/card/${region}/${card.id}`}
+                    class="flex flex-col gap-1 hover:text-hi"
+                  >
+                    <CardThumb {card} {region} alt={card.prefix} />
+                    {#if isUnreleased(card)}<NotOut class="self-start" />{/if}
+                    <span class="line-clamp-2 text-xs font-bold">{card.prefix}</span>
+                  </LayerLink>
                 </li>
               {/each}
             </ul>
@@ -343,19 +339,15 @@
             {#snippet action()}{@render more("costumes", page)}{/snippet}
             <ul class="grid grid-cols-4 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(120px,150px))]">
               {#each page.items as costume (costume.id)}
-                {@const until = hiddenUntil(costume)}
                 <li class="flex flex-col gap-1">
-                  {#if until !== null}
-                    <SpoilerTile at={until} />
-                  {:else}
-                    <Thumb
-                      src={assets.costumeThumbnail(costume.thumbnailAssetBundleName, "jp")}
-                      alt={costume.name}
-                      fit="contain"
-                      class="lanes aspect-square border border-line bg-surf"
-                    />
-                    <span class="line-clamp-2 text-xs font-bold">{costume.name}</span>
-                  {/if}
+                  <Thumb
+                    src={assets.costumeThumbnail(costume.thumbnailAssetBundleName, "jp")}
+                    alt={costume.name}
+                    fit="contain"
+                    class="lanes aspect-square border border-line bg-surf"
+                  />
+                  {#if isUnreleased(costume)}<NotOut class="self-start" />{/if}
+                  <span class="line-clamp-2 text-xs font-bold">{costume.name}</span>
                 </li>
               {/each}
             </ul>

@@ -18,7 +18,7 @@
     timeZoneFor,
     timeZoneModes
   } from "#lib/prefs/prefs.js";
-  import { setRegion } from "#lib/prefs/region.js";
+  import { setRegion, setShowUnreleased } from "#lib/prefs/region.js";
   import StatTile from "./content/StatTile.svelte";
   import { exportBackup } from "#lib/local/backup.js";
   import { local } from "#lib/local/local-store.svelte.js";
@@ -284,9 +284,9 @@
       </h3>
       <div class="flex flex-col gap-px border border-line bg-line">
         <Switch
-          label={t("settings.spoilers.hide")}
-          checked={prefs.current.hideSpoilers}
-          onchange={(checked) => prefs.set("hideSpoilers", checked)}
+          label={t("settings.spoilers.show")}
+          checked={prefs.current.showUnreleased}
+          onchange={setShowUnreleased}
         />
       </div>
     </section>

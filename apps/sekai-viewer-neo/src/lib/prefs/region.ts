@@ -12,3 +12,10 @@ export const setRegion = (region: Region): void => {
   prefs.set("region", region);
   void trackLoad(refreshAll);
 };
+
+/** Settings › Spoilers: lists include unreleased content or leave it out, so the data reloads. */
+export const setShowUnreleased = (show: boolean): void => {
+  if (prefs.current.showUnreleased === show) return;
+  prefs.set("showUnreleased", show);
+  void trackLoad(refreshAll);
+};

@@ -77,16 +77,19 @@ class PrefsState {
 
   /**
    * Puts every setting back to its default (not the local data: oshi, favorites, history…).
-   * Returns whether the server changed, so the caller can reload the page's data.
+   * Returns whether a setting the server reads changed (the server, unreleased content), so the
+   * caller can reload the page's data.
    */
   reset(): boolean {
-    const regionChanged = this.current.region !== defaultPrefs.region;
+    const serverChanged =
+      this.current.region !== defaultPrefs.region ||
+      this.current.showUnreleased !== defaultPrefs.showUnreleased;
     for (const key of Object.keys(defaultPrefs) as (keyof Prefs)[]) {
       if (!samePref(this.current[key], defaultPrefs[key])) {
         this.set(key, structuredClone(defaultPrefs[key]));
       }
     }
-    return regionChanged;
+    return serverChanged;
   }
 
   /** Chooses a motion level; "custom" starts from the effects of the level in use. */
