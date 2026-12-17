@@ -7,7 +7,14 @@
   import { navigate } from "#lib/navigate.js";
   import { pendingUrl } from "#lib/pending-url.svelte.js";
   import type { ExtraPageData } from "#lib/server/loaders/extra-library.js";
-  import { extraHref, newsTags, parseExtraQuery, type NewsQuery } from "../extra/extra-query.js";
+  import {
+    extraHref,
+    newsTagColor,
+    newsTags,
+    parseExtraQuery,
+    type NewsQuery
+  } from "../extra/extra-query.js";
+  import NewsTag from "./NewsTag.svelte";
 
   let { data }: { data: Extract<ExtraPageData, { cat: "news" }> } = $props();
   const text = useText();
@@ -21,15 +28,6 @@
   const go = (change: Partial<NewsQuery>): void =>
     navigate(extraHref({ ...query, ...change }), { replace: true, reset: false });
 
-  const tagLabels = {
-    information: { labelKey: "news.tag.information" },
-    event: { labelKey: "news.tag.event" },
-    gacha: { labelKey: "news.tag.gacha" },
-    music: { labelKey: "news.tag.music" },
-    campaign: { labelKey: "news.tag.campaign" },
-    bug: { labelKey: "news.tag.bug" },
-    update: { labelKey: "news.tag.update" }
-  } as const;
   const period = (startAt: number, endAt: number | null): string =>
     endAt === null
       ? formatDate(startAt, text().locale)
@@ -45,8 +43,9 @@
       {#each newsTags as tag (tag)}
         <Chip
           pressed={query.tag === tag}
+          dot={newsTagColor(tag)}
           onclick={() => go({ tag: query.tag === tag ? null : tag })}
-          >{text().t(tagLabels[tag].labelKey)}</Chip
+          >{text().t(`news.tag.${tag}`)}</Chip
         >
       {/each}
     </div>
@@ -74,10 +73,7 @@
                 item.url && "hover:text-hi"
               ]}
             >
-              <span
-                class="w-20 shrink-0 border border-line2 px-1.5 py-0.5 text-center text-[11px] font-bold"
-                >{text().t(tagLabels[item.tag].labelKey)}</span
-              >
+              <NewsTag tag={item.tag} />
               <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span class="line-clamp-2 font-bold">{item.title}</span>
                 <span class="font-mono text-xs text-muted">{period(item.startAt, item.endAt)}</span>

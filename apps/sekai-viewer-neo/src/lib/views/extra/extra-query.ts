@@ -95,6 +95,8 @@ export const newsTags: readonly NewsTag[] = [
   "bug",
   "update"
 ];
+/** A news category's color (`--news-<tag>` in src/app.css). */
+export const newsTagColor = (tag: NewsTag): string => `var(--news-${tag})`;
 export type NewsQuery = { readonly cat: "news"; readonly q: string; readonly tag: NewsTag | null };
 
 export type ExtraQuery =

@@ -5,6 +5,7 @@
   import { formatMonthDay } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import type { NewsItem } from "#lib/server/loaders/news.js";
+  import NewsTag from "../news/NewsTag.svelte";
 
   let { news }: { news: Promise<readonly NewsItem[] | null> } = $props();
   const text = useText();
@@ -41,10 +42,7 @@
               <span class="w-11 shrink-0 font-mono text-xs text-muted"
                 >{formatMonthDay(item.startAt, text().locale)}</span
               >
-              <span
-                class="hidden w-20 shrink-0 border border-line2 px-1.5 py-0.5 text-center text-[11px] font-bold sm:block"
-                >{text().t(`news.tag.${item.tag}`)}</span
-              >
+              <NewsTag tag={item.tag} class="hidden sm:block" />
               <span class="line-clamp-2 min-w-0 flex-1 text-sm font-bold">{item.title}</span>
               {#if item.url}
                 <span class="sr-only">{text().t("news.opensNewTab")}</span>

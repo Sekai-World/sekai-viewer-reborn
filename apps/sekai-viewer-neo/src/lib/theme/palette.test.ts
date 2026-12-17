@@ -176,3 +176,35 @@ describe("autoAccent", () => {
     expect(now).toEqual(Object.values(accentColors));
   });
 });
+
+describe("news category colors", () => {
+  it("read at 4.5:1 on every theme's surf and bg in both modes", () => {
+    const css = readFileSync(new URL("../../app.css", import.meta.url), "utf8");
+    const block = (selector: string): string => {
+      const start = css.indexOf(`${selector} {`);
+      return css.slice(start, css.indexOf("}", start));
+    };
+    const newsColors = (selector: string): string[] =>
+      [...block(selector).matchAll(/--news-[a-z]+:\s*(#[0-9a-f]{6});/g)].map((match) => match[1]);
+    const light = newsColors(":root");
+    const dark = newsColors(":root.dark");
+    expect(light).toHaveLength(7);
+    expect(dark).toHaveLength(7);
+    for (const seed of [...characterIds.map((id) => characterColor(id)), ...extremes]) {
+      const palette = derivePalette(seed);
+      for (const [colors, tokens] of [
+        [light, palette.light],
+        [dark, palette.dark]
+      ] as const) {
+        for (const color of colors) {
+          for (const surface of [tokens.surf, tokens.bg]) {
+            expect(
+              contrast(color, surface),
+              `${color} on ${surface} (${seed})`
+            ).toBeGreaterThanOrEqual(4.5);
+          }
+        }
+      }
+    }
+  });
+});

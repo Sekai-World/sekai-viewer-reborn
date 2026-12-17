@@ -45,9 +45,14 @@ color).
 | `brand-tint` | `#00635a` | `#00574f` | "VIEWER" in the wordmark, text on `brand`            |
 | `now`        | `#e6005a` |           | "Happening now" only: countdowns, ON AIR, new marks  |
 
-- The theme color is the brand. `now` is the only other strong color and means "live right now";
-  it is rose (`#e6005a`), coral (`#ff4d3d`) or amber (`#ffb224`), never derived from the theme
+- The theme color is the brand. `now` is the only other strong color (besides the news
+  categories' labels, below) and means "live right now"; it is rose (`#e6005a`), coral (`#ff4d3d`) or amber (`#ffb224`), never derived from the theme
   color (see Theme color).
+- News categories have fixed colors of their own (`--news-<tag>` in `src/app.css`, the same on
+  every theme): the notice's label is outlined and lettered in it (`NewsTag`), and the category
+  filter chips carry it as a dot. Each reads at 4.5:1 on every theme's `surf` and `bg`
+  (`palette.test.ts`). Information slate, Event orange, Gacha purple, Music blue, Campaign
+  green, Bug red, Update amber.
 - Unit and character colors appear only as ticks (a 6 px bar or a ring), never as fills
   behind text.
 - Text on `brand` and `hero` is `brand-fg` (dark ink on a light theme color, white on a dark one); text never sits on `now`.
@@ -192,7 +197,8 @@ is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` wit
   address (`/library?cat=fixtures&genre=2&q=…`): filter chips and selects above the results,
   the count on the right. Fixtures, story missions and sound tracks load 48 at a time with Show
   more. Name search: Fixtures, Materials, Secret shop, Sound tracks, News. A news item opens the
-  game's own notice page in a new tab. Sound tracks share one player: starting one stops the
+  game's own notice page in a new tab; its category shows in the category's color (see Color).
+  Sound tracks share one player: starting one stops the
   last. Item icons sit in `ICON_GRID` (materials, rewards) and `FIXTURE_GRID` (fixtures) and never
   stretch to fill the row.
 - The Songs tab's **Play all** queues every released song of its filter and order (Player).

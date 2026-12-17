@@ -27,6 +27,14 @@
   --lane: color-mix(in srgb, #008074 9%, transparent);
   --scrim: color-mix(in srgb, #0f2724 45%, transparent);
   --now: #e6005a;
+  /* News categories (DESIGN.md › Color): fixed, whatever the theme; 4.5:1 on surf and bg. */
+  --news-information: #56677a;
+  --news-event: #c2410c;
+  --news-gacha: #9333ea;
+  --news-music: #1d64d8;
+  --news-campaign: #15803d;
+  --news-bug: #d02020;
+  --news-update: #b45309;
 
   --m-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --m-ease-in: cubic-bezier(0.4, 0, 1, 1);
@@ -73,6 +81,13 @@
   --brand-tint: #00574f;
   --lane: color-mix(in srgb, #33ccbb 8%, transparent);
   --scrim: rgb(0 0 0 / 0.62);
+  --news-information: #a3b3c4;
+  --news-event: #fb923c;
+  --news-gacha: #c084fc;
+  --news-music: #60a5fa;
+  --news-campaign: #4ade80;
+  --news-bug: #f87171;
+  --news-update: #fbbf24;
   color-scheme: dark;
 }
 
