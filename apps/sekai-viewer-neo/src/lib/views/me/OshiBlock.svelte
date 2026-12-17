@@ -5,6 +5,7 @@
   import { daysUntil, regionTimeZones, type MonthDay, type Region } from "@platform/sekai-domain";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import { characterName } from "#lib/content-labels.js";
+  import { formatMonthDay } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import { openLayer } from "#lib/layers/controller.js";
   import { exportBackup } from "#lib/local/backup.js";
@@ -37,11 +38,11 @@
   const birthdayLabel = (id: number): string | null => {
     const birthday = birthdays[id];
     if (!birthday) return null;
-    const date = new Intl.DateTimeFormat(text().locale, {
-      month: "numeric",
-      day: "numeric",
-      timeZone: "UTC"
-    }).format(Date.UTC(2000, birthday.month - 1, birthday.day));
+    const date = formatMonthDay(
+      Date.UTC(2000, birthday.month - 1, birthday.day),
+      text().locale,
+      "UTC"
+    );
     const days = daysUntil(birthday, now, regionTimeZones[region]);
     return days === 0
       ? text().f("me.oshi.birthdayToday", { date })

@@ -1,6 +1,7 @@
 // Label keys of virtual live values (packages/i18n-source/sekai-viewer-neo/live.json) and the
 // time helpers the live layer shows its shows with.
 import { zoneOffset } from "@platform/sekai-domain";
+import { formatMonthDay, formatTime } from "#lib/format.js";
 
 export const liveTypeLabelKeys: Readonly<Record<string, { readonly labelKey: string }>> = {
   normal: { labelKey: "live.type.normal" },
@@ -39,16 +40,16 @@ export const utcLabel = (at: number, timeZone: string): string => {
   return `UTC${sign}${hours}${minutes ? `:${String(minutes).padStart(2, "0")}` : ""}`;
 };
 
+/** A show's time in `timeZone`, in the chosen clock (settings › Time). */
 export const formatClock = (at: number, locale: string, timeZone: string): string =>
-  new Intl.DateTimeFormat(locale, { timeZone, hour: "2-digit", minute: "2-digit" }).format(at);
+  formatTime(at, locale, timeZone);
 
+/** A show's day in `timeZone`: the month and day in the chosen order, and the weekday. */
 export const formatDay = (at: number, locale: string, timeZone: string): string =>
-  new Intl.DateTimeFormat(locale, {
+  `${formatMonthDay(at, locale, timeZone)} (${new Intl.DateTimeFormat(locale, {
     timeZone,
-    month: "numeric",
-    day: "numeric",
     weekday: "short"
-  }).format(at);
+  }).format(at)})`;
 
 /** Days, hours and minutes until `end` (rounded up to the minute). */
 export const timeLeft = (end: number, now: number) => {

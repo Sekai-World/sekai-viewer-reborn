@@ -389,6 +389,11 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   then resets every setting, the server included; the interface language and local data stay),
   the settings, and a live preview built from the server's public schedule. Phones keep one
   column.
+- Time (Time and reminders): times show in the visitor's zone or the server's; dates in the
+  interface language's way (Auto) or a fixed order (Y/M/D, M/D/Y, D/M/Y, Y-M-D); and the clock
+  as the language has it (Auto), 24-hour or 12-hour. Every date and time goes through
+  `src/lib/format.ts`, which reads them (`displayFormat`, `displayTimeZone`). Saved in
+  localStorage: `neo_time_zone`, `neo_date_format`, `neo_clock`.
 - Reminders (Time and reminders): an event starts (on) and ends in 1 hour (on), for every event
   of the chosen servers; the oshi's birthday at midnight (on); the oshi's new card at release
   (off); and virtual live shows the visitor asked to be reminded of (off). "Servers" picks which

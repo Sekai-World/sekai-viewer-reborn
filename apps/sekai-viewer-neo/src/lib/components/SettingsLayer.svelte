@@ -16,9 +16,12 @@
     storyFontPx,
     storyFontSizes,
     themeModes,
+    clockModes,
+    dateFormats,
     timeZoneFor,
     timeZoneModes
   } from "#lib/prefs/prefs.js";
+  import { formatDateTime } from "#lib/format.js";
   import { setRegion, setShowUnreleased } from "#lib/prefs/region.js";
   import StatTile from "./content/StatTile.svelte";
   import { exportBackup } from "#lib/local/backup.js";
@@ -151,18 +154,24 @@
     server: { labelKey: "settings.time.server" }
   } as const;
 
-  // An example of how times read with the chosen time zone.
+  // An example of how times read with the chosen time zone, date order and clock.
   const now = Date.now();
-  const exampleTime = $derived(
+  const zoneName = $derived(
     new Intl.DateTimeFormat(text().locale, {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
       timeZone: timeZoneFor(prefs.current),
       timeZoneName: "short"
-    }).format(now)
+    })
+      .formatToParts(now)
+      .find((part) => part.type === "timeZoneName")?.value ?? ""
   );
+  const exampleTime = $derived(`${formatDateTime(now, text().locale)} ${zoneName}`);
+  const dateFormatLabels: Record<string, string> = {
+    ymd: "Y/M/D",
+    mdy: "M/D/Y",
+    dmy: "D/M/Y",
+    iso: "Y-M-D"
+  };
+  const clockLabels: Record<string, string> = { "24h": "24h", "12h": "12h" };
 
   // ---- local data ----
   let exported = $state<{ name: string; size: number } | null>(null);
@@ -396,6 +405,28 @@
             }))}
             value={prefs.current.timeZone}
             onchange={(value) => prefs.set("timeZone", value)}
+          />
+          <span class="text-sm font-bold">{t("settings.time.dates")}</span>
+          <Segmented
+            label={t("settings.time.dates")}
+            mono
+            options={dateFormats.map((format) => ({
+              value: format,
+              label: format === "auto" ? t("settings.time.auto") : dateFormatLabels[format]
+            }))}
+            value={prefs.current.dateFormat}
+            onchange={(value) => prefs.set("dateFormat", value)}
+          />
+          <span class="text-sm font-bold">{t("settings.time.clock")}</span>
+          <Segmented
+            label={t("settings.time.clock")}
+            mono
+            options={clockModes.map((mode) => ({
+              value: mode,
+              label: mode === "auto" ? t("settings.time.auto") : clockLabels[mode]
+            }))}
+            value={prefs.current.clock}
+            onchange={(value) => prefs.set("clock", value)}
           />
           <span class="font-mono text-xs"
             >{text().f("settings.time.example", { time: exampleTime })}</span

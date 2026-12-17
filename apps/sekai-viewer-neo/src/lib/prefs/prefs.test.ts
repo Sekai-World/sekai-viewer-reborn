@@ -41,6 +41,8 @@ describe("prefs", () => {
     savePref("showUnreleased", true, "");
     savePref("reminderRegions", ["jp", "tw"], "");
     savePref("timeZone", "server", "");
+    savePref("dateFormat", "dmy", "");
+    savePref("clock", "24h", "");
     savePref("storyFontSize", "l", "");
     savePref(
       "reminders",
@@ -59,6 +61,8 @@ describe("prefs", () => {
       showUnreleased: true,
       reminderRegions: ["jp", "tw"],
       timeZone: "server",
+      dateFormat: "dmy",
+      clock: "24h",
       storyFontSize: "l",
       reminders: { eventStart: false, eventEnd: false, birthday: true, oshiCard: true, live: false }
     });

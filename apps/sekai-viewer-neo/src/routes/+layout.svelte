@@ -33,7 +33,7 @@
   import { prefs } from "#lib/prefs/prefs.svelte.js";
   import { startReminders } from "#lib/reminders/scheduler.js";
   import { timeZoneFor } from "#lib/prefs/prefs.js";
-  import { displayTimeZone } from "#lib/prefs/display-time-zone.svelte.js";
+  import { displayFormat, displayTimeZone } from "#lib/prefs/display-time-zone.svelte.js";
   import { requestSearchFocus } from "#lib/search-focus.js";
   import { backgroundLoad } from "#lib/loading.svelte.js";
   import { vocalName } from "#lib/views/song/vocal-label.js";
@@ -104,6 +104,8 @@
   // Dates and times follow Settings › Time.
   $effect(() => {
     displayTimeZone.current = timeZoneFor(prefs.current);
+    displayFormat.date = prefs.current.dateFormat;
+    displayFormat.clock = prefs.current.clock;
   });
 
   $effect(() => {

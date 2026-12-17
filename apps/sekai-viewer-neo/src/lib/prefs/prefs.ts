@@ -43,6 +43,14 @@ export type Region = (typeof regions)[number];
 export const timeZoneModes = ["local", "server"] as const;
 export type TimeZoneMode = (typeof timeZoneModes)[number];
 
+/** How dates read (settings › Time): the interface language's way, or a fixed order. */
+export const dateFormats = ["auto", "ymd", "mdy", "dmy", "iso"] as const;
+export type DateFormat = (typeof dateFormats)[number];
+
+/** The clock times read in (settings › Time): the interface language's, 24-hour or 12-hour. */
+export const clockModes = ["auto", "24h", "12h"] as const;
+export type ClockMode = (typeof clockModes)[number];
+
 /** The story reader's text size (settings › Appearance). */
 export const storyFontSizes = ["s", "m", "l"] as const;
 export type StoryFontSize = (typeof storyFontSizes)[number];
@@ -59,6 +67,8 @@ export const ACCENT_STORAGE_KEY = "neo_accent";
 export const SHORTCUTS_STORAGE_KEY = "neo_shortcuts";
 export const THEME_STORAGE_KEY = "neo_theme";
 export const TIME_ZONE_STORAGE_KEY = "neo_time_zone";
+export const DATE_FORMAT_STORAGE_KEY = "neo_date_format";
+export const CLOCK_STORAGE_KEY = "neo_clock";
 export const STORY_FONT_STORAGE_KEY = "neo_story_font";
 export const REMINDERS_STORAGE_KEY = "neo_reminders";
 export const REMINDER_REGIONS_STORAGE_KEY = "neo_reminder_regions";
@@ -88,6 +98,8 @@ export type Prefs = {
    */
   showUnreleased: boolean;
   timeZone: TimeZoneMode;
+  dateFormat: DateFormat;
+  clock: ClockMode;
   storyFontSize: StoryFontSize;
   reminders: ReminderPrefs;
   /** The servers whose events and cards are reminded of; null follows the chosen server. */
@@ -105,6 +117,8 @@ export const defaultPrefs: Readonly<Prefs> = {
   region: "jp",
   showUnreleased: false,
   timeZone: "local",
+  dateFormat: "auto",
+  clock: "auto",
   storyFontSize: "m",
   reminders: { eventStart: true, eventEnd: true, birthday: true, oshiCard: false, live: false },
   reminderRegions: null
@@ -187,6 +201,8 @@ export const readPrefs = (): Prefs => {
     ),
     showUnreleased: readCookie(cookie, UNRELEASED_COOKIE_NAME) === "on",
     timeZone: pick(timeZoneModes, readStorage(TIME_ZONE_STORAGE_KEY), defaultPrefs.timeZone),
+    dateFormat: pick(dateFormats, readStorage(DATE_FORMAT_STORAGE_KEY), defaultPrefs.dateFormat),
+    clock: pick(clockModes, readStorage(CLOCK_STORAGE_KEY), defaultPrefs.clock),
     storyFontSize: pick(
       storyFontSizes,
       readStorage(STORY_FONT_STORAGE_KEY),
@@ -242,6 +258,12 @@ export const savePref = <K extends keyof Prefs>(
       break;
     case "timeZone":
       writeStorage(TIME_ZONE_STORAGE_KEY, value === "local" ? null : (value as string));
+      break;
+    case "dateFormat":
+      writeStorage(DATE_FORMAT_STORAGE_KEY, value === "auto" ? null : (value as string));
+      break;
+    case "clock":
+      writeStorage(CLOCK_STORAGE_KEY, value === "auto" ? null : (value as string));
       break;
     case "storyFontSize":
       writeStorage(STORY_FONT_STORAGE_KEY, value === "m" ? null : (value as string));
@@ -299,6 +321,8 @@ export const settingStorageKeys = [
   SHORTCUTS_STORAGE_KEY,
   THEME_STORAGE_KEY,
   TIME_ZONE_STORAGE_KEY,
+  DATE_FORMAT_STORAGE_KEY,
+  CLOCK_STORAGE_KEY,
   STORY_FONT_STORAGE_KEY,
   REMINDERS_STORAGE_KEY,
   REMINDER_REGIONS_STORAGE_KEY

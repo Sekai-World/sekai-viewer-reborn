@@ -4,8 +4,7 @@
   import Section from "#lib/components/content/Section.svelte";
   import { useText } from "#lib/i18n/context.js";
   import { local } from "#lib/local/local-store.svelte.js";
-  import { prefs } from "#lib/prefs/prefs.svelte.js";
-  import { timeZoneFor } from "#lib/prefs/prefs.js";
+  import { formatDateTime } from "#lib/format.js";
   import LayerLink from "../LayerLink.svelte";
   import { continueReading, storyHref } from "./me-data.js";
   import StoryLabel from "./StoryLabel.svelte";
@@ -21,12 +20,7 @@
     gacha: { labelKey: "layer.gacha" },
     virtualLive: { labelKey: "layer.virtualLive" }
   };
-  const when = (time: number): string =>
-    new Intl.DateTimeFormat(text().locale, {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: timeZoneFor(prefs.current)
-    }).format(time);
+  const when = (time: number): string => formatDateTime(time, text().locale);
 
   const empty = $derived(!reading && !local.data.lastFind && local.data.viewed.length === 0);
 </script>

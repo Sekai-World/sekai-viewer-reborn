@@ -1,39 +1,106 @@
-// Numbers, dates and durations in the interface language. Dates and times show in the time zone of
-// Settings › Time (the visitor's own by default).
+// Numbers, dates and durations in the interface language. Dates and times show in the time zone,
+// date order and clock of Settings › Time (by default the visitor's own zone, and the order and
+// clock of the interface language).
 
-import { displayTimeZone } from "#lib/prefs/display-time-zone.svelte.js";
+import { displayFormat, displayTimeZone } from "#lib/prefs/display-time-zone.svelte.js";
 
-/** Date and time options with the chosen time zone. */
-const zoned = (options: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOptions =>
-  displayTimeZone.current ? { ...options, timeZone: displayTimeZone.current } : options;
+/** Date and time options with the chosen time zone (or `timeZone`) and clock. */
+const zoned = (
+  options: Intl.DateTimeFormatOptions,
+  timeZone: string | undefined = displayTimeZone.current
+): Intl.DateTimeFormatOptions => ({
+  ...options,
+  ...(timeZone ? { timeZone } : {}),
+  ...(displayFormat.clock === "24h"
+    ? { hourCycle: "h23" as const }
+    : displayFormat.clock === "12h"
+      ? { hourCycle: "h12" as const }
+      : {})
+});
+
+/** The year, month and day of `time` in the chosen zone, zero-padded. */
+const dateParts = (time: number, timeZone?: string) => {
+  const parts = new Intl.DateTimeFormat(
+    "en-US",
+    zoned({ year: "numeric", month: "2-digit", day: "2-digit" }, timeZone)
+  ).formatToParts(time);
+  const part = (type: string): string => parts.find((each) => each.type === type)?.value ?? "";
+  return { year: part("year"), month: part("month"), day: part("day") };
+};
 
 export const formatNumber = (value: number | null | undefined, locale: string): string =>
   value === null || value === undefined ? "—" : new Intl.NumberFormat(locale).format(value);
 
-/** "12/14" style month and day. */
-export const formatMonthDay = (time: number | null | undefined, locale: string): string =>
-  time
-    ? new Intl.DateTimeFormat(locale, zoned({ month: "numeric", day: "numeric" })).format(time)
-    : "—";
+/** Month and day, such as "12/14" (or "14/12" for day-first orders). */
+export const formatMonthDay = (
+  time: number | null | undefined,
+  locale: string,
+  timeZone?: string
+): string => {
+  if (!time) return "—";
+  const order = displayFormat.date;
+  if (order === "auto") {
+    return new Intl.DateTimeFormat(
+      locale,
+      zoned({ month: "numeric", day: "numeric" }, timeZone)
+    ).format(time);
+  }
+  const { month, day } = dateParts(time, timeZone);
+  if (order === "iso") return `${month}-${day}`;
+  const [m, d] = [Number(month), Number(day)];
+  return order === "dmy" ? `${d}/${m}` : `${m}/${d}`;
+};
 
 /** Date with the year in numbers, such as "2026/12/14". */
-export const formatDate = (time: number | null | undefined, locale: string): string =>
+export const formatDate = (
+  time: number | null | undefined,
+  locale: string,
+  timeZone?: string
+): string => {
+  if (!time) return "—";
+  const order = displayFormat.date;
+  if (order === "auto") {
+    return new Intl.DateTimeFormat(
+      locale,
+      zoned({ year: "numeric", month: "2-digit", day: "2-digit" }, timeZone)
+    ).format(time);
+  }
+  const { year, month, day } = dateParts(time, timeZone);
+  switch (order) {
+    case "ymd":
+      return `${year}/${month}/${day}`;
+    case "mdy":
+      return `${month}/${day}/${year}`;
+    case "dmy":
+      return `${day}/${month}/${year}`;
+    case "iso":
+      return `${year}-${month}-${day}`;
+  }
+};
+
+export const formatTime = (
+  time: number | null | undefined,
+  locale: string,
+  timeZone?: string
+): string =>
   time
-    ? new Intl.DateTimeFormat(
-        locale,
-        zoned({ year: "numeric", month: "2-digit", day: "2-digit" })
-      ).format(time)
+    ? new Intl.DateTimeFormat(locale, zoned({ timeStyle: "short" }, timeZone)).format(time)
     : "—";
 
-export const formatDateTime = (time: number | null | undefined, locale: string): string =>
-  time
-    ? new Intl.DateTimeFormat(locale, zoned({ dateStyle: "medium", timeStyle: "short" })).format(
-        time
-      )
-    : "—";
-
-export const formatTime = (time: number | null | undefined, locale: string): string =>
-  time ? new Intl.DateTimeFormat(locale, zoned({ timeStyle: "short" })).format(time) : "—";
+export const formatDateTime = (
+  time: number | null | undefined,
+  locale: string,
+  timeZone?: string
+): string => {
+  if (!time) return "—";
+  if (displayFormat.date === "auto") {
+    return new Intl.DateTimeFormat(
+      locale,
+      zoned({ dateStyle: "medium", timeStyle: "short" }, timeZone)
+    ).format(time);
+  }
+  return `${formatDate(time, locale, timeZone)} ${formatTime(time, locale, timeZone)}`;
+};
 
 export type Remaining = { readonly days: number; readonly clock: string; readonly past: boolean };
 

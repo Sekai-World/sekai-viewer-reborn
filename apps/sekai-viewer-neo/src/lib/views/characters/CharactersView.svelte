@@ -22,7 +22,7 @@
   import Section from "#lib/components/content/Section.svelte";
   import Tabs from "#lib/components/content/Tabs.svelte";
   import { characterName, rarityName, unitName } from "#lib/content-labels.js";
-  import { formatDate, remaining } from "#lib/format.js";
+  import { formatDate, formatMonthDay, remaining } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import { pageUrl } from "#lib/layers/controller.js";
   import { local } from "#lib/local/local-store.svelte.js";
@@ -70,8 +70,10 @@
   const birthdayDays = $derived(data.birthday ? daysUntil(data.birthday, data.now) : null);
   const birthdayLabel = $derived(
     data.birthday
-      ? new Intl.DateTimeFormat(text().locale, { month: "numeric", day: "numeric" }).format(
-          new Date(2000, data.birthday.month - 1, data.birthday.day)
+      ? formatMonthDay(
+          Date.UTC(2000, data.birthday.month - 1, data.birthday.day),
+          text().locale,
+          "UTC"
         )
       : null
   );
