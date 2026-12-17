@@ -39,9 +39,14 @@ describe("prefs", () => {
     savePref("accent", "amber", "");
     savePref("shortcuts", false, "");
     savePref("showUnreleased", true, "");
+    savePref("reminderRegions", ["jp", "tw"], "");
     savePref("timeZone", "server", "");
     savePref("storyFontSize", "l", "");
-    savePref("reminders", { eventEnd: false, birthday: true, oshiCard: true, live: false }, "");
+    savePref(
+      "reminders",
+      { eventStart: false, eventEnd: false, birthday: true, oshiCard: true, live: false },
+      ""
+    );
     expect(readPrefs()).toEqual({
       themeMode: "dark",
       region: "tw",
@@ -52,9 +57,10 @@ describe("prefs", () => {
       accent: "amber",
       shortcuts: false,
       showUnreleased: true,
+      reminderRegions: ["jp", "tw"],
       timeZone: "server",
       storyFontSize: "l",
-      reminders: { eventEnd: false, birthday: true, oshiCard: true, live: false }
+      reminders: { eventStart: false, eventEnd: false, birthday: true, oshiCard: true, live: false }
     });
   });
 

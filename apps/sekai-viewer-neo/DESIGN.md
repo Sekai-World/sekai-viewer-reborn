@@ -389,13 +389,17 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   then resets every setting, the server included; the interface language and local data stay),
   the settings, and a live preview built from the server's public schedule. Phones keep one
   column.
-- Reminders (Time and reminders): an event ends in 1 hour (viewed events only; on), the oshi's
-  birthday at midnight (on), the oshi's new card at release (off), and virtual live shows the
-  visitor asked to be reminded of (off). They are browser notifications shown only while a tab
-  of the site is open (no push server); one missed by under 15 minutes still shows when a tab
-  opens, and each shows once across reloads and tabs (`neo_reminders_shown`). Data comes from
-  the public, edge-cached `/api/schedule/<region>` plus local data (`src/lib/reminders`).
-  Saved in localStorage: `neo_reminders`.
+- Reminders (Time and reminders): an event starts (on) and ends in 1 hour (on), for every event
+  of the chosen servers; the oshi's birthday at midnight (on); the oshi's new card at release
+  (off); and virtual live shows the visitor asked to be reminded of (off). "Servers" picks which
+  servers' events and cards are reminded of (several at once; by default the server in use, and
+  at least one stays chosen); notifications name the server. They are browser notifications
+  shown only while a tab of the site is open (no push server); one missed by under 15 minutes
+  still shows when a tab opens, and each shows once across reloads and tabs
+  (`neo_reminders_shown`). Data comes from the public, edge-cached `/api/schedule/<region>`
+  (events running or starting within two weeks, cards released lately or within two weeks) plus
+  local data (`src/lib/reminders`). Saved in localStorage: `neo_reminders`,
+  `neo_reminder_regions`.
 
 ## Motion
 

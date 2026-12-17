@@ -15,6 +15,7 @@ export default defineConfig({
       { find: /^\$app\/state$/, replacement: testModule("app-state.ts") },
       { find: /^\$app\/navigation$/, replacement: testModule("app-navigation.ts") },
       { find: /^\$app\/server$/, replacement: testModule("app-server.ts") },
+      { find: /^\$app\/paths$/, replacement: testModule("app-paths.ts") },
       ...createSvelteKitEnvironmentAliases(import.meta.url, { includeAppEnvironment: true })
     ],
     conditions: ["browser", "node", "module-sync"]

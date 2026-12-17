@@ -48,7 +48,7 @@ export const storyFontSizes = ["s", "m", "l"] as const;
 export type StoryFontSize = (typeof storyFontSizes)[number];
 
 /** The browser reminders of settings › Time and reminders (src/lib/reminders). */
-export const reminderKinds = ["eventEnd", "birthday", "oshiCard", "live"] as const;
+export const reminderKinds = ["eventStart", "eventEnd", "birthday", "oshiCard", "live"] as const;
 export type ReminderKind = (typeof reminderKinds)[number];
 export type ReminderPrefs = Readonly<Record<ReminderKind, boolean>>;
 
@@ -61,6 +61,7 @@ export const THEME_STORAGE_KEY = "neo_theme";
 export const TIME_ZONE_STORAGE_KEY = "neo_time_zone";
 export const STORY_FONT_STORAGE_KEY = "neo_story_font";
 export const REMINDERS_STORAGE_KEY = "neo_reminders";
+export const REMINDER_REGIONS_STORAGE_KEY = "neo_reminder_regions";
 /**
  * Settings › Spoilers, as a cookie of this site only: the server reads it to ask the master API
  * for unreleased items too (`spoiler=true`).
@@ -89,6 +90,8 @@ export type Prefs = {
   timeZone: TimeZoneMode;
   storyFontSize: StoryFontSize;
   reminders: ReminderPrefs;
+  /** The servers whose events and cards are reminded of; null follows the chosen server. */
+  reminderRegions: readonly Region[] | null;
 };
 
 export const defaultPrefs: Readonly<Prefs> = {
@@ -103,7 +106,8 @@ export const defaultPrefs: Readonly<Prefs> = {
   showUnreleased: false,
   timeZone: "local",
   storyFontSize: "m",
-  reminders: { eventEnd: true, birthday: true, oshiCard: false, live: false }
+  reminders: { eventStart: true, eventEnd: true, birthday: true, oshiCard: false, live: false },
+  reminderRegions: null
 };
 
 const pick = <T extends string>(values: readonly T[], value: string | null, fallback: T): T =>
@@ -125,6 +129,24 @@ const parseReminders = (raw: string | null): ReminderPrefs => {
     })
   ) as ReminderPrefs;
 };
+
+/** The stored reminder servers, in the order of `regions`; none or nothing valid is null. */
+const parseReminderRegions = (raw: string | null): readonly Region[] | null => {
+  let stored: unknown;
+  try {
+    stored = raw === null ? null : JSON.parse(raw);
+  } catch {
+    stored = null;
+  }
+  if (!Array.isArray(stored)) return null;
+  const chosen = regions.filter((region) => stored.includes(region));
+  return chosen.length > 0 ? chosen : null;
+};
+
+/** The servers reminders cover: the chosen ones, or the server in use. */
+export const reminderRegionsFor = (
+  prefs: Pick<Prefs, "region" | "reminderRegions">
+): readonly Region[] => prefs.reminderRegions ?? [prefs.region];
 
 const readStorage = (key: string): string | null => {
   try {
@@ -170,7 +192,8 @@ export const readPrefs = (): Prefs => {
       readStorage(STORY_FONT_STORAGE_KEY),
       defaultPrefs.storyFontSize
     ),
-    reminders: parseReminders(readStorage(REMINDERS_STORAGE_KEY))
+    reminders: parseReminders(readStorage(REMINDERS_STORAGE_KEY)),
+    reminderRegions: parseReminderRegions(readStorage(REMINDER_REGIONS_STORAGE_KEY))
   };
 };
 
@@ -229,6 +252,9 @@ export const savePref = <K extends keyof Prefs>(
         samePref(value, defaultPrefs.reminders) ? null : JSON.stringify(value)
       );
       break;
+    case "reminderRegions":
+      writeStorage(REMINDER_REGIONS_STORAGE_KEY, value === null ? null : JSON.stringify(value));
+      break;
   }
 };
 
@@ -274,7 +300,8 @@ export const settingStorageKeys = [
   THEME_STORAGE_KEY,
   TIME_ZONE_STORAGE_KEY,
   STORY_FONT_STORAGE_KEY,
-  REMINDERS_STORAGE_KEY
+  REMINDERS_STORAGE_KEY,
+  REMINDER_REGIONS_STORAGE_KEY
 ] as const;
 
 /** Whether the page renders dark for `mode` and the system preference. */

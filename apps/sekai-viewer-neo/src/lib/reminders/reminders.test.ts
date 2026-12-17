@@ -21,6 +21,7 @@ const schedule: Schedule = {
   region: "jp",
   at: now,
   events: [
+    { id: 231, name: "Next event", startAt: now + 4 * HOUR, endAt: now + 7 * 24 * HOUR },
     { id: 230, name: "Current event", startAt: now - 5 * 24 * HOUR, endAt: now + 3 * HOUR },
     { id: 229, name: "Past event", startAt: now - 12 * 24 * HOUR, endAt: now - 4 * 24 * HOUR }
   ],
@@ -61,39 +62,64 @@ const schedule: Schedule = {
 };
 
 const input = (overrides: Partial<ReminderInput> = {}): ReminderInput => ({
-  switches: { eventEnd: true, birthday: true, oshiCard: true, live: true },
+  switches: { eventStart: true, eventEnd: true, birthday: true, oshiCard: true, live: true },
   region: "jp",
-  viewed: [{ kind: "event", href: "/event/jp/230?tab=rank", title: "Current event", at: now }],
   oshi: [17],
   liveReminders: [`300@${now + 6 * HOUR}`],
-  schedule,
+  schedules: [schedule],
   timeZone: "Asia/Tokyo",
   ...overrides
 });
 
 describe("reminders", () => {
-  it("reminds an hour before the end of the events the visitor viewed", () => {
-    const [reminder] = plannedReminders(
+  it("reminds every event's start, and an hour before its end", () => {
+    const events = plannedReminders(
       input({ switches: { ...defaultPrefs.reminders, birthday: false } }),
       now
     );
-    expect(reminder).toMatchObject({
-      key: "event-end:jp:230",
-      kind: "eventEnd",
-      at: now + 3 * HOUR - EVENT_END_LEAD_MS,
-      href: "/event/jp/230",
-      name: "Current event"
-    });
-    // Not viewed, viewed on another server, or switched off: no reminder.
-    expect(plannedReminders(input({ viewed: [] }), now).some((r) => r.kind === "eventEnd")).toBe(
-      false
+    expect(events.map((r) => [r.key, r.kind, r.at, r.href, r.name, r.region])).toEqual([
+      [
+        "event-end:jp:230",
+        "eventEnd",
+        now + 3 * HOUR - EVENT_END_LEAD_MS,
+        "/event/jp/230",
+        "Current event",
+        "jp"
+      ],
+      ["event-start:jp:231", "eventStart", now + 4 * HOUR, "/event/jp/231", "Next event", "jp"],
+      [
+        "event-end:jp:231",
+        "eventEnd",
+        now + 7 * 24 * HOUR - EVENT_END_LEAD_MS,
+        "/event/jp/231",
+        "Next event",
+        "jp"
+      ]
+    ]);
+    const startsOnly = plannedReminders(
+      input({ switches: { ...defaultPrefs.reminders, eventEnd: false, birthday: false } }),
+      now
     );
+    expect(startsOnly.map((r) => r.kind)).toEqual(["eventStart"]);
+  });
+
+  it("covers each chosen server's events and cards", () => {
+    const tw: Schedule = { ...schedule, region: "tw" };
+    const keys = plannedReminders(input({ schedules: [schedule, tw] }), now).map((r) => r.key);
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        "event-start:jp:231",
+        "event-start:tw:231",
+        "oshi-card:jp:1510",
+        "oshi-card:tw:1510"
+      ])
+    );
+    // Birthdays and shows are not per server: one each.
+    expect(keys.filter((key) => key.startsWith("birthday:"))).toHaveLength(1);
+    expect(keys.filter((key) => key.startsWith("live:"))).toHaveLength(1);
     expect(
-      plannedReminders(
-        input({ viewed: [{ kind: "event", href: "/event/tw/230", title: "", at: now }] }),
-        now
-      ).some((r) => r.kind === "eventEnd")
-    ).toBe(false);
+      plannedReminders(input({ schedules: [tw] }), now).find((r) => r.kind === "oshiCard")?.href
+    ).toBe("/card/tw/1510");
   });
 
   it("reminds an oshi's birthday at midnight in the chosen time zone, this year or next", () => {
@@ -137,12 +163,18 @@ describe("reminders", () => {
       name: "Live show"
     });
     // Without the schedule the show still reminds, unnamed.
-    const unnamed = plannedReminders(input({ schedule: null }), now);
+    const unnamed = plannedReminders(input({ schedules: [] }), now);
     expect(unnamed).toEqual([expect.objectContaining({ kind: "live", name: null })]);
   });
 
   it("plans nothing for switches that are off", () => {
-    const off = { eventEnd: false, birthday: false, oshiCard: false, live: false };
+    const off = {
+      eventStart: false,
+      eventEnd: false,
+      birthday: false,
+      oshiCard: false,
+      live: false
+    };
     expect(plannedReminders(input({ switches: off }), now)).toEqual([]);
   });
 

@@ -1,14 +1,14 @@
 // Settings › Time and reminders: which browser reminders are due, and when. Pure; the scheduler
-// (scheduler.ts) feeds it the visitor's switches, their local data and the public schedule
-// (/api/schedule/<region>), and shows a notification for each reminder that falls due while a
-// tab is open.
+// (scheduler.ts) feeds it the visitor's switches, their local data and the public schedule of
+// each server they chose (/api/schedule/<region>), and shows a notification for each reminder
+// that falls due while a tab is open. Event starts and ends cover every event of those servers;
+// new cards, the visitor's oshi; virtual lives, the shows they asked for.
 
-import type { Viewed } from "#lib/local/local-data.js";
 import type { Region, ReminderKind, ReminderPrefs } from "#lib/prefs/prefs.js";
 
 /** The public data reminders are made from (the same for every visitor, edge-cached). */
 export type Schedule = {
-  readonly region: string;
+  readonly region: Region;
   readonly at: number;
   readonly events: readonly {
     readonly id: number;
@@ -46,6 +46,8 @@ export type Reminder = {
   readonly key: string;
   readonly kind: ReminderKind;
   readonly at: number;
+  /** The server of an event or a card; null for birthdays and shows. */
+  readonly region: Region | null;
   /** The page the notification opens. */
   readonly href: string;
   /** The event's, card's or show's name; the character for birthdays and new cards. */
@@ -55,12 +57,13 @@ export type Reminder = {
 
 export type ReminderInput = {
   readonly switches: ReminderPrefs;
+  /** The server in use: virtual live shows open on it. */
   readonly region: Region;
-  readonly viewed: readonly Viewed[];
   readonly oshi: readonly number[];
   /** Virtual live shows the visitor asked for, as "liveId@startTime". */
   readonly liveReminders: readonly string[];
-  readonly schedule: Schedule | null;
+  /** The schedule of each server reminders cover (settings › Time and reminders). */
+  readonly schedules: readonly Schedule[];
   /** The zone birthdays start in (settings › Time); undefined for the device's own. */
   readonly timeZone: string | undefined;
 };
@@ -69,11 +72,6 @@ export type ReminderInput = {
 export const EVENT_END_LEAD_MS = 3_600_000;
 /** A reminder still shows when a tab opens this long after its time; later it is skipped. */
 export const GRACE_MS = 15 * 60_000;
-
-const eventIdOf = (href: string, region: Region): number | null => {
-  const match = new RegExp(`^/event/${region}/(\\d+)(?:[/?#]|$)`).exec(href);
-  return match ? Number(match[1]) : null;
-};
 
 /** The UTC offset of `timeZone` at `at`, in milliseconds. */
 const zoneOffset = (timeZone: string, at: number): number => {
@@ -119,35 +117,44 @@ const yearIn = (at: number, timeZone: string | undefined): number =>
 
 /** Every reminder the visitor's switches and data ask for, from now on (with the grace). */
 export const plannedReminders = (input: ReminderInput, now: number): Reminder[] => {
-  const { switches, region, schedule } = input;
+  const { switches, region, schedules } = input;
   const reminders: Reminder[] = [];
   const upcoming = (at: number): boolean => at + GRACE_MS > now;
 
-  if (switches.eventEnd && schedule) {
-    const viewedIds = new Set(
-      input.viewed
-        .filter((item) => item.kind === "event")
-        .map((item) => eventIdOf(item.href, region))
-        .filter((id) => id !== null)
-    );
+  for (const schedule of schedules) {
     for (const event of schedule.events) {
-      if (!viewedIds.has(event.id) || event.endAt === null) continue;
-      const at = event.endAt - EVENT_END_LEAD_MS;
-      if (!upcoming(at) || event.endAt <= now) continue;
-      reminders.push({
-        key: `event-end:${region}:${event.id}`,
-        kind: "eventEnd",
-        at,
-        href: `/event/${region}/${event.id}`,
-        name: event.name,
-        characterId: null
-      });
+      if (switches.eventStart && event.startAt !== null && upcoming(event.startAt)) {
+        reminders.push({
+          key: `event-start:${schedule.region}:${event.id}`,
+          kind: "eventStart",
+          at: event.startAt,
+          region: schedule.region,
+          href: `/event/${schedule.region}/${event.id}`,
+          name: event.name,
+          characterId: null
+        });
+      }
+      if (switches.eventEnd && event.endAt !== null && event.endAt > now) {
+        const at = event.endAt - EVENT_END_LEAD_MS;
+        if (!upcoming(at)) continue;
+        reminders.push({
+          key: `event-end:${schedule.region}:${event.id}`,
+          kind: "eventEnd",
+          at,
+          region: schedule.region,
+          href: `/event/${schedule.region}/${event.id}`,
+          name: event.name,
+          characterId: null
+        });
+      }
     }
   }
 
-  if (switches.birthday && schedule) {
+  // Birthdays are the same on every server.
+  const birthdays = schedules[0]?.birthdays ?? [];
+  if (switches.birthday) {
     for (const characterId of input.oshi) {
-      const birthday = schedule.birthdays.find((item) => item.characterId === characterId);
+      const birthday = birthdays.find((item) => item.characterId === characterId);
       if (!birthday) continue;
       const thisYear = yearIn(now, input.timeZone);
       let year = thisYear;
@@ -160,6 +167,7 @@ export const plannedReminders = (input: ReminderInput, now: number): Reminder[] 
         key: `birthday:${characterId}:${year}`,
         kind: "birthday",
         at,
+        region: null,
         href: `/characters?c=${characterId}`,
         name: null,
         characterId
@@ -167,18 +175,21 @@ export const plannedReminders = (input: ReminderInput, now: number): Reminder[] 
     }
   }
 
-  if (switches.oshiCard && schedule && input.oshi.length > 0) {
-    for (const card of schedule.cards) {
-      if (card.releaseAt === null || card.characterId === null) continue;
-      if (!input.oshi.includes(card.characterId) || !upcoming(card.releaseAt)) continue;
-      reminders.push({
-        key: `oshi-card:${region}:${card.id}`,
-        kind: "oshiCard",
-        at: card.releaseAt,
-        href: `/card/${region}/${card.id}`,
-        name: card.prefix,
-        characterId: card.characterId
-      });
+  if (switches.oshiCard && input.oshi.length > 0) {
+    for (const schedule of schedules) {
+      for (const card of schedule.cards) {
+        if (card.releaseAt === null || card.characterId === null) continue;
+        if (!input.oshi.includes(card.characterId) || !upcoming(card.releaseAt)) continue;
+        reminders.push({
+          key: `oshi-card:${schedule.region}:${card.id}`,
+          kind: "oshiCard",
+          at: card.releaseAt,
+          region: schedule.region,
+          href: `/card/${schedule.region}/${card.id}`,
+          name: card.prefix,
+          characterId: card.characterId
+        });
+      }
     }
   }
 
@@ -192,8 +203,12 @@ export const plannedReminders = (input: ReminderInput, now: number): Reminder[] 
         key: `live:${entry}`,
         kind: "live",
         at,
+        region: null,
         href: `/live/${region}/${id}`,
-        name: schedule?.lives.find((live) => live.id === id)?.name ?? null,
+        name:
+          schedules
+            .find((schedule) => schedule.region === region)
+            ?.lives.find((live) => live.id === id)?.name ?? null,
         characterId: null
       });
     }

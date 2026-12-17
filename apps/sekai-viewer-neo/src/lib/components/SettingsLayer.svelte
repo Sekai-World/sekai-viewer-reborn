@@ -12,6 +12,7 @@
   import {
     accentChoices,
     regions,
+    reminderRegionsFor,
     storyFontPx,
     storyFontSizes,
     themeModes,
@@ -31,7 +32,8 @@
   import { refreshAll } from "$app/navigation";
   import { trackLoad } from "#lib/loading.svelte.js";
   import { onMount } from "svelte";
-  import { reminderKinds, type ReminderKind } from "#lib/prefs/prefs.js";
+  import { reminderKinds, type Region, type ReminderKind } from "#lib/prefs/prefs.js";
+  import Chip from "./content/Chip.svelte";
   import { notificationAccess } from "#lib/reminders/permission.svelte.js";
   import SettingsPreview from "./SettingsPreview.svelte";
 
@@ -39,7 +41,6 @@
   const t = (key: string): string => text().t(key);
   // Only the choices whose name alone does not say what they do get a line under them.
   const reminderHints = $derived<Partial<Record<ReminderKind, string>>>({
-    eventEnd: t("settings.reminders.eventEnd.hint"),
     oshiCard: t("settings.reminders.oshiCard.hint"),
     live: t("settings.reminders.live.hint")
   });
@@ -124,6 +125,16 @@
     if (on) void notificationAccess.request();
   };
   const anyReminder = $derived(reminderKinds.some((kind) => prefs.current.reminders[kind]));
+  const reminderRegions = $derived(reminderRegionsFor(prefs.current));
+  /** At least one server stays chosen; just the server in use is stored as "follow it". */
+  const toggleReminderRegion = (region: Region): void => {
+    const next = regions.filter((each) => (each === region) !== reminderRegions.includes(each));
+    if (next.length === 0) return;
+    prefs.set(
+      "reminderRegions",
+      next.length === 1 && next[0] === prefs.current.region ? null : next
+    );
+  };
 
   // An accent this close to the theme color would not stand out from it.
   const closeToTheme = (accent: Accent): boolean =>
@@ -398,6 +409,24 @@
             onchange={(checked) => setReminder(kind, checked)}
           />
         {/each}
+        <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
+          <span id="settings-reminder-servers" class="text-sm font-bold"
+            >{t("settings.reminders.servers")}</span
+          >
+          <div
+            class="flex flex-wrap gap-2"
+            role="group"
+            aria-labelledby="settings-reminder-servers"
+          >
+            {#each regions as region (region)}
+              <Chip
+                pressed={reminderRegions.includes(region)}
+                onclick={() => toggleReminderRegion(region)}
+                class="font-mono">{region.toUpperCase()}</Chip
+              >
+            {/each}
+          </div>
+        </div>
       </div>
       <p class="text-xs text-muted">{t("settings.reminders.note")}</p>
       {#if notificationAccess.state === "unsupported"}

@@ -14,13 +14,16 @@ import type { Schedule } from "#lib/reminders/reminders.js";
 import type { RequestHandler } from "./$types";
 
 // What the browser reminders (src/lib/reminders) and the settings preview need, the same for
-// every visitor: the newest events, the newest cards (unreleased ones included), the next shows
-// of the virtual lives and the birthdays. The visitor's data (oshi, viewed events, reminded
+// every visitor: the events running or starting within two weeks, the cards released lately or
+// within two weeks (unreleased ones included), the next shows of the virtual lives and the
+// birthdays. A server's data can hold months of events and cards ahead, so the lists are asked
+// for wide and cut to that window. The visitor's data (oshi, viewed events, reminded
 // shows) stays in the browser, which picks from this.
 
 const DAY_MS = 86_400_000;
 const SHOW_WINDOW = 14 * DAY_MS;
 const MAX_LIVES = 4;
+const MAX_CARDS = 40;
 
 export const GET: RequestHandler = async ({ params, fetch, setHeaders }) => {
   const region = routeRegion(params.region);
@@ -30,7 +33,7 @@ export const GET: RequestHandler = async ({ params, fetch, setHeaders }) => {
     optional(() =>
       api.get(`events/${region}/list`, {
         page: 1,
-        page_size: 4,
+        page_size: 30,
         spoiler: true,
         sort_by: "startAt",
         sort_order: "desc"
@@ -38,7 +41,7 @@ export const GET: RequestHandler = async ({ params, fetch, setHeaders }) => {
     ),
     optional(() =>
       fetchCardPage(api, region, {
-        pageSize: 40,
+        pageSize: 100,
         sortBy: "releaseAt",
         sortOrder: "desc",
         spoiler: true
@@ -89,22 +92,30 @@ export const GET: RequestHandler = async ({ params, fetch, setHeaders }) => {
     events: objs(eventList?.items)
       .map(toEventSummary)
       .filter((event): event is EventSummary => event !== null)
+      .filter(
+        (event) =>
+          (event.aggregateAt ?? event.closedAt ?? Infinity) > now - DAY_MS &&
+          (event.startAt ?? -Infinity) < now + SHOW_WINDOW
+      )
       .map((event) => ({
         id: event.id,
         name: event.name,
         startAt: event.startAt,
         endAt: event.aggregateAt ?? event.closedAt
       })),
-    cards: (cardPage?.items ?? []).map((card) => ({
-      id: card.id,
-      prefix: card.prefix,
-      characterId: card.characterId,
-      rarity: card.rarity,
-      initialTrained: card.initialTrained,
-      attr: card.attr,
-      assetBundleName: card.assetBundleName,
-      releaseAt: card.releaseAt
-    })),
+    cards: (cardPage?.items ?? [])
+      .filter((card) => (card.releaseAt ?? -Infinity) < now + SHOW_WINDOW)
+      .slice(0, MAX_CARDS)
+      .map((card) => ({
+        id: card.id,
+        prefix: card.prefix,
+        characterId: card.characterId,
+        rarity: card.rarity,
+        initialTrained: card.initialTrained,
+        attr: card.attr,
+        assetBundleName: card.assetBundleName,
+        releaseAt: card.releaseAt
+      })),
     lives: withShows,
     birthdays: objs(profiles?.items)
       .map((profile) => {
