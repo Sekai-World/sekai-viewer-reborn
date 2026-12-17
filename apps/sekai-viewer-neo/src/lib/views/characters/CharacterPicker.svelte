@@ -7,6 +7,7 @@
   import { characterName, unitName } from "#lib/content-labels.js";
   import { useText } from "#lib/i18n/context.js";
   import { hit } from "#lib/motion/hit.js";
+  import { motionOn } from "#lib/motion/motion-on.js";
 
   let {
     selected,
@@ -29,13 +30,19 @@
   const text = useText();
 
   let strip = $state<HTMLElement>();
-  // The strip keeps the chosen character in view.
+  // The strip centres the one chosen character: at once on arrival, then gliding with each
+  // choice.
+  let stripPlaced = false;
   $effect(() => {
     if (layout !== "strip" || !strip) return;
-    const current = strip.querySelector<HTMLElement>("[aria-current='page']");
+    if (selected.length !== 1) return;
+    const current = strip.querySelector<HTMLElement>(`[data-character="${selected[0]}"]`);
     if (!current) return;
-    const left = current.offsetLeft - strip.clientWidth / 2 + current.offsetWidth / 2;
-    strip.scrollTo({ left, behavior: "smooth" });
+    const box = strip.getBoundingClientRect();
+    const item = current.getBoundingClientRect();
+    const left = strip.scrollLeft + item.left - box.left - (box.width - item.width) / 2;
+    strip.scrollTo({ left, behavior: stripPlaced && motionOn() ? "smooth" : "instant" });
+    stripPlaced = true;
   });
 </script>
 
@@ -59,6 +66,7 @@
             <a
               href={hrefFor(id)}
               class="press flex rounded-full p-0.5"
+              data-character={id}
               aria-current={on ? "page" : undefined}
               aria-label={characterName(text(), id)}
               title={characterName(text(), id)}
@@ -70,6 +78,7 @@
             <button
               type="button"
               class="press flex rounded-full p-0.5"
+              data-character={id}
               aria-pressed={on}
               aria-label={characterName(text(), id)}
               title={characterName(text(), id)}

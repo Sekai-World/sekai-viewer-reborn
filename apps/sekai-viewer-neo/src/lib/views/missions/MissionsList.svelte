@@ -2,7 +2,6 @@
   // Library › Missions: normal missions, one character's missions (level ladders) or story
   // missions (read N episodes), each with its rewards.
   import {
-    characterIds,
     missionFamilies,
     rewardIconPath,
     type Mission,
@@ -10,13 +9,13 @@
   } from "@platform/sekai-domain";
   import { untrack } from "svelte";
   import Chip from "#lib/components/content/Chip.svelte";
-  import { characterName } from "#lib/content-labels.js";
   import { assets } from "#lib/data/assets.js";
   import { formatNumber } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import { navigate } from "#lib/navigate.js";
   import { pendingUrl } from "#lib/pending-url.svelte.js";
   import type { ExtraPageData } from "#lib/server/loaders/extra-library.js";
+  import CharacterPicker from "../characters/CharacterPicker.svelte";
   import ShowMore from "../library/ShowMore.svelte";
   import { MoreList } from "../library/more-list.svelte.js";
   import {
@@ -37,6 +36,10 @@
   );
   const go = (change: Partial<MissionQuery>): void =>
     navigate(extraHref({ ...query, ...change, page: 1 }), { replace: true, reset: false });
+  // Character missions always show one character: tapping the current one keeps it.
+  const pickCharacter = (id: number): void => {
+    if (id !== query.character) go({ character: id });
+  };
 
   const list = new MoreList<Mission>(
     untrack(() => data.page),
@@ -85,24 +88,31 @@
         >
       {/each}
     </div>
-    {#if query.family === "characterMissionV2s"}
-      <label class="flex items-center gap-2 text-sm">
-        <span class="sr-only">{text().t("missions.character")}</span>
-        <select
-          class="min-h-10 border border-line2 bg-surf px-2 text-sm"
-          value={String(query.character)}
-          onchange={(event) => go({ character: Number(event.currentTarget.value) })}
-        >
-          {#each characterIds as id (id)}
-            <option value={String(id)}>{characterName(text(), id)}</option>
-          {/each}
-        </select>
-      </label>
-    {/if}
     <span class="ml-auto font-mono text-xs text-muted" role="status"
       >{text().f("missions.count", { count: list.total })}</span
     >
   </div>
+  {#if query.family === "characterMissionV2s"}
+    <!-- One character at a time: a scrolling strip on phones, the unit groups wrapping wider. -->
+    <div class="-mx-4 overflow-hidden px-4 sm:hidden">
+      <CharacterPicker
+        label={text().t("missions.character")}
+        selected={[query.character]}
+        ontoggle={pickCharacter}
+        layout="strip"
+        size={36}
+      />
+    </div>
+    <div class="max-sm:hidden">
+      <CharacterPicker
+        label={text().t("missions.character")}
+        selected={[query.character]}
+        ontoggle={pickCharacter}
+        layout="wrap"
+        size={32}
+      />
+    </div>
+  {/if}
 
   <div data-results class="flex flex-col gap-3">
     {#if list.items.length === 0}

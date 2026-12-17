@@ -596,9 +596,12 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
 - Unit filters use unit icons, not logos (logos are for the character profile's unit rows): one row of icon-only chips (the unit's name is the
   chip's label and tooltip), on every screen size. On phones the type chips (events, virtual
   lives) are one row too, in small text; a row that still does not fit scrolls sideways.
-- The character filter (cards, costumes, stamps) is the avatar picker grouped by unit, never a
-  dropdown: one scrolling strip on phones, the unit groups wrapping wider. Cards take several
-  characters; costumes and stamps one (the API matches a single character there).
+- Every character filter or choice (cards, costumes, stamps, character missions, and any list
+  added later) is the avatar picker grouped by unit (`CharacterPicker`), never a dropdown: one
+  scrolling strip on phones (centring the one chosen character: at once on arrival, gliding on
+  each choice), the unit groups wrapping wider. Cards take several characters;
+  costumes and stamps one (the API matches a single character there); character missions
+  always one (tapping the current character keeps it).
 - The attribute filter narrows events by their deck bonus attribute (an event whose bonus
   covers every attribute matches each), in the Library's events list and in All.
 - These list filters (events `attr`, virtual lives `character`) need master-api with #223;
