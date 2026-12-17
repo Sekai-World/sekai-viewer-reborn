@@ -194,13 +194,19 @@ is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` wit
   Costumes and Stamps: character. Name search: Cards, Songs, Events, Virtual Lives, Costumes,
   Stamps.
 - **MySekai, Missions and News** (`src/lib/views/extra`) keep their own conditions in the same
-  address (`/library?cat=fixtures&genre=2&q=…`): filter chips and selects above the results,
-  the count on the right. Fixtures, story missions and sound tracks load 48 at a time with Show
+  address (`/library?cat=fixtures&genre=2&q=…`): filter chips above the results (no
+  dropdowns), the count on the right. Fixtures, story missions and sound tracks load 48 at a time with Show
   more. Name search: Fixtures, Materials, Secret shop, Sound tracks, News. A news item opens the
   game's own notice page in a new tab; its category shows in the category's color (see Color).
   Sound tracks share one player: starting one stops the last. A photo frame opens the image
   viewer on it, stepping through every frame. Item icons sit in `ICON_GRID` (materials,
-  rewards) and `FIXTURE_GRID` (fixtures) and never stretch to fill the row.
+  rewards) and `FIXTURE_GRID` (fixtures): on phones four and three equal columns filling the
+  width, from sm capped columns that never stretch to fill the row.
+- **Fixtures' filters** fold behind the Filter button on phones (open from `lg`), as in the
+  other Library tabs: genre chips, the chosen genre's sub-genre chips (when it has more than
+  one), then one tag at a time (the API takes one) as unit icons, the avatar picker or series
+  chips. Chip rows scroll in one line on phones and wrap wider; the series row shows two lines
+  until "Show all" (opened when a series is chosen).
 - The Songs tab's **Play all** queues every released song of its filter and order (Player).
 - The old content site's list paths redirect permanently (308) to `/library?cat=…`, keeping the
   region and the filters Neo understands; its detail paths are served at the same URL.
