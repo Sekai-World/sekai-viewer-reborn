@@ -9,6 +9,7 @@
   import { useText } from "#lib/i18n/context.js";
   import { pageUrl } from "#lib/layers/controller.js";
   import { hit } from "#lib/motion/hit.js";
+  import { motionOn } from "#lib/motion/motion-on.js";
   import { navigate } from "#lib/navigate.js";
   import { pendingUrl } from "#lib/pending-url.svelte.js";
   import { takeSearchFocusRequest } from "#lib/search-focus.js";
@@ -110,6 +111,21 @@
   $effect(() => recordLibraryVisit(visited));
   const tabHref = (value: Tab): string => rememberedTabHref(value, memory);
 
+  // The phones' chip strip centres the current tab: at once on arrival, then gliding with each
+  // switch.
+  let chips = $state<HTMLElement>();
+  let chipsPlaced = false;
+  $effect(() => {
+    if (!chips) return;
+    const current = chips.querySelector<HTMLElement>(`[data-tab="${tab}"]`);
+    if (!current) return;
+    const strip = chips.getBoundingClientRect();
+    const chip = current.getBoundingClientRect();
+    const left = chips.scrollLeft + chip.left - strip.left - (strip.width - chip.width) / 2;
+    chips.scrollTo({ left, behavior: chipsPlaced && motionOn() ? "smooth" : "instant" });
+    chipsPlaced = true;
+  });
+
   // The phone's own field (the layout focuses `#library-query`; desktops use the header's). It
   // follows the address; typing overrides it until the address changes again.
   let field = $state<HTMLInputElement>();
@@ -166,9 +182,9 @@
 
   <!-- Tabs: chips on phones, a grouped list on desktops. -->
   <nav aria-label={text().t("library.categories")} class="lg:hidden">
-    <ul class="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4">
+    <ul bind:this={chips} class="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4">
       {#each allTabs as item (item.tab)}
-        <li>
+        <li data-tab={item.tab}>
           <a
             href={tabHref(item.tab)}
             aria-current={item.tab === tab ? "page" : undefined}

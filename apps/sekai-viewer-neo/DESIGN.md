@@ -166,7 +166,8 @@ is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` wit
 - **Tabs**: All, then the categories in four groups, Content (Cards, Songs, Events, Gacha,
   Virtual Lives), Collection (Costumes, Titles, Stamps, Comics), MySekai (Fixtures, Materials,
   Photo frames, Secret shop, Sound tracks) and Game (Missions, News): chips on phones, a list
-  in the left column from `lg`.
+  in the left column from `lg`. The phone's chip strip keeps the current tab centred (clamped
+  at the ends): at once on arrival, gliding on each switch (at once with animations off).
 - **All** (formerly Find): characters (several, by unit, `CharacterPicker`, with "My oshi"
   choosing every oshi at once once local data is in), attribute, and the text. The conditions
   in force show as removable chips with "Clear all". All always shows an overview of every
