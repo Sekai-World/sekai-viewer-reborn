@@ -46,9 +46,21 @@ export const formatMonthDay = (
     ).format(time);
   }
   const { month, day } = dateParts(time, timeZone);
-  if (order === "iso") return `${month}-${day}`;
   const [m, d] = [Number(month), Number(day)];
-  return order === "dmy" ? `${d}/${m}` : `${m}/${d}`;
+  switch (order) {
+    case "iso":
+      return `${month}-${day}`;
+    case "dmy":
+      return `${d}/${m}`;
+    case "dmy-dot":
+      return `${d}.${m}.`;
+    case "ymd-dot":
+      return `${m}.${d}`;
+    case "ymd-cjk":
+      return `${m}月${d}日`;
+    default:
+      return `${m}/${d}`;
+  }
 };
 
 /** Date with the year in numbers, such as "2026/12/14". */
@@ -73,6 +85,12 @@ export const formatDate = (
       return `${month}/${day}/${year}`;
     case "dmy":
       return `${day}/${month}/${year}`;
+    case "dmy-dot":
+      return `${day}.${month}.${year}`;
+    case "ymd-dot":
+      return `${year}.${month}.${day}`;
+    case "ymd-cjk":
+      return `${year}年${Number(month)}月${Number(day)}日`;
     case "iso":
       return `${year}-${month}-${day}`;
   }

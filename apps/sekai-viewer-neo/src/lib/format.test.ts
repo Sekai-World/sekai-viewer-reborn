@@ -46,7 +46,15 @@ describe("format", () => {
 
     it("uses the chosen date order", () => {
       displayTimeZone.current = "Asia/Tokyo";
-      const orders = { ymd: "2026/12/04", mdy: "12/04/2026", dmy: "04/12/2026", iso: "2026-12-04" };
+      const orders = {
+        ymd: "2026/12/04",
+        mdy: "12/04/2026",
+        dmy: "04/12/2026",
+        "dmy-dot": "04.12.2026",
+        "ymd-dot": "2026.12.04",
+        "ymd-cjk": "2026年12月4日",
+        iso: "2026-12-04"
+      };
       for (const [order, date] of Object.entries(orders)) {
         displayFormat.date = order as keyof typeof orders;
         expect(formatDate(at, "en")).toBe(date);
@@ -54,6 +62,11 @@ describe("format", () => {
       displayFormat.date = "dmy";
       expect(formatMonthDay(at, "en")).toBe("4/12");
       expect(formatDateTime(at, "en")).toBe("04/12/2026 3:05 PM");
+      const monthDays = { "dmy-dot": "4.12.", "ymd-dot": "12.4", "ymd-cjk": "12月4日" } as const;
+      for (const [order, monthDay] of Object.entries(monthDays)) {
+        displayFormat.date = order as keyof typeof monthDays;
+        expect(formatMonthDay(at, "en")).toBe(monthDay);
+      }
     });
 
     it("uses the chosen clock", () => {

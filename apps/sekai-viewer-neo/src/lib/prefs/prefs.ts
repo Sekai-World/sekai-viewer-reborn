@@ -44,7 +44,18 @@ export const timeZoneModes = ["local", "server"] as const;
 export type TimeZoneMode = (typeof timeZoneModes)[number];
 
 /** How dates read (settings › Time): the interface language's way, or a fixed order. */
-export const dateFormats = ["auto", "ymd", "mdy", "dmy", "iso"] as const;
+// Slashes (Japan, China, the US, the UK), dots (much of Europe; Korea year first), the
+// characters 年月日 and ISO dashes.
+export const dateFormats = [
+  "auto",
+  "ymd",
+  "mdy",
+  "dmy",
+  "dmy-dot",
+  "ymd-dot",
+  "ymd-cjk",
+  "iso"
+] as const;
 export type DateFormat = (typeof dateFormats)[number];
 
 /** The clock times read in (settings › Time): the interface language's, 24-hour or 12-hour. */

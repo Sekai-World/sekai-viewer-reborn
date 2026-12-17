@@ -89,6 +89,10 @@ visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`
   rose. The saved theme CSS carries the Auto accent, so the head script sets it before first
   paint. The visitor can pin one instead (`localStorage` `neo_accent`); a pinned accent close to
   the theme color says so in its option.
+- A character's page takes that character's accents (`hi`, `brand`, `hero`, `brand-fg`,
+  `brand-tint`, `lane`; `.palette-scope` with `scopedPaletteStyle()`), so its tabs, chips and
+  links agree with the banner; the neutrals stay the visitor's theme. On a banner filled with
+  the page's own accent, its icons and judgment line take the banner's ink.
 
 ## Type
 
@@ -101,7 +105,8 @@ visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`
 ## Shape
 
 - Corners are square. Rounded shapes are only for color dots, avatars and unit icons (the
-  game's icon on a white disc, `UnitIcon`).
+  game's icon on a white disc, `UnitIcon`). Unit logos stand free on the surface; in dark mode
+  they sit on a white plate (the Virtual Singer logo is black).
 - **Tappable elements that carry state** (the current entry, the chosen option, primary
   buttons) use the symmetric **chamfer**: top-left and bottom-right corners cut 7 px
   (`chamfer` utility). Never a parallelogram slant, never pills.
@@ -395,12 +400,13 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   then resets every setting, the server included; the interface language and local data stay),
   the settings, and a live preview built from the server's public schedule. Phones keep one
   column.
-- Time (Time and reminders): times show in the visitor's zone or the server's; dates in the
-  interface language's way (Auto) or a fixed order (Y/M/D, M/D/Y, D/M/Y, Y-M-D); and the clock
+- Time: times show in the visitor's zone or the server's; dates in the interface language's
+  way (Auto) or a fixed style (Y/M/D, M/D/Y, D/M/Y, D.M.Y, Y.M.D, Y年M月D日, Y-M-D: two rows of
+  four); and the clock
   as the language has it (Auto), 24-hour or 12-hour. Every date and time goes through
   `src/lib/format.ts`, which reads them (`displayFormat`, `displayTimeZone`). Saved in
   localStorage: `neo_time_zone`, `neo_date_format`, `neo_clock`.
-- Reminders (Time and reminders): an event starts (on) and ends in 1 hour (on), for every event
+- Reminders: an event starts (on) and ends in 1 hour (on), for every event
   of the chosen servers; the oshi's birthday at midnight (on); the oshi's new card at release
   (off); and virtual live shows the visitor asked to be reminded of (off). "Servers" picks which
   servers' events and cards are reminded of (several at once; by default the server in use, and
@@ -580,7 +586,7 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
 - A 3★ or 4★ card that comes already trained (`initialSpecialTrainingStatus: "done"`,
   `trainedOnly` in `@platform/sekai-domain`) has only its trained art: thumbnails and the card
   layer always show it, with the trained stars, and the card layer offers no art choice.
-- Unit filters use unit icons, not logos: one row of icon-only chips (the unit's name is the
+- Unit filters use unit icons, not logos (logos are for the character profile's unit rows): one row of icon-only chips (the unit's name is the
   chip's label and tooltip), on every screen size. On phones the type chips (events, virtual
   lives) are one row too, in small text; a row that still does not fit scrolls sideways.
 - The character filter (cards, costumes, stamps) is the avatar picker grouped by unit, never a
@@ -632,8 +638,8 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   Profile): the character's trimmed art (`character_trim`, JP bucket; contained, never cropped;
   beside the rest from lg, above it on phones), the name in the server's language with its
   reading as ruby and the English name when it differs, the introduction, then a two-column
-  list: unit, character color (a dot and its hex), a Virtual Singer's support units,
-  and the profile's facts (empty ones left out; the game's text-box line breaks joined). It ends
+  list: the unit's logo and a Virtual Singer's support units' logos (each a row of its own,
+  linking to the unit), character color (a dot and its hex), and the profile's facts (empty ones left out; the game's text-box line breaks joined). It ends
   with the self-introduction story. Body measurements are not shown.
 - Event › Ranking: "Top 100" (place, the player's leader card, name, score and, while live, the
   gap to the place above; 10 rows at a time) or "Borders" (every border the server's data has,

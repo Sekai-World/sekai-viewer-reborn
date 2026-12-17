@@ -76,6 +76,24 @@
   color-scheme: dark;
 }
 
+/* A part of the page in another color's accents (scopedPaletteStyle in src/lib/theme/palette.ts). */
+.palette-scope {
+  --hi: var(--hi-light);
+  --brand: var(--brand-light);
+  --hero: var(--hero-light);
+  --brand-fg: var(--brand-fg-light);
+  --brand-tint: var(--brand-tint-light);
+  --lane: var(--lane-light);
+}
+.dark .palette-scope {
+  --hi: var(--hi-dark);
+  --brand: var(--brand-dark);
+  --hero: var(--hero-dark);
+  --brand-fg: var(--brand-fg-dark);
+  --brand-tint: var(--brand-tint-dark);
+  --lane: var(--lane-dark);
+}
+
 :root[data-accent="coral"] {
   --now: #ff4d3d;
 }

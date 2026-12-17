@@ -61,10 +61,11 @@
     { id: "region", labelKey: "settings.regionAndLanguage" },
     { id: "spoilers", labelKey: "settings.spoilers" },
     { id: "look", labelKey: "settings.appearance" },
+    { id: "time", labelKey: "settings.time" },
+    { id: "reminders", labelKey: "settings.reminders" },
     { id: "motion", labelKey: "settings.motion" },
-    { id: "time", labelKey: "settings.timeAndReminders" },
-    { id: "data", labelKey: "settings.data" },
     { id: "keys", labelKey: "settings.keyboard" },
+    { id: "data", labelKey: "settings.data" },
     { id: "about", labelKey: "settings.about" }
   ] as const;
   type SectionId = (typeof sections)[number]["id"];
@@ -169,6 +170,9 @@
     ymd: "Y/M/D",
     mdy: "M/D/Y",
     dmy: "D/M/Y",
+    "dmy-dot": "D.M.Y",
+    "ymd-dot": "Y.M.D",
+    "ymd-cjk": "Y年M月D日",
     iso: "Y-M-D"
   };
   const clockLabels: Record<string, string> = { "24h": "24h", "12h": "12h" };
@@ -392,7 +396,7 @@
       aria-labelledby="settings-time"
     >
       <h3 id="settings-time" tabindex="-1" class="tick-heading outline-none text-[15px] font-black">
-        {t("settings.timeAndReminders")}
+        {t("settings.time")}
       </h3>
       <div class="flex flex-col gap-px border border-line bg-line">
         <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
@@ -409,6 +413,7 @@
           <span class="text-sm font-bold">{t("settings.time.dates")}</span>
           <Segmented
             label={t("settings.time.dates")}
+            columns={4}
             mono
             options={dateFormats.map((format) => ({
               value: format,
@@ -432,6 +437,23 @@
             >{text().f("settings.time.example", { time: exampleTime })}</span
           >
         </div>
+      </div>
+    </section>
+
+    <section
+      id="settings-sec-reminders"
+      data-settings-section
+      class="flex scroll-mt-4 flex-col gap-2"
+      aria-labelledby="settings-reminders"
+    >
+      <h3
+        id="settings-reminders"
+        tabindex="-1"
+        class="tick-heading outline-none text-[15px] font-black"
+      >
+        {t("settings.reminders")}
+      </h3>
+      <div class="flex flex-col gap-px border border-line bg-line">
         {#each reminderKinds as kind (kind)}
           <Switch
             label={t(`settings.reminders.${kind}`)}

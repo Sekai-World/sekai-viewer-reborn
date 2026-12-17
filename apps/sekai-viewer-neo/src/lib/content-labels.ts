@@ -6,6 +6,12 @@ import attrHappyUrl from "@platform/image-composer/assets/card-icons/icon_attrib
 import attrMysteriousUrl from "@platform/image-composer/assets/card-icons/icon_attribute_mysterious_64.png";
 import attrPureUrl from "@platform/image-composer/assets/card-icons/icon_attribute_pure_64.png";
 import skillJudgmentUp from "#lib/assets/game-icons/skill_judgment_up.webp";
+import unitLogoIdolUrl from "#lib/assets/unit-logos/logo_idol.png";
+import unitLogoLightSoundUrl from "#lib/assets/unit-logos/logo_light_sound.png";
+import unitLogoPiaproUrl from "#lib/assets/unit-logos/logo_piapro.png";
+import unitLogoSchoolRefusalUrl from "#lib/assets/unit-logos/logo_school_refusal.png";
+import unitLogoStreetUrl from "#lib/assets/unit-logos/logo_street.png";
+import unitLogoThemeParkUrl from "#lib/assets/unit-logos/logo_theme_park.png";
 import unitIdolUrl from "#lib/assets/unit-icons/icon_idol.png";
 import unitLightSoundUrl from "#lib/assets/unit-icons/icon_light_sound.png";
 import unitPiaproUrl from "#lib/assets/unit-icons/icon_piapro.png";
@@ -37,6 +43,19 @@ const unitIcons: Readonly<Record<string, string>> = {
 
 export const unitIcon = (code: string | null | undefined): string | null =>
   (code && unitIcons[code]) || null;
+
+/** The game's logo for a unit (drawn on a white plate: the Virtual Singer logo is black). */
+const unitLogos: Readonly<Record<string, string>> = {
+  idol: unitLogoIdolUrl,
+  light_sound: unitLogoLightSoundUrl,
+  piapro: unitLogoPiaproUrl,
+  school_refusal: unitLogoSchoolRefusalUrl,
+  street: unitLogoStreetUrl,
+  theme_park: unitLogoThemeParkUrl
+};
+
+export const unitLogo = (code: string | null | undefined): string | null =>
+  (code && unitLogos[code]) || null;
 
 export const attrName = (text: NeoText, attr: string | null | undefined): string =>
   attr ? text.t(`content.attr.${attr}`) : "—";

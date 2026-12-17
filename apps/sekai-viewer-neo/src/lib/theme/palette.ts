@@ -194,6 +194,18 @@ const declarations = (tokens: ThemeTokens): string =>
 export const paletteCss = (palette: ThemePalette): string =>
   `:root:root{${declarations(palette.light)}}:root:root.dark{${declarations(palette.dark)}}`;
 
+/** The accent tokens a `.palette-scope` element (src/app.css) takes from another color. */
+const scopedTokenNames = ["hi", "brand", "hero", "brand-fg", "brand-tint", "lane"] as const;
+
+/**
+ * Inline style for a `.palette-scope` element: inside it the accents follow `palette` (a
+ * character's page in that character's color) while the neutrals stay the visitor's theme.
+ */
+export const scopedPaletteStyle = (palette: ThemePalette): string =>
+  scopedTokenNames
+    .map((name) => `--${name}-light:${palette.light[name]};--${name}-dark:${palette.dark[name]}`)
+    .join(";");
+
 /** Whether two colors are close enough to be confused (the theme and the "now" accent). */
 export { colorDistance } from "./color.js";
 

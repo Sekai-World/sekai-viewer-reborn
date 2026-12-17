@@ -14,6 +14,7 @@
     unitMembers
   } from "@platform/sekai-domain";
   import { untrack } from "svelte";
+  import { derivePalette, scopedPaletteStyle } from "#lib/theme/palette.js";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
@@ -48,6 +49,8 @@
   const region = $derived(data.region);
   const name = $derived(characterName(text(), id));
   const color = $derived(characterColor(id));
+  // The page takes the character's accents (tabs, chips, links) so its colors agree with the banner.
+  const accentStyle = $derived(scopedPaletteStyle(derivePalette(color)));
   const unit = $derived(data.unit);
 
   // Without a character in the address, the first oshi is shown (else Miku, from the server).
@@ -143,7 +146,8 @@
 
 <div
   data-reveal
-  class="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pt-4 pb-8 lg:px-8 lg:pt-8"
+  class="palette-scope mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pt-4 pb-8 lg:px-8 lg:pt-8"
+  style={accentStyle}
 >
   <div class="lg:hidden">
     <CharacterPicker
@@ -174,7 +178,7 @@
           <p
             class="flex items-center gap-1 font-mono text-sm whitespace-nowrap max-[389px]:text-xs"
           >
-            <Icon icon={cakeIcon} size={16} class="shrink-0 text-hi" />
+            <Icon icon={cakeIcon} size={16} class="shrink-0" />
             <span class="sr-only">{text().t("characters.profile.birthday")}</span>
             {text().f("characters.birthday.countdown", { date: birthdayLabel, days: birthdayDays })}
           </p>

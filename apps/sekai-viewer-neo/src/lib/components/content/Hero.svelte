@@ -29,7 +29,7 @@
   style:--ink-light={palette?.light["brand-fg"]}
   style:--ink-dark={palette?.dark["brand-fg"]}
 >
-  <span class="absolute inset-x-0 bottom-6 h-px bg-hi/50" aria-hidden="true"></span>
+  <span class="judge absolute inset-x-0 bottom-6 h-px bg-hi/50" aria-hidden="true"></span>
   <div class="relative">{@render children()}</div>
 </div>
 
@@ -40,6 +40,11 @@
     border-color: transparent;
     color: var(--ink);
     --muted: color-mix(in srgb, var(--ink) 72%, transparent);
+  }
+
+  /* On a fill in the page's own accent, the line is drawn in the banner's ink. */
+  .filled .judge {
+    background-color: color-mix(in srgb, var(--ink) 25%, transparent);
   }
 
   /* Buttons and chips keep their own surface, so they keep the page's text. */

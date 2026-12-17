@@ -1,6 +1,7 @@
 <script lang="ts" generics="T extends string">
   // A single choice among a few options (WAI-ARIA radio group): Tab enters at the chosen option,
-  // arrow keys, Home and End move and choose. The chosen mark slides between options.
+  // arrow keys, Home and End move and choose. The chosen mark slides between options. With
+  // `columns`, the options wrap into rows of that many.
 
   import { hit } from "#lib/motion/hit.js";
 
@@ -11,14 +12,19 @@
     options,
     value,
     onchange,
-    mono = false
+    mono = false,
+    columns
   }: {
     label: string;
     options: readonly Option[];
     value: T;
     onchange: (value: T) => void;
     mono?: boolean;
+    columns?: number;
   } = $props();
+
+  const perRow = $derived(Math.min(columns ?? options.length, options.length));
+  const rows = $derived(Math.ceil(options.length / perRow));
 
   const buttons: HTMLButtonElement[] = $state([]);
   const index = $derived(
@@ -55,13 +61,14 @@
   aria-label={label}
   tabindex="-1"
   class="relative grid border border-line2"
-  style:grid-template-columns={`repeat(${options.length}, minmax(0, 1fr))`}
+  style:grid-template-columns={`repeat(${perRow}, minmax(0, 1fr))`}
   {onkeydown}
 >
   <span
-    class="chamfer pointer-events-none absolute inset-y-0 left-0 bg-brand transition-transform duration-(--dur-layer) ease-(--m-ease-spring)"
-    style:width={`${100 / options.length}%`}
-    style:transform={`translateX(${index * 100}%)`}
+    class="chamfer pointer-events-none absolute top-0 left-0 bg-brand transition-transform duration-(--dur-layer) ease-(--m-ease-spring)"
+    style:width={`${100 / perRow}%`}
+    style:height={`${100 / rows}%`}
+    style:transform={`translate(${(index % perRow) * 100}%, ${Math.floor(index / perRow) * 100}%)`}
     aria-hidden="true"
   ></span>
   {#each options as option, i (option.value)}

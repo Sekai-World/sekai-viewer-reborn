@@ -3,15 +3,9 @@
   // in the server's language with its reading, the introduction, then the facts in two columns
   // and the self-introduction story. Values are the chosen server's own text; empty ones are
   // left out.
-  import {
-    characterColor,
-    storyPath,
-    unitColorByCode,
-    type Region,
-    type UnitCode
-  } from "@platform/sekai-domain";
+  import { characterColor, storyPath, type Region, type UnitCode } from "@platform/sekai-domain";
   import type { Snippet } from "svelte";
-  import { unitName } from "#lib/content-labels.js";
+  import { unitLogo, unitName } from "#lib/content-labels.js";
   import { assets } from "#lib/data/assets.js";
   import { useText } from "#lib/i18n/context.js";
   import type {
@@ -83,29 +77,35 @@
   let failedArt = $state<number | null>(null);
 </script>
 
-{#snippet cell(label: string, value: Snippet)}
-  <div class="flex min-w-0 flex-col gap-0.5 bg-surf px-3 py-2 odd:last:col-span-2">
+{#snippet cell(label: string, value: Snippet, wide = false)}
+  <div class={["flex min-w-0 flex-col gap-0.5 bg-surf px-3 py-2", wide && "col-span-2"]}>
     <dt class="text-xs text-muted">{label}</dt>
     <dd class="text-sm font-bold wrap-anywhere">{@render value()}</dd>
   </div>
 {/snippet}
 
-{#snippet unitMark(code: UnitCode)}
-  <LayerLink href={`/unit/${region}/${code}`} class="inline-flex items-center gap-2 hover:text-hi">
-    <span class="h-4 w-1.5 shrink-0" style:background={unitColorByCode[code]} aria-hidden="true"
-    ></span>
-    {unitName(text(), code)}
+{#snippet unitMark(code: UnitCode, size: "lg" | "sm")}
+  <LayerLink
+    href={`/unit/${region}/${code}`}
+    class="flex items-center justify-center transition-opacity hover:opacity-75 dark:bg-white dark:px-2 dark:py-1"
+    title={unitName(text(), code)}
+  >
+    {#if unitLogo(code)}<img
+        src={unitLogo(code)}
+        alt={unitName(text(), code)}
+        class={["w-auto max-w-full object-contain", size === "lg" ? "h-12" : "h-9"]}
+      />{:else}{unitName(text(), code)}{/if}
   </LayerLink>
 {/snippet}
 
 {#snippet unitValue()}
-  {#if unit}{@render unitMark(unit)}{/if}
+  {#if unit}<div class="flex pt-1">{@render unitMark(unit, "lg")}</div>{/if}
 {/snippet}
 
 {#snippet supportValue()}
-  <ul class="flex flex-wrap gap-x-3 gap-y-1">
+  <ul class="grid grid-cols-3 gap-x-3 gap-y-2 pt-1 sm:grid-cols-5">
     {#each supportUnits as code (code)}
-      <li>{@render unitMark(code)}</li>
+      <li class="flex justify-center">{@render unitMark(code, "sm")}</li>
     {/each}
   </ul>
 {/snippet}
@@ -165,14 +165,19 @@
     {/if}
 
     <dl class="grid grid-cols-2 gap-px border border-line bg-line">
-      {#if unit}{@render cell(text().t("characters.profile.unit"), unitValue)}{/if}
-      {@render cell(text().t("characters.profile.color"), colorValue)}
+      {#if unit}{@render cell(text().t("characters.profile.unit"), unitValue, true)}{/if}
       {#if supportUnits.length > 0}
-        {@render cell(text().t("characters.profile.supportUnits"), supportValue)}
+        {@render cell(text().t("characters.profile.supportUnits"), supportValue, true)}
       {/if}
-      {#each rows as row (row.field)}
+      {@render cell(text().t("characters.profile.color"), colorValue)}
+      {#each rows as row, index (row.field)}
         {#snippet value()}{row.value}{/snippet}
-        {@render cell(text().t(row.labelKey), value)}
+        {@render cell(
+          text().t(row.labelKey),
+          value,
+          // A last cell alone on its row takes the whole row (after the color, which pairs).
+          index === rows.length - 1 && (1 + rows.length) % 2 === 1
+        )}
       {/each}
     </dl>
 
