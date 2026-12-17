@@ -1,5 +1,17 @@
 # @platform/i18n-runtime
 
+## 0.7.2
+
+### Patch Changes
+
+- 0b0194b: On a slow first load, the classic site switches to the visitor's language once its own translations finish downloading instead of staying in English until a reload. `@platform/i18n-runtime` exports `announceLateI18nMessages` for dictionary parts a site loads itself.
+
+## 0.7.1
+
+### Patch Changes
+
+- a374610: On a slow connection the interface language now arrives late instead of not at all. A dictionary file that misses the 2.5 s first-paint budget still shows English first, but it keeps downloading for up to 15 s; once it arrives, every site reloads its interface text in the visitor's language without a page reload. A file that fails is not announced and is fetched again on the next load, as before.
+
 ## 0.7.0
 
 ### Minor Changes

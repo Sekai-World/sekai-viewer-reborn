@@ -3,7 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { UI_LOCALE_HEAD_SCRIPT_PLACEHOLDER } from "@platform/i18n-runtime";
 import { createI18nHeadScript } from "#lib/i18n/head-script.js";
 import { createComposedImageHandler } from "#lib/server/composed-image.js";
-import { getImageCacheHeaders } from "#lib/server/page-cache.js";
+import {
+  getImageCacheHeaders,
+  getPartialImageCacheHeaders,
+  PAGE_CACHE_TAG
+} from "#lib/server/page-cache.js";
 import { handle } from "./hooks.server";
 
 const privateEnv = vi.hoisted(() => ({ ROBOTS_NOINDEX: "", PAGE_CACHE: "" }));
@@ -250,6 +254,9 @@ describe("content-site PAGE_CACHE switch", () => {
     expect(card.headers.get("cloudflare-cdn-cache-control")).toBe(
       "max-age=300, stale-while-revalidate=604800"
     );
+    for (const response of [home, card]) {
+      expect(response.headers.get("cache-tag")).toBe(PAGE_CACHE_TAG);
+    }
     expect(home.headers.get("vary")).toBeNull();
   });
 
@@ -280,6 +287,7 @@ describe("content-site PAGE_CACHE switch", () => {
     for (const response of [notFound, redirect, endpoint]) {
       expect(response.headers.get("cache-control")).toBe("private, no-store");
       expect(response.headers.has("cloudflare-cdn-cache-control")).toBe(false);
+      expect(response.headers.has("cache-tag")).toBe(false);
     }
     expect(redirect.status).toBe(308);
     expect(ownHeader.headers.get("cache-control")).toBe("no-store");
@@ -297,8 +305,10 @@ describe("content-site PAGE_CACHE switch", () => {
       resolve: htmlPage
     });
 
-    expect(crawler.headers.get("cache-control")).toBe("private, no-store");
-    expect(degraded.headers.get("cache-control")).toBe("private, no-store");
+    for (const response of [crawler, degraded]) {
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      expect(response.headers.has("cache-tag")).toBe(false);
+    }
   });
 
   it.each([
@@ -353,10 +363,12 @@ describe("content-site PAGE_CACHE switch", () => {
     expect(complete.headers.get("cloudflare-cdn-cache-control")).toBe(
       "max-age=300, stale-while-revalidate=604800"
     );
+    expect(complete.headers.get("cache-tag")).toBe(PAGE_CACHE_TAG);
     await expect(complete.json()).resolves.toMatchObject({ type: "data" });
     for (const response of [failed, unclassified]) {
       expect(response.headers.get("cache-control")).toBe("private, no-store");
       expect(response.headers.has("cloudflare-cdn-cache-control")).toBe(false);
+      expect(response.headers.has("cache-tag")).toBe(false);
     }
   });
 
@@ -389,19 +401,22 @@ describe("content-site PAGE_CACHE switch", () => {
         render: async () => ({
           body: new Uint8Array([1, 2, 3]),
           etag: '"etag"',
-          contentType: "image/webp"
+          contentType: "image/webp",
+          complete: true,
+          timing: { waitMs: 0, readMs: 0, queueMs: 0, drawMs: 0 }
         })
       },
       allowedReferers: "example.test",
       isEnabled: () => true
     });
-    const path = "/img/card/thumbnail/jp/res001_no001_normal.webp?r=4&a=cool&v=1";
+    const path = "/img/card/thumbnail/jp/res001_no001_normal.webp?r=4&a=cool&v=3";
     const resolveImage: HandleInput["resolve"] = vi.fn(async (event, options) => {
       expect(options?.transformPageChunk?.({ html: "<p>", done: true })).toBe("<p>");
       return imageHandler({
         request: event.request,
         url: event.url,
-        cacheHeaders: getImageCacheHeaders()
+        cacheHeaders: getImageCacheHeaders(),
+        partialCacheHeaders: getPartialImageCacheHeaders()
       });
     });
 
@@ -416,8 +431,11 @@ describe("content-site PAGE_CACHE switch", () => {
         "cloudflare-cdn-cache-control": "max-age=2592000, stale-while-revalidate=31536000",
         "content-length": "3",
         "content-type": "image/webp",
-        etag: '"etag"'
+        etag: '"etag"',
+        "server-timing": "wait;dur=0.0, read;dur=0.0, queue;dur=0.0, draw;dur=0.0"
       });
+      // Versioned pictures are left out of the post-deploy purge by tag.
+      expect(response.headers.has("cache-tag")).toBe(false);
       expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
     }
 
@@ -433,6 +451,7 @@ describe("content-site PAGE_CACHE switch", () => {
     expect(refused.status).toBe(403);
     expect(refused.headers.get("cache-control")).toBe("private, no-store");
     expect(refused.headers.has("cloudflare-cdn-cache-control")).toBe(false);
+    expect(refused.headers.has("cache-tag")).toBe(false);
   });
 
   it.each(["", "false"])("adds no cache header when the switch is %j", async (value) => {
@@ -446,6 +465,7 @@ describe("content-site PAGE_CACHE switch", () => {
 
     expect(response).toBe(original);
     expect(response.headers.has("cache-control")).toBe(false);
+    expect(response.headers.has("cache-tag")).toBe(false);
 
     const notFound = await handle({
       event: pageEvent({ path: "/missing", routeId: null as unknown as string }),

@@ -234,7 +234,8 @@ no header. Any other value makes the server refuse to start. See
 `docs/viewer-implementation/helm-deployments.md` for the tiers and the
 Cloudflare rules the switch needs.
 
-`content-site` also serves composed card thumbnails under `/img/` and declares
+`content-site` also serves composed card pictures (square thumbnails,
+landscape, deck, slim deck and gacha result cards) under `/img/` and declares
 two empty, optional values for them. `PUBLIC_COMPOSED_CARD_THUMBNAILS` set to
 `true` makes framed card thumbnails load one composed picture; empty or `false`
 keeps the layered thumbnail and answers `/img/` with 404. Keep it off in
@@ -245,7 +246,10 @@ space-separated list of lower-case host names (exact, or `.example.com` for
 subdomains) whose pages may embed those pictures; a foreign or malformed
 `Referer` answers 403, and empty checks nothing. Either one with another value
 makes the server refuse to start. Behind Cloudflare the allow list needs a
-matching edge rule; see the same document.
+matching edge rule; see the same document. `COMPOSED_IMAGE_MAX_CONCURRENT_RENDERS`
+and `COMPOSED_IMAGE_MAX_CONCURRENT_READS` set how many pictures one pod draws
+(default 4) and reads the art of (default 8) at once; raise them with the pod's
+CPU limit. Empty or anything but a positive whole number keeps the default.
 
 `envFrom` and `extraEnv` are available per application for straightforward
 Secret/ConfigMap references and additional environment entries.

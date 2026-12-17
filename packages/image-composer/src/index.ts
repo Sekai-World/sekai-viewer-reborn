@@ -1,10 +1,15 @@
 export {
   PICTURE_REGIONS,
   STATIC_LAYER_NAMES,
+  getSliceColumns,
   isPictureRegion,
-  type DropShadow,
+  type LayerColor,
   type LayerFit,
+  type LayerMask,
+  type LayerSlice,
   type LayerSource,
+  type NativeOffset,
+  type SliceColumn,
   type PictureLayer,
   type PictureLayout,
   type PictureRegion,
@@ -14,10 +19,12 @@ export {
   CARD_ATTRIBUTES,
   CARD_RARITIES,
   CARD_THUMBNAIL_ATTR_ICON,
-  CARD_THUMBNAIL_ICON_SHADOWS,
+  CARD_THUMBNAIL_FRAME_BOTTOM_BAND,
+  CARD_THUMBNAIL_LEVEL_BAR,
+  CARD_THUMBNAIL_MASTER_RANK,
+  CARD_THUMBNAIL_ROW_BOTTOM,
   CARD_THUMBNAIL_SIZE,
   CARD_THUMBNAIL_STAR,
-  CARD_THUMBNAIL_VIEWBOX_SIZE,
   getCardThumbnailArtKey,
   getCardThumbnailLayout,
   isCardAssetBundleName,
@@ -30,11 +37,105 @@ export {
   type CardThumbnailSpec
 } from "./card-thumbnail";
 export {
-  COMPOSITION_VERSION,
+  CARD_LANDSCAPE_ATTR_ICON,
+  CARD_LANDSCAPE_HEIGHT,
+  CARD_LANDSCAPE_MASTER_RANK,
+  CARD_LANDSCAPE_STAR,
+  CARD_LANDSCAPE_WIDTH,
+  CARD_MASTER_RANKS,
+  getCardLandscapeArtKey,
+  getCardLandscapeLayout,
+  getCardLandscapeStarY,
+  isCardMasterRank,
+  type CardLandscapeSpec,
+  type CardMasterRank
+} from "./card-landscape";
+export {
+  CARD_DECK_ATTR_ICON,
+  CARD_DECK_FRAME_BOTTOM_BAND,
+  CARD_DECK_HEIGHT,
+  CARD_DECK_LEVEL_BAR,
+  CARD_DECK_MASTER_RANK,
+  CARD_DECK_MAX_LEVEL,
+  CARD_DECK_ROW_BOTTOM,
+  CARD_DECK_SLIM_WIDTH,
+  CARD_DECK_STAR,
+  CARD_DECK_WIDTH,
+  getCardDeckArtKey,
+  getCardDeckLayout,
+  getCardDeckSlimLayout,
+  isCardDeckLevel,
+  type CardDeckSlimSpec,
+  type CardDeckSpec
+} from "./card-deck";
+export {
+  CARD_GACHA_RESULT_HEIGHT,
+  CARD_GACHA_RESULT_SCALE,
+  CARD_GACHA_RESULT_WIDTH,
+  getCardGachaResultLayout,
+  type CardGachaResultSpec
+} from "./card-gacha-result";
+export {
+  COMPOSITION_VERSIONS,
   buildPictureUrl,
   getPictureLayout,
   parsePictureUrl,
   type PictureSpec,
   type PictureUrlParseResult
 } from "./picture-url";
+export { getLevelTextLayers } from "./level-text";
+export {
+  HONOR_BONDS_LEVEL_X,
+  HONOR_BONDS_SLICES,
+  HONOR_EVENT_RANK_OFFSETS,
+  HONOR_HEIGHT,
+  HONOR_LEVEL_ICON_SIZE,
+  HONOR_LEVEL_ICON_Y,
+  HONOR_LEVEL_X,
+  HONOR_MAIN_WIDTH,
+  HONOR_MEDAL_TIERS,
+  HONOR_SUB_WIDTH,
+  getBondsCharacterRects,
+  getBondsColorRect,
+  getBondsSubWindowRects,
+  getHonorEventRankRect,
+  getHonorLevelIconCounts,
+  getHonorLevelIconRect,
+  getHonorMedalRect,
+  getHonorMedalTier,
+  getHonorRankMatchTierRect,
+  getHonorRootRect,
+  getHonorSliceColumns,
+  getHonorUniqueLevelRects,
+  getHonorWidth,
+  getLiveMasterDigitRects,
+  getLiveMasterDigits,
+  getLiveMasterScrollRect,
+  getLiveMasterStarCount,
+  getLiveMasterStarRects,
+  type HonorMedalTier,
+  type HonorRect,
+  type HonorSliceSource
+} from "./honor-geometry";
+export {
+  HONOR_BIRTHDAY_MAX_LEVEL,
+  HONOR_MAX_CLEAR_COUNT,
+  HONOR_MAX_LEVEL,
+  HONOR_RARITIES,
+  HONOR_SLOTS,
+  getHonorLayout,
+  isHonorBundleName,
+  isHonorRankMatchBundleName,
+  toCanonicalHonorSpec,
+  type HonorBirthdaySpec,
+  type HonorBondsSpec,
+  type HonorEventSpec,
+  type HonorLiveMasterSpec,
+  type HonorPictureSpec,
+  type HonorRankMatchSpec,
+  type HonorRarity,
+  type HonorRegularSpec,
+  type HonorSlot
+} from "./honor";
+export { HONOR_BONDS_UNIT_COLORS, getHonorBondsUnitColor } from "./honor-unit-colors";
 export { isRefererAllowed, parseRefererAllowlist } from "./referer-policy";

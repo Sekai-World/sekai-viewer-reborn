@@ -73,8 +73,9 @@ instead of draining every pod.
 - `PUBLIC_CF_WEB_ANALYTICS_TOKEN`: empty and optional; see below
 - `ROBOTS_NOINDEX`: empty and optional; see below
 - `PAGE_CACHE`: empty and optional; see below
-- `PUBLIC_COMPOSED_CARD_THUMBNAILS`, `COMPOSED_IMAGE_ALLOWED_REFERERS`: empty
-  and optional; see [Composed card thumbnails](#composed-card-thumbnails)
+- `PUBLIC_COMPOSED_CARD_THUMBNAILS`, `COMPOSED_IMAGE_ALLOWED_REFERERS`,
+  `COMPOSED_IMAGE_MAX_CONCURRENT_RENDERS`, `COMPOSED_IMAGE_MAX_CONCURRENT_READS`:
+  empty and optional; see [Composed card pictures](#composed-card-pictures)
 
 Every app (`content-site`, `tools-site`, `media-lab-site`, `account-site`)
 declares an empty `SEKAI_API_BASE_URL` default for server-side dynamic
@@ -289,8 +290,11 @@ Before turning it on for a host, Cloudflare needs:
      `unit`, `category`, `series`, `main_genre_id`, `sub_genre_id`;
      materials and shop: `name`, `type`; photo frames: `name`
    - comics: `sort_order`, `name`
-   - composed images (`/img/`): `r`, `a`, `v`; without them every rarity and
-     attribute of one card art would share one cached picture
+   - composed images (`/img/`): `r`, `a`, `m`, `lv`, `v` for cards, and for
+     honors also `b`, `bg`, `rk`, `f`, `t`, `w`, `md`, `cc`, `u1`, `u2`;
+     without them every rarity, attribute, master rank and level of one
+     card art, and every honor of one variant and slot, would share one cached
+     picture
 
    One include list with all of them is simplest. Add a parameter here and in
    the endpoint table when a page or an endpoint starts reading a new one (the readers are the `parse*` functions in
@@ -298,43 +302,189 @@ Before turning it on for a host, Cloudflare needs:
    `src/lib/region-query.ts`, `src/lib/spoiler-query.ts` and
    `src/lib/card-list-view.ts`).
 
-5. A purge of everything on the host after each deploy: cached HTML names that
-   build's `/_app/immutable/` files, cached data can name its `siteVersion`,
-   and both can be served stale for up to 7 days (the `catalogue` tier's
-   `stale-while-revalidate`).
+5. A purge by cache tag `site-pages` after each deploy (or of everything on
+   the host, if purge by tag is unavailable on the zone's plan; the zone owner
+   must confirm which applies): cached HTML names that build's
+   `/_app/immutable/` files, cached data can name its `siteVersion`, and both
+   can be served stale for up to 7 days (the `catalogue` tier's
+   `stale-while-revalidate`). With `PAGE_CACHE` on, every page,
+   `__data.json` and endpoint answer the edge may keep carries
+   `Cache-Tag: site-pages` (`PAGE_CACHE_TAG` in `page-cache.ts`); composed
+   pictures (`/img/`) and `private, no-store` answers carry none, so the
+   purge leaves the versioned pictures cached. classic-site sends the same tag,
+   so the purge also drops its pages (they are fetched again on demand).
 
-### Composed card thumbnails
+### Composed card pictures
 
-`GET /img/card/thumbnail/{region}/{assetBundleName}_{normal|after_training}.webp?r={1|2|3|4|bd}&a={attr}&v={version}`
-answers, while `PUBLIC_COMPOSED_CARD_THUMBNAILS` is `true`, a 152×152 lossy WebP
-with alpha: the card art with its square frame,
-attribute icon and rarity stars, drawn by `@platform/image-composer` the way
-ui-shell `CardThumbnail` draws its layers. The URL names every input, so the
+While `PUBLIC_COMPOSED_CARD_THUMBNAILS` is `true`, `/img/` answers five kinds of
+card picture and six kinds of honor, all drawn by `@platform/image-composer`:
+
+- `GET /img/card/thumbnail/{region}/{assetBundleName}_{normal|after_training}.webp?r={1|2|3|4|bd}&a={attr}[&m={1-5}][&lv={1-60}]&v={version}`:
+  a 152×152 lossy WebP with alpha, the in-game square thumbnail
+  (`UIPartsCardThumbnail`): the `thumbnail/chara` art under the `cardFrame_S`
+  frame, the 64 attribute icon at the top left and a row of rarity stars near
+  the bottom. Only with `lv` the game's 32-pixel parameter bar (opaque
+  `#444466`, `Lv.{lv}` in the game's white FOT-RodinNTLG Pro EB) runs along
+  the bottom under the frame and the stars sit above it. Only with `m`
+  the master rank diamond is drawn in the bottom right corner. ui-shell
+  `CardThumbnail` draws the same geometry in layers.
+- `GET /img/card/landscape/{region}/{assetBundleName}_{normal|after_training}.webp?r={1|2|3|4|bd}&a={attr}[&m={1-5}]&v={version}`:
+  a 940×530 lossy WebP without alpha, the in-game landscape card
+  (`UIPartsCardSmallStill`): the `character/member_small` art under the
+  `cardFrame_L` frame, the 88 attribute icon at the top right, the rarity
+  column at the bottom left and, only with `m`, the master rank diamond at the
+  bottom right. ui-shell `CardFrameOverlay` draws the same geometry over
+  separately loaded art; no page loads this picture yet.
+- `GET /img/card/deck/{region}/{assetBundleName}_{normal|after_training}.webp?r={1|2|3|4|bd}&a={attr}[&m={1-5}][&lv={1-60}]&v={version}`:
+  a 310×512 lossy WebP without alpha, the in-game deck card (`DeckCard`): the
+  `character/member_cutout/{assetBundleName}/{normal|after_training}.webp` art
+  (600×576) cropped around its centre under the `cardFrame_M` frame, the 64
+  attribute icon at the top left and a row of rarity stars. Only with `lv` the
+  game's 56.39-pixel parameter bar (opaque `#444466`, `Lv.{lv}` in the game's
+  white FOT-RodinNTLG Pro EB, two spaces before a one-digit level) runs along
+  the bottom under the frame and
+  the stars sit above it; without it they move down near the bottom edge. Only
+  with `m` the master rank diamond is drawn at the right end of that row.
+- `GET /img/card/deck-slim/{region}/{assetBundleName}_{normal|after_training}.webp?r={1|2|3|4|bd}&a={attr}&v={version}`:
+  a 200×512 lossy WebP without alpha, the slim deck card (`DeckCardMVCell`):
+  the same art under the `cardFrame_MSlim` frame with only the attribute icon,
+  as in the game.
+- `GET /img/card/gacha-result/{region}/{assetBundleName}_{normal|after_training}.webp?r={1|2|3|4|bd}&a={attr}[&m={1-5}]&v={version}`:
+  a 320×180 lossy WebP without alpha, the gacha result card
+  (`UIPartsCardThumbnailXL`): the landscape card scaled by 0.34, without the
+  game's reward ribbon and NEW mark.
+
+The geometry, and which of its numbers come from the game and which are the
+site's own choices, is documented in `packages/image-composer/src/card-*.ts`.
+No page loads the deck, slim deck or gacha result pictures yet.
+
+Honors (title bars) are `GET /img/honor/{variant}/{region}/{main|sub}.webp?{query}`:
+a lossy WebP with alpha, 380×80 for the main slot and 180×80 for a sub slot,
+the size ui-shell `HonorDegree` draws at its `L` size (the `S`, `M` and `LL`
+sizes scale the picture in the page; nothing is rendered at another scale).
+The layers follow the game's jp-7.0.0 order and boxes
+(`packages/image-composer/src/honor-geometry.ts`, shared with `HonorDegree`).
+The query names every layer's source, in this order:
+
+| Variant       | Query                                                                   | Remote reads                                            |
+| ------------- | ----------------------------------------------------------------------- | ------------------------------------------------------- |
+| `regular`     | `b={honor}` or `bg={honor_background}`, `r`, [`lv`], [`w`], [`md`], `v` | body; word and medal from JP                            |
+| `event`       | `b`, `rk={honor}`, [`f={honor_frame}`], `r`, `v`                        | body, rank; frame from JP                               |
+| `birthday`    | `b`, `f`, `r`, [`lv`], `v`                                              | body; frame and level flower from JP                    |
+| `live-master` | `b`, `r`, [`lv`] (main slot only), [`cc`], `v`                          | body and its scroll (left out when the bundle has none) |
+| `rank-match`  | `b={rank_live/honor}`, `t={rank_live/honor}`, [`r`], `v`                | body and tier from JP                                   |
+| `bonds`       | `u1`, `u2`, [`w`] (main slot only), [`r`], [`lv`], [`md`], `v`          | both characters and the word (`?v=2`); medal from JP    |
+
+For example:
+
+```text
+/img/honor/regular/jp/main.webp?bg=honor_bg_style_01_21&r=4&lv=10&w=honor_word_21_01_04&md=2&v=1
+/img/honor/event/tw/sub.webp?b=honor_bg_event_0001&rk=honor_top_000100_event_x_cp1&f=event_x_cp1&r=3&v=1
+/img/honor/birthday/kr/main.webp?b=honor_bg_birthday_01_03&f=honor_frame_birthday_01_03&r=1&lv=3&v=1
+/img/honor/live-master/jp/main.webp?b=honor_3009_100&r=4&lv=3&cc=1005&v=1
+/img/honor/rank-match/cn/sub.webp?b=season_1&t=common/tier_3&v=1
+/img/honor/bonds/en/main.webp?u1=21&u2=26&w=honorname_2126_01_03&r=3&lv=3&v=1
+```
+
+`b`, `rk`, `f` and `w` are asset bundle names
+(`[a-z0-9]+(_[a-z0-9]+)*`, at most 64 characters); `t` and a Rank Match `b`
+may add one `/` (`common/tier_3`). `r` is the frame number 1–4 (low to
+highest) and `md` the medal tier 1–9. Every other number is the one value
+that draws the picture, so each picture has one URL (`toCanonicalHonorSpec`
+in `packages/image-composer/src/honor.ts`; the URL builder and ui-shell
+`toHonorPictureSpec` apply it, and any other value answers 400):
+
+- `lv` of a regular or bonds honor is 1–10: the stars repeat every ten levels,
+  so level `n` is sent as `((n - 1) mod 10) + 1` (25 as 5, 20 as 10);
+- `lv` of a birthday honor is 1–5, at most five flowers (level 8 as 5);
+- `lv` of a Live MASTER honor is its lit star count 1–10 (13 as 3, 20 as 10);
+- `cc` is the Live MASTER clear count as drawn: its low three digits, with
+  leading zeros from 1000 on (2105 draws `105`, 1005 draws `005`, 5 draws
+  `5`). It is sent as the smallest count that draws the same: 0–999 as they
+  are and 1000–1099 for `000`–`099` (2105 as 105, 3005 as 1005, 2000 as 1000).
+
+`u1` and `u2` are the `gameCharacterUnitId`s of the sides drawn on the left and
+on the right: the reverse view swaps the sides, so the caller sends them
+swapped. Each side shows `bonds_honor/character/chr_sd_{id:02}_01` and is
+tinted with its unit's colour from a table bundled in the composer
+(`packages/image-composer/src/honor-unit-colors.ts`: the 56 units of the JP
+master data's `gameCharacterUnits`). An id outside the table answers 400, and
+`toHonorPictureSpec` keeps such an honor, or one whose side colour differs from
+the table's, layered. A missing optional parameter draws nothing for it, and
+so does a medal or Live MASTER scroll that its bucket answers 404 or 410 for
+(the game shows them only once loaded): such a picture is served with a short
+cache (below), so it heals once the file appears. A 403 for a medal or a
+scroll answers 502 instead, since it can mean the origin refuses the server. A
+parameter the slot does not draw (`w` in a sub slot, `lv` in a Live MASTER sub
+slot) answers 400. `honor/*` and `bonds_honor/*` are
+read from the region's bucket only, everything else from JP only, as the
+layered honors do; frames, level stars, Live MASTER stars and digits and the
+bonds backgrounds and masks are bundled (copies of `apps/*/static/degree/`). A
+picture reads at most four remote files (a bonds honor: two characters, the
+word and the medal), each once however many layers draw it. Empty slots have
+no picture. `getComposedHonorURL` in `apps/content-site/src/lib/composed-image.ts`
+builds the URL from a `HonorDegree` input (`toHonorPictureSpec` in ui-shell);
+no page loads honor pictures yet.
+
+The URL names every input, so the
 endpoint never calls master-api: it reads the art from the JP bucket, then the
 region's, of `SEKAI_REMOTE_ASSET_BASE_URL` (else `PUBLIC_REMOTE_ASSET_BASE_URL`),
-5 s and 1 MiB per read; frames and icons are bundled into the server build.
+5 s and 4 MiB per read, decoding at most 2048×2048 pixels (`member_small` art
+has not been measured; `member_cutout` art is 600×576); frames, icons and the
+level text's glyphs (pre-drawn from the game's FOT-RodinNTLG Pro EB, whose font
+file is not part of the repository) are bundled into the
+server build, so drawing needs no font and writes no file.
 Only the canonical URL is accepted: a malformed path or query, other or repeated
-parameters, another parameter order or any percent-encoding answer 400; an
-unknown picture kind and another composition version (`v`, now `1`) answer 404,
-and so does art missing from every bucket. An unreadable or undecodable art read
-answers 502, and so does a redirect from the asset origin; the first 403 from
-it is logged once, since a 403 can also mean the origin refuses the server.
-Each process renders at most 4 different pictures at once (concurrent requests
-for the same picture share one render); another one answers 503 with
-`Retry-After: 1`. With the switch off, every `/img/` request answers 404 before
+parameters, another parameter order (`r`, `a`, then `m`, then `lv`, then `v`
+for cards; the order in the table above for honors),
+a master rank outside 1–5 (the game draws nothing for rank 0), a level outside
+1–60 or with leading zeros, a parameter the kind does not take (`m` on a
+slim deck card, `lv` on anything but a thumbnail or deck card), or any
+percent-encoding answer 400; an unknown picture kind and another composition
+version (`v`, now `3` for thumbnails and `2` for deck cards, so their older
+URLs among them, and `1` for the other kinds; each kind has its own) answer 404, and so does art missing
+from every bucket. An unreadable or undecodable art read
+answers 502, and so does a redirect from the asset origin; a 403 for required
+art counts as missing (the next bucket is tried), and the first one is logged
+once, since a 403 can also mean the origin refuses the server.
+Concurrent requests for the same picture share one render. A render reads the
+picture's art, then draws it, each stage with its own places: each process
+reads the art of at most 8 different pictures at once and draws (decodes,
+composes and encodes) at most 4 at once, so a picture waiting on the asset
+origin never holds a drawing place. Up to 64 more pictures wait for a place,
+in both stages together (a picture that has its art and waits to draw counts),
+so a page of thumbnails is served in turn; while 64 wait, a new request
+answers 503 with `Retry-After: 1`. At most 76 pictures are in a process at
+once. A request has 10 s from its arrival, both waits included: still waiting
+then, it leaves the queue and answers 503 with `Retry-After: 1`; still reading,
+it answers 502 and its reads are aborted; still drawing, it answers 502 (the
+decoding under way finishes in the background and keeps its place until then). With the switch off, every `/img/` request answers 404 before
 its URL is read. Server-side reads need an absolute base URL, so with a path-only
 `PUBLIC_REMOTE_ASSET_BASE_URL` (such as `/storage`) set an absolute
 `SEKAI_REMOTE_ASSET_BASE_URL`, or every picture answers 502.
 
 A 200 carries a strong `ETag`, and a request whose `If-None-Match` names it
-gets a 304. Both always carry `Cache-Control: public, max-age=31536000, immutable`
+gets a 304. A complete picture's ETag is a hash of its canonical URL
+(`getPictureEtag` in `@platform/image-composer/server`), so a request naming
+it (strong or `W/`) is answered 304 after the switch, `Referer` and URL checks
+without reading or composing anything: Cloudflare's revalidation after the
+30-day edge TTL costs no render. The URL is immutable and only a complete 200
+sends that ETag, so the 304 holds even if the art has since left the store. A
+picture drawn without an optional layer has the ETag `"partial-…"` of its
+bytes, never the complete one, so its revalidation renders again and a later
+complete picture replaces it. `If-None-Match: *` is answered only after a
+render (304 for a picture that exists, 404 for one whose art is missing). Both carry `Cache-Control: public, max-age=31536000, immutable`
 (a URL never changes its picture; a new look gets a new `v`), and with
 `PAGE_CACHE` on also
 `Cloudflare-CDN-Cache-Control: max-age=2592000, stale-while-revalidate=31536000`.
+A picture drawn without a missing medal or Live MASTER scroll carries
+`Cache-Control: public, max-age=300` instead, and with `PAGE_CACHE` on
+`Cloudflare-CDN-Cache-Control: max-age=300` (`getPartialImageCacheHeaders`).
 Every other answer is `private, no-store`. The route is listed in
 `endpointCachePolicies` as `{ image: true }`.
 
-`PUBLIC_COMPOSED_CARD_THUMBNAILS` (`true` or `false`, default off) makes
+`PUBLIC_COMPOSED_CARD_THUMBNAILS` (`true` or `false`, default off) turns the
+endpoint on for every kind and makes
 content-site's framed square thumbnails (card list agenda and comfy views, card
 detail, gacha, event and character pages) load this one picture instead of the
 art under separately drawn frame and icon layers; a picture that fails to load
@@ -352,6 +502,20 @@ a comma- or space-separated list of lower-case host names, each either exact
 (`.example.com`). A request without `Referer` is allowed; one whose `Referer`
 is another host, malformed or not `http(s)` answers 403. Empty, as by default,
 checks nothing. Any other entry makes the server refuse to start.
+
+`COMPOSED_IMAGE_MAX_CONCURRENT_RENDERS` and `COMPOSED_IMAGE_MAX_CONCURRENT_READS`
+set how many pictures one pod draws (compose and encode, CPU work) and reads
+the art of (network) at once: by default 4 and 8. Raise the draw limit with the
+pod's CPU limit, and keep reads at about twice the draws. A value that is not a
+positive whole number, or none, keeps the default; the server still starts.
+Each picture answered 200 carries a `Server-Timing` header with the
+milliseconds its render spent waiting for a read place (`wait`), reading its art
+(`read`), waiting for a draw place (`queue`) and drawing (`draw`), for example
+`Server-Timing: wait;dur=0.4, read;dur=21.7, queue;dur=80.0, draw;dur=35.2`. It
+is cached at the edge with the picture, so a cached copy shows the timing of the
+one render that produced it. To measure the origin, request a picture the edge
+does not hold yet (one never asked for, or after a purge), for example
+`curl -sI "https://viewer.example.com/img/…" | grep -i server-timing`.
 
 The origin check only sees requests the edge forwards: once Cloudflare holds a
 picture it serves it to any `Referer`. With an allow list on a host behind
@@ -378,10 +542,12 @@ starts_with(http.request.uri.path, "/img/"))`, counting requests that reach the
 origin, a threshold such as `<requests>` per `<period>`, action Block or
 Managed Challenge.
 
-The Cache Rule and the cache key above must cover `/img/` with `r`, `a` and
-`v`. Cloudflare caches `.webp` by default and honours the origin's
+The Cache Rule and the cache key above must cover `/img/` with every parameter
+listed for composed images under the cache key. Cloudflare caches `.webp` by default and honours the origin's
 `Cache-Control`, so pictures are kept at the edge even with `PAGE_CACHE` off.
-A post-deploy purge also drops them; they are re-composed on demand.
+The post-deploy purge by the `site-pages` tag leaves them cached, since they
+carry no `Cache-Tag`; a purge of everything on the host drops them too, and
+they are re-composed on demand.
 
 `envFrom` and `extraEnv` can
 be set per app for simple Secret/ConfigMap references and additional
@@ -414,25 +580,27 @@ A set `PUBLIC_CF_WEB_ANALYTICS_TOKEN` must be 32 hex digits, and a set
 `ROBOTS_NOINDEX`, `PAGE_CACHE` or `PUBLIC_COMPOSED_CARD_THUMBNAILS` must be `true` or `false`,
 and a set `COMPOSED_IMAGE_ALLOWED_REFERERS` must list lower-case host names, or the server exits the same way.
 
-| Variable                          | Apps                                 | Scope   | When unset or empty                                                                                      |
-| --------------------------------- | ------------------------------------ | ------- | -------------------------------------------------------------------------------------------------------- |
-| `SEKAI_MASTER_API_BASE_URL`       | content, tools, media-lab            | private | Master-data loads and endpoints return 500 and log the variable name; media-lab Live2D names are omitted |
-| `SEKAI_API_BASE_URL`              | all                                  | private | Global notices are hidden; tools-site tracker pages return 500 and log the variable name                 |
-| `SEKAI_REMOTE_ASSET_BASE_URL`     | content, media-lab                   | private | Server-side asset fetches use the public asset origin (see below)                                        |
-| `PUBLIC_REMOTE_ASSET_BASE_URL`    | content (required), tools, media-lab | public  | content: startup fails; tools: event banners are hidden; media-lab: `https://storage.sekai.best`         |
-| `PUBLIC_SEKAI_I18N_BASE_URL`      | content, tools, media-lab            | public  | `https://sekai-world.github.io/sekai-i18n-reborn`                                                        |
-| `PUBLIC_TOOLS_SITE_BASE_URL`      | content                              | public  | Event Tracker and Music Recommender links are hidden                                                     |
-| `PUBLIC_MEDIA_LAB_SITE_BASE_URL`  | content                              | public  | Story Reader, Live2D, and Chibi links are hidden                                                         |
-| `PUBLIC_CONTENT_SITE_BASE_URL`    | tools, media-lab                     | public  | Links back to the content site are hidden                                                                |
-| `PUBLIC_SUPPORT_PAGE_URL`         | all                                  | public  | content links to its own `/support`; the other apps hide the support link                                |
-| `PUBLIC_PATREON_URL`              | content                              | public  | Button hidden                                                                                            |
-| `PUBLIC_KOFI_URL`                 | content                              | public  | Button hidden                                                                                            |
-| `PUBLIC_SHARED_COOKIE_DOMAIN`     | content, tools, media-lab            | public  | Settings cookies are host-only, so they are not shared between hosts                                     |
-| `PUBLIC_CF_WEB_ANALYTICS_TOKEN`   | content, tools, media-lab            | public  | No analytics script is loaded                                                                            |
-| `ROBOTS_NOINDEX`                  | content                              | private | No `X-Robots-Tag` header is sent, so the host can be indexed                                             |
-| `PAGE_CACHE`                      | content                              | private | No cache headers change, so Cloudflare does not cache pages or data; the render stays visitor-neutral    |
-| `PUBLIC_COMPOSED_CARD_THUMBNAILS` | content                              | public  | Card thumbnails keep their layered frame and icons                                                       |
-| `COMPOSED_IMAGE_ALLOWED_REFERERS` | content                              | private | `/img/` pictures answer any `Referer`                                                                    |
+| Variable                                | Apps                                 | Scope   | When unset or empty                                                                                      |
+| --------------------------------------- | ------------------------------------ | ------- | -------------------------------------------------------------------------------------------------------- |
+| `SEKAI_MASTER_API_BASE_URL`             | content, tools, media-lab            | private | Master-data loads and endpoints return 500 and log the variable name; media-lab Live2D names are omitted |
+| `SEKAI_API_BASE_URL`                    | all                                  | private | Global notices are hidden; tools-site tracker pages return 500 and log the variable name                 |
+| `SEKAI_REMOTE_ASSET_BASE_URL`           | content, media-lab                   | private | Server-side asset fetches use the public asset origin (see below)                                        |
+| `PUBLIC_REMOTE_ASSET_BASE_URL`          | content (required), tools, media-lab | public  | content: startup fails; tools: event banners are hidden; media-lab: `https://storage.sekai.best`         |
+| `PUBLIC_SEKAI_I18N_BASE_URL`            | content, tools, media-lab            | public  | `https://sekai-world.github.io/sekai-i18n-reborn`                                                        |
+| `PUBLIC_TOOLS_SITE_BASE_URL`            | content                              | public  | Event Tracker and Music Recommender links are hidden                                                     |
+| `PUBLIC_MEDIA_LAB_SITE_BASE_URL`        | content                              | public  | Story Reader, Live2D, and Chibi links are hidden                                                         |
+| `PUBLIC_CONTENT_SITE_BASE_URL`          | tools, media-lab                     | public  | Links back to the content site are hidden                                                                |
+| `PUBLIC_SUPPORT_PAGE_URL`               | all                                  | public  | content links to its own `/support`; the other apps hide the support link                                |
+| `PUBLIC_PATREON_URL`                    | content                              | public  | Button hidden                                                                                            |
+| `PUBLIC_KOFI_URL`                       | content                              | public  | Button hidden                                                                                            |
+| `PUBLIC_SHARED_COOKIE_DOMAIN`           | content, tools, media-lab            | public  | Settings cookies are host-only, so they are not shared between hosts                                     |
+| `PUBLIC_CF_WEB_ANALYTICS_TOKEN`         | content, tools, media-lab            | public  | No analytics script is loaded                                                                            |
+| `ROBOTS_NOINDEX`                        | content                              | private | No `X-Robots-Tag` header is sent, so the host can be indexed                                             |
+| `PAGE_CACHE`                            | content                              | private | No cache headers change, so Cloudflare does not cache pages or data; the render stays visitor-neutral    |
+| `PUBLIC_COMPOSED_CARD_THUMBNAILS`       | content                              | public  | Card thumbnails keep their layered frame and icons                                                       |
+| `COMPOSED_IMAGE_ALLOWED_REFERERS`       | content                              | private | `/img/` pictures answer any `Referer`                                                                    |
+| `COMPOSED_IMAGE_MAX_CONCURRENT_RENDERS` | content                              | private | One pod draws 4 `/img/` pictures at once                                                                 |
+| `COMPOSED_IMAGE_MAX_CONCURRENT_READS`   | content                              | private | One pod reads the art of 8 `/img/` pictures at once                                                      |
 
 `SEKAI_REMOTE_ASSET_BASE_URL` is an internal asset origin with the public host's
 `{base}/{bucket}/{key}` layout, used only for server-side fetches; URLs sent to

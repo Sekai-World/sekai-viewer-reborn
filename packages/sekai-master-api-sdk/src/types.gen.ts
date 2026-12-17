@@ -701,6 +701,7 @@ export type SharedEventVirtualLiveResponse = {
 
 export type SharedGachaBannerResponse = {
     assetbundleName?: unknown;
+    endAt?: unknown;
     id?: unknown;
     name?: unknown;
     startAt?: unknown;
@@ -3387,7 +3388,7 @@ export type GetCostume3dOutfitsByRegionListData = {
          */
         name?: string;
         /**
-         * Comma-separated character IDs; the outfit must have at least one of them
+         * Comma-separated character IDs; the outfit must have a costume of at least one of them. Most shop and gacha outfits have a version for each of the 20 unit characters, so one unit character matches about 60% of outfits.
          */
         character_id?: string;
         /**
@@ -3780,6 +3781,10 @@ export type GetEventsByRegionListData = {
          * Event type filter (comma-separated values)
          */
         event_type?: string;
+        /**
+         * Comma-separated card attributes (cute|cool|pure|happy|mysterious); keeps events whose deck bonus (eventDeckBonuses.cardAttr) is one of them. World Link events have no attribute bonus and never match.
+         */
+        attr?: string;
         /**
          * Include spoiler content
          */
@@ -4253,6 +4258,10 @@ export type GetGachasByRegionListData = {
          * Only include gachas active now (startAt <= now <= endAt)
          */
         ongoing?: boolean;
+        /**
+         * Comma-separated card IDs; keeps gachas whose pool (gachaDetails) or pick-ups (gachaPickups) contain any of them
+         */
+        card_id?: string;
         /**
          * Sort field (id|startAt)
          */
@@ -6636,6 +6645,10 @@ export type GetVirtualLivesByRegionListData = {
          * Comma-separated virtual live types (OR within parameter, AND combined with other filters)
          */
         virtual_live_type?: string;
+        /**
+         * Comma-separated game character IDs; keeps virtual lives where any of them performs (virtualLiveCharacters, through gameCharacterUnits)
+         */
+        character?: string;
     };
     url: '/virtualLives/{region}/list';
 };

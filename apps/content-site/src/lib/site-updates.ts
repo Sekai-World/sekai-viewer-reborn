@@ -215,7 +215,35 @@ const RELEASE_0_12_0: SiteUpdate = {
   ]
 };
 
+const RELEASE_0_13_0: SiteUpdate = {
+  version: "0.13.0",
+  titleKey: "updates.release.0.13.0.title",
+  summaryKey: "updates.release.0.13.0.summary",
+  changeKeys: [
+    "updates.release.0.13.0.change.cardIcons",
+    "updates.release.0.13.0.change.honors",
+    "updates.release.0.13.0.change.lateLanguage"
+  ]
+};
+
+const RELEASE_0_13_1: SiteUpdate = {
+  version: "0.13.1",
+  titleKey: "updates.release.0.13.1.title",
+  summaryKey: "updates.release.0.13.1.summary",
+  changeKeys: ["updates.release.0.13.1.change.levelText"]
+};
+
+const RELEASE_0_13_2: SiteUpdate = {
+  version: "0.13.2",
+  titleKey: "updates.release.0.13.2.title",
+  summaryKey: "updates.release.0.13.2.summary",
+  changeKeys: ["updates.release.0.13.2.change.fasterPictures"]
+};
+
 export const siteUpdates: readonly SiteUpdate[] = [
+  RELEASE_0_13_2,
+  RELEASE_0_13_1,
+  RELEASE_0_13_0,
   RELEASE_0_12_0,
   RELEASE_0_10_0,
   RELEASE_0_9_0,

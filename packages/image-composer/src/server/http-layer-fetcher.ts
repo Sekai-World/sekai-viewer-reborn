@@ -23,7 +23,11 @@ export type HttpLayerFetcherOptions = Readonly<{
 }>;
 
 export const DEFAULT_LAYER_TIMEOUT_MS = 5000;
-export const DEFAULT_LAYER_MAX_BYTES = 1024 * 1024;
+/**
+ * Room for the landscape card's `member_small` art (encoded at most 2048×2048 by the renderer's
+ * pixel limit); its real file sizes have not been measured, so this is a generous bound.
+ */
+export const DEFAULT_LAYER_MAX_BYTES = 4 * 1024 * 1024;
 
 /**
  * Answers that mean "not in this bucket", so the next region is tried. Buckets that hide their
@@ -31,6 +35,12 @@ export const DEFAULT_LAYER_MAX_BYTES = 1024 * 1024;
  * this server, so the first one is logged.
  */
 const MISSING_STATUSES: ReadonlySet<number> = new Set([403, 404, 410]);
+
+/**
+ * The same for an optional layer, which the picture leaves out when it is missing: a 403 there is
+ * an upstream error, so a refusing origin cannot make the picture silently drop the layer.
+ */
+const OPTIONAL_MISSING_STATUSES: ReadonlySet<number> = new Set([404, 410]);
 
 const readBody = async (response: Response, maxBytes: number): Promise<Uint8Array> => {
   const declared = Number(response.headers.get("content-length") ?? "");
@@ -60,8 +70,8 @@ const readBody = async (response: Response, maxBytes: number): Promise<Uint8Arra
 };
 
 /**
- * Reads remote layers over HTTP with a time limit and a size cap. A redirect is an upstream
- * failure: the layer must come from the configured origin.
+ * Reads remote layers over HTTP with a time limit and a size cap, aborted early by the request's
+ * `signal`. A redirect is an upstream failure: the layer must come from the configured origin.
  */
 export const createHttpLayerFetcher = ({
   resolveUrl,
@@ -71,21 +81,23 @@ export const createHttpLayerFetcher = ({
   warn = (message) => console.warn(message)
 }: HttpLayerFetcherOptions): RemoteLayerFetcher => {
   let warnedForbidden = false;
-  return async ({ key, region }) => {
+  return async ({ key, region, optional = false, signal }) => {
     const url = resolveUrl(key, region);
     try {
+      const timeout = AbortSignal.timeout(timeoutMs);
       const response = await fetchLayer(url, {
         redirect: "error",
-        signal: AbortSignal.timeout(timeoutMs)
+        signal: signal === undefined ? timeout : AbortSignal.any([timeout, signal])
       });
-      if (response.status === 403 && !warnedForbidden) {
+      const missing = optional ? OPTIONAL_MISSING_STATUSES : MISSING_STATUSES;
+      if (response.status === 403 && !optional && !warnedForbidden) {
         warnedForbidden = true;
         warn(
           `The ${region} asset bucket answered 403; it is treated as a missing layer. ` +
             "If every picture is missing, check that the asset origin allows this server."
         );
       }
-      if (MISSING_STATUSES.has(response.status)) {
+      if (missing.has(response.status)) {
         await response.body?.cancel();
         return null;
       }
