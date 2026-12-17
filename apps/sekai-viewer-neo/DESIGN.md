@@ -187,7 +187,8 @@ is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` wit
   hidden.
 - **Categories** (Cards also takes an old All `rarity=`): a dense list on phones and a
   sortable table from `lg`; costumes, stamps and
-  comics as image grids. A card row on phones shows the character's avatar, the rarity, the
+  comics as image grids (a comic, in Comics or All, opens the image viewer on it, stepping
+  through the comics shown). A card row on phones shows the character's avatar, the rarity, the
   attribute icon and the skill icon in place of their names (each named for screen readers and
   on hover); the table shows icon and name. Filters, as the master API supports them: Cards: character, rarity,
   attribute, unit; Songs: unit; Events: type, unit; Gacha: running now; Virtual Lives: type;

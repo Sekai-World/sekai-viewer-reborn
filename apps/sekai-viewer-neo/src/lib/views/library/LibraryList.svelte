@@ -45,6 +45,7 @@
   import ShowMore from "./ShowMore.svelte";
   import SongRowView from "./SongRowView.svelte";
   import Thumb from "./Thumb.svelte";
+  import { openComic } from "./comic-viewer.js";
   import {
     categoryFilters,
     eventTypes,
@@ -416,11 +417,17 @@
         {:else if data.page.cat === "comics"}
           {#each rows<(typeof data.page.items)[number]>() as comic (comic.id)}
             <li class="flex flex-col gap-1">
-              <a
-                href={assets.comic(comic.assetBundleName, region) ?? undefined}
-                target="_blank"
-                rel="noopener"
-                class="block hover:outline-2 hover:outline-hi"
+              <button
+                type="button"
+                class="block w-full hover:outline-2 hover:outline-hi disabled:pointer-events-none"
+                disabled={assets.comic(comic.assetBundleName, region) === null}
+                onclick={() =>
+                  openComic(
+                    text().t("library.cat.comics"),
+                    rows<(typeof data.page.items)[number]>(),
+                    region,
+                    comic.id
+                  )}
               >
                 <Thumb
                   src={assets.comic(comic.assetBundleName, region)}
@@ -428,7 +435,7 @@
                   fit="contain"
                   class="aspect-square border border-line bg-surf"
                 />
-              </a>
+              </button>
               <span class="line-clamp-2 text-xs font-bold">{comic.title}</span>
             </li>
           {/each}
