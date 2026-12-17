@@ -152,6 +152,11 @@ is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` wit
   place, the header's once the visitor pauses); in a category the API cannot search by name
   (Gacha, Titles, Comics) it searches All. From any other page the field (or `/`, `Ctrl K`)
   leads to All. A tab keeps the text when it can search it.
+- **Switching tabs keeps the conditions** (`library-memory.ts`): a tab opens with the
+  characters (Cards and All several, Costumes and Stamps one), attribute, unit and text in
+  force where it takes them, and with its own other filters and sort as it was left (not the
+  page). A condition a tab does not take stays for the next tab that does. Kept for the browser
+  tab's session (`sessionStorage` `neo_library_tabs`), read after the first render.
 - **Tabs**: All, then the categories in four groups, Content (Cards, Songs, Events, Gacha,
   Virtual Lives), Collection (Costumes, Titles, Stamps, Comics), MySekai (Fixtures, Materials,
   Photo frames, Secret shop, Sound tracks) and Game (Missions, News): chips on phones, a list

@@ -19,21 +19,18 @@
   import {
     extraCategories,
     extraCategoryInfo,
-    extraHref,
     isExtraCategory,
-    parseExtraQuery,
-    searchableExtraCategories,
     type ExtraCategory
   } from "../extra/extra-query.js";
   import LibraryAll from "./LibraryAll.svelte";
+  import { libraryMemory, recordLibraryVisit } from "./library-memory.svelte.js";
+  import { rememberVisit, rememberedTabHref } from "./library-memory.js";
   import LibraryList from "./LibraryList.svelte";
   import {
-    libraryHref,
     librarySearchHref,
     parseAllQuery,
     parseLibraryQuery,
     parseLibraryTab,
-    searchableCategories,
     type LibraryCategory,
     type LibraryQuery,
     type LibraryTab
@@ -106,17 +103,12 @@
   const tabLabel = (value: Tab): string =>
     text().t(allTabs.find((item) => item.tab === value)?.labelKey ?? "nav.library");
 
-  /** A tab's address: its defaults, with the search text where the tab can search. */
-  const tabHref = (value: Tab): string => {
-    if (isExtraCategory(value)) {
-      const keep: Record<string, string> = searchableExtraCategories.has(value) && q ? { q } : {};
-      return extraHref(parseExtraQuery(value, new URLSearchParams({ cat: value, ...keep })));
-    }
-    const keep = value === "all" || searchableCategories.has(value) ? q : "";
-    return value === "all"
-      ? libraryHref("all", { ...parseAllQuery(new URLSearchParams()), q: keep })
-      : libraryHref(value, { ...parseLibraryQuery(new URLSearchParams({ cat: value })), q: keep });
-  };
+  // A tab opens with the conditions in force that it takes (characters, attribute, unit, text)
+  // and its own filters and sort as it was left (`library-memory.ts`).
+  const visited = $derived((pending ?? pageUrl()).searchParams);
+  const memory = $derived(rememberVisit(libraryMemory(), visited));
+  $effect(() => recordLibraryVisit(visited));
+  const tabHref = (value: Tab): string => rememberedTabHref(value, memory);
 
   // The phone's own field (the layout focuses `#library-query`; desktops use the header's). It
   // follows the address; typing overrides it until the address changes again.
