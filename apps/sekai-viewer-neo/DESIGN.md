@@ -368,8 +368,12 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
 - The supporters come from the Patreon API v2 (`campaigns/{id}/members`, read by the server with
   the creator token, `src/lib/server/patreon.ts`): paying members with a shown name, grouped by
   their highest tier (highest first, names sorted), a member outside any tier last without a
-  heading. Read at most once an hour per server; a failed read keeps the last list. They stream
-  in after the page (a placeholder keeps their place); with Patreon unset, or nobody to show, the
+  heading. Read at most once an hour per server; a failed read keeps the last list. Ko-fi
+  supporters follow when Ko-fi is linked: Ko-fi only sends a webhook per payment, so sekai-api
+  stores them and serves `GET /supporters/kofi` (`src/lib/server/kofi.ts`): members whose last
+  payment is under 35 days old by tier, then "One-off support" (the last 90 days), public ones
+  only; read at most every five minutes. Each site's tiers sit under its name. They stream in
+  after the page (a placeholder keeps their place); with neither set up, or nobody to show, the
   section is left out.
 - From lg the layer has three columns: the section list (the section in view is marked; a
   click scrolls to it) with the count of changed settings and "Restore defaults" (confirms,

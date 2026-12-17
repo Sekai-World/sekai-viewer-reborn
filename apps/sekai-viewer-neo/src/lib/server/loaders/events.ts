@@ -1,4 +1,4 @@
-import { SEKAI_API_BASE_URL } from "$app/env/private";
+import { sekaiApiBase } from "#lib/server/sekai-api.js";
 import {
   arr,
   eventBonusAttr,
@@ -61,13 +61,6 @@ const CHART_POINTS = 160;
 const HOUR_MS = 3_600_000;
 /** Places a snapshot carries: the top 100 and the borders, 119 on JP. */
 const SNAPSHOT_LIMIT = 200;
-
-const sekaiApiBase = (): string | null => {
-  let value = (SEKAI_API_BASE_URL ?? "").trim();
-  while (value.endsWith("/")) value = value.slice(0, -1);
-  if (value.endsWith("/api")) value = value.slice(0, -4);
-  return value || null;
-};
 
 /** A sekai-api response's JSON, or null on any failure. */
 const getJson = async (fetch: typeof globalThis.fetch, url: string): Promise<unknown> => {

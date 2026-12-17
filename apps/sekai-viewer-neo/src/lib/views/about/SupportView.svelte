@@ -1,6 +1,6 @@
 <script lang="ts">
   // Support (`/support`): the donation links the deployment sets, the supporters from Patreon
-  // by tier (when it is set up), then following and contributing. Every link opens the other
+  // and Ko-fi by site and tier (when set up), then following and contributing. Every link opens the other
   // site in a new window.
   import { PUBLIC_KOFI_URL, PUBLIC_PATREON_URL } from "$app/env/public";
   import type { IconifyIcon } from "@iconify/svelte";
@@ -13,15 +13,15 @@
   import Section from "#lib/components/content/Section.svelte";
   import { useText } from "#lib/i18n/context.js";
   import { kofiUrl, patreonUrl } from "#lib/support-links.js";
-  import type { SupporterTier } from "#lib/supporters.js";
+  import type { SupporterSite } from "#lib/supporters.js";
 
   let {
     enabled,
     supporters
   }: {
-    /** Patreon is set up: the supporters' place is kept while they load. */
+    /** Patreon or Ko-fi is set up: the supporters' place is kept while they load. */
     enabled: boolean;
-    supporters: Promise<readonly SupporterTier[] | null>;
+    supporters: Promise<readonly SupporterSite[]>;
   } = $props();
 
   type Link = { readonly href: string; readonly icon: IconifyIcon; readonly label: string };
@@ -80,17 +80,25 @@
       <Section title={text().t("support.supporters")}>
         <div class="lanes h-24 border border-line bg-surf" aria-busy="true"></div>
       </Section>
-    {:then tiers}
-      {#if tiers && tiers.length > 0}
+    {:then sites}
+      {#if sites.length > 0}
         <Section title={text().t("support.supporters")}>
           <div class="flex flex-col gap-px border border-line bg-line">
-            {#each tiers as tier (`${tier.amountCents}:${tier.title}`)}
-              <div class="flex flex-col gap-2 bg-surf p-3">
-                {#if tier.title}<h4 class="text-xs font-bold text-hi">{tier.title}</h4>{/if}
-                <ul class="flex flex-wrap gap-x-4 gap-y-1.5 text-sm font-bold">
-                  {#each tier.names as name, index (index)}<li>{name}</li>{/each}
-                </ul>
-              </div>
+            {#each sites as entry (entry.site)}
+              <h4 class="bg-bg px-3 py-1.5 text-[11px] font-black tracking-wider text-muted">
+                {entry.site}
+              </h4>
+              {#each entry.tiers as tier (`${tier.tips}:${tier.amountCents}:${tier.title}`)}
+                <div class="flex flex-col gap-2 bg-surf p-3">
+                  {#if tier.tips}<h5 class="text-xs font-bold text-hi">
+                      {text().t("support.tips")}
+                    </h5>
+                  {:else if tier.title}<h5 class="text-xs font-bold text-hi">{tier.title}</h5>{/if}
+                  <ul class="flex flex-wrap gap-x-4 gap-y-1.5 text-sm font-bold">
+                    {#each tier.names as name, index (index)}<li>{name}</li>{/each}
+                  </ul>
+                </div>
+              {/each}
             {/each}
           </div>
         </Section>

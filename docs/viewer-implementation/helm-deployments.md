@@ -99,7 +99,9 @@ the provider's own site shows; anything else hides that button), and lists suppo
 from the Patreon API v2 when both private `PATREON_ACCESS_TOKEN` (the creator access
 token from Patreon's Clients & API Keys page) and `PATREON_CAMPAIGN_ID` are set;
 either unset leaves the list out. The token can read members' emails, so pass it
-from a Secret through `envFrom`, never as a plain value.
+from a Secret through `envFrom`, never as a plain value. Ko-fi supporters are read
+from sekai-api's `GET /supporters/kofi` (under `SEKAI_API_BASE_URL`) whenever
+`PUBLIC_KOFI_URL` shows; sekai-api receives Ko-fi's webhook and stores the payments.
 
 `content-site`, `tools-site`, and `media-lab-site` also declare an empty,
 optional `PUBLIC_CLASSIC_SITE_BASE_URL`: the classic site's origin
