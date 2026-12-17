@@ -24,7 +24,7 @@ import {
 
 /** How many items each section of All shows; "Show more" leads to the category. */
 export const ALL_SECTION_SIZE = {
-  cards: 5,
+  cards: 4,
   events: 3,
   gacha: 3,
   songs: 3,

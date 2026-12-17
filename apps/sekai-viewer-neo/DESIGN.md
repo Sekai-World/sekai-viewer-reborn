@@ -159,7 +159,7 @@ is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` wit
 - **All** (formerly Find): characters (several, by unit, `CharacterPicker`, with "My oshi"
   choosing every oshi at once once local data is in), attribute, and the text. The conditions
   in force show as removable chips with "Clear all". All always shows an overview of every
-  kind, a few of each (`ALL_SECTION_SIZE`: cards 5 as framed thumbnails, events, songs, gacha
+  kind, a few of each (`ALL_SECTION_SIZE`: cards 4 as framed thumbnails, one row, events, songs, gacha
   and virtual lives 3, costumes 4, stamps 6, comics 3), each from one master API request, side
   by side and streamed after the first paint, newest first. A section's "Show more" opens its
   category with the conditions that category takes. Characters narrow cards, costumes and

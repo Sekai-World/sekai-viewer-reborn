@@ -36,7 +36,7 @@ describe("loadAll", () => {
         "virtualLives"
       ].sort()
     );
-    expect(calls.find((call) => call.path === "cards")?.query.page_size).toBe(5);
+    expect(calls.find((call) => call.path === "cards")?.query.page_size).toBe(4);
   });
 
   it("narrows by a character where the API can and leaves the other kinds out", async () => {
