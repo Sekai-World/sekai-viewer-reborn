@@ -13,7 +13,7 @@
   import Chip from "#lib/components/content/Chip.svelte";
   import Section from "#lib/components/content/Section.svelte";
   import { THUMB_GRID } from "#lib/components/content/thumb-grid.js";
-  import { attrColors, attrName, characterName } from "#lib/content-labels.js";
+  import { attrIcon, attrName, characterName } from "#lib/content-labels.js";
   import { assets } from "#lib/data/assets.js";
   import { formatDate, formatNumber } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
@@ -159,13 +159,16 @@
 
   <section class="flex flex-col gap-2" aria-labelledby="find-attr">
     <h2 id="find-attr" class="text-xs font-bold text-muted">{text().t("library.col.attr")}</h2>
-    <div class="flex flex-wrap gap-1.5">
+    <div class="flex gap-1.5 sm:flex-wrap">
       {#each cardAttributes as attr (attr)}
         <Chip
           pressed={query.attr === attr}
-          dot={attrColors[attr]}
+          title={attrName(text(), attr)}
+          class="max-sm:px-2"
           onclick={() => go({ attr: query.attr === attr ? null : attr })}
-          >{attrName(text(), attr)}</Chip
+          >{#if attrIcon(attr)}<img src={attrIcon(attr)} alt="" class="size-5" />{/if}<span
+            class="max-sm:sr-only">{attrName(text(), attr)}</span
+          ></Chip
         >
       {/each}
     </div>

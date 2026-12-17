@@ -1,10 +1,11 @@
 <script lang="ts">
   // The bulk-add layer (spec III.9): marks many cards owned at once by unit and rarity, and
   // restores a backup file.
-  import { unitCodes, unitColorByCode, unitMembers, type UnitCode } from "@platform/sekai-domain";
+  import { unitCodes, unitMembers, type UnitCode } from "@platform/sekai-domain";
   import { tick } from "svelte";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
+  import UnitIcon from "#lib/components/content/UnitIcon.svelte";
   import Section from "#lib/components/content/Section.svelte";
   import { characterName, rarityName, unitName } from "#lib/content-labels.js";
   import { useText } from "#lib/i18n/context.js";
@@ -68,15 +69,17 @@
     <div class="flex flex-col gap-4 border border-line bg-surf p-3">
       <fieldset class="flex flex-col gap-2">
         <legend class="mb-2 text-xs font-bold text-muted">{text().t("me.import.units")}</legend>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex gap-1.5">
           {#each unitCodes as unit (unit)}
             <Chip
               pressed={units.includes(unit)}
-              dot={unitColorByCode[unit]}
+              label={unitName(text(), unit)}
+              title={unitName(text(), unit)}
+              iconOnly
               onclick={() => {
                 units = toggleIn(units, unit);
                 added = null;
-              }}>{unitName(text(), unit)}</Chip
+              }}><UnitIcon {unit} size={26} decorative /></Chip
             >
           {/each}
         </div>

@@ -6,6 +6,12 @@ import attrHappyUrl from "@platform/image-composer/assets/card-icons/icon_attrib
 import attrMysteriousUrl from "@platform/image-composer/assets/card-icons/icon_attribute_mysterious_64.png";
 import attrPureUrl from "@platform/image-composer/assets/card-icons/icon_attribute_pure_64.png";
 import skillJudgmentUp from "#lib/assets/game-icons/skill_judgment_up.webp";
+import unitIdolUrl from "#lib/assets/unit-icons/icon_idol.png";
+import unitLightSoundUrl from "#lib/assets/unit-icons/icon_light_sound.png";
+import unitPiaproUrl from "#lib/assets/unit-icons/icon_piapro.png";
+import unitSchoolRefusalUrl from "#lib/assets/unit-icons/icon_school_refusal.png";
+import unitStreetUrl from "#lib/assets/unit-icons/icon_street.png";
+import unitThemeParkUrl from "#lib/assets/unit-icons/icon_theme_park.png";
 import skillLifeRecovery from "#lib/assets/game-icons/skill_life_recovery.webp";
 import skillScoreUp from "#lib/assets/game-icons/skill_score_up.webp";
 
@@ -19,10 +25,23 @@ export const characterName = (text: NeoText, id: number | null | undefined): str
 export const unitName = (text: NeoText, code: string | null | undefined): string =>
   isUnitCode(code) ? text.t(`unit.${unitKeyByCode[code]}`) : "—";
 
+/** The game's icon for a unit (drawn on a white disc, `UnitIcon`). */
+const unitIcons: Readonly<Record<string, string>> = {
+  idol: unitIdolUrl,
+  light_sound: unitLightSoundUrl,
+  piapro: unitPiaproUrl,
+  school_refusal: unitSchoolRefusalUrl,
+  street: unitStreetUrl,
+  theme_park: unitThemeParkUrl
+};
+
+export const unitIcon = (code: string | null | undefined): string | null =>
+  (code && unitIcons[code]) || null;
+
 export const attrName = (text: NeoText, attr: string | null | undefined): string =>
   attr ? text.t(`content.attr.${attr}`) : "—";
 
-/** "4★", or "Birthday". */
+/** "4★", or "BD" (birthday). */
 export const rarityName = (text: NeoText, rarity: string | null | undefined): string =>
   rarity === "rarity_birthday"
     ? text.t("content.rarity.birthday")

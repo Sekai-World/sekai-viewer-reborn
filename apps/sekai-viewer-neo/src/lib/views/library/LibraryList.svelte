@@ -11,7 +11,6 @@
     isUnitCode,
     musicAssetServer,
     unitCodes,
-    unitColorByCode,
     type Region
   } from "@platform/sekai-domain";
   import { untrack } from "svelte";
@@ -20,8 +19,8 @@
   import CardThumb from "#lib/components/content/CardThumb.svelte";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
+  import UnitIcon from "#lib/components/content/UnitIcon.svelte";
   import {
-    attrColors,
     attrIcon,
     attrName,
     characterName,
@@ -195,6 +194,10 @@
   </th>
 {/snippet}
 
+{#snippet attrIconImg(attr: string)}
+  {#if attrIcon(attr)}<img src={attrIcon(attr)} alt="" class="size-5" />{/if}
+{/snippet}
+
 {#snippet stretched(href: string, label: string)}
   <LayerLink {href} class="font-bold before:absolute before:inset-0 hover:text-hi"
     >{label}</LayerLink
@@ -275,25 +278,34 @@
         </div>
       {/if}
       {#if filters.includes("attr")}
-        <div class="flex flex-wrap gap-1.5" role="group" aria-label={text().t("library.col.attr")}>
+        <div
+          class="flex gap-1.5 sm:flex-wrap"
+          role="group"
+          aria-label={text().t("library.col.attr")}
+        >
           {#each cardAttributes as attr (attr)}
             <Chip
               pressed={query.attr === attr}
-              dot={attrColors[attr]}
+              title={attrName(text(), attr)}
+              class="max-sm:px-2"
               onclick={() => go({ attr: query.attr === attr ? null : attr })}
-              >{attrName(text(), attr)}</Chip
+              >{@render attrIconImg(attr)}<span class="max-sm:sr-only"
+                >{attrName(text(), attr)}</span
+              ></Chip
             >
           {/each}
         </div>
       {/if}
       {#if filters.includes("unit")}
-        <div class="flex flex-wrap gap-1.5" role="group" aria-label={text().t("library.col.unit")}>
+        <div class="flex gap-1.5" role="group" aria-label={text().t("library.col.unit")}>
           {#each unitCodes as unit (unit)}
             <Chip
               pressed={query.unit === unit}
-              dot={unitColorByCode[unit]}
+              label={unitName(text(), unit)}
+              title={unitName(text(), unit)}
+              iconOnly
               onclick={() => go({ unit: query.unit === unit ? null : unit })}
-              >{unitName(text(), unit)}</Chip
+              ><UnitIcon {unit} size={26} decorative /></Chip
             >
           {/each}
         </div>
@@ -587,11 +599,7 @@
                   <td class="{tdClass} whitespace-nowrap">
                     {#if song.unit}
                       <span class="inline-flex items-center gap-1.5">
-                        <span
-                          class="h-4 w-1.5"
-                          style:background={unitColorByCode[song.unit]}
-                          aria-hidden="true"
-                        ></span>
+                        <UnitIcon unit={song.unit} decorative />
                         {unitName(text(), song.unit)}
                       </span>
                     {:else}—{/if}
@@ -634,9 +642,14 @@
                   <td class="{tdClass} whitespace-nowrap"
                     >{eventTypeName(text(), event.eventType)}</td
                   >
-                  <td class="{tdClass} whitespace-nowrap"
-                    >{isUnitCode(event.unit) ? unitName(text(), event.unit) : "—"}</td
-                  >
+                  <td class="{tdClass} whitespace-nowrap">
+                    {#if isUnitCode(event.unit)}
+                      <span class="inline-flex items-center gap-1.5">
+                        <UnitIcon unit={event.unit} decorative />
+                        {unitName(text(), event.unit)}
+                      </span>
+                    {:else}—{/if}
+                  </td>
                   <td class="{tdClass} whitespace-nowrap font-mono text-xs"
                     >{formatDate(event.startAt, text().locale)}</td
                   >

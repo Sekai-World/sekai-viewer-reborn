@@ -100,7 +100,8 @@ visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`
 
 ## Shape
 
-- Corners are square. Rounded shapes are only for color dots and avatars.
+- Corners are square. Rounded shapes are only for color dots, avatars and unit icons (the
+  game's icon on a white disc, `UnitIcon`).
 - **Tappable elements that carry state** (the current entry, the chosen option, primary
   buttons) use the symmetric **chamfer**: top-left and bottom-right corners cut 7 px
   (`chamfer` utility). Never a parallelogram slant, never pills.
@@ -578,7 +579,13 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
 - A 3★ or 4★ card that comes already trained (`initialSpecialTrainingStatus: "done"`,
   `trainedOnly` in `@platform/sekai-domain`) has only its trained art: thumbnails and the card
   layer always show it, with the trained stars, and the card layer offers no art choice.
-- Unit filters use unit icons, not logos.
+- Unit filters use unit icons, not logos: one row of icon-only chips (the unit's name is the
+  chip's label and tooltip), on every screen size.
+- On phones an icon stands in for text wherever the game has one, unless the text is needed:
+  units, attributes and skills in list rows and filters, with the name as alt text and tooltip.
+  From sm the name follows the icon. The desktop tables keep icon and name.
+- Birthday is written "BD" in labels (rarity, gacha kind, upcoming tags, oshi lines);
+  sentences such as reminders keep the word.
 - Region-exclusive content is labeled "Exclusive", never "Limited".
 - Settings › Spoilers has one switch, "Show what isn't out on your server yet" (off by default,
   the `neo_unreleased` cookie, which the server reads), covering both cases below; there is no
@@ -595,7 +602,7 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   `/api/available/…`). The check runs in the browser; server-rendered pages never fold.
 - Game data shaping and formulas (power, skills, gacha rates, event points, schedules) live in
   `@platform/sekai-domain`, with tests; the app's loaders call it.
-- Shared content parts live in `src/lib/components/content/`: `CardThumb`, `CharAvatar`,
+- Shared content parts live in `src/lib/components/content/`: `CardThumb`, `CharAvatar`, `UnitIcon`,
   `Chip`, `Tabs`, `Section`, `StatTile`, `Hero`, `OnAir`, `EventArt`.
 - Figures and skills carry the game's own marks where it has them: the total power microphone
   (`thumbnail/total_power`) and the skill-type icons taken from the game's UI

@@ -7,6 +7,7 @@
   import type { SongRow } from "#lib/server/loaders/library.js";
   import NotOut from "#lib/components/content/NotOut.svelte";
   import { isUnreleased } from "#lib/spoilers.js";
+  import UnitIcon from "#lib/components/content/UnitIcon.svelte";
   import ContentRow from "./ContentRow.svelte";
   import Thumb from "./Thumb.svelte";
 
@@ -18,10 +19,20 @@
   const text = useText();
 </script>
 
+<!-- The unit as its icon (its name too from sm), then the composer. -->
+{#snippet unitDetails()}
+  {#if song.unit}<UnitIcon unit={song.unit} size={16} /><span class="max-sm:sr-only"
+      >{unitName(text(), song.unit)}</span
+    >{/if}{#if song.composer}<span class="truncate"
+      ><span class="max-sm:hidden">·</span> {song.composer}</span
+    >{/if}
+{/snippet}
+
 <ContentRow
   href={`/music/${region}/${song.id}`}
   title={song.title}
   meta={[song.unit ? unitName(text(), song.unit) : null, song.composer].filter(Boolean).join(" · ")}
+  details={song.unit ? unitDetails : undefined}
   value={value === "level"
     ? song.masterLevel !== null
       ? `MASTER ${song.masterLevel}`
