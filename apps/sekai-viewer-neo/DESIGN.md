@@ -198,9 +198,9 @@ is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` wit
   the count on the right. Fixtures, story missions and sound tracks load 48 at a time with Show
   more. Name search: Fixtures, Materials, Secret shop, Sound tracks, News. A news item opens the
   game's own notice page in a new tab; its category shows in the category's color (see Color).
-  Sound tracks share one player: starting one stops the
-  last. Item icons sit in `ICON_GRID` (materials, rewards) and `FIXTURE_GRID` (fixtures) and never
-  stretch to fill the row.
+  Sound tracks share one player: starting one stops the last. A photo frame opens the image
+  viewer on it, stepping through every frame. Item icons sit in `ICON_GRID` (materials,
+  rewards) and `FIXTURE_GRID` (fixtures) and never stretch to fill the row.
 - The Songs tab's **Play all** queues every released song of its filter and order (Player).
 - The old content site's list paths redirect permanently (308) to `/library?cat=…`, keeping the
   region and the filters Neo understands; its detail paths are served at the same URL.
