@@ -10,7 +10,6 @@
     toMusicVideoKinds,
     unitColorByCode
   } from "@platform/sekai-domain";
-  import Segmented from "#lib/components/Segmented.svelte";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
   import Hero from "#lib/components/content/Hero.svelte";
@@ -27,7 +26,7 @@
   import SongPlayer from "./SongPlayer.svelte";
   import { audioLength } from "./audio-length.js";
   import { difficultyLabelKeys, videoLabelKeys } from "./song-labels.js";
-  import { singerName, singersName, vocalKindName } from "./vocal-label.js";
+  import { singerName, vocalKindName } from "./vocal-label.js";
 
   let { data }: { data: MusicDetailData } = $props();
   const text = useText();
@@ -58,8 +57,6 @@
     view.setUrl(withParam(view.url(), name, value));
 
   // Vocal versions grouped by kind; a kind with several (another vocals) picks one below.
-  const kinds = $derived([...new Set(data.vocals.map((item) => item.kind))]);
-  const sameKind = $derived(vocal ? data.vocals.filter((item) => item.kind === vocal.kind) : []);
   const kindLabel = (kind: string): string => {
     const first = data.vocals.find((item) => item.kind === kind);
     return first ? vocalKindName(text(), first) : text().t("song.vocal.other");
@@ -180,30 +177,14 @@
 
   {#if data.vocals.length > 0}
     <div class="flex flex-col gap-2">
-      {#if kinds.length > 1}
-        <Segmented
-          label={text().t("song.version")}
-          options={kinds.map((kind) => ({ value: kind, label: kindLabel(kind) }))}
-          value={vocal?.kind ?? kinds[0]}
-          onchange={(kind) => {
-            const first = data.vocals.find((item) => item.kind === kind);
-            setParam("vocal", first && first !== data.vocals[0] ? String(first.id) : null);
-          }}
-        />
-      {/if}
-      {#if sameKind.length > 1}
-        <div class="flex flex-wrap gap-1.5" role="group" aria-label={kindLabel(sameKind[0].kind)}>
-          {#each sameKind as item (item.id)}
-            <Chip
-              pressed={item.id === vocal?.id}
-              onclick={() =>
-                setParam("vocal", item.id === data.vocals[0].id ? null : String(item.id))}
-              >{singersName(text(), item)}</Chip
-            >
-          {/each}
-        </div>
-      {/if}
-      <SongPlayer {data} {vocal} {length} {preview} {color} />
+      <SongPlayer
+        {data}
+        {vocal}
+        {length}
+        {preview}
+        {color}
+        onversion={(id) => setParam("vocal", id === data.vocals[0].id ? null : String(id))}
+      />
     </div>
   {/if}
 

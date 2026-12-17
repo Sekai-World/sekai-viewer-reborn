@@ -11,6 +11,7 @@
   import { untrack } from "svelte";
   import Icon from "#lib/components/Icon.svelte";
   import Segmented from "#lib/components/Segmented.svelte";
+  import Chip from "#lib/components/content/Chip.svelte";
   import { claimAudio, releaseAudio } from "#lib/audio/exclusive.js";
   import { player } from "#lib/audio/player.svelte.js";
   import SeekBar from "#lib/audio/SeekBar.svelte";
@@ -19,14 +20,15 @@
   import { hit } from "#lib/motion/hit.js";
   import type { MusicDetailData } from "#lib/server/loaders/musics.js";
   import { inkOn } from "./song-labels.js";
-  import { vocalName } from "./vocal-label.js";
+  import { singersName, vocalKindName, vocalName } from "./vocal-label.js";
 
   let {
     data,
     vocal,
     length,
     preview,
-    color
+    color,
+    onversion
   }: {
     data: MusicDetailData;
     /** The version chosen in the layer. */
@@ -37,6 +39,8 @@
     preview: string | null;
     /** The unit's color, for the play button. */
     color: string | undefined;
+    /** Another version chosen. */
+    onversion: (id: number) => void;
   } = $props();
   const text = useText();
 
@@ -135,15 +139,44 @@
     mode = next;
   };
 
+  // Every version in one row: its kind, or its singers where the song has more of that kind.
+  const versionLabel = (item: MusicVocal): string =>
+    data.vocals.filter((other) => other.kind === item.kind).length > 1
+      ? singersName(text(), item)
+      : vocalKindName(text(), item);
+
+  // The chosen version stays in view where the row scrolls (phones).
+  let versionRow: HTMLDivElement | undefined = $state();
+  $effect(() => {
+    void vocal?.id;
+    const row = versionRow;
+    const chosen = row?.querySelector<HTMLElement>("[aria-pressed='true']");
+    if (!row || !chosen) return;
+    const left = chosen.offsetLeft - row.offsetLeft;
+    if (left < row.scrollLeft || left + chosen.offsetWidth > row.scrollLeft + row.clientWidth)
+      row.scrollLeft = left - (row.clientWidth - chosen.offsetWidth) / 2;
+  });
+
   const ink = $derived(color ? inkOn(color) : null);
 </script>
 
 {#if track.versions.length > 0}
   <div class="flex flex-col gap-2 border border-line bg-surf p-3">
-    <div class="flex min-w-0 items-center gap-3">
-      <p class="min-w-0 flex-1 truncate text-sm font-bold">
-        {vocal ? vocalName(text(), vocal, data.vocals) : text().t("player.fullSong")}
-      </p>
+    <div class="flex flex-wrap items-center justify-end gap-2">
+      {#if data.vocals.length > 1}
+        <div
+          bind:this={versionRow}
+          class="no-scrollbar -mx-3 flex min-w-0 basis-full gap-1.5 overflow-x-auto px-3 sm:mx-0 sm:flex-1 sm:basis-auto sm:flex-wrap sm:px-0"
+          role="group"
+          aria-label={text().t("song.version")}
+        >
+          {#each data.vocals as item (item.id)}
+            <Chip pressed={item.id === vocal?.id} onclick={() => onversion(item.id)}
+              >{versionLabel(item)}</Chip
+            >
+          {/each}
+        </div>
+      {/if}
       <div class="w-44 shrink-0">
         <Segmented
           label={text().t("song.playerMode")}
