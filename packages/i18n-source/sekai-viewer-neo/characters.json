@@ -1,6 +1,6 @@
 {
   "characters.asideLabel": "More about {name}",
-  "characters.birthday": "Birthday {date} · {days, plural, =0 {today} one {# day left} other {# days left}}",
+  "characters.birthday.countdown": "{date} · {days, plural, =0 {today} one {# day left} other {# days left}}",
   "characters.cardsMeta": "{count, plural, one {# card} other {# cards}} · new → old",
   "characters.events.bonusNow": "Bonus character this event",
   "characters.events.led": "On the event banner",

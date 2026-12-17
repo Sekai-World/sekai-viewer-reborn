@@ -199,9 +199,7 @@
         <span class="lanes size-12 shrink-0 border border-dashed border-line2" aria-hidden="true"
         ></span>
         <span class="flex-1 font-bold">{text().t("spoilers.placeholder")}</span>
-        <span class="font-mono text-xs"
-          >{text().f("spoilers.placeholder.date", { date: formatDate(at, text().locale) })}</span
-        >
+        <span class="font-mono text-xs">{formatDate(at, text().locale)}</span>
       </span>
     </td>
   </tr>

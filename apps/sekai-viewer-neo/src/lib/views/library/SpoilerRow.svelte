@@ -17,7 +17,5 @@
     aria-hidden="true"
   ></span>
   <span class="min-w-0 flex-1 truncate text-sm font-bold">{text().t("spoilers.placeholder")}</span>
-  <span class="shrink-0 font-mono text-xs"
-    >{text().f("spoilers.placeholder.date", { date: formatDate(at, text().locale) })}</span
-  >
+  <span class="shrink-0 font-mono text-xs">{formatDate(at, text().locale)}</span>
 </div>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import cakeIcon from "@iconify-icons/mdi/cake-variant";
+  import Icon from "#lib/components/Icon.svelte";
   import { THUMB_GRID } from "#lib/components/content/thumb-grid.js";
   import { hiddenUntil } from "#lib/spoilers.js";
   import SpoilerRow from "../library/SpoilerRow.svelte";
@@ -168,8 +170,12 @@
         <p class="text-xs font-bold text-muted">{unitName(text(), unit)}</p>
         <h1 class="text-2xl/tight font-black lg:text-3xl">{name}</h1>
         {#if birthdayLabel !== null && birthdayDays !== null}
-          <p class="font-mono text-sm">
-            {text().f("characters.birthday", { date: birthdayLabel, days: birthdayDays })}
+          <p
+            class="flex items-center gap-1 font-mono text-sm whitespace-nowrap max-[389px]:text-xs"
+          >
+            <Icon icon={cakeIcon} size={16} class="shrink-0 text-hi" />
+            <span class="sr-only">{text().t("characters.profile.birthday")}</span>
+            {text().f("characters.birthday.countdown", { date: birthdayLabel, days: birthdayDays })}
           </p>
         {/if}
       </div>
