@@ -311,10 +311,15 @@
         </div>
       {/if}
       {#if filters.includes("type")}
-        <div class="flex flex-wrap gap-1.5" role="group" aria-label={text().t("library.col.type")}>
+        <div
+          class="no-scrollbar flex gap-1.5 overflow-x-auto sm:flex-wrap"
+          role="group"
+          aria-label={text().t("library.col.type")}
+        >
           {#each types as type (type)}
             <Chip
               pressed={query.type === type}
+              class="max-sm:px-2 max-sm:text-xs"
               onclick={() => go({ type: query.type === type ? null : type })}>{typeName(type)}</Chip
             >
           {/each}

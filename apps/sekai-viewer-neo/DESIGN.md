@@ -580,7 +580,8 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   `trainedOnly` in `@platform/sekai-domain`) has only its trained art: thumbnails and the card
   layer always show it, with the trained stars, and the card layer offers no art choice.
 - Unit filters use unit icons, not logos: one row of icon-only chips (the unit's name is the
-  chip's label and tooltip), on every screen size.
+  chip's label and tooltip), on every screen size. On phones the type chips (events, virtual
+  lives) are one row too, in small text; a row that still does not fit scrolls sideways.
 - On phones an icon stands in for text wherever the game has one, unless the text is needed:
   units, attributes and skills in list rows and filters, with the name as alt text and tooltip.
   From sm the name follows the icon. The desktop tables keep icon and name.
