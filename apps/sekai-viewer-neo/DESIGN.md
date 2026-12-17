@@ -248,6 +248,10 @@ link can be shared.
 - Links to content use `LayerLink` (`src/lib/views`): a plain click opens the layer, a
   modified click (new tab) follows the URL. Its data is the page's own load, fetched with
   `preloadData` (also on hover or focus, ahead of the click).
+- The unit layer shows the unit's profile and members, then its newest events (4), cards (4,
+  one row of framed thumbnails) and songs (6), each with its count and an "All …" link to the
+  Library's list of the unit, then its unit story. Virtual lives are not listed: the master API
+  cannot narrow them by unit or character yet (`src/lib/server/loaders/units.ts`).
 - The card layer ends with its actions in one row of chips, short words only: Owned, Compare,
   Favorite (filled while on; the words stay), then "<name>'s cards", which opens the
   character's card list. Side stories use the same chips.

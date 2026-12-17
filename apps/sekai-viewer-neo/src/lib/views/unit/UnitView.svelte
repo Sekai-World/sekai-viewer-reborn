@@ -1,15 +1,23 @@
 <script lang="ts">
-  // A unit: its profile, its members (each opens the character) and its newest songs, with
-  // the Library's song list of the unit.
-  import { unitColorByCode } from "@platform/sekai-domain";
+  // A unit: its profile, its members (each opens the character), its newest events, cards and
+  // songs (each with the Library's list of the unit) and its unit story.
+  import { storyPath, unitColorByCode } from "@platform/sekai-domain";
+  import CardThumb from "#lib/components/content/CardThumb.svelte";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Hero from "#lib/components/content/Hero.svelte";
+  import NotOut from "#lib/components/content/NotOut.svelte";
   import Section from "#lib/components/content/Section.svelte";
+  import { THUMB_GRID } from "#lib/components/content/thumb-grid.js";
   import { characterName } from "#lib/content-labels.js";
   import { formatNumber } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import type { UnitData } from "#lib/server/loaders/units.js";
+  import { isUnreleased } from "#lib/spoilers.js";
+  import LayerLink from "../LayerLink.svelte";
+  import ContentRow from "../library/ContentRow.svelte";
+  import EventRowView from "../library/EventRowView.svelte";
   import SongRowView from "../library/SongRowView.svelte";
+  import { isOngoing } from "../library/event-time.js";
   import { useView } from "../view-context.js";
 
   let { data }: { data: UnitData } = $props();
@@ -18,6 +26,8 @@
 
   const profile = $derived(data.profile);
   const color = $derived(profile.color ?? unitColorByCode[profile.unit]);
+  const now = Date.now();
+  const moreClass = "self-start text-sm font-bold text-hi hover:underline";
 </script>
 
 <svelte:head>
@@ -53,6 +63,46 @@
     </ul>
   </Section>
 
+  {#if data.events.length > 0}
+    <Section
+      title={text().t("unitPage.events")}
+      meta={formatNumber(data.eventTotal, text().locale)}
+    >
+      <ul class="grid grid-cols-1 gap-px border border-line bg-line">
+        {#each data.events as event (event.id)}
+          <li>
+            <EventRowView {event} region={data.region} onAir={isOngoing(event, now)} />
+          </li>
+        {/each}
+      </ul>
+      <a href={`/library?cat=events&unit=${profile.unit}`} class={moreClass}
+        >{text().t("unitPage.allEvents")}</a
+      >
+    </Section>
+  {/if}
+
+  {#if data.cards.length > 0}
+    <Section title={text().t("unitPage.cards")} meta={formatNumber(data.cardTotal, text().locale)}>
+      <ul class={[THUMB_GRID, "gap-3"]}>
+        {#each data.cards as card (card.id)}
+          <li>
+            <LayerLink
+              href={`/card/${data.region}/${card.id}`}
+              class="flex flex-col gap-1 hover:text-hi"
+            >
+              <CardThumb {card} region={data.region} alt={card.prefix} />
+              {#if isUnreleased(card)}<NotOut class="self-start" />{/if}
+              <span class="line-clamp-2 text-xs font-bold">{card.prefix}</span>
+            </LayerLink>
+          </li>
+        {/each}
+      </ul>
+      <a href={`/library?cat=cards&unit=${profile.unit}`} class={moreClass}
+        >{text().t("unitPage.allCards")}</a
+      >
+    </Section>
+  {/if}
+
   {#if data.songs.length > 0}
     <Section title={text().t("unitPage.songs")} meta={formatNumber(data.songTotal, text().locale)}>
       <ul class="grid grid-cols-1 gap-px border border-line bg-line">
@@ -60,11 +110,26 @@
           <li><SongRowView {song} region={data.region} value="date" /></li>
         {/each}
       </ul>
-      <a
-        href={`/library?cat=songs&unit=${profile.unit}`}
-        class="self-start text-sm font-bold text-hi hover:underline"
+      <a href={`/library?cat=songs&unit=${profile.unit}`} class={moreClass}
         >{text().t("unitPage.allSongs")}</a
       >
+    </Section>
+  {/if}
+
+  {#if data.chapters.length > 0}
+    <Section title={text().t("characters.story.unit")}>
+      <ul class="grid grid-cols-1 gap-px border border-line bg-line">
+        {#each data.chapters as chapter (chapter.id)}
+          <li>
+            <ContentRow
+              href={storyPath(data.region, { kind: "unit", id: chapter.id, no: 1 })}
+              title={chapter.title || profile.name}
+              meta={text().f("characters.story.episodes", { count: chapter.episodes })}
+              value={`▶ ${text().t("characters.story.read")}`}
+            />
+          </li>
+        {/each}
+      </ul>
     </Section>
   {/if}
 </article>

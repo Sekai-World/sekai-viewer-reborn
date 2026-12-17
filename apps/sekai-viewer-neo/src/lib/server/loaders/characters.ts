@@ -149,7 +149,8 @@ export type CardStory = {
 export const bannerEvents = (events: readonly EventRow[], characterId: number): EventRow[] =>
   events.filter((event) => event.bannerCharacterId === characterId);
 
-const fetchUnitChapters = async (
+/** A unit's story chapters (the unit story), each with its episode count. */
+export const fetchUnitChapters = async (
   api: MasterApi,
   region: Region,
   unit: string | null
