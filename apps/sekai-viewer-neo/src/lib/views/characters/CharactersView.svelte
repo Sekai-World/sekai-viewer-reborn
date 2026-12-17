@@ -133,7 +133,7 @@
   );
 
   const actionClass =
-    "chamfer press inline-flex min-h-10 items-center gap-1.5 bg-surf px-3 text-sm font-bold ring-1 ring-line2 ring-inset hover:text-hi";
+    "chamfer press inline-flex min-h-10 items-center justify-center gap-1.5 bg-surf px-3 text-sm font-bold whitespace-nowrap ring-1 ring-line2 ring-inset hover:text-hi";
 </script>
 
 <svelte:head><title>{text().f("page.title", { page: name })}</title></svelte:head>
@@ -173,16 +173,28 @@
           </p>
         {/if}
       </div>
-      <div class="flex w-full flex-wrap gap-2 lg:w-auto">
-        <Chip pressed={local.isOshi(id)} onclick={() => local.toggleOshi(id)}>
-          {local.isOshi(id)
-            ? `★ ${text().t("characters.oshi.on")}`
-            : `☆ ${text().t("characters.oshi.add")}`}
+      <!-- One row on phones: three equal buttons with short names. -->
+      <div class="grid w-full grid-cols-3 gap-2 lg:flex lg:w-auto lg:flex-wrap">
+        <Chip
+          pressed={local.isOshi(id)}
+          onclick={() => local.toggleOshi(id)}
+          label={text().t(local.isOshi(id) ? "characters.oshi.on" : "characters.oshi.add")}
+          class="justify-center max-lg:min-h-10"
+        >
+          {local.isOshi(id) ? "★" : "☆"}
+          <span class="lg:hidden">{text().t("characters.oshi.short")}</span>
+          <span class="hidden lg:inline"
+            >{text().t(local.isOshi(id) ? "characters.oshi.on" : "characters.oshi.add")}</span
+          >
         </Chip>
         <LayerLink href={`/model/character-${id}?region=${region}`} class={actionClass}
           >{text().t("characters.model")}</LayerLink
         >
-        <a href={`/library?c=${id}`} class={actionClass}>{text().t("characters.openLibrary")}</a>
+        <a href={`/library?c=${id}`} class={actionClass}
+          ><span class="lg:hidden">{text().t("nav.library")}</span><span class="hidden lg:inline"
+            >{text().t("characters.openLibrary")}</span
+          ></a
+        >
       </div>
     </div>
   </Hero>
