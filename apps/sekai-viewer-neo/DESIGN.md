@@ -110,7 +110,7 @@ visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`
 - Lists are rows separated by 1 px of `line` (`gap-px` over `bg-line`), inside a 1 px border.
 - The playfield `lanes` pattern (vertical lines every 48 px) backs heroes and empty states.
 - Nothing drawn behind a hero stands out under its text. Where the text spans the hero (below
-  `md`), the event logo is a faint watermark and the drawn playfield is left out.
+  `md`), neither the event logo nor the drawn playfield is shown.
 
 ## Layout
 
