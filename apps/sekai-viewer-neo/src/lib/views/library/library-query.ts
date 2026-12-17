@@ -111,7 +111,7 @@ export const categoryFilters: Readonly<
 > = {
   cards: ["character", "rarity", "attr", "unit"],
   songs: ["unit"],
-  events: ["type", "unit"],
+  events: ["type", "unit", "attr"],
   gacha: ["ongoing"],
   live: ["type"],
   costumes: ["character"],
@@ -234,7 +234,8 @@ export const libraryHref = (tab: LibraryTab, query: LibraryQuery): string => {
 /**
  * A section of All leads to its category with the conditions the category takes: the text
  * where it can search, the characters (cards: all; costumes and stamps: one), their unit (songs
- * and events: one), the attribute and rarity (cards).
+ * and events: one), the attribute (cards and events: the event's bonus attribute) and rarity
+ * (cards).
  */
 export const allSectionHref = (cat: LibraryCategory, all: LibraryQuery): string => {
   const filters = categoryFilters[cat];

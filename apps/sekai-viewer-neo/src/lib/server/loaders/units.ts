@@ -11,11 +11,11 @@ import {
 import { optional } from "#lib/server/api.js";
 import { fetchCardPage } from "./cards.js";
 import { fetchUnitChapters } from "./characters.js";
-import { fetchEventPage } from "./events-list.js";
-import { fetchSongPage } from "./library.js";
+import { fetchEventPage, toListPage } from "./events-list.js";
+import { fetchSongPage, toLiveRow } from "./library.js";
 
 // A unit's page: its profile and members, then its newest events, cards and songs (each with a
-// link to the Library's list of the unit), and its unit story.
+// link to the Library's list of the unit), its newest virtual lives and its unit story.
 
 /** A unit's newest songs on its page; "All songs" opens the Library's song list of the unit. */
 export const UNIT_SONG_COUNT = 6;
@@ -23,6 +23,12 @@ export const UNIT_SONG_COUNT = 6;
 export const UNIT_EVENT_COUNT = 4;
 /** A unit's newest cards: one row of framed thumbnails. */
 export const UNIT_CARD_COUNT = 4;
+/**
+ * A unit's newest virtual lives: those any of the unit's own members appear in (the list's
+ * `character` filter; the Virtual Singers' lives on the VIRTUAL SINGER page). Announced ahead
+ * in the game, so never hidden as unreleased.
+ */
+export const UNIT_LIVE_COUNT = 4;
 
 export type UnitProfile = {
   readonly unit: UnitCode;
@@ -50,9 +56,9 @@ export const toUnitMembers = (value: unknown, unit: UnitCode): number[] => {
   return ids.length > 0 ? [...new Set(ids)].sort((a, b) => a - b) : [...unitMembers[unit]];
 };
 
-/** A unit: its profile, members, newest events, cards and songs, and its story. */
+/** A unit: its profile, members, newest events, cards, songs and virtual lives, and its story. */
 export const loadUnit = async (api: MasterApi, region: Region, unit: UnitCode) => {
-  const [profile, members, songs, events, cards, chapters] = await Promise.all([
+  const [profile, members, songs, events, cards, lives, chapters] = await Promise.all([
     api.get(`unitProfiles/${region}/${unit}`),
     optional(() => api.get(`unitProfiles/${region}/${unit}/members`)),
     optional(() => fetchSongPage(api, region, { unit, pageSize: UNIT_SONG_COUNT })),
@@ -65,6 +71,19 @@ export const loadUnit = async (api: MasterApi, region: Region, unit: UnitCode) =
       })
     ),
     optional(() => fetchCardPage(api, region, { unit: [unit], pageSize: UNIT_CARD_COUNT })),
+    optional(async () =>
+      toListPage(
+        await api.get(`virtualLives/${region}/list`, {
+          page: 1,
+          page_size: UNIT_LIVE_COUNT,
+          character: unitMembers[unit].join(","),
+          spoiler: true,
+          sort_by: "startAt",
+          sort_order: "desc"
+        }),
+        toLiveRow
+      )
+    ),
     optional(() => fetchUnitChapters(api, region, unit))
   ]);
   return {
@@ -77,6 +96,8 @@ export const loadUnit = async (api: MasterApi, region: Region, unit: UnitCode) =
     eventTotal: events?.total ?? 0,
     cards: cards?.items.slice(0, UNIT_CARD_COUNT) ?? [],
     cardTotal: cards?.total ?? 0,
+    lives: lives?.items.slice(0, UNIT_LIVE_COUNT) ?? [],
+    liveTotal: lives?.total ?? 0,
     chapters: chapters ?? []
   };
 };

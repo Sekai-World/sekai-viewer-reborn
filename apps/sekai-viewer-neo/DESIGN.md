@@ -251,8 +251,9 @@ link can be shared.
   `preloadData` (also on hover or focus, ahead of the click).
 - The unit layer shows the unit's profile and members, then its newest events (4), cards (4,
   one row of framed thumbnails) and songs (6), each with its count and an "All …" link to the
-  Library's list of the unit, then its unit story. Virtual lives are not listed: the master API
-  cannot narrow them by unit or character yet (`src/lib/server/loaders/units.ts`).
+  Library's list of the unit, then its newest virtual lives (4, those any of the unit's own
+  members appear in, through the list's `character` filter) and its unit story
+  (`src/lib/server/loaders/units.ts`).
 - The card layer ends with its actions in one row of chips, short words only: Owned, Compare,
   Favorite (filled while on; the words stay), then "<name>'s cards", which opens the
   character's card list. Side stories use the same chips.
@@ -585,6 +586,10 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
 - The character filter (cards, costumes, stamps) is the avatar picker grouped by unit, never a
   dropdown: one scrolling strip on phones, the unit groups wrapping wider. Cards take several
   characters; costumes and stamps one (the API matches a single character there).
+- The attribute filter narrows events by their deck bonus attribute (an event whose bonus
+  covers every attribute matches each), in the Library's events list and in All.
+- These list filters (events `attr`, virtual lives `character`) need master-api with #223;
+  older servers ignore them and return the whole list.
 - On phones an icon stands in for text wherever the game has one, unless the text is needed:
   units, attributes and skills in list rows and filters, with the name as alt text and tooltip.
   From sm the name follows the icon. The desktop tables keep icon and name.

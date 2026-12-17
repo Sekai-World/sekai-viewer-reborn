@@ -58,9 +58,9 @@ export const unitsOf = (characters: readonly number[]): UnitCode[] => [
  * The library's All tab: the first items of every kind, one request each, side by side and
  * streamed so the page never waits for them. Characters narrow cards, costumes and stamps by
  * character and events and songs by the characters' units; the text searches names; the
- * attribute narrows cards. A kind the API cannot narrow by an active condition is left out:
- * gachas, virtual lives and comics with characters, gachas and comics with text, events with an
- * attribute (the event list cannot filter by its bonus attribute).
+ * attribute narrows cards, and events by their deck bonus attribute. A kind the API cannot
+ * narrow by an active condition is left out: gachas, virtual lives and comics with characters,
+ * gachas and comics with text.
  */
 export const loadAll = (api: MasterApi, region: Region, query: LibraryQuery) => {
   const { characters, attr, q } = query;
@@ -89,15 +89,14 @@ export const loadAll = (api: MasterApi, region: Region, query: LibraryQuery) => 
         }
       )
     ),
-    events: attr
-      ? null
-      : optional(() =>
-          fetchEventPage(api, region, {
-            pageSize: size.events,
-            name,
-            unit: byCharacter ? units : undefined
-          })
-        ),
+    events: optional(() =>
+      fetchEventPage(api, region, {
+        pageSize: size.events,
+        name,
+        unit: byCharacter ? units : undefined,
+        attr: attr ?? undefined
+      })
+    ),
     gacha:
       byCharacter || q
         ? null

@@ -41,6 +41,8 @@ export type EventQuery = {
   readonly name?: string;
   readonly unit?: readonly string[];
   readonly eventType?: readonly string[];
+  /** The deck bonus attribute (`attr`): events whose bonus covers it. */
+  readonly attr?: string;
   readonly sortBy?: "startAt" | "id";
   readonly sortOrder?: "asc" | "desc";
 };
@@ -83,6 +85,7 @@ export const fetchEventPage = async (
       name: query.name || undefined,
       unit: csv(query.unit),
       event_type: csv(query.eventType),
+      attr: query.attr || undefined,
       spoiler: listSpoiler(),
       sort_by: query.sortBy ?? "startAt",
       sort_order: query.sortOrder ?? "desc"

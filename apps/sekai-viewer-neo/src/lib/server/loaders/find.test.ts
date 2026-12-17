@@ -55,10 +55,11 @@ describe("loadAll", () => {
     expect(query("stamps")?.character_id).toBe("20");
   });
 
-  it("drops events with an attribute and kinds without name search with text", () => {
-    const { api } = recorder();
+  it("narrows events by bonus attribute and drops kinds without name search with text", () => {
+    const { api, calls } = recorder();
     const { sections } = loadAll(api, "jp", parseAllQuery(new URLSearchParams("attr=cute&q=x")));
-    expect(sections.events).toBeNull();
+    expect(sections.events).not.toBeNull();
+    expect(calls.find((call) => call.path === "events")?.query.attr).toBe("cute");
     expect(sections.gacha).toBeNull();
     expect(sections.comics).toBeNull();
     expect(sections.live).not.toBeNull();

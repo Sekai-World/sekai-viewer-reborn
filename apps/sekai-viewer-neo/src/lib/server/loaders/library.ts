@@ -225,6 +225,7 @@ export const fetchLibraryPage = async (
           name: query.q,
           unit: query.unit ? [query.unit] : undefined,
           eventType: query.type ? [query.type] : undefined,
+          attr: query.attr ?? undefined,
           sortBy: sortBy as "startAt" | undefined,
           sortOrder
         }))
