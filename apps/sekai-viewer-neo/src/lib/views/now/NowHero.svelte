@@ -41,9 +41,13 @@
   class="lanes relative overflow-hidden bg-hero text-brand-fg"
   aria-label={text().t(live ? "now.hero.current" : "now.hero.latest")}
 >
+  <!-- On narrow screens the text spans the whole hero, so the playfield stays out and the logo turns
+       into a faint watermark: nothing may stand out under the text. -->
   <svg
-    class:hidden={showLogo}
-    class="pointer-events-none absolute inset-y-0 right-0 h-full w-3/5 opacity-50"
+    class={[
+      "pointer-events-none absolute inset-y-0 right-0 hidden h-full w-3/5 opacity-50",
+      !showLogo && "md:block"
+    ]}
     viewBox="0 0 300 200"
     preserveAspectRatio="xMaxYMid slice"
     aria-hidden="true"
@@ -73,12 +77,12 @@
   </svg>
 
   {#if logo && !logoFailed}
-    <!-- The logo is the background on the right (decoration: the name is the heading); on
-         phones it runs under the text, so it steps back a little. -->
+    <!-- The logo is the background on the right (decoration: the name is the heading); where
+         it runs under the text it steps back. -->
     <img
       src={logo}
       alt=""
-      class="pointer-events-none absolute inset-y-0 right-3 m-auto max-h-[78%] w-[55%] object-contain object-right opacity-60 lg:right-8 lg:w-2/5 lg:opacity-100"
+      class="pointer-events-none absolute inset-y-0 right-3 m-auto max-h-[78%] w-[55%] object-contain object-right opacity-15 md:opacity-60 lg:right-8 lg:w-2/5 lg:opacity-100"
       onerror={() => (logoFailed = true)}
     />
   {/if}
