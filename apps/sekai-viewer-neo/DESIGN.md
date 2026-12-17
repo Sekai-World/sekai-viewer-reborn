@@ -363,8 +363,14 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   under `updates.<version>.*`) and marks the running version Current: each release adds its
   entry for the version it sets. `/support` shows the donation links the deployment sets
   (`PUBLIC_PATREON_URL`, `PUBLIC_KOFI_URL`: only the provider's own https link, otherwise the
-  section is left out), then following on X and contributing on GitHub; every link opens a new
-  window.
+  section is left out), then the supporters, then following on X and contributing on GitHub;
+  every link opens a new window. Me ends with a row to `/support`.
+- The supporters come from the Patreon API v2 (`campaigns/{id}/members`, read by the server with
+  the creator token, `src/lib/server/patreon.ts`): paying members with a shown name, grouped by
+  their highest tier (highest first, names sorted), a member outside any tier last without a
+  heading. Read at most once an hour per server; a failed read keeps the last list. They stream
+  in after the page (a placeholder keeps their place); with Patreon unset, or nobody to show, the
+  section is left out.
 - From lg the layer has three columns: the section list (the section in view is marked; a
   click scrolls to it) with the count of changed settings and "Restore defaults" (confirms,
   then resets every setting, the server included; the interface language and local data stay),

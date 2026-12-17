@@ -1,7 +1,9 @@
 <script lang="ts">
   // Me (spec II.5): oshi, favorites, owned cards, compare and history, all kept on this device.
   // Phones: four tabs. Desktops (D4): the oshi band, then the tabs beside Compare and settings.
+  import heartOutline from "@iconify-icons/mdi/heart-outline";
   import { MediaQuery } from "svelte/reactivity";
+  import Icon from "#lib/components/Icon.svelte";
   import Section from "#lib/components/content/Section.svelte";
   import Tabs from "#lib/components/content/Tabs.svelte";
   import { useText } from "#lib/i18n/context.js";
@@ -95,4 +97,13 @@
       <QuickSettings />
     </div>
   </div>
+
+  <a
+    href="/support"
+    class="group flex min-h-12 items-center gap-3 border border-line bg-surf px-3 text-sm font-bold hover:text-hi"
+  >
+    <Icon icon={heartOutline} size={18} class="shrink-0 text-hi" />
+    {text().t("support.title")}
+    <span class="ml-auto text-muted group-hover:text-hi" aria-hidden="true">›</span>
+  </a>
 </div>

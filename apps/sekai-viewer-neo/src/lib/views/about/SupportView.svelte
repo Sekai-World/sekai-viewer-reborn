@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Support (`/support`): the donation links the deployment sets, then following and
-  // contributing. Every link opens the other site in a new window.
+  // Support (`/support`): the donation links the deployment sets, the supporters from Patreon
+  // by tier (when it is set up), then following and contributing. Every link opens the other
+  // site in a new window.
   import { PUBLIC_KOFI_URL, PUBLIC_PATREON_URL } from "$app/env/public";
   import type { IconifyIcon } from "@iconify/svelte";
   import coffee from "@iconify-icons/mdi/coffee";
@@ -12,6 +13,16 @@
   import Section from "#lib/components/content/Section.svelte";
   import { useText } from "#lib/i18n/context.js";
   import { kofiUrl, patreonUrl } from "#lib/support-links.js";
+  import type { SupporterTier } from "#lib/supporters.js";
+
+  let {
+    enabled,
+    supporters
+  }: {
+    /** Patreon is set up: the supporters' place is kept while they load. */
+    enabled: boolean;
+    supporters: Promise<readonly SupporterTier[] | null>;
+  } = $props();
 
   type Link = { readonly href: string; readonly icon: IconifyIcon; readonly label: string };
 
@@ -46,7 +57,7 @@
           rel="noopener noreferrer"
           class="group flex min-h-14 items-center gap-3 bg-surf px-3 py-2 hover:text-hi"
         >
-          <span class="grid size-9 shrink-0 place-items-center bg-brand-tint text-hi">
+          <span class="grid size-9 shrink-0 place-items-center bg-brand text-brand-fg">
             <Icon icon={link.icon} size={20} />
           </span>
           <span class="min-w-0 flex-1 text-sm font-bold">
@@ -63,6 +74,28 @@
   <h1 class="sr-only">{text().t("support.title")}</h1>
   {#if donations.length > 0}
     <Section title={text().t("support.donate")}>{@render links(donations)}</Section>
+  {/if}
+  {#if enabled}
+    {#await supporters}
+      <Section title={text().t("support.supporters")}>
+        <div class="lanes h-24 border border-line bg-surf" aria-busy="true"></div>
+      </Section>
+    {:then tiers}
+      {#if tiers && tiers.length > 0}
+        <Section title={text().t("support.supporters")}>
+          <div class="flex flex-col gap-px border border-line bg-line">
+            {#each tiers as tier (`${tier.amountCents}:${tier.title}`)}
+              <div class="flex flex-col gap-2 bg-surf p-3">
+                {#if tier.title}<h4 class="text-xs font-bold text-hi">{tier.title}</h4>{/if}
+                <ul class="flex flex-wrap gap-x-4 gap-y-1.5 text-sm font-bold">
+                  {#each tier.names as name, index (index)}<li>{name}</li>{/each}
+                </ul>
+              </div>
+            {/each}
+          </div>
+        </Section>
+      {/if}
+    {/await}
   {/if}
   <Section title={text().t("support.other")}>{@render links(others)}</Section>
 </div>

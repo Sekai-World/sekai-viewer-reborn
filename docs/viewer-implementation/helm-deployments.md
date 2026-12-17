@@ -93,7 +93,13 @@ when unset. It also declares `PUBLIC_SEKAI_I18N_BASE_URL`, with the same default
 as `content-site`, and an empty `PUBLIC_SHARED_COOKIE_DOMAIN`, which shares the interface language, theme
 mode and preferred region cookies as on the other apps; keep it empty on a
 staging host so it never writes the cookies the production sites share. Neo
-does not implement `ROBOTS_NOINDEX` or `PAGE_CACHE` yet.
+does not implement `ROBOTS_NOINDEX` or `PAGE_CACHE` yet. Neo's `/support` page reads
+the optional public `PUBLIC_PATREON_URL` and `PUBLIC_KOFI_URL` (only an HTTPS link to
+the provider's own site shows; anything else hides that button), and lists supporters
+from the Patreon API v2 when both private `PATREON_ACCESS_TOKEN` (the creator access
+token from Patreon's Clients & API Keys page) and `PATREON_CAMPAIGN_ID` are set;
+either unset leaves the list out. The token can read members' emails, so pass it
+from a Secret through `envFrom`, never as a plain value.
 
 `content-site`, `tools-site`, and `media-lab-site` also declare an empty,
 optional `PUBLIC_CLASSIC_SITE_BASE_URL`: the classic site's origin

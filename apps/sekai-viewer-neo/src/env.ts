@@ -10,6 +10,10 @@ export const variables = defineEnvVars({
   SEKAI_MASTER_API_BASE_URL: { schema: envUrl() },
   // sekai-api (ranking borders of events); unset shows the ranking as unavailable
   SEKAI_API_BASE_URL: { schema: envUrl() },
+  // Patreon API v2 creator access token and campaign id for the supporters on /support; unset
+  // leaves the list out. Server-only: the token can read members' emails.
+  PATREON_ACCESS_TOKEN: { schema: (input) => input ?? "" },
+  PATREON_CAMPAIGN_ID: { schema: (input) => input ?? "" },
   PUBLIC_REMOTE_ASSET_BASE_URL: {
     public: true,
     schema: (input) => envUrl({ allowPath: true, required: !building })(input)
