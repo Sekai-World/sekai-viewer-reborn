@@ -1,6 +1,16 @@
 import { masterApi, pageRegion, withApi } from "#lib/server/api.js";
 import { loadNow } from "#lib/server/loaders/now.js";
+import { loadGameVersions, loadNowNews } from "#lib/server/loaders/now-extras.js";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = ({ fetch, url, cookies }) =>
-  withApi(() => loadNow(masterApi(fetch), pageRegion(url, cookies)));
+// The news and the game versions stream in after the page.
+export const load: PageServerLoad = async ({ fetch, url, cookies }) => {
+  const api = masterApi(fetch);
+  const region = pageRegion(url, cookies);
+  const now = await withApi(() => loadNow(api, region));
+  return {
+    ...now,
+    news: loadNowNews(api, region, now.now),
+    versions: loadGameVersions(api)
+  };
+};

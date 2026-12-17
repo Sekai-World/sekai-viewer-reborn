@@ -579,6 +579,10 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   and when it ends is in the hero and "Happening at the same time"): event starts, gacha starts, Virtual Live shows, card releases, song releases and birthdays (45 days, opening the character); items of
   one kind at the same time share a row (the names, then "+N"). Not-yet-public items follow the
   spoiler setting (date and kind only).
+- Now ends with News (the server's five newest notices already out, each opening the game's
+  page in a new tab; "All news" opens Library › News) and Game versions (every server's app,
+  data and asset versions from `versions`, the server in view first). Both stream in after the
+  page; News shows a failure line, Game versions disappears when unread.
 - The character page opens on Profile (tabs Profile, Cards, Songs, Story, Events; no `tab` is
   Profile): the character's trimmed art (`character_trim`, JP bucket; contained, never cropped;
   beside the rest from lg, above it on phones), the name in the server's language with its

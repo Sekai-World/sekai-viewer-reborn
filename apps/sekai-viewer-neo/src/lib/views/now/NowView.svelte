@@ -19,9 +19,20 @@
   import OshiPanel from "./OshiPanel.svelte";
   import WeekTimeline from "./WeekTimeline.svelte";
   import { useClock } from "./clock.svelte.js";
+  import type { NewsItem } from "#lib/server/loaders/news.js";
+  import type { GameVersion } from "#lib/server/loaders/now-extras.js";
+  import GameVersions from "./GameVersions.svelte";
+  import NowNews from "./NowNews.svelte";
   import { buildUpcoming, type UpcomingKind } from "./upcoming.js";
 
-  let { data }: { data: NowData } = $props();
+  let {
+    data
+  }: {
+    data: NowData & {
+      news: Promise<readonly NewsItem[] | null>;
+      versions: Promise<readonly GameVersion[] | null>;
+    };
+  } = $props();
   const text = useText();
   const clock = useClock(() => data.now);
   const now = $derived(clock.current);
@@ -288,5 +299,12 @@
         </a>
       </section>
     {/if}
+  </div>
+
+  <div
+    class="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start"
+  >
+    <div data-reveal><NowNews news={data.news} /></div>
+    <div data-reveal><GameVersions versions={data.versions} {region} /></div>
   </div>
 </div>

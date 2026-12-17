@@ -9,6 +9,9 @@
   "now.hero.tallying": "TALLYING",
   "now.hero.untilEnd": "until the end",
   "now.lastSeen.title": "Pick up where you left off",
+  "now.news.all": "All news",
+  "now.news.failed": "The news could not be loaded.",
+  "now.news.title": "News",
   "now.next": "Next event",
   "now.noEvent": "No event information for this server yet.",
   "now.oshi.birthday": "Birthday · {date}",
@@ -52,5 +55,10 @@
   "now.upcoming.kind.song": "New song",
   "now.upcoming.more": "+{count}",
   "now.upcoming.none": "Nothing announced yet.",
-  "now.upcoming.title": "Upcoming"
+  "now.upcoming.title": "Upcoming",
+  "now.versions.app": "App",
+  "now.versions.asset": "Assets",
+  "now.versions.data": "Data",
+  "now.versions.server": "Server",
+  "now.versions.title": "Game versions"
 }
