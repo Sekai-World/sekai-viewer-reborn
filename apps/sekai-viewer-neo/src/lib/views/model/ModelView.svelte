@@ -7,7 +7,8 @@
   import chevronDown from "@iconify-icons/mdi/chevron-down";
   import chevronRight from "@iconify-icons/mdi/chevron-right";
   import closeIcon from "@iconify-icons/mdi/close";
-  import contentCopy from "@iconify-icons/mdi/content-copy";
+  import shareVariant from "@iconify-icons/mdi/share-variant";
+  import { shareLink } from "#lib/share.js";
   import download from "@iconify-icons/mdi/download";
   import flipHorizontal from "@iconify-icons/mdi/flip-horizontal";
   import fullscreenIcon from "@iconify-icons/mdi/fullscreen";
@@ -625,14 +626,10 @@
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   };
 
-  const copyLink = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(view.url().href);
-      copied = true;
-      setTimeout(() => (copied = false), 2000);
-    } catch {
-      copied = false;
-    }
+  // Share the view's URL; without a share sheet it is copied, and the button says so.
+  const share = async (): Promise<void> => {
+    copied = (await shareLink(document.title, view.url().href)) === "copied";
+    if (copied) setTimeout(() => (copied = false), 2000);
   };
 
   const kindOptions = $derived<{ value: Kind; label: string }[]>([
@@ -1360,11 +1357,9 @@
         <button
           type="button"
           class="press flex min-h-11 items-center justify-center gap-2 border border-line2 px-3 text-sm font-bold hover:text-hi"
-          onclick={copyLink}
+          onclick={share}
         >
-          <Icon icon={contentCopy} size={16} />{text().t(
-            copied ? "model.copied" : "model.copyLink"
-          )}
+          <Icon icon={shareVariant} size={16} />{text().t(copied ? "model.copied" : "model.share")}
         </button>
       </div>
     </aside>

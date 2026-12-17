@@ -23,6 +23,7 @@
   import type { MusicDetailData } from "#lib/server/loaders/musics.js";
   import { useView, withParam } from "../view-context.js";
   import DifficultyPicker from "./DifficultyPicker.svelte";
+  import { shareLink } from "#lib/share.js";
   import SongPlayer from "./SongPlayer.svelte";
   import { audioLength } from "./audio-length.js";
   import { difficultyLabelKeys, videoLabelKeys } from "./song-labels.js";
@@ -114,21 +115,18 @@
     local.viewed({ kind: "song", href: `/music/${region}/${music.id}`, title: music.title });
   });
 
-  // Copy link: the view's own URL, with the chosen difficulty and version.
-  let copied: "idle" | "done" | "failed" = $state("idle");
-  let copyTimer: ReturnType<typeof setTimeout> | undefined;
-  const copyLink = async (): Promise<void> => {
+  // Share: the view's own URL, with the chosen difficulty and version. Without a share sheet
+  // the link is copied, and the chip says so for a moment.
+  let shared: "idle" | "copied" | "failed" = $state("idle");
+  let shareTimer: ReturnType<typeof setTimeout> | undefined;
+  const share = async (): Promise<void> => {
     const url = new URL(view.url().pathname + view.url().search, window.location.origin).href;
-    try {
-      await navigator.clipboard.writeText(url);
-      copied = "done";
-    } catch {
-      copied = "failed";
-    }
-    clearTimeout(copyTimer);
-    copyTimer = setTimeout(() => (copied = "idle"), 2000);
+    const result = await shareLink(music.title, url);
+    shared = result === "copied" || result === "failed" ? result : "idle";
+    clearTimeout(shareTimer);
+    shareTimer = setTimeout(() => (shared = "idle"), 2000);
   };
-  $effect(() => () => clearTimeout(copyTimer));
+  $effect(() => () => clearTimeout(shareTimer));
 </script>
 
 <svelte:head>
@@ -293,20 +291,20 @@
     >
       {text().t(local.isFavoriteSong(music.id) ? "song.favorite.added" : "song.favorite.add")}
     </Chip>
-    <Chip onclick={() => void copyLink()}>
+    <Chip onclick={() => void share()}>
       {text().t(
-        copied === "done"
-          ? "song.copy.done"
-          : copied === "failed"
-            ? "song.copy.failed"
-            : "song.copy"
+        shared === "copied"
+          ? "song.share.copied"
+          : shared === "failed"
+            ? "song.share.failed"
+            : "song.share"
       )}
     </Chip>
     <span class="sr-only" aria-live="polite"
-      >{copied === "done"
-        ? text().t("song.copy.done")
-        : copied === "failed"
-          ? text().t("song.copy.failed")
+      >{shared === "copied"
+        ? text().t("song.share.copied")
+        : shared === "failed"
+          ? text().t("song.share.failed")
           : ""}</span
     >
   </div>

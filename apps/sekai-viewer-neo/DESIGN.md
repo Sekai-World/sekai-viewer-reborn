@@ -261,7 +261,8 @@ navigating away (`src/lib/layers`).
 
 Game content opens as a layer with **its own URL**, which shows in the address bar while the
 layer is on top. The same URL visited directly renders the same view as a full page, so every
-link can be shared.
+link can be shared. Share opens the system share sheet where there is one, else copies the
+link and says so.
 
 | Layer        | Kind    | URL                                                                 |
 | ------------ | ------- | ------------------------------------------------------------------- |
@@ -341,7 +342,7 @@ exception to framed thumbnails).
 - Model viewer: Live2D and chibi share one full layer that fills the window: the name and
   costume with the kind choice on top; from 56rem (the view's width) the motion and expression
   lists left (with a filter), the stage in the middle, and the costume, background, zoom, Save
-  and Copy link right; narrower, the stage fills the screen over a panel: Motion and Expression
+  and Share right; narrower, the stage fills the screen over a panel: Motion and Expression
   buttons showing the current item (Motion only for chibi), Costume (a sheet), Params, Transparent
   (an icon) and Save. Motion and Expression open a picker sheet over the lower 55 % (the stage stays in view,
   the scrim is clear): the list's name, a filter (across every set), the sets as chips (the
