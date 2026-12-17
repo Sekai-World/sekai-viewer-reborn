@@ -7,7 +7,6 @@
   import {
     cardAttributes,
     cardRarities,
-    characterIds,
     isUnitCode,
     musicAssetServer,
     unitCodes,
@@ -20,6 +19,7 @@
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
   import UnitIcon from "#lib/components/content/UnitIcon.svelte";
+  import CharacterPicker from "../characters/CharacterPicker.svelte";
   import {
     attrIcon,
     attrName,
@@ -152,6 +152,15 @@
   const types = $derived<readonly string[]>(
     cat === "events" ? eventTypes : cat === "live" ? liveTypes : []
   );
+  // Cards take several characters; costumes and stamps one (a tap picks it, another clears it).
+  const toggleCharacter = (id: number): void =>
+    go({
+      characters: query.characters.includes(id)
+        ? query.characters.filter((item) => item !== id)
+        : cat === "cards"
+          ? [...query.characters, id]
+          : [id]
+    });
   const typeName = (type: string): string =>
     cat === "events" ? eventTypeName(text(), type) : liveTypeName(type);
 
@@ -245,22 +254,25 @@
       ]}
     >
       {#if filters.includes("character")}
-        <label class="flex flex-wrap items-center gap-2 text-sm">
-          <span class="text-xs font-bold text-muted">{text().t("library.filter.character")}</span>
-          <select
-            class="min-h-10 border border-line2 bg-surf px-2 text-sm"
-            value={String(query.characters[0] ?? "")}
-            onchange={(event) => {
-              const value = Number(event.currentTarget.value);
-              go({ characters: value ? [value] : [] });
-            }}
-          >
-            <option value="">{text().t("library.filter.anyCharacter")}</option>
-            {#each characterIds as id (id)}
-              <option value={String(id)}>{characterName(text(), id)}</option>
-            {/each}
-          </select>
-        </label>
+        <!-- Phones: one scrolling strip, edge to edge of the panel; wider: the unit groups wrap. -->
+        <div class="-mx-3 overflow-hidden px-3 sm:hidden">
+          <CharacterPicker
+            label={text().t("library.filter.character")}
+            selected={query.characters}
+            ontoggle={toggleCharacter}
+            layout="strip"
+            size={36}
+          />
+        </div>
+        <div class="max-sm:hidden">
+          <CharacterPicker
+            label={text().t("library.filter.character")}
+            selected={query.characters}
+            ontoggle={toggleCharacter}
+            layout="wrap"
+            size={32}
+          />
+        </div>
       {/if}
       {#if filters.includes("rarity")}
         <div

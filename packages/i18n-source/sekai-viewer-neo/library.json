@@ -35,7 +35,6 @@
   "library.compare.ticked": "{count, plural, one {# card ticked} other {# cards ticked}}",
   "library.costume.designer": "Design: {name}",
   "library.count": "{count, plural, one {# item} other {# items}}",
-  "library.filter.anyCharacter": "Any character",
   "library.filter.character": "Character",
   "library.filter.clear": "Clear filters",
   "library.filter.ongoing": "Running now",

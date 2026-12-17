@@ -582,6 +582,9 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
 - Unit filters use unit icons, not logos: one row of icon-only chips (the unit's name is the
   chip's label and tooltip), on every screen size. On phones the type chips (events, virtual
   lives) are one row too, in small text; a row that still does not fit scrolls sideways.
+- The character filter (cards, costumes, stamps) is the avatar picker grouped by unit, never a
+  dropdown: one scrolling strip on phones, the unit groups wrapping wider. Cards take several
+  characters; costumes and stamps one (the API matches a single character there).
 - On phones an icon stands in for text wherever the game has one, unless the text is needed:
   units, attributes and skills in list rows and filters, with the name as alt text and tooltip.
   From sm the name follows the icon. The desktop tables keep icon and name.
