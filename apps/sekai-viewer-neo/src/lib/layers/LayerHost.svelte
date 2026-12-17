@@ -8,6 +8,7 @@
   import ImportLayer from "#lib/views/me/ImportLayer.svelte";
   import OshiPickerLayer from "#lib/views/me/OshiPickerLayer.svelte";
   import GalleryViewer from "#lib/views/gallery/GalleryViewer.svelte";
+  import ShareLayer from "#lib/share/ShareLayer.svelte";
   import ContentLayer from "./ContentLayer.svelte";
   import LayerFrame from "./LayerFrame.svelte";
   import { closeLayersTo, closeTopLayer } from "./controller.js";
@@ -127,6 +128,8 @@
         <ImportLayer />
       {:else if entry.id === "oshi"}
         <OshiPickerLayer />
+      {:else if entry.share}
+        <ShareLayer share={entry.share} />
       {/if}
     </LayerFrame>
   {/if}

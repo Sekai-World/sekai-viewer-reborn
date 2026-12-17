@@ -2,6 +2,7 @@
 // (SvelteKit shallow routing), so Back closes the top layer and a reload keeps the stack.
 // Content layers (a card, an event…) have their own URL: it shows in the address bar while the
 // layer is on top, and visiting it directly renders the same content as a full page.
+import { isShareState, type ShareState } from "#lib/share/share-state.js";
 import { isGalleryState, type GalleryState } from "./gallery-state.js";
 
 /** Every layer the site can open, with how it is presented and the key of its title. */
@@ -22,7 +23,8 @@ export const layerRegistry = {
   oshi: { presentation: "sheet", titleKey: "layer.oshi" },
   reader: { presentation: "full", titleKey: "layer.reader" },
   model: { presentation: "full", titleKey: "layer.model" },
-  gallery: { presentation: "viewer", titleKey: "gallery.title" }
+  gallery: { presentation: "viewer", titleKey: "gallery.title" },
+  share: { presentation: "sheet", titleKey: "share.title" }
 } as const satisfies Record<string, { presentation: LayerPresentation; titleKey: string }>;
 
 /**
@@ -73,6 +75,8 @@ export type LayerEntry = {
   readonly href?: string;
   /** The gallery viewer's images (the `gallery` layer only). */
   readonly gallery?: GalleryState;
+  /** What the share sheet shares (the `share` layer only). */
+  readonly share?: ShareState;
 };
 
 export const isLayerId = (value: unknown): value is LayerId =>
@@ -87,7 +91,8 @@ export const readLayerStack = (state: App.PageState | undefined): LayerEntry[] =
       isLayerId(entry.id) &&
       typeof entry.key === "string" &&
       (entry.href === undefined || typeof entry.href === "string") &&
-      (entry.id === "gallery") === isGalleryState(entry.gallery)
+      (entry.id === "gallery") === isGalleryState(entry.gallery) &&
+      (entry.id === "share") === isShareState(entry.share)
   );
 
 /**

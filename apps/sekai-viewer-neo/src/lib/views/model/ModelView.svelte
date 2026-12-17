@@ -8,7 +8,7 @@
   import chevronRight from "@iconify-icons/mdi/chevron-right";
   import closeIcon from "@iconify-icons/mdi/close";
   import shareVariant from "@iconify-icons/mdi/share-variant";
-  import { shareLink } from "#lib/share.js";
+  import { openShare } from "#lib/layers/controller.js";
   import download from "@iconify-icons/mdi/download";
   import flipHorizontal from "@iconify-icons/mdi/flip-horizontal";
   import fullscreenIcon from "@iconify-icons/mdi/fullscreen";
@@ -578,7 +578,6 @@
 
   // ---- save and share ----
 
-  let copied = $state(false);
   let saveFailed = $state(false);
   let saving = $state(false);
   const ready = $derived(shown.every((slot) => slot.status === "ready"));
@@ -626,11 +625,12 @@
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   };
 
-  // Share the view's URL; without a share sheet it is copied, and the button says so.
-  const share = async (): Promise<void> => {
-    copied = (await shareLink(document.title, view.url().href)) === "copied";
-    if (copied) setTimeout(() => (copied = false), 2000);
-  };
+  const share = (): void =>
+    openShare({
+      title: `${name} · ${text().t("layer.model")}`,
+      url: new URL(view.url().pathname + view.url().search, window.location.origin).href,
+      image: null
+    });
 
   const kindOptions = $derived<{ value: Kind; label: string }[]>([
     { value: "live2d", label: text().t("model.kind.live2d") },
@@ -1359,7 +1359,7 @@
           class="press flex min-h-11 items-center justify-center gap-2 border border-line2 px-3 text-sm font-bold hover:text-hi"
           onclick={share}
         >
-          <Icon icon={shareVariant} size={16} />{text().t(copied ? "model.copied" : "model.share")}
+          <Icon icon={shareVariant} size={16} />{text().t("model.share")}
         </button>
       </div>
     </aside>

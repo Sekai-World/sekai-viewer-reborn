@@ -261,8 +261,11 @@ navigating away (`src/lib/layers`).
 
 Game content opens as a layer with **its own URL**, which shows in the address bar while the
 layer is on top. The same URL visited directly renders the same view as a full page, so every
-link can be shared. Share opens the system share sheet where there is one, else copies the
-link and says so.
+link can be shared. Share opens the share sheet (a `share` layer): the item's picture and
+name, the link with Copy, X, LINE, Facebook, Reddit, Bluesky and Weibo (each opens that site's
+own share page in a new tab; nothing from them loads here; the order follows the server: JP X
+and LINE first, TW LINE and Facebook, KR X, CN Weibo), Email, More (the system share sheet,
+where the device has one) and a QR code of the link, drawn here dark on white.
 
 | Layer        | Kind    | URL                                                                 |
 | ------------ | ------- | ------------------------------------------------------------------- |

@@ -39,6 +39,21 @@ describe("readLayerStack", () => {
     expect(readLayerStack(state)).toEqual([settings]);
   });
 
+  it("keeps a share sheet only with what it shares", () => {
+    const share: LayerEntry = {
+      id: "share",
+      key: "s1",
+      share: { title: "Song", url: "https://sekai.best/music/jp/1", image: null }
+    };
+    const broken = [
+      { id: "share", key: "x" },
+      { ...share, share: { ...share.share, url: "javascript:void 0" } },
+      { id: "settings", key: "s", share: share.share }
+    ];
+    const state = { layers: [share, ...broken] } as unknown as App.PageState;
+    expect(readLayerStack(state)).toEqual([share]);
+  });
+
   it("keeps a gallery only with its images", () => {
     const gallery: LayerEntry = {
       id: "gallery",

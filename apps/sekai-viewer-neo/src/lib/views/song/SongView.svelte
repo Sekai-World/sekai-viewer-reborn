@@ -23,7 +23,7 @@
   import type { MusicDetailData } from "#lib/server/loaders/musics.js";
   import { useView, withParam } from "../view-context.js";
   import DifficultyPicker from "./DifficultyPicker.svelte";
-  import { shareLink } from "#lib/share.js";
+  import { openShare } from "#lib/layers/controller.js";
   import SongPlayer from "./SongPlayer.svelte";
   import { audioLength } from "./audio-length.js";
   import { difficultyLabelKeys, videoLabelKeys } from "./song-labels.js";
@@ -115,18 +115,13 @@
     local.viewed({ kind: "song", href: `/music/${region}/${music.id}`, title: music.title });
   });
 
-  // Share: the view's own URL, with the chosen difficulty and version. Without a share sheet
-  // the link is copied, and the chip says so for a moment.
-  let shared: "idle" | "copied" | "failed" = $state("idle");
-  let shareTimer: ReturnType<typeof setTimeout> | undefined;
-  const share = async (): Promise<void> => {
-    const url = new URL(view.url().pathname + view.url().search, window.location.origin).href;
-    const result = await shareLink(music.title, url);
-    shared = result === "copied" || result === "failed" ? result : "idle";
-    clearTimeout(shareTimer);
-    shareTimer = setTimeout(() => (shared = "idle"), 2000);
-  };
-  $effect(() => () => clearTimeout(shareTimer));
+  // Share: the view's own URL, with the chosen difficulty and version.
+  const share = (): void =>
+    openShare({
+      title: music.title,
+      url: new URL(view.url().pathname + view.url().search, window.location.origin).href,
+      image: jacket
+    });
 </script>
 
 <svelte:head>
@@ -291,21 +286,6 @@
     >
       {text().t(local.isFavoriteSong(music.id) ? "song.favorite.added" : "song.favorite.add")}
     </Chip>
-    <Chip onclick={() => void share()}>
-      {text().t(
-        shared === "copied"
-          ? "song.share.copied"
-          : shared === "failed"
-            ? "song.share.failed"
-            : "song.share"
-      )}
-    </Chip>
-    <span class="sr-only" aria-live="polite"
-      >{shared === "copied"
-        ? text().t("song.share.copied")
-        : shared === "failed"
-          ? text().t("song.share.failed")
-          : ""}</span
-    >
+    <Chip onclick={share}>{text().t("song.share")}</Chip>
   </div>
 </article>
