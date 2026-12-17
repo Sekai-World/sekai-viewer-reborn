@@ -106,6 +106,7 @@ vi.mock("howler", () => ({
 }));
 
 vi.mock("@sekai-world/pixi-live2d-display-mulmotion/cubism4", () => ({
+  Live2DLoader: { middlewares: [] },
   Cubism4InternalModel: class {},
   Live2DModel: class {},
   MotionPreloadStrategy: { ALL: "all" },

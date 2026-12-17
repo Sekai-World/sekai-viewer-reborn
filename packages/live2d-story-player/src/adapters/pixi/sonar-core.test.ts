@@ -146,6 +146,7 @@ vi.mock("pixi.js", () => ({
 }));
 
 vi.mock("@sekai-world/pixi-live2d-display-mulmotion/cubism4", () => ({
+  Live2DLoader: { middlewares: [] },
   Cubism4InternalModel: class {},
   Live2DModel: doubles.FakeLive2DModel,
   MotionPreloadStrategy: { ALL: "all" },

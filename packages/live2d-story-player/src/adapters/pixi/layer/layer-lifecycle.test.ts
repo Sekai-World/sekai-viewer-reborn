@@ -233,6 +233,7 @@ const doubles = vi.hoisted(() => {
 
 vi.mock("pixi.js", () => doubles.Pixi);
 vi.mock("@sekai-world/pixi-live2d-display-mulmotion/cubism4", () => ({
+  Live2DLoader: { middlewares: [] },
   ...doubles.Cubism,
   MotionPreloadStrategy: { ALL: "all" },
   MotionPriority: { FORCE: 3 }

@@ -12,12 +12,19 @@ import type { PixiStoryAudioAdapter, PixiStoryLipSyncConnection } from "../audio
 import { CharacterLayoutDepthType } from "../../../model/scenario-types.js";
 
 import {
+  Live2DLoader,
   Live2DModel,
   MotionPriority,
   MotionPreloadStrategy,
   Cubism4InternalModel
 } from "@sekai-world/pixi-live2d-display-mulmotion/cubism4";
 import type { Live2DModelOptions } from "@sekai-world/pixi-live2d-display-mulmotion/cubism4";
+import { readKeptModelFile } from "../kept-model-files.js";
+
+// Models read the files the preload kept in memory before asking the network (once per page).
+if (!Live2DLoader.middlewares.includes(readKeptModelFile as never)) {
+  Live2DLoader.middlewares.unshift(readKeptModelFile as never);
+}
 
 import type { Howl } from "howler";
 

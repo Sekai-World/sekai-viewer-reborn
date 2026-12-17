@@ -320,17 +320,20 @@ export const createPixiStoryRuntime = async (
     if (logger) loadedData.logger = logger;
     const originalDispose = resource.dispose;
     let resourceDisposed = false;
+    // The model files the preloads keep in memory (see preloadModels), freed with the rest.
+    const releaseModelFiles: (() => void)[] = [];
     disposeScenarioResource = (): void => {
       if (resourceDisposed) return;
       resourceDisposed = true;
+      for (const release of releaseModelFiles.splice(0)) release();
       originalDispose();
     };
     resource.dispose = disposeScenarioResource;
     throwIfAborted(signal);
 
-    await preloadModels(loadedData, onProgress, onWarning, loadOptions);
+    releaseModelFiles.push(await preloadModels(loadedData, onProgress, onWarning, loadOptions));
     throwIfAborted(signal);
-    await preloadModelMotion(modelData, onProgress, onWarning, loadOptions);
+    releaseModelFiles.push(await preloadModelMotion(modelData, onProgress, onWarning, loadOptions));
     throwIfAborted(signal);
 
     pendingApplication = Promise.resolve().then(() =>
