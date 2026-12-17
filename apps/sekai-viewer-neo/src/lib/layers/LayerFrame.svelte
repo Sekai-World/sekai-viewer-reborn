@@ -198,8 +198,8 @@
     ? `calc(env(safe-area-inset-top) + ${40 + 32 * depth}px)`
     : undefined}
   style:transform={offset !== 0 ? `translateY(${offset}px)` : undefined}
-  in:layerIn={motion}
-  out:layerOut={motion}
+  in:layerIn|global={motion}
+  out:layerOut|global={motion}
 >
   {#if presentation === "sheet"}
     <span class="draw-line absolute inset-x-0 top-0 z-1 h-0.75 origin-left bg-hi" aria-hidden="true"

@@ -287,7 +287,7 @@
   data-layer-depth={depth}
   class="fixed inset-0 flex flex-col bg-black/90 text-white outline-none"
   style:z-index={41 + 2 * depth}
-  transition:fade={{ duration: reduced ? 0 : 200 * scale }}
+  transition:fade|global={{ duration: reduced ? 0 : 200 * scale }}
 >
   <header class="flex shrink-0 items-center gap-1 pt-[env(safe-area-inset-top)] pr-1 pl-4">
     <div class="flex min-h-14 min-w-0 flex-1 flex-col justify-center py-1">
