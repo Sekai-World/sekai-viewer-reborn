@@ -145,7 +145,7 @@
       ? singersName(text(), item)
       : vocalKindName(text(), item);
 
-  // The chosen version stays in view where the row scrolls (phones).
+  // The versions sit above the card; the chosen one stays in view where the row scrolls.
   let versionRow: HTMLDivElement | undefined = $state();
   $effect(() => {
     void vocal?.id;
@@ -161,34 +161,30 @@
 </script>
 
 {#if track.versions.length > 0}
-  <div class="flex flex-col gap-2 border border-line bg-surf p-3">
-    <div class="flex flex-wrap items-center justify-end gap-2">
-      {#if data.vocals.length > 1}
-        <div
-          bind:this={versionRow}
-          class="no-scrollbar -mx-3 flex min-w-0 basis-full gap-1.5 overflow-x-auto px-3 sm:mx-0 sm:flex-1 sm:basis-auto sm:flex-wrap sm:px-0"
-          role="group"
-          aria-label={text().t("song.version")}
+  {#if data.vocals.length > 1}
+    <div
+      bind:this={versionRow}
+      class="no-scrollbar flex gap-1.5 overflow-x-auto sm:flex-wrap"
+      role="group"
+      aria-label={text().t("song.version")}
+    >
+      {#each data.vocals as item (item.id)}
+        <Chip pressed={item.id === vocal?.id} onclick={() => onversion(item.id)}
+          >{versionLabel(item)}</Chip
         >
-          {#each data.vocals as item (item.id)}
-            <Chip pressed={item.id === vocal?.id} onclick={() => onversion(item.id)}
-              >{versionLabel(item)}</Chip
-            >
-          {/each}
-        </div>
-      {/if}
-      <div class="w-44 shrink-0">
-        <Segmented
-          label={text().t("song.playerMode")}
-          options={[
-            { value: "full", label: text().t("player.fullSong") },
-            { value: "preview", label: text().t("song.preview.play") }
-          ]}
-          value={mode}
-          onchange={switchMode}
-        />
-      </div>
+      {/each}
     </div>
+  {/if}
+  <div class="flex flex-col gap-2 border border-line bg-surf p-3">
+    <Segmented
+      label={text().t("song.playerMode")}
+      options={[
+        { value: "full", label: text().t("player.fullSong") },
+        { value: "preview", label: text().t("song.preview.play") }
+      ]}
+      value={mode}
+      onchange={switchMode}
+    />
     <div class="flex items-center gap-3">
       <button
         type="button"

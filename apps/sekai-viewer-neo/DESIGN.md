@@ -394,10 +394,10 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   next, repeat off / all / one), then the queue (tap to play, move up or down, remove, clear).
 - The song layer plays the chosen version's full song through it, skipping `fillerSec`, and can
   add the song to the queue. Choosing another version while that song plays switches at the
-  same point; opening the layer never changes what plays. Its player is one card: every
-  version as one row of chips (its kind, or its singers where the song has several of that
-  kind; the row scrolls sideways on phones, keeping the chosen one in view) and a Full song /
-  Preview switch, then a large play button
+  same point; opening the layer never changes what plays. Every version is one row of chips
+  above its player (its kind, or its singers where the song has several of that kind; the row
+  scrolls sideways on phones, keeping the chosen one in view). The player is one card: a Full
+  song / Preview switch across it, then a large play button
   in the unit's color, a heavier seek bar with a square handle and, for the full song, add to
   queue. The preview plays its clip through the same controls; switching to Full stops it.
 - A Virtual Live's MC parts are `live/<liveId>-<part>` stories, numbered in setlist order. The
