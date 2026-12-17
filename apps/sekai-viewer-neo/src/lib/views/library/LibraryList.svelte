@@ -61,6 +61,8 @@
   } from "./library-query.js";
   import { pendingUrl } from "#lib/pending-url.svelte.js";
   import { MoreList } from "./more-list.svelte.js";
+  import { applySearch } from "./search-apply.js";
+  import { withoutTerms, type SearchTerm } from "#lib/search/search-terms.js";
 
   let {
     data,
@@ -138,13 +140,29 @@
     query.sort?.key === key ? (query.sort.order === "asc" ? "ascending" : "descending") : "none";
 
   // ---- filters ----
+  // The filters show what the search text names too ("miku 4★" chooses Miku and 4★);
+  // un-choosing one takes its words out of the text.
+  const searched = $derived(applySearch(query));
+  const shown = $derived(searched.query);
+  const textWithout = (kinds: readonly SearchTerm["kind"][]): string =>
+    withoutTerms(searched.meaning, (term) => searched.applies(term) && kinds.includes(term.kind));
+  const setRarity = (rarity: string): void =>
+    go({ rarity: shown.rarity === rarity ? null : rarity, q: textWithout(["rarity"]) });
+  const setAttr = (attr: string): void =>
+    go({ attr: shown.attr === attr ? null : attr, q: textWithout(["attr"]) });
+  // Songs and events take a named character as its unit.
+  const setUnit = (unit: string): void =>
+    go({
+      unit: shown.unit === unit ? null : unit,
+      q: textWithout(cat === "cards" ? ["unit"] : ["unit", "character"])
+    });
   const filters = $derived(categoryFilters[cat]);
   const filterCount = $derived(
     [
-      query.characters.length > 0,
-      query.attr,
-      query.rarity,
-      query.unit,
+      shown.characters.length > 0,
+      shown.attr,
+      shown.rarity,
+      shown.unit,
       query.type,
       query.ongoing
     ].filter(Boolean).length
@@ -154,14 +172,20 @@
     cat === "events" ? eventTypes : cat === "live" ? liveTypes : []
   );
   // Cards take several characters; costumes and stamps one (a tap picks it, another clears it).
-  const toggleCharacter = (id: number): void =>
+  const toggleCharacter = (id: number): void => {
+    const named = searched.meaning.terms.flatMap((term) =>
+      term.kind === "character" && searched.applies(term) ? term.ids : []
+    );
+    const chosen = [...new Set([...query.characters, ...named])];
     go({
-      characters: query.characters.includes(id)
-        ? query.characters.filter((item) => item !== id)
+      characters: chosen.includes(id)
+        ? chosen.filter((item) => item !== id)
         : cat === "cards"
-          ? [...query.characters, id]
-          : [id]
+          ? [...chosen, id]
+          : [id],
+      q: textWithout(["character"])
     });
+  };
   const typeName = (type: string): string =>
     cat === "events" ? eventTypeName(text(), type) : liveTypeName(type);
 
@@ -259,7 +283,7 @@
         <div class="-mx-3 overflow-hidden px-3 sm:hidden">
           <CharacterPicker
             label={text().t("library.filter.character")}
-            selected={query.characters}
+            selected={shown.characters}
             ontoggle={toggleCharacter}
             layout="strip"
             size={36}
@@ -268,7 +292,7 @@
         <div class="max-sm:hidden">
           <CharacterPicker
             label={text().t("library.filter.character")}
-            selected={query.characters}
+            selected={shown.characters}
             ontoggle={toggleCharacter}
             layout="wrap"
             size={32}
@@ -282,9 +306,7 @@
           aria-label={text().t("library.col.rarity")}
         >
           {#each cardRarities as rarity (rarity)}
-            <Chip
-              pressed={query.rarity === rarity}
-              onclick={() => go({ rarity: query.rarity === rarity ? null : rarity })}
+            <Chip pressed={shown.rarity === rarity} onclick={() => setRarity(rarity)}
               >{rarityName(text(), rarity)}</Chip
             >
           {/each}
@@ -298,10 +320,10 @@
         >
           {#each cardAttributes as attr (attr)}
             <Chip
-              pressed={query.attr === attr}
+              pressed={shown.attr === attr}
               title={attrName(text(), attr)}
               class="max-sm:px-2"
-              onclick={() => go({ attr: query.attr === attr ? null : attr })}
+              onclick={() => setAttr(attr)}
               >{@render attrIconImg(attr)}<span class="max-sm:sr-only"
                 >{attrName(text(), attr)}</span
               ></Chip
@@ -313,12 +335,11 @@
         <div class="flex gap-1.5" role="group" aria-label={text().t("library.col.unit")}>
           {#each unitCodes as unit (unit)}
             <Chip
-              pressed={query.unit === unit}
+              pressed={shown.unit === unit}
               label={unitName(text(), unit)}
               title={unitName(text(), unit)}
               iconOnly
-              onclick={() => go({ unit: query.unit === unit ? null : unit })}
-              ><UnitIcon {unit} size={26} decorative /></Chip
+              onclick={() => setUnit(unit)}><UnitIcon {unit} size={26} decorative /></Chip
             >
           {/each}
         </div>

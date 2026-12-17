@@ -1,14 +1,13 @@
 import {
   toCard,
-  unitOfCharacter,
   type ComicSummary,
   type CostumeSummary,
   type MasterApi,
   type Region,
-  type StampSummary,
-  type UnitCode
+  type StampSummary
 } from "@platform/sekai-domain";
 import type { LibraryQuery } from "#lib/views/library/library-query.js";
+import { allSearch } from "#lib/views/library/search-apply.js";
 import { listSpoiler, optional } from "#lib/server/api.js";
 import { toCardListItem, type CardListItem } from "./cards.js";
 import { fetchComicPage, fetchCostumePage, fetchStampPage } from "./collections.js";
@@ -49,25 +48,23 @@ export type AllSections = {
   readonly comics: Section<ComicSummary>;
 };
 
-/** The units of `characters`, without repeats. */
-export const unitsOf = (characters: readonly number[]): UnitCode[] => [
-  ...new Set(characters.map(unitOfCharacter).filter((unit): unit is UnitCode => unit !== null))
-];
-
 /**
  * The library's All tab: the first items of every kind, one request each, side by side and
  * streamed so the page never waits for them. Characters narrow cards, costumes and stamps by
  * character and events and songs by the characters' units; the text searches names; the
  * attribute narrows cards, and events by their deck bonus attribute. A kind the API cannot
  * narrow by an active condition is left out: gachas, virtual lives and comics with characters,
- * gachas and comics with text.
+ * gachas and comics with text. The text may name characters, units, an attribute or a rarity
+ * in any language (`search-apply.ts`): each section takes what it can and searches names with
+ * the rest.
  */
 export const loadAll = (api: MasterApi, region: Region, query: LibraryQuery) => {
-  const { characters, attr, q } = query;
-  const units = unitsOf(characters);
-  const byCharacter = characters.length > 0;
-  const blank = !byCharacter && !attr && !q;
-  const name = q || undefined;
+  const search = allSearch(query);
+  const { characters, units, attr, rarity, blank } = search;
+  const q = query.q;
+  const byCharacter = characters.length > 0 || search.meaning.units.length > 0;
+  const name = (section: Parameters<typeof search.text>[0]): string | undefined =>
+    search.text(section) || undefined;
   const size = ALL_SECTION_SIZE;
 
   const sections: AllSections = {
@@ -77,8 +74,10 @@ export const loadAll = (api: MasterApi, region: Region, query: LibraryQuery) => 
           page: 1,
           page_size: size.cards,
           character: characters.join(",") || undefined,
+          unit: search.meaning.units.join(",") || undefined,
           attr: attr ?? undefined,
-          name,
+          rarity: rarity ?? undefined,
+          name: name("cards"),
           spoiler: listSpoiler(),
           sort_by: "releaseAt",
           sort_order: "desc"
@@ -92,8 +91,8 @@ export const loadAll = (api: MasterApi, region: Region, query: LibraryQuery) => 
     events: optional(() =>
       fetchEventPage(api, region, {
         pageSize: size.events,
-        name,
-        unit: byCharacter ? units : undefined,
+        name: name("events"),
+        unit: byCharacter ? [...units] : undefined,
         attr: attr ?? undefined
       })
     ),
@@ -114,8 +113,8 @@ export const loadAll = (api: MasterApi, region: Region, query: LibraryQuery) => 
     songs: optional(() =>
       fetchSongPage(api, region, {
         pageSize: size.songs,
-        name,
-        units: byCharacter ? units : undefined
+        name: name("songs"),
+        units: byCharacter ? [...units] : undefined
       })
     ),
     live: byCharacter
@@ -125,7 +124,7 @@ export const loadAll = (api: MasterApi, region: Region, query: LibraryQuery) => 
             await api.get(`virtualLives/${region}/list`, {
               page: 1,
               page_size: size.live,
-              name,
+              name: name("live"),
               sort_by: "startAt",
               sort_order: "desc"
             }),
@@ -133,17 +132,25 @@ export const loadAll = (api: MasterApi, region: Region, query: LibraryQuery) => 
           )
         ),
     costumes: optional(() =>
-      fetchCostumePage(api, region, { pageSize: size.costumes, characters, name })
+      fetchCostumePage(api, region, {
+        pageSize: size.costumes,
+        characters: search.people,
+        name: name("costumes")
+      })
     ),
     stamps: optional(() =>
-      fetchStampPage(api, region, { pageSize: size.stamps, characters, name })
+      fetchStampPage(api, region, {
+        pageSize: size.stamps,
+        characters: search.people,
+        name: name("stamps")
+      })
     ),
     comics:
       byCharacter || q
         ? null
         : optional(() => fetchComicPage(api, region, { pageSize: size.comics }))
   };
-  return { region, query, blank, sections };
+  return { region, query, blank, characters, sections };
 };
 
 export type AllData = ReturnType<typeof loadAll>;

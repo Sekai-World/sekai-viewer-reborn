@@ -82,6 +82,7 @@
   "reminders.oshiCard.title": "New {name} card",
   "search.label": "Search",
   "search.placeholder": "Find cards, songs, events, costumes…",
+  "search.suggestions": "Suggestions",
   "settings.about": "About",
   "settings.about.credits": "Data sources and credits",
   "settings.about.creditsText": "Game data and assets © SEGA, Colorful Palette and Crypton Future Media. Data is read from the game by the Sekai Viewer project; translations come from the community.",

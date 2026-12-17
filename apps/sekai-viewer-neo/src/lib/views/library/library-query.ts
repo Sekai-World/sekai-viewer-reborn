@@ -16,6 +16,7 @@ import {
   parseExtraQuery,
   searchableExtraCategories
 } from "../extra/extra-query.js";
+import { interpretSearch, withoutTerm } from "#lib/search/search-terms.js";
 
 export const libraryCategories = [
   "cards",
@@ -256,12 +257,27 @@ export const allSectionHref = (cat: LibraryCategory, all: LibraryQuery): string 
 };
 
 /**
- * Where text typed in a search field leads: on the library, the tab in view with its filters
- * (All for a category the API cannot search); elsewhere, All.
+ * Where text typed in a search field leads: a kind of content it names ("miku cards") opens
+ * that tab with the text, the tab's own filters kept when it is in view (a tab that cannot
+ * search opens only for its name alone, "gacha"); otherwise, on the library, the tab in view
+ * with its filters (All for a category the API cannot search); elsewhere, All.
  */
 export const librarySearchHref = (q: string, current: URL | null): string => {
   const params = current?.pathname === "/library" ? current.searchParams : new URLSearchParams();
   const cat = params.get("cat");
+  const meaning = interpretSearch(q);
+  const named = meaning.terms.find((term) => term.kind === "cat");
+  if (named?.kind === "cat" && named.cat !== cat) {
+    const alone = meaning.parts.length === 1;
+    if (isExtraCategory(named.cat) && searchableExtraCategories.has(named.cat)) {
+      const next = new URLSearchParams({ cat: named.cat, q: withoutTerm(meaning, named) });
+      return extraHref(parseExtraQuery(named.cat, next));
+    }
+    if (isLibraryCategory(named.cat) && (searchableCategories.has(named.cat) || alone)) {
+      const fresh = parseLibraryQuery(new URLSearchParams({ cat: named.cat }));
+      return libraryHref(named.cat, { ...fresh, q: alone ? "" : q });
+    }
+  }
   if (isExtraCategory(cat) && searchableExtraCategories.has(cat)) {
     const next = new URLSearchParams(params);
     next.set("q", q);

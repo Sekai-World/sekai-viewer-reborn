@@ -3,6 +3,7 @@
   import magnify from "@iconify-icons/mdi/magnify";
   import cogOutline from "@iconify-icons/mdi/cog-outline";
   import Icon from "./Icon.svelte";
+  import SearchSuggest from "./SearchSuggest.svelte";
   import Wordmark from "./Wordmark.svelte";
   import { useText } from "#lib/i18n/context.js";
   import { openLayer, pageUrl } from "#lib/layers/controller.js";
@@ -18,6 +19,7 @@
   const onLibrary = $derived(pageUrl().pathname === "/library");
   let query = $state("");
   let focused = $state(false);
+  let within = $state(false);
 
   // On the library the field shows (and edits) the page's search text.
   $effect(() => {
@@ -56,7 +58,16 @@
   class="hidden min-h-(--shell-top) items-center gap-6 bg-brand [view-transition-name:shell-header] px-6 text-brand-fg lg:sticky lg:top-0 lg:z-30 lg:flex"
 >
   <a href="/" class="w-44 shrink-0" aria-label={text().t("header.home")}><Wordmark size="lg" /></a>
-  <form role="search" action="/library" class="max-w-160 min-w-0 flex-1" onsubmit={submit}>
+  <form
+    role="search"
+    action="/library"
+    class="relative z-40 max-w-160 min-w-0 flex-1"
+    onsubmit={submit}
+    onfocusin={() => (within = true)}
+    onfocusout={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) within = false;
+    }}
+  >
     <label
       class="group/search relative flex min-h-12 items-center gap-2 bg-surf px-3 text-fg outline-hi focus-within:outline-2 focus-within:outline-offset-2"
     >
@@ -87,6 +98,15 @@
         aria-hidden="true">/</kbd
       >
     </label>
+    <SearchSuggest
+      value={query}
+      open={within}
+      input={searchInput}
+      onpick={(value) => {
+        query = value;
+        oninput();
+      }}
+    />
   </form>
   <div class="ml-auto flex items-center gap-2">
     <button

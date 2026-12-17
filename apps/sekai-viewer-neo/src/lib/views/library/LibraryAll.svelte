@@ -29,6 +29,13 @@
   import SongRowView from "./SongRowView.svelte";
   import Thumb from "./Thumb.svelte";
   import { openComic } from "./comic-viewer.js";
+  import {
+    interpretSearch,
+    searchText,
+    withoutTerms,
+    type SearchTerm
+  } from "#lib/search/search-terms.js";
+  import { termLabel } from "#lib/search/term-label.js";
   import { isOngoing } from "./event-time.js";
   import {
     allSectionHref,
@@ -57,12 +64,33 @@
     navigate(libraryHref("all", { ...query, ...change }), { replace: true, reset: false });
   };
 
-  const toggleCharacter = (id: number): void =>
+  // Characters and an attribute the text names show in their pickers as chosen; un-choosing
+  // one takes its words out of the text (a family's other members stay chosen).
+  const meaning = $derived(interpretSearch(query.q));
+  const chosen = $derived([...new Set([...query.characters, ...meaning.characters])]);
+  const chosenAttr = $derived(query.attr ?? meaning.attr);
+  const toggleAttr = (attr: string): void => {
+    const off = chosenAttr === attr;
     go({
-      characters: query.characters.includes(id)
-        ? query.characters.filter((item) => item !== id)
-        : [...query.characters, id]
+      attr: off ? null : attr,
+      q: off || meaning.attr ? withoutTerms(meaning, (term) => term.kind === "attr") : query.q
     });
+  };
+  const toggleCharacter = (id: number): void => {
+    if (!chosen.includes(id)) {
+      go({ characters: [...query.characters, id] });
+      return;
+    }
+    const naming = (term: SearchTerm): boolean =>
+      term.kind === "character" && term.ids.includes(id);
+    const family = meaning.terms.flatMap((term) =>
+      naming(term) && term.kind === "character" ? term.ids : []
+    );
+    go({
+      characters: [...new Set([...query.characters, ...family])].filter((item) => item !== id),
+      q: withoutTerms(meaning, naming)
+    });
+  };
 
   // "My oshi" picks every oshi at once; it exists only in the browser (local data), so a
   // shared server-rendered page never shows it.
@@ -73,24 +101,41 @@
       oshi.every((id) => query.characters.includes(id))
   );
 
-  type Token = { key: string; label: string; remove: () => void };
+  // Chips for what the pickers cannot show: units, a rarity or a kind the text names (a kind
+  // All cannot narrow to shows muted), and the rest of the text.
+  type Token = { key: string; label: string; muted: boolean; remove: () => void };
+  const rest = $derived(searchText(meaning, () => true));
   const tokens = $derived<Token[]>([
-    ...query.characters.map((id) => ({
-      key: `c${id}`,
-      label: characterName(text(), id),
-      remove: () => toggleCharacter(id)
-    })),
-    ...(query.attr
-      ? [{ key: "attr", label: attrName(text(), query.attr), remove: () => go({ attr: null }) }]
-      : []),
-    ...(query.q ? [{ key: "q", label: `“${query.q}”`, remove: () => go({ q: "" }) }] : [])
+    ...meaning.terms
+      .filter((term) => term.kind === "unit" || term.kind === "rarity" || term.kind === "cat")
+      .map((term, index) => ({
+        key: `t${index}`,
+        label: termLabel(text(), term),
+        muted: term.kind === "cat",
+        remove: () => go({ q: withoutTerms(meaning, (item) => item === term) })
+      })),
+    ...(rest
+      ? [
+          {
+            key: "q",
+            label: `“${rest}”`,
+            muted: false,
+            remove: () =>
+              go({ q: meaning.parts.flatMap((part) => (part.term ? [part.text] : [])).join(" ") })
+          }
+        ]
+      : [])
   ]);
 
   // Now and Me › History offer the last search again.
   $effect(() => {
     if (!local.loaded || data.blank) return;
     const search = libraryHref("all", data.query).slice("/library?".length);
-    const label = tokens.map((token) => token.label).join(" · ");
+    const label = [
+      ...chosen.map((id) => characterName(text(), id)),
+      ...(chosenAttr ? [attrName(text(), chosenAttr)] : []),
+      ...tokens.map((token) => token.label)
+    ].join(" · ");
     if (local.data.lastFind?.query === search) return;
     local.set("lastFind", { query: search, label, at: Date.now() });
   });
@@ -121,7 +166,10 @@
     {#each tokens as token (token.key)}
       <button
         type="button"
-        class="chamfer press inline-flex min-h-9 items-center gap-1 bg-brand pr-2 pl-3 text-sm font-bold text-brand-fg"
+        class={[
+          "chamfer press inline-flex min-h-9 items-center gap-1 pr-2 pl-3 text-sm font-bold",
+          token.muted ? "bg-surf text-muted ring-1 ring-line2 ring-inset" : "bg-brand text-brand-fg"
+        ]}
         aria-label={text().f("find.remove", { label: token.label })}
         onclick={token.remove}
       >
@@ -152,7 +200,7 @@
     </div>
     <CharacterPicker
       label={text().t("nav.characters")}
-      selected={query.characters}
+      selected={chosen}
       ontoggle={toggleCharacter}
       size={40}
     />
@@ -163,10 +211,10 @@
     <div class="flex gap-1.5 sm:flex-wrap">
       {#each cardAttributes as attr (attr)}
         <Chip
-          pressed={query.attr === attr}
+          pressed={chosenAttr === attr}
           title={attrName(text(), attr)}
           class="max-sm:px-2"
-          onclick={() => go({ attr: query.attr === attr ? null : attr })}
+          onclick={() => toggleAttr(attr)}
           >{#if attrIcon(attr)}<img src={attrIcon(attr)} alt="" class="size-5" />{/if}<span
             class="max-sm:sr-only">{attrName(text(), attr)}</span
           ></Chip
@@ -176,10 +224,10 @@
   </section>
 
   <div data-results class="flex flex-col gap-6">
-    {#if data.query.characters.length > 0}
+    {#if data.characters.length > 0}
       <Section title={text().t("nav.characters")}>
         <ul class="grid grid-cols-1 gap-px border border-line bg-line lg:grid-cols-2">
-          {#each data.query.characters as id (id)}
+          {#each data.characters as id (id)}
             <li class="flex min-h-14 items-center gap-3 bg-surf px-3 py-1.5">
               <a
                 href={`/characters?c=${id}`}

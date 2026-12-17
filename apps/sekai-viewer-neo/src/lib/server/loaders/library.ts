@@ -17,6 +17,7 @@ import {
 } from "@platform/sekai-domain";
 import type { LibraryQuery } from "#lib/views/library/library-query.js";
 import { listSpoiler } from "../api.js";
+import { applySearch } from "#lib/views/library/search-apply.js";
 import { toCardListItem, type CardListItem } from "./cards.js";
 import { fetchComicPage, fetchCostumePage, fetchHonorPage, fetchStampPage } from "./collections.js";
 import {
@@ -170,12 +171,13 @@ export type LibraryPage =
 /** Rows per page, like the card lists (`CARD_PAGE_SIZE`). */
 export const LIBRARY_PAGE_SIZE = 20;
 
-/** One page of a library category. */
+/** One page of a library category, with the search text's terms applied (`search-apply.ts`). */
 export const fetchLibraryPage = async (
   api: MasterApi,
   region: Region,
-  query: LibraryQuery
+  asked: LibraryQuery
 ): Promise<LibraryPage> => {
+  const query = applySearch(asked).query;
   const page = query.page;
   const pageSize = LIBRARY_PAGE_SIZE;
   const sortBy = query.sort?.key;

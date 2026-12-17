@@ -163,6 +163,16 @@ is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` wit
   place, the header's once the visitor pauses); in a category the API cannot search by name
   (Gacha, Titles, Comics) it searches All. From any other page the field (or `/`, `Ctrl K`)
   leads to All. A tab keeps the text when it can search it.
+- **The text is read** (`src/lib/search`), whatever the server's language: character names in
+  any of the game's languages, in either order, in kana, or cut short when only one character
+  begins so ("miku", "初音未來", "ミク", "mafu"; a family name means the family), unit names and
+  their common short forms, a kind of content ("cards", "カード", "歌曲"), an attribute and a
+  rarity ("4★", "生日"), with or without spaces ("初音ミクのカード"). A kind opens its tab with
+  the text ("miku cards" → Cards; a tab that cannot search opens only for the kind alone). Each
+  tab applies the terms its filters express, its filters showing them as chosen (un-choosing
+  one takes its words out of the text); the other words search names. Words in quotes stay
+  text. While typing, the characters and units the last word can begin are offered under the
+  field (↓ to enter the list); choosing one writes its name.
 - **Switching tabs keeps the conditions** (`library-memory.ts`): a tab opens with the
   characters (Cards and All several, Costumes and Stamps one), attribute, unit and text in
   force where it takes them, and with its own other filters and sort as it was left (not the
@@ -174,8 +184,9 @@ is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` wit
   in the left column from `lg`. The phone's chip strip keeps the current tab centred (clamped
   at the ends): at once on arrival, gliding on each switch (at once with animations off).
 - **All** (formerly Find): characters (several, by unit, `CharacterPicker`, with "My oshi"
-  choosing every oshi at once once local data is in), attribute, and the text. The conditions
-  in force show as removable chips with "Clear all". All always shows an overview of every
+  choosing every oshi at once once local data is in), attribute, and the text. Characters and
+  an attribute the text names show chosen in their pickers; units, a rarity, a kind All cannot
+  narrow to (muted) and the rest of the text show as removable chips with "Clear all". All always shows an overview of every
   kind, a few of each (`ALL_SECTION_SIZE`: cards 4 as framed thumbnails, one row, events, songs, gacha
   and virtual lives 3, costumes 4, stamps 6, comics 3), each from one master API request, side
   by side and streamed after the first paint, newest first. A section's "Show more" opens its

@@ -2,6 +2,7 @@
   // Library (spec II.2 and II.4): the search field on top (the header's on desktops), the tabs
   // (All, then every category), then All's results across categories or one category's list.
   // `/library?cat=…&q=…&<filters>`; no `cat` is All.
+  import SearchSuggest from "#lib/components/SearchSuggest.svelte";
   import magnify from "@iconify-icons/mdi/magnify";
   import type { Region } from "@platform/sekai-domain";
   import { onMount } from "svelte";
@@ -129,6 +130,7 @@
   // The phone's own field (the layout focuses `#library-query`; desktops use the header's). It
   // follows the address; typing overrides it until the address changes again.
   let field = $state<HTMLInputElement>();
+  let fieldFocused = $state(false);
   let typed = $derived(q);
   onMount(() => {
     if (takeSearchFocusRequest()) field?.focus();
@@ -154,10 +156,14 @@
 
   <form
     role="search"
-    class="lg:hidden"
+    class="relative z-40 lg:hidden"
     onsubmit={(event) => {
       event.preventDefault();
       field?.blur();
+    }}
+    onfocusin={() => (fieldFocused = true)}
+    onfocusout={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) fieldFocused = false;
     }}
   >
     <label
@@ -178,6 +184,15 @@
         oninput={search}
       />
     </label>
+    <SearchSuggest
+      value={typed}
+      open={fieldFocused}
+      input={field}
+      onpick={(value) => {
+        typed = value;
+        search();
+      }}
+    />
   </form>
 
   <!-- Tabs: chips on phones, a grouped list on desktops. -->
