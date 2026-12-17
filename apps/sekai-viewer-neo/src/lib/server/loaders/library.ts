@@ -167,8 +167,8 @@ export type LibraryPage =
   | (ListPage<StampSummary> & { readonly cat: "stamps" })
   | (ListPage<ComicSummary> & { readonly cat: "comics" });
 
-/** Rows per page: 48 fills whole rows of 2, 3, 4, 6 and 8 columns. */
-export const LIBRARY_PAGE_SIZE = 48;
+/** Rows per page, like the card lists (`CARD_PAGE_SIZE`). */
+export const LIBRARY_PAGE_SIZE = 20;
 
 /** One page of a library category. */
 export const fetchLibraryPage = async (

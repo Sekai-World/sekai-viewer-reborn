@@ -1,5 +1,10 @@
 import { isUnitCode, unitKeyByCode, rarityStars } from "@platform/sekai-domain";
 import type { NeoText } from "#lib/i18n/runtime.js";
+import attrCoolUrl from "@platform/image-composer/assets/card-icons/icon_attribute_cool_64.png";
+import attrCuteUrl from "@platform/image-composer/assets/card-icons/icon_attribute_cute_64.png";
+import attrHappyUrl from "@platform/image-composer/assets/card-icons/icon_attribute_happy_64.png";
+import attrMysteriousUrl from "@platform/image-composer/assets/card-icons/icon_attribute_mysterious_64.png";
+import attrPureUrl from "@platform/image-composer/assets/card-icons/icon_attribute_pure_64.png";
 import skillJudgmentUp from "#lib/assets/game-icons/skill_judgment_up.webp";
 import skillLifeRecovery from "#lib/assets/game-icons/skill_life_recovery.webp";
 import skillScoreUp from "#lib/assets/game-icons/skill_score_up.webp";
@@ -22,6 +27,18 @@ export const rarityName = (text: NeoText, rarity: string | null | undefined): st
   rarity === "rarity_birthday"
     ? text.t("content.rarity.birthday")
     : `${rarityStars(rarity ?? null)}★`;
+
+/** The game's icon for a card attribute. */
+const attrIcons: Readonly<Record<string, string>> = {
+  cool: attrCoolUrl,
+  cute: attrCuteUrl,
+  happy: attrHappyUrl,
+  mysterious: attrMysteriousUrl,
+  pure: attrPureUrl
+};
+
+export const attrIcon = (attr: string | null | undefined): string | null =>
+  (attr && attrIcons[attr]) || null;
 
 /** The game's icon for a skill type (`descriptionSpriteName`), taken from the game's own UI. */
 const skillIcons: Readonly<Record<string, string>> = {

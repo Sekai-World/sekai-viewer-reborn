@@ -9,12 +9,8 @@
   import frame3Url from "@platform/image-composer/assets/card-frames/cardFrame_S_3.png";
   import frame4Url from "@platform/image-composer/assets/card-frames/cardFrame_S_4.png";
   import frameBirthdayUrl from "@platform/image-composer/assets/card-frames/cardFrame_S_bd.png";
-  import attrCoolUrl from "@platform/image-composer/assets/card-icons/icon_attribute_cool_64.png";
-  import attrCuteUrl from "@platform/image-composer/assets/card-icons/icon_attribute_cute_64.png";
-  import attrHappyUrl from "@platform/image-composer/assets/card-icons/icon_attribute_happy_64.png";
-  import attrMysteriousUrl from "@platform/image-composer/assets/card-icons/icon_attribute_mysterious_64.png";
-  import attrPureUrl from "@platform/image-composer/assets/card-icons/icon_attribute_pure_64.png";
   import { canTrain, rarityStars, trainedOnly, type Region } from "@platform/sekai-domain";
+  import { attrIcon } from "#lib/content-labels.js";
   import { assets } from "#lib/data/assets.js";
 
   export type ThumbCard = {
@@ -52,13 +48,6 @@
     rarity_3: frame3Url,
     rarity_4: frame4Url,
     rarity_birthday: frameBirthdayUrl
-  };
-  const attrs: Record<string, string> = {
-    cool: attrCoolUrl,
-    cute: attrCuteUrl,
-    happy: attrHappyUrl,
-    mysterious: attrMysteriousUrl,
-    pure: attrPureUrl
   };
 
   const showTrained = $derived((trained && canTrain(card.rarity)) || trainedOnly(card));
@@ -108,8 +97,8 @@
     {#if frames[card.rarity ?? ""]}
       <image href={frames[card.rarity ?? ""]} width="100" height="100" />
     {/if}
-    {#if attrs[card.attr ?? ""]}
-      <image href={attrs[card.attr ?? ""]} x="0" y="0" width="29" height="29" />
+    {#if attrIcon(card.attr)}
+      <image href={attrIcon(card.attr)} x="0" y="0" width="29" height="29" />
     {/if}
     {#each Array.from({ length: stars }, (_, index) => index) as index (index)}
       <image href={star} x={2 + index * 21} y="73" width="22" height="22" />

@@ -18,13 +18,16 @@
   import PlayAllSongs from "#lib/audio/PlayAllSongs.svelte";
   import Icon from "#lib/components/Icon.svelte";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
+  import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
   import {
     attrColors,
+    attrIcon,
     attrName,
     characterName,
     eventTypeName,
     rarityName,
+    skillIcon,
     skillName,
     unitName
   } from "#lib/content-labels.js";
@@ -516,23 +519,35 @@
                       card.prefix
                     )}{#if isUnreleased(card)}<NotOut class="ml-2 align-middle" />{/if}</td
                   >
-                  <td class="{tdClass} whitespace-nowrap"
-                    >{characterName(text(), card.characterId)}</td
-                  >
+                  <td class="{tdClass} whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1.5">
+                      {#if card.characterId}<CharAvatar id={card.characterId} size={22} />{/if}
+                      {characterName(text(), card.characterId)}
+                    </span>
+                  </td>
                   <td class="{tdClass} whitespace-nowrap font-mono"
                     >{rarityName(text(), card.rarity)}</td
                   >
                   <td class="{tdClass} whitespace-nowrap">
                     <span class="inline-flex items-center gap-1.5">
-                      <span
-                        class="size-2.5 rotate-45"
-                        style:background={attrColors[card.attr ?? ""]}
-                        aria-hidden="true"
-                      ></span>
+                      {#if attrIcon(card.attr)}<img
+                          src={attrIcon(card.attr)}
+                          alt=""
+                          class="size-4"
+                        />{/if}
                       {attrName(text(), card.attr)}
                     </span>
                   </td>
-                  <td class="{tdClass} whitespace-nowrap">{skillName(text(), card.skillKind)}</td>
+                  <td class="{tdClass} whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1.5">
+                      {#if skillIcon(card.skillKind)}<img
+                          src={skillIcon(card.skillKind)}
+                          alt=""
+                          class="size-4"
+                        />{/if}
+                      {skillName(text(), card.skillKind)}
+                    </span>
+                  </td>
                   <td class="{tdClass} whitespace-nowrap font-mono text-xs"
                     >{formatDate(card.releaseAt, text().locale)}</td
                   >

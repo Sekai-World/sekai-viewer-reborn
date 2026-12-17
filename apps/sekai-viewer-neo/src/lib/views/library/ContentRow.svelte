@@ -1,6 +1,6 @@
 <script lang="ts">
   // A dense list row that opens its content as a layer: an image, a title, a meta line and a
-  // value on the right (a date, a level). A badge (On air) follows the title; on phones it sits
+  // value on the right (a date, a level). `details` can stand in for the meta line (icons). A badge (On air) follows the title; on phones it sits
   // above the value instead, so the title keeps its width.
   import type { Snippet } from "svelte";
   import LayerLink from "../LayerLink.svelte";
@@ -12,6 +12,7 @@
     value,
     tick,
     thumb,
+    details,
     badge
   }: {
     href: string;
@@ -21,6 +22,8 @@
     /** A unit or character color, drawn as a 6 px tick. */
     tick?: string | null;
     thumb?: Snippet;
+    /** In place of the meta line: icons and short facts on one line. */
+    details?: Snippet;
     badge?: Snippet;
   } = $props();
 </script>
@@ -37,7 +40,9 @@
       <span class="truncate font-bold">{title}</span>
       {#if badge}<span class="hidden sm:contents">{@render badge()}</span>{/if}
     </span>
-    {#if meta}<span class="truncate text-xs text-muted">{meta}</span>{/if}
+    {#if details}<span class="flex min-w-0 items-center gap-1.5 text-xs text-muted"
+        >{@render details()}</span
+      >{:else if meta}<span class="truncate text-xs text-muted">{meta}</span>{/if}
   </span>
   {#if value || badge}
     <span class="flex shrink-0 flex-col items-end gap-1">
