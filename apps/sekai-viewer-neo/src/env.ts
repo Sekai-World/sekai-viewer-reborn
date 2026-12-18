@@ -3,6 +3,13 @@ import { defineEnvVars } from "@sveltejs/kit/env";
 import { envUrl } from "@platform/ui-shell/env-url";
 import { envCookieDomain } from "@platform/ui-shell/shared-settings";
 
+// An on/off switch: unset or blank stays "" (off); a set value must be "true" or "false".
+const envFlag = (input: string | undefined): string => {
+  const value = input?.trim() ?? "";
+  if (value === "" || value === "true" || value === "false") return value;
+  throw new Error('Value must be "true" or "false".');
+};
+
 // Unset values stay "" so image builds need no runtime configuration. Set URLs must be well
 // formed so a typo fails at startup. Pages report an unset master API URL per request; asset URLs
 // are built in the browser too, so their base is required when the server starts.
@@ -14,6 +21,16 @@ export const variables = defineEnvVars({
   // leaves the list out. Server-only: the token can read members' emails.
   PATREON_ACCESS_TOKEN: { schema: (input) => input ?? "" },
   PATREON_CAMPAIGN_ID: { schema: (input) => input ?? "" },
+  // Absolute asset base the server reads card art from for composed pictures (`/img`); unset
+  // uses PUBLIC_REMOTE_ASSET_BASE_URL when that one is absolute.
+  SEKAI_REMOTE_ASSET_BASE_URL: { schema: envUrl() },
+  // Hosts whose pages may embed composed pictures (`@platform/image-composer`'s Referer list:
+  // exact names or a leading-dot suffix); empty checks nothing.
+  COMPOSED_IMAGE_ALLOWED_REFERERS: { schema: (input) => input ?? "" },
+  // "true" draws card thumbnails, the card share picture and link previews as pictures composed
+  // by `/img` (thumbnails fall back to their layers); unset or "false" keeps the layers and
+  // turns `/img` off (404).
+  PUBLIC_COMPOSED_CARD_THUMBNAILS: { public: true, schema: envFlag },
   PUBLIC_REMOTE_ASSET_BASE_URL: {
     public: true,
     schema: (input) => envUrl({ allowPath: true, required: !building })(input)

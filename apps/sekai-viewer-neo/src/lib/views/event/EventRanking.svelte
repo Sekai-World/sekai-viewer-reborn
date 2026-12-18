@@ -16,7 +16,9 @@
   </div>
 {:then ranking}
   {#if ranking.status === "available"}
-    <RankingBody {data} updatedAt={ranking.updatedAt} tiers={ranking.tiers} {now} />
+    {#key `${data.region}/${data.event.id}`}
+      <RankingBody {data} updatedAt={ranking.updatedAt} tiers={ranking.tiers} {now} />
+    {/key}
   {:else}
     <p class="lanes border border-dashed border-line2 p-5 text-sm text-muted">
       {text().t("event.rank.unavailable")}

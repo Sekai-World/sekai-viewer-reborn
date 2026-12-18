@@ -2,11 +2,16 @@
   // Ranking scores over the event's period: one line per rank and the accent NOW line, the
   // judgment line of the playfield (spec V). `projections` draws a dashed line per rank from its
   // last point to the end, such as a forecast; `ranges` a bracket at the end from its low to its
-  // high final.
-  import { formatMonthDay } from "#lib/format.js";
+  // high final. While `live`, the lines draw in from the left, each line's newest point pulses and
+  // a light runs along the projections toward the end (settings › Animations › Live effects).
+  // It shows `from`–`to` of the event, with the scores scaled to what is in view; with `onpan`,
+  // dragging sideways moves that range.
+  import { formatMonthDay, formatTime } from "#lib/format.js";
+  import { displayTimeZone } from "#lib/prefs/display-time-zone.svelte.js";
+  import { pauseOffscreen } from "#lib/motion/pause-offscreen.js";
   import { useText } from "#lib/i18n/context.js";
   import { shortPoints } from "./event-data.js";
-  import type { RankingSeries } from "./ranking-data.js";
+  import { pointsInWindow, timeTicks, type RankingSeries } from "./ranking-data.js";
 
   let {
     series,
@@ -14,7 +19,11 @@
     ranges = [],
     start,
     end,
+    from = start,
+    to = end,
     now,
+    live = false,
+    onpan,
     class: className = ""
   }: {
     series: readonly RankingSeries[];
@@ -24,10 +33,17 @@
     ranges?: readonly { readonly rank: number; readonly low: number; readonly high: number }[];
     start: number;
     end: number;
+    /** The part of the event in view; the whole event by default. */
+    from?: number;
+    to?: number;
     now: number;
+    live?: boolean;
+    /** Called while dragging sideways, with the time to move the range by (ms). */
+    onpan?: (ms: number) => void;
     class?: string;
   } = $props();
   const text = useText();
+  const id = $props.id();
 
   const width = 600;
   const height = 240;
@@ -35,16 +51,27 @@
   const plotWidth = width - pad.left - pad.right;
   const plotHeight = height - pad.top - pad.bottom;
 
-  const span = $derived(Math.max(1, end - start));
+  const span = $derived(Math.max(1, to - from));
+  const view = $derived({ from, to });
+  // The points in view (and one on each side), so the scale fits what is shown.
+  const shownSeries = $derived(
+    series.map((line) => ({ ...line, points: pointsInWindow(line.points, view) }))
+  );
+  const shownProjections = $derived(
+    projections.map((line) => ({ ...line, points: pointsInWindow(line.points, view) }))
+  );
+  // The likely finals sit at the end: only when the end is in view.
+  const shownRanges = $derived(to >= end ? ranges : []);
   const top = $derived(
     Math.max(
       1,
-      ...[...series, ...projections].flatMap((line) => line.points.map((point) => point.score)),
-      ...ranges.map((range) => range.high)
+      ...[...shownSeries, ...shownProjections].flatMap((line) =>
+        line.points.map((point) => point.score)
+      ),
+      ...shownRanges.map((range) => range.high)
     ) * 1.05
   );
-  const x = (at: number): number =>
-    pad.left + (Math.min(Math.max(at - start, 0), span) / span) * plotWidth;
+  const x = (at: number): number => pad.left + ((at - from) / span) * plotWidth;
   const y = (score: number): number => pad.top + plotHeight - (score / top) * plotHeight;
   const path = (points: RankingSeries["points"]): string =>
     points.map((point) => `${x(point.at).toFixed(1)},${y(point.score).toFixed(1)}`).join(" ");
@@ -56,7 +83,7 @@
     return new Map(ranks.map((rank, index) => [rank, 1 - index * step]));
   });
   const lines = $derived(
-    series.map((line) => ({
+    shownSeries.map((line) => ({
       rank: line.rank,
       opacity: opacity.get(line.rank) ?? 1,
       path: path(line.points),
@@ -64,7 +91,7 @@
     }))
   );
   const dashed = $derived(
-    projections.map((line) => ({
+    shownProjections.map((line) => ({
       rank: line.rank,
       opacity: opacity.get(line.rank) ?? 1,
       path: path(line.points)
@@ -72,7 +99,7 @@
   );
   const endX = pad.left + plotWidth;
   const brackets = $derived(
-    ranges.map((range) => {
+    shownRanges.map((range) => {
       const high = y(range.high).toFixed(1);
       const low = y(range.low).toFixed(1);
       return {
@@ -90,19 +117,43 @@
     const step = ([1, 2, 5, 10].find((factor) => factor * power >= rough) ?? 10) * power;
     return Array.from({ length: Math.floor(highest / step) }, (_, index) => (index + 1) * step);
   });
-  const days = $derived(
-    Array.from(
-      { length: Math.floor(span / 86_400_000) + 1 },
-      (_, index) => start + index * 86_400_000
-    )
+  const ticks = $derived(timeTicks(view, start, displayTimeZone.current));
+  const tickLabel = (tick: { at: number; daily: boolean }): string =>
+    tick.daily ? formatMonthDay(tick.at, text().locale) : formatTime(tick.at, text().locale);
+  const nowX = $derived(now > start && now < end && now >= from && now <= to ? x(now) : null);
+  // Where the light along the projections starts: the latest point.
+  const lightFrom = $derived(
+    Math.min(endX, Math.max(pad.left, ...lines.map((line) => (line.last ? x(line.last.at) : 0))))
   );
-  const nowX = $derived(now > start && now < end ? x(now) : null);
+
+  // Dragging sideways: each move shifts the range by the time under the finger's travel.
+  let dragX: number | null = null;
+  const press = (event: PointerEvent): void => {
+    if (!onpan || event.button !== 0) return;
+    dragX = event.clientX;
+    (event.currentTarget as Element).setPointerCapture(event.pointerId);
+  };
+  const drag = (event: PointerEvent): void => {
+    if (!onpan || dragX === null) return;
+    const svg = event.currentTarget as SVGSVGElement;
+    const units = (event.clientX - dragX) * (width / svg.getBoundingClientRect().width);
+    dragX = event.clientX;
+    if (units !== 0) onpan((-units / plotWidth) * span);
+  };
+  const release = (): void => {
+    dragX = null;
+  };
 </script>
 
 <div class={["flex flex-col gap-1", className]}>
   <svg
+    use:pauseOffscreen
     viewBox="0 0 {width} {height}"
-    class="w-full"
+    class={["w-full", onpan && "cursor-grab touch-pan-y select-none active:cursor-grabbing"]}
+    onpointerdown={press}
+    onpointermove={drag}
+    onpointerup={release}
+    onpointercancel={release}
     role="img"
     aria-label={text().t("event.rank.chartLabel")}
   >
@@ -129,52 +180,112 @@
       y2={pad.top + plotHeight}
       stroke="var(--line2)"
     />
-    {#each days as day, index (day)}
-      {#if index % Math.max(1, Math.ceil(days.length / 6)) === 0}
+    {#each ticks as tick, index (tick.at)}
+      {#if index % Math.max(1, Math.ceil(ticks.length / 6)) === 0}
         <text
-          x={x(day)}
+          x={x(tick.at)}
           y={height - 6}
           text-anchor="middle"
-          class="fill-muted font-mono text-[10px]">{formatMonthDay(day, text().locale)}</text
+          class="fill-muted font-mono text-[10px]">{tickLabel(tick)}</text
         >
       {/if}
     {/each}
-    {#each dashed as line (line.rank)}
-      <polyline
-        points={line.path}
-        fill="none"
-        stroke="var(--hi)"
-        stroke-opacity={line.opacity}
-        stroke-width="1.5"
-        stroke-dasharray="4 4"
-      />
-    {/each}
-    {#each brackets as range (range.rank)}
-      <path
-        d={range.path}
-        fill="none"
-        stroke="var(--hi)"
-        stroke-opacity={range.opacity}
-        stroke-width="1.5"
-      />
-    {/each}
-    {#each lines as line (line.rank)}
-      <polyline
-        points={line.path}
-        fill="none"
-        stroke="var(--hi)"
-        stroke-opacity={line.opacity}
-        stroke-width="2"
-        stroke-linejoin="round"
-      />
-      {#if line.last}
-        <text
-          x={x(line.last.at) + 4}
-          y={y(line.last.score) + 4}
-          class="fill-fg font-mono text-[10px] font-bold">T{line.rank}</text
-        >
+    <defs>
+      <!-- The plot, and the line labels to its right. -->
+      <clipPath id="{id}-plot">
+        <rect x={pad.left} y="0" width={width - pad.left} {height} />
+      </clipPath>
+    </defs>
+    {#if live}
+      <defs>
+        <clipPath id="{id}-draw">
+          <rect class="chart-draw" x="0" y="0" {width} {height} />
+        </clipPath>
+        <linearGradient id="{id}-glow">
+          <stop offset="0" stop-color="white" stop-opacity="0" />
+          <stop offset="0.5" stop-color="white" />
+          <stop offset="1" stop-color="white" stop-opacity="0" />
+        </linearGradient>
+        <mask id="{id}-light" maskUnits="userSpaceOnUse" x="0" y="0" {width} {height}>
+          <rect
+            class="chart-light"
+            x={lightFrom - 60}
+            y="0"
+            width="60"
+            {height}
+            fill="url(#{id}-glow)"
+            style:--light-run={`${endX - lightFrom + 60}px`}
+          />
+        </mask>
+      </defs>
+    {/if}
+    <g clip-path="url(#{id}-plot)">
+      {#each dashed as line (line.rank)}
+        <polyline
+          points={line.path}
+          fill="none"
+          stroke="var(--hi)"
+          stroke-opacity={line.opacity}
+          stroke-width="1.5"
+          stroke-dasharray="4 4"
+        />
+      {/each}
+      {#if live && dashed.length > 0}
+        <g class="chart-lit" mask="url(#{id}-light)">
+          {#each dashed as line (line.rank)}
+            <polyline
+              points={line.path}
+              fill="none"
+              stroke="var(--hi)"
+              stroke-width="3"
+              stroke-dasharray="4 4"
+            />
+          {/each}
+        </g>
       {/if}
-    {/each}
+      {#each brackets as range (range.rank)}
+        <path
+          d={range.path}
+          fill="none"
+          stroke="var(--hi)"
+          stroke-opacity={range.opacity}
+          stroke-width="1.5"
+        />
+      {/each}
+      <g clip-path={live ? `url(#${id}-draw)` : undefined}>
+        {#each lines as line (line.rank)}
+          <polyline
+            points={line.path}
+            fill="none"
+            stroke="var(--hi)"
+            stroke-opacity={line.opacity}
+            stroke-width="2"
+            stroke-linejoin="round"
+          />
+          {#if line.last}
+            <text
+              x={x(line.last.at) + 4}
+              y={y(line.last.score) + 4}
+              class="fill-fg font-mono text-[10px] font-bold">T{line.rank}</text
+            >
+            {#if live}
+              <g
+                transform="translate({x(line.last.at).toFixed(1)} {y(line.last.score).toFixed(1)})"
+              >
+                <circle r="2.5" fill="var(--hi)" />
+                <circle
+                  class="chart-pulse"
+                  r="2.5"
+                  fill="none"
+                  stroke="var(--hi)"
+                  stroke-width="1.5"
+                />
+              </g>
+            {/if}
+          {/if}
+        {/each}
+      </g>
+    </g>
     {#if nowX !== null}
       <line
         x1={nowX}

@@ -166,6 +166,28 @@ describe("loadEventRanking", () => {
     expect(asked).toEqual(["cards/jp/batch?101"]);
   });
 
+  it("answers unchanged when the live snapshot is no newer than `after`", async () => {
+    const { fetch, urls } = fakeFetch({
+      "/event/live": { status: "success", data: { eventRankings: [row(1, 5000)] } }
+    });
+    const { api, asked } = fakeApi();
+    expect(await loadEventRanking(fetch, api, "jp", event(), T0, T0)).toEqual({
+      status: "unchanged"
+    });
+    expect(urls).toEqual(["/event/live?region=jp"]);
+    expect(asked).toEqual([]);
+  });
+
+  it("reads the rest when the live snapshot is newer than `after`", async () => {
+    const { fetch, urls } = fakeFetch({
+      "/event/live": { status: "success", data: { eventRankings: [row(1, 5000)] } },
+      "/event/229/rankings/time": { status: "success", data: [iso(T0)] }
+    });
+    const ranking = await loadEventRanking(fetch, fakeApi().api, "jp", event(), T0, T0 - 1);
+    expect(ranking).toMatchObject({ status: "available", updatedAt: T0 });
+    expect(urls).toEqual(["/event/live?region=jp", "/event/229/rankings/time?region=jp"]);
+  });
+
   it("takes an ended event's final snapshot, without speed", async () => {
     const { fetch, urls } = fakeFetch({
       "/event/229/rankings/time": { status: "success", data: [iso(T0 - HOUR), iso(T0)] },

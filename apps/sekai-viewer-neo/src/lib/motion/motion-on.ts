@@ -34,3 +34,12 @@ export const effectOrigin = (now: number): { x: number; y: number } => {
   }
   return { x: innerWidth / 2, y: innerHeight / 2 };
 };
+
+/** How much longer every animation takes (settings › Animations › Speed; `--motion-scale`). */
+export const motionScale = (): number => {
+  if (typeof document === "undefined") return 1;
+  const value = Number.parseFloat(
+    document.documentElement.style.getPropertyValue("--motion-scale")
+  );
+  return Number.isFinite(value) && value > 0 ? value : 1;
+};

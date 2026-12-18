@@ -2,22 +2,33 @@
   // Event › Ranking once the snapshot is in: the top 100 with their leader cards, or every border
   // with its speed per hour; and a chart of the ranks the visitor picks, with the NOW line and,
   // while the event runs, a forecast to its end with its likely range. The list and the chart's
-  // ranks live in the view's URL (`?list=borders`, `?chart=10,100`).
-  import { untrack } from "svelte";
+  // ranks and time range live in the view's URL (`?list=borders`, `?chart=10,100`, `?span=1d`). While the event runs, the
+  // ranking refreshes itself (`live-ranking.svelte.ts`) and shows what moved.
+  import { onMount, untrack } from "svelte";
+  import { flip } from "svelte/animate";
   import type { RankingPoint } from "@platform/sekai-domain";
   import Segmented from "#lib/components/Segmented.svelte";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
   import Section from "#lib/components/content/Section.svelte";
-  import { formatDateTime, formatNumber } from "#lib/format.js";
+  import { formatAgo, formatDateTime, formatNumber } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import type { EventDetailData, RankingTier } from "#lib/server/loaders/events.js";
+  import { fxOn, motionScale } from "#lib/motion/motion-on.js";
+  import { pauseOffscreen } from "#lib/motion/pause-offscreen.js";
   import ShowMore from "#lib/views/library/ShowMore.svelte";
   import { useView, withParam } from "../view-context.js";
   import RankingChart from "./RankingChart.svelte";
+  import RollingNumber from "./RollingNumber.svelte";
+  import { borderChanges, playerKeys, tierChanges } from "./live-ranking-changes.js";
+  import { LIVE_CHECK_MS, LiveRanking } from "./live-ranking.svelte.js";
   import {
     chartParam,
     chartRankOptions,
+    chartSpans,
+    chartWindow,
+    parseChartSpan,
+    type ChartSpan,
     gapAbove,
     linearProjection,
     loadRankingForecast,
@@ -43,6 +54,35 @@
   const end = $derived(event.aggregateAt ?? event.closedAt);
   const live = $derived(end !== null && now < end);
 
+  // The snapshot shown: the streamed one, then each newer one while the event runs.
+  const feed = new LiveRanking(untrack(() => ({ updatedAt, tiers })));
+  $effect(() => {
+    if (!live) return;
+    const key = `${region}/${event.id}`;
+    return feed.start(`/api/ranking/${key}/latest`, () => {
+      // Each chosen rank's line gains the new snapshot's point.
+      for (const rank of chosen) {
+        const points = graphs[`${key}/${rank}`];
+        const tier = feed.tiers.find((item) => item.rank === rank);
+        if (!points || !tier || (points.at(-1)?.at ?? 0) >= feed.updatedAt) continue;
+        graphs[`${key}/${rank}`] = [...points, { at: feed.updatedAt, score: tier.score }];
+      }
+    });
+  });
+  // The "x sec. ago" ticks every second while live.
+  let tick = $state(untrack(() => now));
+  $effect(() => {
+    if (!live) return;
+    tick = Date.now();
+    const timer = setInterval(() => (tick = Date.now()), 1000);
+    return () => clearInterval(timer);
+  });
+  const keys = $derived(playerKeys(feed.tiers));
+  const changes = $derived(feed.previous ? tierChanges(feed.previous, feed.tiers) : null);
+  const changedBorders = $derived(feed.previous ? borderChanges(feed.previous, feed.tiers) : null);
+  const moveDuration = () => (fxOn("live") ? 600 * motionScale() : 0);
+  const number = (value: number): string => formatNumber(value, text().locale);
+
   type List = "top" | "borders";
   const list: List = $derived(
     view.url().searchParams.get("list") === "borders" ? "borders" : "top"
@@ -50,13 +90,16 @@
   const setList = (value: List): void =>
     view.setUrl(withParam(view.url(), "list", value === "top" ? null : value));
 
-  const top = $derived(tiers.filter((tier) => tier.rank <= 100));
-  const borders = $derived(tiers.filter((tier) => tier.rank >= 100));
+  const top = $derived(
+    feed.tiers.flatMap((tier, index) => (tier.rank <= 100 ? [{ tier, key: keys[index] }] : []))
+  );
+  const borders = $derived(feed.tiers.filter((tier) => tier.rank >= 100));
+  const topTiers = $derived(top.map((row) => row.tier));
   /** Rows of the top 100 at a time. */
   const RANK_BATCH = 10;
   let limit = $state(RANK_BATCH);
 
-  const options = $derived(chartRankOptions(tiers));
+  const options = $derived(chartRankOptions(feed.tiers));
   const chosen = $derived(parseChartRanks(view.url().searchParams.get("chart"), options));
   // Graphs by `region/event/rank`: points, null when it failed, missing while it loads.
   const graphs = $state<Record<string, readonly RankingPoint[] | null>>({});
@@ -65,6 +108,34 @@
     if (graphs[key] === null) delete graphs[key];
     view.setUrl(withParam(view.url(), "chart", chartParam(toggleChartRank(chosen, rank), options)));
   };
+  // The chart's time range: one day on phones and the whole event elsewhere unless chosen; a
+  // drag moves it (not kept in the URL).
+  let phone = $state(false);
+  onMount(() => {
+    const query = matchMedia("(max-width: 63.99rem)");
+    phone = query.matches;
+    const change = () => (phone = query.matches);
+    query.addEventListener("change", change);
+    return () => query.removeEventListener("change", change);
+  });
+  const span = $derived(parseChartSpan(view.url().searchParams.get("span"), phone));
+  let shift = $state(0);
+  const frame = $derived({ start: event.startAt ?? 0, end: end ?? 0, now });
+  const shown = $derived(chartWindow(frame, span, shift));
+  const setSpan = (value: ChartSpan): void => {
+    shift = 0;
+    const fallback = parseChartSpan(null, phone);
+    view.setUrl(withParam(view.url(), "span", value === fallback ? null : value));
+  };
+  const pan = (ms: number): void => {
+    shift = chartWindow(frame, span, shift + ms).shift;
+  };
+  const spanLabel = (value: ChartSpan): string =>
+    value === "all"
+      ? text().t("event.rank.spanAll")
+      : value.endsWith("d")
+        ? text().f("event.rank.spanDays", { count: Number.parseInt(value) })
+        : text().f("event.rank.spanHours", { count: Number.parseInt(value) });
   const clearChart = (): void => {
     view.setUrl(withParam(view.url(), "chart", chartParam([], options)));
   };
@@ -136,12 +207,31 @@
   );
 </script>
 
+{#snippet liveMark()}
+  <span
+    use:pauseOffscreen
+    class="inline-flex shrink-0 items-center gap-1.5 px-1.5 py-0.5 font-mono text-[10px] font-black tracking-wider text-now uppercase ring-1 ring-now"
+  >
+    <span class="live-dot relative size-1.5 bg-now" aria-hidden="true"></span>
+    {text().t("event.rank.live")}
+  </span>
+{/snippet}
+
 <Section
   title={text().t(live ? "event.rank.titleLive" : "event.rank.titleFinal")}
-  meta={text().f("event.rank.updated", {
-    time: formatDateTime(updatedAt, text().locale)
-  })}
+  badge={live ? liveMark : undefined}
+  meta={live
+    ? formatAgo(feed.updatedAt, Math.max(tick, feed.updatedAt), text().locale)
+    : text().f("event.rank.updated", { time: formatDateTime(feed.updatedAt, text().locale) })}
 >
+  {#if live}
+    <div class="live-bar h-0.5 overflow-hidden bg-line" aria-hidden="true">
+      {#key feed.checkedAt}
+        <span class="live-fill block h-full bg-now" style:--live-check={`${LIVE_CHECK_MS}ms`}
+        ></span>
+      {/key}
+    </div>
+  {/if}
   {#if top.length > 0 && borders.length > 0}
     <Segmented
       label={text().t("event.rank.list")}
@@ -155,10 +245,27 @@
   {/if}
   {#if list === "top" && top.length > 0}
     <ol class="flex flex-col gap-px border border-line bg-line">
-      {#each top.slice(0, limit) as tier, index (tier.rank)}
-        {@const gap = live ? gapAbove(top, index) : null}
-        <li class="grid grid-cols-[2rem_2.5rem_1fr_auto] items-center gap-2.5 bg-surf px-3 py-1.5">
-          <span class="text-right font-mono text-sm font-black text-hi">{tier.rank}</span>
+      {#each top.slice(0, limit) as { tier, key }, index (key)}
+        {@const gap = live ? gapAbove(topTiers, index) : null}
+        {@const change = changes?.get(key)}
+        <li
+          animate:flip={{ duration: moveDuration }}
+          class="relative grid grid-cols-[2rem_2.5rem_1fr_auto] items-center gap-2.5 bg-surf px-3 py-1.5"
+        >
+          {#key feed.updatedAt}
+            {#if change?.scored}<span class="live-flash" aria-hidden="true"></span>{/if}
+          {/key}
+          <span class="flex flex-col items-end gap-0.5">
+            <span class="font-mono text-sm leading-none font-black text-hi">{tier.rank}</span>
+            {#if change?.moved}
+              <span
+                class={[
+                  "font-mono text-[10px] leading-none font-bold",
+                  change.moved > 0 ? "text-now" : "text-muted"
+                ]}>{change.moved > 0 ? "▲" : "▼"}{Math.abs(change.moved)}</span
+              >
+            {/if}
+          </span>
           {#if tier.card?.assetBundleName}
             <CardThumb card={tier.card} trained={tier.card.trained} {region} class="size-10" />
           {:else}
@@ -167,7 +274,7 @@
           <span class="truncate text-sm font-bold">{tier.name ?? "—"}</span>
           <span class="flex flex-col items-end">
             <span class="font-mono text-sm font-bold"
-              >{formatNumber(tier.score, text().locale)}</span
+              ><RollingNumber value={tier.score} format={number} /></span
             >
             {#if gap !== null}
               <span class="font-mono text-[11px] text-muted"
@@ -180,7 +287,7 @@
     </ol>
     <ShowMore
       list={{
-        items: top.slice(0, limit),
+        items: topTiers.slice(0, limit),
         hasNext: limit < top.length,
         loading: false,
         failed: false,
@@ -192,15 +299,22 @@
     />
   {:else}
     <ul class="flex flex-col gap-px border border-line bg-line">
-      {#each borders.length > 0 ? borders : tiers as tier (tier.rank)}
-        <li class="grid grid-cols-[4.5rem_1fr_auto] items-center gap-3 bg-surf px-3 py-2">
+      {#each borders.length > 0 ? borders : feed.tiers as tier (tier.rank)}
+        <li class="relative grid grid-cols-[4.5rem_1fr_auto] items-center gap-3 bg-surf px-3 py-2">
+          {#key feed.updatedAt}
+            {#if changedBorders?.has(tier.rank)}<span class="live-flash" aria-hidden="true"
+              ></span>{/if}
+          {/key}
           <span class="font-mono text-sm font-black text-hi">T{tier.rank}</span>
-          <span class="font-mono font-bold">{formatNumber(tier.score, text().locale)}</span>
+          <span class="font-mono font-bold"
+            ><RollingNumber value={tier.score} format={number} /></span
+          >
           <span class="font-mono text-xs text-muted">
             {#if live && tier.speed !== null}
-              {text().f("event.rank.speed", {
-                value: formatNumber(Math.round(tier.speed), text().locale)
-              })}
+              <RollingNumber
+                value={Math.round(tier.speed)}
+                format={(value) => text().f("event.rank.speed", { value: number(value) })}
+              />
             {/if}
           </span>
         </li>
@@ -216,12 +330,30 @@
         <span class="nav-progress absolute inset-x-0 top-0 h-0.75" aria-hidden="true"></span>
       {/if}
       {#if series.length > 0}
-        <RankingChart {series} {projections} {ranges} start={event.startAt} {end} {now} />
+        <RankingChart
+          {series}
+          {projections}
+          {ranges}
+          start={event.startAt}
+          {end}
+          from={shown.from}
+          to={shown.to}
+          {now}
+          {live}
+          onpan={span === "all" ? undefined : pan}
+        />
       {:else if chartLoading || chosen.length === 0}
         <div class="lanes h-48"></div>
       {:else}
         <p class="lanes p-5 text-sm text-muted">{text().t("event.rank.chartFailed")}</p>
       {/if}
+    </div>
+    <div class="flex gap-1.5" role="group" aria-label={text().t("event.rank.span")}>
+      {#each chartSpans as value (value)}
+        <Chip pressed={span === value} onclick={() => setSpan(value)} class="font-mono"
+          >{spanLabel(value)}</Chip
+        >
+      {/each}
     </div>
     <div
       class="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 lg:-mx-5 lg:px-5"

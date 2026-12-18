@@ -1,4 +1,4 @@
-import { borderRanks, type RankingPoint } from "@platform/sekai-domain";
+import { borderRanks, zoneOffset, type RankingPoint } from "@platform/sekai-domain";
 import type { RankingTier } from "#lib/server/loaders/events.js";
 import type { RankingForecast } from "./ranking-forecast.js";
 
@@ -65,6 +65,77 @@ export const chartParam = (
 };
 
 const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+
+/** The chart's time ranges (`?span=`): the whole event, or a window of this length. */
+export const chartSpans = ["all", "3d", "1d", "6h"] as const;
+export type ChartSpan = (typeof chartSpans)[number];
+const spanMs: Readonly<Record<Exclude<ChartSpan, "all">, number>> = {
+  "3d": 3 * DAY_MS,
+  "1d": DAY_MS,
+  "6h": 6 * HOUR_MS
+};
+
+/** The range in the URL, else the default: one day on phones, the whole event elsewhere. */
+export const parseChartSpan = (value: string | null, phone: boolean): ChartSpan =>
+  chartSpans.find((span) => span === value) ?? (phone ? "1d" : "all");
+
+export type ChartWindow = { readonly from: number; readonly to: number };
+
+/**
+ * The part of the event the chart shows. A window keeps NOW at three quarters of its width while
+ * the event runs (the forecast's next stretch stays in view), or ends at the event's end;
+ * `shift` (ms, from dragging) moves it, kept inside the event. A window no shorter than the event
+ * shows all of it.
+ */
+export const chartWindow = (
+  frame: { start: number; end: number; now: number },
+  span: ChartSpan,
+  shift = 0
+): ChartWindow & { readonly shift: number } => {
+  const { start, end, now } = frame;
+  const length = span === "all" ? Infinity : spanMs[span];
+  if (length >= end - start) return { from: start, to: end, shift: 0 };
+  const anchor = now > start && now < end ? now + length / 4 : end;
+  const to = Math.min(end, Math.max(start + length, anchor + shift));
+  // The shift that was applied, so a drag past either end does not build up.
+  return { from: to - length, to, shift: to - anchor };
+};
+
+/**
+ * The points of a line the window needs: those inside it and the nearest one on each side, so
+ * the line runs to the plot's edges.
+ */
+export const pointsInWindow = <T extends { readonly at: number }>(
+  points: readonly T[],
+  window: ChartWindow
+): T[] => {
+  const first = points.findIndex((point) => point.at >= window.from);
+  if (first === -1) return points.slice(-1);
+  let last = first;
+  while (last < points.length && points[last].at <= window.to) last += 1;
+  return points.slice(Math.max(0, first - 1), Math.min(points.length, last + 1));
+};
+
+/**
+ * Time ticks for a window: days from the event's start for a long one (as the whole event shows
+ * them), every 6 h of `timeZone`'s clock (the visitor's by default) for about a day, every
+ * hour for 6 h.
+ */
+export const timeTicks = (
+  window: ChartWindow,
+  start: number,
+  timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+): { at: number; daily: boolean }[] => {
+  const length = window.to - window.from;
+  const daily = length > 2 * DAY_MS;
+  const step = daily ? DAY_MS : length > 8 * HOUR_MS ? 6 * HOUR_MS : HOUR_MS;
+  const offset = daily ? start : -zoneOffset(window.from, timeZone) * 60_000;
+  const first = Math.ceil((window.from - offset) / step) * step + offset;
+  const ticks: { at: number; daily: boolean }[] = [];
+  for (let at = first; at <= window.to; at += step) ticks.push({ at, daily });
+  return ticks;
+};
 
 /**
  * A straight line from the last point to `end` at the average speed of the last 24 hours (or

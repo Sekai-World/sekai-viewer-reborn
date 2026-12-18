@@ -11,6 +11,7 @@
   import frameBirthdayUrl from "@platform/image-composer/assets/card-frames/cardFrame_S_bd.png";
   import { canTrain, rarityStars, trainedOnly, type Region } from "@platform/sekai-domain";
   import { attrIcon } from "#lib/content-labels.js";
+  import { composedThumbnailUrl } from "#lib/composed-image.js";
   import { assets } from "#lib/data/assets.js";
 
   export type ThumbCard = {
@@ -73,6 +74,15 @@
   });
   const src = $derived(sources[attempt] ?? null);
   const failed = $derived(attempt >= sources.length);
+
+  // One picture composed on the server (`/img`) draws the art with the frame and icons; when it
+  // fails, the art is drawn under the layered frame and icons below.
+  const composed = $derived(composedThumbnailUrl(card, region, showTrained));
+  let composedFailed = $state(false);
+  $effect(() => {
+    void composed;
+    composedFailed = false;
+  });
 </script>
 
 <div
@@ -83,25 +93,36 @@
     className
   ]}
 >
-  {#if src && !failed}
+  {#if composed && !composedFailed}
     <img
-      {src}
+      src={composed}
       {alt}
       loading="lazy"
       decoding="async"
-      class="absolute inset-[4%] size-[92%] object-cover"
-      onerror={() => (attempt += 1)}
+      class="absolute inset-0 size-full"
+      onerror={() => (composedFailed = true)}
     />
+  {:else}
+    {#if src && !failed}
+      <img
+        {src}
+        {alt}
+        loading="lazy"
+        decoding="async"
+        class="absolute inset-[4%] size-[92%] object-cover"
+        onerror={() => (attempt += 1)}
+      />
+    {/if}
+    <svg class="absolute inset-0 size-full" viewBox="0 0 100 100" aria-hidden="true">
+      {#if frames[card.rarity ?? ""]}
+        <image href={frames[card.rarity ?? ""]} width="100" height="100" />
+      {/if}
+      {#if attrIcon(card.attr)}
+        <image href={attrIcon(card.attr)} x="0" y="0" width="29" height="29" />
+      {/if}
+      {#each Array.from({ length: stars }, (_, index) => index) as index (index)}
+        <image href={star} x={2 + index * 21} y="73" width="22" height="22" />
+      {/each}
+    </svg>
   {/if}
-  <svg class="absolute inset-0 size-full" viewBox="0 0 100 100" aria-hidden="true">
-    {#if frames[card.rarity ?? ""]}
-      <image href={frames[card.rarity ?? ""]} width="100" height="100" />
-    {/if}
-    {#if attrIcon(card.attr)}
-      <image href={attrIcon(card.attr)} x="0" y="0" width="29" height="29" />
-    {/if}
-    {#each Array.from({ length: stars }, (_, index) => index) as index (index)}
-      <image href={star} x={2 + index * 21} y="73" width="22" height="22" />
-    {/each}
-  </svg>
 </div>

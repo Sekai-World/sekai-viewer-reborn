@@ -24,6 +24,9 @@ export default defineConfig(({ mode }) => {
       }),
       tailwindcss()
     ],
+    // The composer's sources use extensionless relative imports, which Node cannot load as an
+    // external package: Vite compiles it into the server code (sharp stays external).
+    ssr: { noExternal: ["@platform/image-composer"] },
     server: {
       host: "localhost",
       strictPort: true,

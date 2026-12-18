@@ -794,3 +794,182 @@ main[aria-busy="true"] [data-results] {
     opacity: 0.35;
   }
 }
+
+/* Live effects (src/lib/views/event/RankingBody.svelte, RankingChart.svelte; settings ›
+   Animations › Live effects). Loops pause while off screen (`data-paused`). */
+.live-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--now);
+  opacity: 0;
+}
+:root[data-fx~="live"] .live-dot::after {
+  animation: calc(1.4s * var(--motion-scale)) var(--m-ease-out) infinite live-ping;
+}
+@keyframes live-ping {
+  from {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+/* The bar under the title fills toward the next check (a timer, not scaled by speed). */
+:root:not([data-fx~="live"]) .live-bar {
+  display: none;
+}
+.live-fill {
+  transform-origin: left;
+  animation: var(--live-check, 60s) linear both live-fill;
+}
+@keyframes live-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+/* A place whose score changed in the last refresh flashes once. */
+.live-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--hi);
+  opacity: 0;
+}
+:root[data-fx~="live"] .live-flash {
+  animation: calc(1.2s * var(--motion-scale)) var(--m-ease-out) both live-flash;
+}
+@keyframes live-flash {
+  from {
+    opacity: 0.22;
+  }
+}
+/* The chart's lines draw in, the newest points pulse and a light runs along the projections. */
+.chart-pulse,
+.chart-lit {
+  display: none;
+}
+:root[data-fx~="live"] .chart-draw {
+  transform-box: fill-box;
+  transform-origin: left;
+  animation: calc(900ms * var(--motion-scale)) var(--m-ease-out) both chart-draw;
+}
+@keyframes chart-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+:root[data-fx~="live"] .chart-pulse {
+  display: inline;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: calc(1.6s * var(--motion-scale)) var(--m-ease-out) infinite chart-pulse;
+}
+@keyframes chart-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(3.4);
+    opacity: 0;
+  }
+}
+:root[data-fx~="live"] .chart-lit {
+  display: inline;
+}
+:root[data-fx~="live"] .chart-light {
+  animation: calc(2.4s * var(--motion-scale)) linear infinite chart-light;
+}
+@keyframes chart-light {
+  to {
+    transform: translateX(var(--light-run));
+  }
+}
+/* Above the `animation` shorthands, which reset the play state. */
+:root[data-fx] [data-paused] .live-dot::after,
+:root[data-fx] [data-paused] :is(.chart-pulse, .chart-light) {
+  animation-play-state: paused;
+}
+
+/* The urgent countdown (src/lib/components/content/Countdown.svelte, UrgencyStripes.svelte;
+   settings › Animations › Live effects): a beat each second under 6 h, harder under 1 h, a
+   ring burst each second under 10 min; stripes slide behind it in the last hour. */
+:root[data-fx~="live"] .countdown[data-urgency] .countdown-beat {
+  animation: 1s var(--m-ease-out) var(--beat-delay, 0s) infinite countdown-beat;
+}
+:root[data-fx~="live"] .countdown:is([data-urgency="2"], [data-urgency="3"]) .countdown-beat {
+  animation-name: countdown-beat-hard;
+}
+@keyframes countdown-beat {
+  0% {
+    transform: scale(1.05);
+  }
+  30%,
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes countdown-beat-hard {
+  0% {
+    transform: scale(1.1);
+  }
+  35%,
+  100% {
+    transform: scale(1);
+  }
+}
+.countdown-ring {
+  position: absolute;
+  right: -0.15em;
+  top: 50%;
+  width: 1.4em;
+  height: 1.4em;
+  margin-top: -0.7em;
+  border: 2px solid currentColor;
+  border-radius: 9999px;
+  opacity: 0;
+  pointer-events: none;
+}
+:root[data-fx~="live"] .countdown-ring {
+  animation: 1s var(--m-ease-out) var(--beat-delay, 0s) infinite countdown-ring;
+}
+@keyframes countdown-ring {
+  0% {
+    transform: scale(0.5);
+    opacity: 0.9;
+  }
+  70%,
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+.urgency-stripes-band {
+  position: absolute;
+  inset: 0 0 0 -40px;
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, currentColor 13%, transparent) 0 10px,
+    transparent 10px 20px
+  );
+}
+:root[data-fx~="live"] .urgency-stripes-band {
+  /* One period along the x-axis: 20px / sin 45°. */
+  animation: calc(1.8s * var(--motion-scale)) linear infinite urgency-stripes;
+}
+:root[data-fx~="live"] .urgency-stripes[data-urgency="3"] .urgency-stripes-band {
+  animation-duration: calc(0.6s * var(--motion-scale));
+}
+@keyframes urgency-stripes {
+  to {
+    transform: translateX(28.28px);
+  }
+}
+/* Above the `animation` shorthands, which reset the play state. */
+:root[data-fx] [data-paused] :is(.countdown-beat, .countdown-ring),
+:root[data-fx] [data-paused].urgency-stripes .urgency-stripes-band {
+  animation-play-state: paused;
+}

@@ -536,6 +536,17 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
   (no script) where the browser supports them, and stay still where it does not.
 - **Press feedback** (`press` utility): shrink to 0.96 while held, spring back on release.
 - **Choices**: the chosen mark of a segmented control slides to the new option.
+- **Live effects** (`live`): on a running event's ranking, the Live mark's dot pings, a bar
+  under the title fills toward the next check, moved places slide to their rows (`flip`, 600 ms),
+  scores roll (900 ms) and changed rows flash; the chart's lines draw in, each newest point
+  pulses and a light runs along the forecasts toward the end. The event header's and the Now
+  hero's countdown (`Countdown.svelte`) shows hh:mm:ss under a day left, its digits sliding as
+  they change, and presses harder as the end nears: under 6 h it beats each second and ON AIR
+  blinks faster; under 1 h the beat is harder, a bar under it drains over the last hour (in the
+  Now hero it replaces the event's progress bar) and slanted stripes slide behind the header or
+  hero (`UrgencyStripes.svelte`); under 10 min each second bursts a ring from the clock and the
+  stripes run faster; in the last minute the seconds are drawn large. With the switch off the
+  numbers and the bar still update, without motion.
 
 ### Cost rules
 
@@ -552,12 +563,12 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
 
 Settings › Animations › Level (`src/lib/motion/fx.ts`):
 
-| Level    | Effects                                                                                                                                                                                                                                               |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Off      | None: every duration drops to ~0 (`data-motion="reduce"`), layers appear in place                                                                                                                                                                     |
-| Subtle   | Layer movement, press feedback, sliding marks and a short fade between pages; no launch                                                                                                                                                               |
-| Standard | Every effect; the launch animation on every load, as the loading screen (the default)                                                                                                                                                                 |
-| Custom   | The visitor's own: launch (off / once per visit / every load), page changes (panel / slide / fade / none) and a switch for each of tap hits, falling notes, color spread, rising content, wordmark, scroll effects, layer movement and press feedback |
+| Level    | Effects                                                                                                                                                                                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Off      | None: every duration drops to ~0 (`data-motion="reduce"`), layers appear in place                                                                                                                                                                                   |
+| Subtle   | Layer movement, press feedback, sliding marks and a short fade between pages; no launch                                                                                                                                                                             |
+| Standard | Every effect; the launch animation on every load, as the loading screen (the default)                                                                                                                                                                               |
+| Custom   | The visitor's own: launch (off / once per visit / every load), page changes (panel / slide / fade / none) and a switch for each of tap hits, falling notes, color spread, rising content, wordmark, scroll effects, layer movement, press feedback and live effects |
 
 - Until the visitor chooses a level, it follows `prefers-reduced-motion` (Off, else
   Standard); "Follow my device's setting" returns to that. Choosing Custom starts from the
@@ -629,6 +640,12 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   a card's Gallery. Card art
   comes from the JP asset bucket first, then the card's own region (cards released only
   outside Japan). MySekai images always come from the JP bucket, whatever the region.
+- With `PUBLIC_COMPOSED_CARD_THUMBNAILS=true`, a thumbnail is one picture composed on the server
+  (`/img`, `@platform/image-composer`: the art, frame, stars and attribute in one request, so the
+  frame arrives with the art); if it fails, the layers draw it as above. The card layer's Share
+  and its link preview (`og:image`) use the composed landscape card. `/img` reads the art from
+  `SEKAI_REMOTE_ASSET_BASE_URL` (an absolute storage URL), answers 404 while the flag is off and
+  sends no-store on every error.
 - A 3★ or 4★ card that comes already trained (`initialSpecialTrainingStatus: "done"`,
   `trainedOnly` in `@platform/sekai-domain`) has only its trained art: thumbnails and the card
   layer always show it, with the trained stars, and the card layer offers no art choice.
@@ -698,6 +715,18 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   forecast to the end while live, from earlier events of the same type and length
   (`ranking-forecast.ts`; a bracket at the end for the range that held about 80 % of finals in a backtest; World Link events
   and the first 10 % keep a straight line at the recent speed).
+  The chart's time range: All, 3 days, 1 day or 6 h (`?span=`; by default 1 day on phones and
+  All from `lg`). A range keeps NOW at three quarters of its width while live (the forecast's
+  next stretch in view) or ends at the event's end; dragging sideways moves it within the event;
+  the scores scale to what is in view, ticks are days from the start or hours of the chosen time
+  zone, and the final's bracket shows when the end is in view.
+- While an event runs, its ranking is live (`live-ranking.svelte.ts`): a Live mark by the title,
+  the snapshot's age counting up each second, and every minute while the tab is visible a check
+  for a newer snapshot (`/api/ranking/<region>/<id>/latest?after=`, 204 when none). A newer one
+  updates the list and the chart in place: places follow the player (by name) to their new
+  rows with ▲n / ▼n until the next update, changed scores roll to their new values and flash
+  once, borders roll and flash, and each chosen line gains the new point. Motion: see Live
+  effects.
 
 ## Local data
 

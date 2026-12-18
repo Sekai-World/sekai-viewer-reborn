@@ -188,14 +188,34 @@ const withCardArt = async (
   });
 };
 
-/** An event's latest ranking snapshot (the final one once it ended), or unavailable. Never rejects. */
-export const loadEventRanking = async (
+/**
+ * An event's latest ranking snapshot (the final one once it ended), or unavailable. Never rejects.
+ * With `after` (a snapshot time the visitor already has), a running event whose live snapshot is
+ * no newer answers unchanged without reading the rest.
+ */
+export function loadEventRanking(
   fetch: typeof globalThis.fetch,
   api: MasterApi,
   region: Region,
   event: EventSummary,
-  now = Date.now()
-): Promise<EventRanking> => {
+  now?: number
+): Promise<EventRanking>;
+export function loadEventRanking(
+  fetch: typeof globalThis.fetch,
+  api: MasterApi,
+  region: Region,
+  event: EventSummary,
+  now: number,
+  after: number
+): Promise<EventRanking | { readonly status: "unchanged" }>;
+export async function loadEventRanking(
+  fetch: typeof globalThis.fetch,
+  api: MasterApi,
+  region: Region,
+  event: EventSummary,
+  now = Date.now(),
+  after: number | null = null
+): Promise<EventRanking | { readonly status: "unchanged" }> {
   const base = sekaiApiBase();
   if (base === null || !rankingRegions.includes(region)) return { status: "unavailable" };
   if (event.startAt !== null && event.startAt > now) return { status: "unavailable" };
@@ -205,10 +225,21 @@ export const loadEventRanking = async (
   const snapshotUrl = (entry: SnapshotTime): string =>
     `${rankings}?${new URLSearchParams({ region, timestamp: entry.raw, limit: String(SNAPSHOT_LIMIT) })}`;
 
-  const [current, timesBody] = await Promise.all([
-    live ? getJson(fetch, `${base}/event/live?${new URLSearchParams({ region })}`) : null,
-    getJson(fetch, `${rankings}/time?${new URLSearchParams({ region })}`)
-  ]);
+  const liveUrl = `${base}/event/live?${new URLSearchParams({ region })}`;
+  const timesUrl = `${rankings}/time?${new URLSearchParams({ region })}`;
+  let current: unknown;
+  let timesBody: unknown;
+  if (live && after !== null) {
+    current = await getJson(fetch, liveUrl);
+    const at = toRankingSnapshot(current, event.id)?.at;
+    if (at !== undefined && at <= after) return { status: "unchanged" };
+    timesBody = await getJson(fetch, timesUrl);
+  } else {
+    [current, timesBody] = await Promise.all([
+      live ? getJson(fetch, liveUrl) : null,
+      getJson(fetch, timesUrl)
+    ]);
+  }
   const times = toSnapshotTimes(timesBody);
   let latest = live ? toRankingSnapshot(current, event.id) : null;
   if (latest === null) {
@@ -228,7 +259,7 @@ export const loadEventRanking = async (
     updatedAt: latest.at,
     tiers: before ? withSpeed({ at: latest.at, tiers }, before) : tiers
   };
-};
+}
 
 /**
  * One rank's score over an event, thinned for the chart; null when sekai-api has none.

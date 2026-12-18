@@ -21,6 +21,9 @@
   import EventOverview from "./EventOverview.svelte";
   import EventPick from "./EventPick.svelte";
   import EventRanking from "./EventRanking.svelte";
+  import Countdown from "#lib/components/content/Countdown.svelte";
+  import UrgencyStripes from "#lib/components/content/UrgencyStripes.svelte";
+  import { urgencyLevel } from "#lib/components/content/countdown.js";
   import EventStory from "./EventStory.svelte";
   import { ownedBonusCards, type IndexCard } from "./event-data.js";
 
@@ -99,7 +102,10 @@
     />
   </Hero>
 
-  <header class="flex flex-col gap-1">
+  <header class="relative isolate flex flex-col gap-1">
+    {#if phase === "ongoing" && end !== null}
+      <UrgencyStripes {end} {now} class="-inset-x-4 -inset-y-2 -z-10 text-now lg:-inset-x-5" />
+    {/if}
     <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
       {#if event.unit && event.unit !== "none"}<span>{unitName(text(), event.unit)}</span><span
           aria-hidden="true">·</span
@@ -107,10 +113,19 @@
       <span>{eventTypeName(text(), event.eventType)}</span>
       <span aria-hidden="true">·</span>
       {#if phase === "ongoing" && left}
-        <OnAir label={text().t("content.onAir")} />
-        <span class="font-mono font-bold text-now"
-          >{text().f("content.remaining", { days: left.days, clock: left.clock })}</span
-        >
+        <OnAir
+          label={text().t("content.onAir")}
+          urgent={end !== null && urgencyLevel(end - now) > 0}
+        />
+        {#if end !== null}
+          <Countdown
+            {end}
+            {now}
+            bar
+            class="font-mono font-bold text-now"
+            message={(days, clock) => text().f("content.remaining", { days, clock })}
+          />
+        {/if}
       {:else if phase === "upcoming" && toStart}
         <NotOut />
         <span class="font-mono"

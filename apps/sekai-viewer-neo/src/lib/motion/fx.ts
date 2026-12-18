@@ -15,7 +15,8 @@ export const fxSwitches = [
   "wordmark",
   "scroll",
   "layers",
-  "press"
+  "press",
+  "live"
 ] as const;
 export type FxSwitch = (typeof fxSwitches)[number];
 
@@ -35,7 +36,8 @@ const allOn: Record<FxSwitch, boolean> = {
   wordmark: true,
   scroll: true,
   layers: true,
-  press: true
+  press: true,
+  live: true
 };
 const allOff: Record<FxSwitch, boolean> = {
   hits: false,
@@ -45,7 +47,8 @@ const allOff: Record<FxSwitch, boolean> = {
   wordmark: false,
   scroll: false,
   layers: false,
-  press: false
+  press: false,
+  live: false
 };
 
 export const levelFx: Readonly<Record<Exclude<MotionLevel, "custom">, MotionFx>> = {

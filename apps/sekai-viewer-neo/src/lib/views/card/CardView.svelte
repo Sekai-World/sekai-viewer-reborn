@@ -38,6 +38,9 @@
   import ShowMore from "../library/ShowMore.svelte";
   import Thumb from "../library/Thumb.svelte";
   import { liveTypeKey } from "../live/live-labels.js";
+  import { page } from "$app/state";
+  import { composedLandscapeUrl } from "#lib/composed-image.js";
+  import { openShare } from "#lib/layers/controller.js";
   import { useView, withParam } from "../view-context.js";
 
   let { data }: { data: CardDetailData } = $props();
@@ -64,6 +67,15 @@
   const trained = $derived(
     onlyTrained || (trainable && view.url().searchParams.get("art") === "trained")
   );
+  // The landscape card composed on the server (`/img`): the share sheet's picture and the page's
+  // link preview, with the art shown here.
+  const picture = $derived(composedLandscapeUrl(card, region, trained));
+  const share = (): void =>
+    openShare({
+      title: card.prefix,
+      url: new URL(view.url().pathname + view.url().search, window.location.origin).href,
+      image: picture
+    });
   const unit = $derived(card.character?.unit ?? unitOfCharacter(card.characterId ?? 0));
   const name = $derived(characterName(text(), card.characterId));
   const color = $derived(characterColor(card.characterId));
@@ -104,7 +116,14 @@
 </script>
 
 <svelte:head>
-  {#if view.mode === "page"}<title>{text().f("page.title", { page: card.prefix })}</title>{/if}
+  {#if view.mode === "page"}
+    <title>{text().f("page.title", { page: card.prefix })}</title>
+    <meta property="og:title" content={card.prefix} />
+    {#if picture}
+      <meta property="og:image" content={new URL(picture, page.url.origin).href} />
+      <meta name="twitter:card" content="summary_large_image" />
+    {/if}
+  {/if}
 </svelte:head>
 
 <article class="flex flex-col gap-5 p-4 lg:p-5">
@@ -310,6 +329,7 @@
     <Chip pressed={local.isFavoriteCard(card.id)} onclick={() => local.toggleFavoriteCard(card.id)}>
       {text().t("card.favorite")}
     </Chip>
+    <button type="button" class={action} onclick={share}>{text().t("card.share")}</button>
     {#if card.characterId}
       <a href={`/characters?c=${card.characterId}&tab=cards`} class={action}
         >{text().f("card.characterCards", { name })} <span aria-hidden="true">›</span></a

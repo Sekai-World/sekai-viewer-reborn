@@ -15,6 +15,9 @@
   import { formatDate, remaining } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import LayerLink from "../LayerLink.svelte";
+  import Countdown from "#lib/components/content/Countdown.svelte";
+  import UrgencyStripes from "#lib/components/content/UrgencyStripes.svelte";
+  import { urgencyLevel } from "#lib/components/content/countdown.js";
 
   let { event, region, now }: { event: EventSummary; region: Region; now: number } = $props();
   const text = useText();
@@ -27,6 +30,7 @@
     event.startAt !== null && end !== null ? eventProgress(event.startAt, end, now) : null
   );
   const href = $derived(`/event/${region}/${event.id}`);
+  const urgency = $derived(live && end !== null ? urgencyLevel(end - now) : 0);
 
   const logo = $derived(assets.eventLogo(event.assetBundleName, region));
   let logoFailed = $state(false);
@@ -87,10 +91,15 @@
     />
   {/if}
 
+  {#if live && end !== null}
+    <UrgencyStripes {end} {now} class="inset-0" />
+  {/if}
+
   <div class="relative flex flex-col gap-2 p-5 lg:p-6">
     <div class="flex flex-wrap items-center gap-2 text-xs">
       {#if live}
         <OnAir
+          urgent={urgency > 0}
           label={progress
             ? text().f("now.hero.onAirDay", { day: progress.day })
             : text().t("content.onAir")}
@@ -117,14 +126,19 @@
         >{event.name}</LayerLink
       >
     </h2>
-    {#if live && left}
+    {#if live && left && end !== null}
       <p class="flex items-baseline gap-2">
-        <span class="font-display text-4xl font-black italic lg:text-5xl"
-          >{text().f("now.hero.countdown", { days: left.days, clock: left.clock })}</span
-        >
+        <Countdown
+          {end}
+          {now}
+          bar
+          class="font-display text-4xl font-black italic lg:text-5xl"
+          message={(days, clock) => text().f("now.hero.countdown", { days, clock })}
+        />
         <span class="text-sm text-brand-fg/80">{text().t("now.hero.untilEnd")}</span>
       </p>
-      {#if progress}
+      <!-- In the last hour the countdown's own bar takes the progress bar's place. -->
+      {#if progress && urgency < 2}
         <div
           class="relative h-1.5 max-w-md bg-brand-fg/25"
           role="progressbar"
