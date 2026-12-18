@@ -198,8 +198,8 @@ is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` wit
   hidden.
 - **Categories** (Cards also takes an old All `rarity=`): a dense list on phones and a
   sortable table from `lg` (a song shows its levels as tiles in the difficulty colours, on the
-  row's right and in the table's Levels column; songs also sort by MASTER level, highest or
-  lowest, which that column's header toggles); costumes, stamps and
+  row's right and in the table's Levels column; songs also sort by MASTER level, labelled
+  MASTER ↓ (high to low) and MASTER ↑, which that column's header toggles); costumes, stamps and
   comics as image grids (a comic, in Comics or All, opens the image viewer on it, stepping
   through the comics shown). A card row on phones shows the character's avatar, the rarity, the
   attribute icon and the skill icon in place of their names (each named for screen readers and
