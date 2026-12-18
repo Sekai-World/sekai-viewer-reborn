@@ -24,12 +24,11 @@ import { fetchComicPage, fetchCostumePage, fetchHonorPage, fetchStampPage } from
 import {
   fetchAllPages,
   fetchEventPage,
-  toEventRow,
+  fetchKindPage,
   toListPage,
   type EventRow,
   type ListPage
 } from "./events-list.js";
-import { fetchSearch, searchKindPage, textOnlySearch, type SearchKind } from "./search.js";
 
 export type { ListPage } from "./events-list.js";
 
@@ -140,8 +139,11 @@ export const fetchSongPage = async (
   region: Region,
   query: SongQuery = {}
 ): Promise<ListPage<SongRow>> =>
-  toListPage(
-    await api.get(`musics/${region}/list`, {
+  fetchKindPage(
+    api,
+    region,
+    "musics",
+    {
       page: query.page ?? 1,
       page_size: query.pageSize ?? 50,
       name: query.name || undefined,
@@ -151,7 +153,7 @@ export const fetchSongPage = async (
       spoiler: listSpoiler(),
       sort_by: query.sortBy ?? "publishedAt",
       sort_order: query.sortOrder ?? "desc"
-    }),
+    },
     toSongRow
   );
 
@@ -183,31 +185,6 @@ export const toCardRow = (value: unknown): CardListItem | null => {
   return card && toCardListItem(card);
 };
 
-/** A tab's page through the cross-language search (`search.ts`). */
-const fetchSearchedPage = async (
-  api: MasterApi,
-  region: Region,
-  q: string,
-  page: number,
-  kind: SearchKind
-): Promise<LibraryPage> => {
-  const body = await fetchSearch(api, region, {
-    q,
-    type: kind,
-    page,
-    pageSize: kind === "cards" ? CARD_PAGE_SIZE : LIBRARY_PAGE_SIZE,
-    spoiler: listSpoiler()
-  });
-  switch (kind) {
-    case "musics":
-      return { cat: "songs", ...searchKindPage(body, kind, toSongRow) };
-    case "cards":
-      return { cat: "cards", ...searchKindPage(body, kind, toCardRow) };
-    case "events":
-      return { cat: "events", ...searchKindPage(body, kind, toEventRow) };
-  }
-};
-
 /** One page of a library category, with the search text's terms applied (`search-apply.ts`). */
 export const fetchLibraryPage = async (
   api: MasterApi,
@@ -215,8 +192,6 @@ export const fetchLibraryPage = async (
   asked: LibraryQuery
 ): Promise<LibraryPage> => {
   const query = applySearch(asked).query;
-  const searchKind = textOnlySearch(query);
-  if (searchKind) return fetchSearchedPage(api, region, query.q, query.page, searchKind);
   const page = query.page;
   const pageSize = LIBRARY_PAGE_SIZE;
   const sortBy = query.sort?.key;
@@ -226,8 +201,11 @@ export const fetchLibraryPage = async (
       // Asked of the API directly: the card helper sorts by release or ID only.
       return {
         cat: "cards",
-        ...toListPage(
-          await api.get(`cards/${region}/list`, {
+        ...(await fetchKindPage(
+          api,
+          region,
+          "cards",
+          {
             page,
             page_size: CARD_PAGE_SIZE,
             character: query.characters.join(",") || undefined,
@@ -238,9 +216,9 @@ export const fetchLibraryPage = async (
             spoiler: listSpoiler(),
             sort_by: sortBy ?? "releaseAt",
             sort_order: sortOrder ?? "desc"
-          }),
+          },
           toCardRow
-        )
+        ))
       };
     case "songs":
       return {

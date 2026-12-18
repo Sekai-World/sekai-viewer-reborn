@@ -1,25 +1,51 @@
+import type { MasterApi } from "@platform/sekai-domain";
 import { describe, expect, it } from "vitest";
-import { parseLibraryQuery } from "#lib/views/library/library-query.js";
-import { applySearch } from "#lib/views/library/search-apply.js";
-import { textOnlySearch } from "./search.js";
+import { fetchKindPage } from "./events-list.js";
 
-const tab = (params: string) =>
-  textOnlySearch(applySearch(parseLibraryQuery(new URLSearchParams(params))).query);
+const recorder = () => {
+  const calls: { path: string; query: Record<string, unknown> }[] = [];
+  const api: MasterApi = {
+    get: async (path, query = {}) => {
+      calls.push({ path, query });
+      const page = { items: [{ id: 1 }], pagination: { total: 1, page: 1, has_next: false } };
+      return path.startsWith("search/") ? { cards: page } : page;
+    }
+  };
+  return { api, calls };
+};
 
-describe("textOnlySearch", () => {
-  it("pages a tab through the search when text is its only condition", () => {
-    expect(tab("cat=songs&q=melt")).toBe("musics");
-    expect(tab("cat=cards&q=melt")).toBe("cards");
-    expect(tab("cat=events&q=melt")).toBe("events");
+const readId = (value: unknown) => (value as { id: number }).id;
+
+describe("fetchKindPage", () => {
+  it("asks the list without a name", async () => {
+    const { api, calls } = recorder();
+    const page = await fetchKindPage(api, "jp", "cards", { page: 2, attr: "cute" }, readId);
+    expect(calls).toEqual([{ path: "cards/jp/list", query: { page: 2, attr: "cute" } }]);
+    expect(page.items).toEqual([1]);
   });
 
-  it("keeps the list for other conditions, sorts and tabs", () => {
-    expect(tab("cat=songs")).toBeNull();
-    expect(tab("cat=songs&q=leo/need")).toBeNull();
-    expect(tab("cat=songs&q=melt&unit=idol")).toBeNull();
-    expect(tab("cat=songs&q=melt&sort=masterLevel&order=desc")).toBeNull();
-    expect(tab("cat=cards&q=miku melt")).toBeNull();
-    expect(tab("cat=cards&q=melt&rarity=rarity_4")).toBeNull();
-    expect(tab("cat=costumes&q=melt")).toBeNull();
+  it("asks the search with the list's filters and sort when there is a name", async () => {
+    const { api, calls } = recorder();
+    const page = await fetchKindPage(
+      api,
+      "tw",
+      "cards",
+      { page: 1, attr: "cute", sort_by: "prefix", sort_order: "asc", name: "enticing" },
+      readId
+    );
+    expect(calls).toEqual([
+      {
+        path: "search/tw",
+        query: {
+          page: 1,
+          attr: "cute",
+          sort_by: "prefix",
+          sort_order: "asc",
+          q: "enticing",
+          type: "cards"
+        }
+      }
+    ]);
+    expect(page.items).toEqual([1]);
   });
 });

@@ -12,6 +12,7 @@ import type { CardListItem } from "./cards.js";
 import { fetchComicPage, fetchCostumePage, fetchStampPage } from "./collections.js";
 import {
   fetchEventPage,
+  fetchKindPage,
   toEventRow,
   toListPage,
   type EventRow,
@@ -74,20 +75,21 @@ export const loadAll = (api: MasterApi, region: Region, query: LibraryQuery) => 
   const name = (section: Parameters<typeof search.text>[0]): string | undefined =>
     search.text(section) || undefined;
   const size = ALL_SECTION_SIZE;
-  // A section whose only condition is text searches names in every server's language
-  // (`search.ts`); when songs, cards and events search the same text, one request serves them.
-  const searchText: Readonly<Record<SearchKind, string | undefined>> = {
-    musics: byCharacter ? undefined : name("songs"),
-    cards: byCharacter || attr || rarity ? undefined : name("cards"),
-    events: byCharacter || attr ? undefined : name("events")
-  };
+  // Song, card and event names match in every server's language (`search.ts`): a section with
+  // text asks the search with its own conditions, and when the three search the same text with
+  // no other condition, one request serves them.
+  const plainText = (kind: SearchKind): string | undefined =>
+    ({
+      musics: byCharacter ? undefined : name("songs"),
+      cards: byCharacter || attr || rarity ? undefined : name("cards"),
+      events: byCharacter || attr ? undefined : name("events")
+    })[kind];
+  const text = plainText("musics");
   const together =
-    searchText.musics !== undefined &&
-    searchText.musics === searchText.cards &&
-    searchText.musics === searchText.events
+    text !== undefined && text === plainText("cards") && text === plainText("events")
       ? optional(() =>
           fetchSearch(api, region, {
-            q: searchText.musics ?? "",
+            q: text,
             pageSize: Math.max(size.cards, size.songs, size.events),
             spoiler: listSpoiler()
           })
@@ -97,27 +99,23 @@ export const loadAll = (api: MasterApi, region: Region, query: LibraryQuery) => 
     kind: SearchKind,
     count: number,
     read: (value: unknown) => T | null
-  ): Section<T> => {
-    const text = searchText[kind];
-    if (text === undefined) return null;
-    const answer =
-      together ??
-      optional(() =>
-        fetchSearch(api, region, { q: text, type: kind, pageSize: count, spoiler: listSpoiler() })
-      );
-    return answer.then((body) => {
+  ): Section<T> =>
+    together &&
+    together.then((body) => {
       if (body === null) return null;
       const page = searchKindPage(body, kind, read);
       return { ...page, items: page.items.slice(0, count) };
     });
-  };
 
   const sections: AllSections = {
     cards:
       fromSearch("cards", size.cards, toCardRow) ??
-      optional(async () =>
-        toListPage(
-          await api.get(`cards/${region}/list`, {
+      optional(() =>
+        fetchKindPage(
+          api,
+          region,
+          "cards",
+          {
             page: 1,
             page_size: size.cards,
             character: characters.join(",") || undefined,
@@ -128,7 +126,7 @@ export const loadAll = (api: MasterApi, region: Region, query: LibraryQuery) => 
             spoiler: listSpoiler(),
             sort_by: "releaseAt",
             sort_order: "desc"
-          }),
+          },
           toCardRow
         )
       ),

@@ -1,4 +1,13 @@
-import { num, obj, objs, str, time, type MasterApi, type Region } from "@platform/sekai-domain";
+import {
+  num,
+  obj,
+  objs,
+  str,
+  time,
+  type MasterApi,
+  type Query,
+  type Region
+} from "@platform/sekai-domain";
 import { listSpoiler } from "../api.js";
 
 /** An event as lists show it. */
@@ -73,13 +82,38 @@ export const toListPage = <T>(
   } satisfies ListPage<T>;
 };
 
+/** The kinds the master API's search covers (`search.ts`). */
+export type SearchKind = "musics" | "cards" | "events";
+
+/**
+ * A page of a kind's list (`{kind}/{region}/list` with `params`), or, when `name` is set, the
+ * same page of its cross-language search (`search.ts`): the list's filters and sort, with names
+ * matched in every server's language.
+ */
+export const fetchKindPage = async <T>(
+  api: MasterApi,
+  region: Region,
+  kind: SearchKind,
+  { name, ...params }: Query & { readonly name?: string | undefined },
+  read: (value: unknown) => T | null
+): Promise<ListPage<T>> =>
+  name
+    ? toListPage(
+        obj((await api.get(`search/${region}`, { ...params, q: name, type: kind }))[kind]) ?? {},
+        read
+      )
+    : toListPage(await api.get(`${kind}/${region}/list`, params), read);
+
 export const fetchEventPage = async (
   api: MasterApi,
   region: Region,
   query: EventQuery = {}
 ): Promise<ListPage<EventRow>> =>
-  toListPage(
-    await api.get(`events/${region}/list`, {
+  fetchKindPage(
+    api,
+    region,
+    "events",
+    {
       page: query.page ?? 1,
       page_size: query.pageSize ?? 50,
       name: query.name || undefined,
@@ -89,7 +123,7 @@ export const fetchEventPage = async (
       spoiler: listSpoiler(),
       sort_by: query.sortBy ?? "startAt",
       sort_order: query.sortOrder ?? "desc"
-    }),
+    },
     toEventRow
   );
 

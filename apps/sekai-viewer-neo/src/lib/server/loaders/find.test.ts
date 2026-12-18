@@ -55,11 +55,14 @@ describe("loadAll", () => {
     expect(query("stamps")?.character_id).toBe("20");
   });
 
-  it("narrows events by bonus attribute and drops kinds without name search with text", () => {
+  it("narrows events by bonus attribute and drops kinds without name search with text", async () => {
     const { api, calls } = recorder();
     const { sections } = loadAll(api, "jp", parseAllQuery(new URLSearchParams("attr=cute&q=x")));
     expect(sections.events).not.toBeNull();
-    expect(calls.find((call) => call.path === "events")?.query.attr).toBe("cute");
+    await settle(sections);
+    expect(
+      calls.find((call) => call.path === "search/jp" && call.query.type === "events")?.query
+    ).toMatchObject({ attr: "cute", q: "x" });
     expect(sections.gacha).toBeNull();
     expect(sections.comics).toBeNull();
     expect(sections.live).not.toBeNull();
@@ -90,15 +93,23 @@ describe("loadAll", () => {
     expect(events?.total).toBe(9);
   });
 
-  it("keeps the lists when the text names a character", async () => {
+  it("searches a section's names with its other conditions", async () => {
     const { api, calls } = recorder();
     const { sections } = loadAll(api, "jp", parseAllQuery(new URLSearchParams("q=miku melt")));
     await settle(sections);
-    expect(calls.some((call) => call.path.startsWith("search/"))).toBe(false);
-    expect(calls.find((call) => call.path === "musics")?.query.name).toBe("melt");
+    const searches = calls.filter((call) => call.path === "search/jp");
+    expect(searches.find((call) => call.query.type === "musics")?.query).toMatchObject({
+      q: "melt",
+      tag: "vocaloid"
+    });
+    expect(searches.find((call) => call.query.type === "cards")?.query).toMatchObject({
+      q: "melt",
+      character: "21"
+    });
+    expect(calls.some((call) => /^(musics|cards|events)$/.test(call.path))).toBe(false);
   });
 
-  it("searches each section whose only condition is text on its own", async () => {
+  it("searches each section with what it takes of the text", async () => {
     const calls: { path: string; query: Record<string, unknown> }[] = [];
     const api: MasterApi = {
       get: async (path, query = {}) => {
@@ -113,12 +124,12 @@ describe("loadAll", () => {
     );
     await settle(sections);
     const searches = calls.filter((call) => call.path === "search/tw");
-    expect(searches.map((call) => call.query)).toEqual([
-      expect.objectContaining({ q: "happy synthesizer", type: "musics" })
-    ]);
-    expect(calls.find((call) => call.path === "cards/tw/list")?.query).toMatchObject({
+    expect(searches.find((call) => call.query.type === "musics")?.query).toMatchObject({
+      q: "happy synthesizer"
+    });
+    expect(searches.find((call) => call.query.type === "cards")?.query).toMatchObject({
       attr: "happy",
-      name: "synthesizer"
+      q: "synthesizer"
     });
   });
 });
