@@ -99,7 +99,17 @@ export const fetchKindPage = async <T>(
 ): Promise<ListPage<T>> =>
   name
     ? toListPage(
-        obj((await api.get(`search/${region}`, { ...params, q: name, type: kind }))[kind]) ?? {},
+        obj(
+          (
+            await api.get(`search/${region}`, {
+              ...params,
+              // The search's `type` is the kind; the card list's own `type` is `cardType` there.
+              ...(kind === "cards" && { type: undefined, cardType: params.type }),
+              q: name,
+              type: kind
+            })
+          )[kind]
+        ) ?? {},
         read
       )
     : toListPage(await api.get(`${kind}/${region}/list`, params), read);

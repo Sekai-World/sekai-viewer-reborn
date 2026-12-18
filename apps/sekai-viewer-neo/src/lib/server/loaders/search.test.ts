@@ -41,11 +41,18 @@ describe("fetchKindPage", () => {
           attr: "cute",
           sort_by: "prefix",
           sort_order: "asc",
+          cardType: undefined,
           q: "enticing",
           type: "cards"
         }
       }
     ]);
     expect(page.items).toEqual([1]);
+  });
+
+  it("sends the card list's type as the search's cardType", async () => {
+    const { api, calls } = recorder();
+    await fetchKindPage(api, "jp", "cards", { type: "birthday", name: "miku" }, readId);
+    expect(calls[0]?.query).toMatchObject({ cardType: "birthday", type: "cards", q: "miku" });
   });
 });
