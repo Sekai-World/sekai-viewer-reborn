@@ -202,8 +202,10 @@ is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` wit
 - **Categories** (Cards also takes an old All `rarity=`): a dense list on phones and a
   sortable table from `lg` (a song shows its levels as tiles in the difficulty colours, on the
   row's right (on phones only MASTER and APPEND, so the title keeps its room) and in the table's
-  Levels column; songs also sort by MASTER level, labelled MASTER ↓ (high to low) and MASTER ↑,
-  which that column's header toggles); costumes, stamps and
+  Levels column; the songs table keeps the title at least 12rem wide, with the composer as its
+  second line below `xl` and the unit as its icon below `2xl`; songs also sort by MASTER level,
+  labelled MASTER ↓ (high to low) and MASTER ↑, which that column's header toggles); costumes,
+  stamps and
   comics as image grids (a comic, in Comics or All, opens the image viewer on it, stepping
   through the comics shown). A card row on phones shows the character's avatar, the rarity, the
   attribute icon and the skill icon in place of their names (each named for screen readers and

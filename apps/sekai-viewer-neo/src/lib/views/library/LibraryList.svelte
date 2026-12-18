@@ -224,8 +224,8 @@
   </th>
 {/snippet}
 
-{#snippet plainHeader(labelKey: string, srOnly = false)}
-  <th scope="col" class={thClass}>
+{#snippet plainHeader(labelKey: string, srOnly = false, extra = "")}
+  <th scope="col" class={[thClass, extra]}>
     <span class={srOnly ? "sr-only" : ""}>{text().t(labelKey)}</span>
   </th>
 {/snippet}
@@ -622,7 +622,7 @@
                 {@render plainHeader("library.col.art", true)}
                 {@render sortHeader("pronunciation", "library.col.title")}
                 {@render plainHeader("library.col.unit")}
-                {@render plainHeader("library.col.composer")}
+                {@render plainHeader("library.col.composer", false, "max-xl:hidden")}
                 {@render sortHeader("masterLevel", "library.col.levels")}
                 {@render sortHeader("publishedAt", "library.col.released")}
               </tr>
@@ -639,21 +639,29 @@
                       class="size-12"
                     />
                   </td>
-                  <td class={tdClass}
+                  <!-- Below xl the composer is the title's second line, so the title keeps its room. -->
+                  <td class="{tdClass} min-w-48"
                     >{@render stretched(
                       `/music/${region}/${song.id}`,
                       song.title
-                    )}{#if isUnreleased(song)}<NotOut class="ml-2 align-middle" />{/if}</td
+                    )}{#if isUnreleased(song)}<NotOut
+                        class="ml-2 align-middle"
+                      />{/if}{#if song.composer}<span class="block text-xs text-muted xl:hidden"
+                        >{song.composer}</span
+                      >{/if}</td
                   >
                   <td class="{tdClass} whitespace-nowrap">
                     {#if song.unit}
-                      <span class="inline-flex items-center gap-1.5">
+                      <span
+                        class="inline-flex items-center gap-1.5"
+                        title={unitName(text(), song.unit)}
+                      >
                         <UnitIcon unit={song.unit} decorative />
-                        {unitName(text(), song.unit)}
+                        <span class="max-2xl:sr-only">{unitName(text(), song.unit)}</span>
                       </span>
                     {:else}—{/if}
                   </td>
-                  <td class={tdClass}>{song.composer ?? "—"}</td>
+                  <td class="{tdClass} max-xl:hidden">{song.composer ?? "—"}</td>
                   <td class={tdClass}><LevelTiles levels={song.levels} /></td>
                   <td class="{tdClass} whitespace-nowrap font-mono text-xs"
                     >{formatDate(song.publishedAt, text().locale)}</td
