@@ -708,6 +708,13 @@ planner and live reminders. The player's queue (`neo_player`) is kept too, outsi
 Settings › Local data exports it as a backup file and restores one by merging, never by
 overwriting.
 
+While the compare list holds cards, the compare tray (`CompareTray.svelte`) stays on every page
+and over layers: above the dock on phones, at the bottom right from lg. It shows three slots
+(framed thumbnails, the newest pops in; a fourth card pushes out the oldest), "Compare n/3", which
+opens Me › Compare, and × to clear; tapping a thumbnail takes that card out. Pages and layers leave
+room for it (`--compare-space`). It hides where Me already shows the comparison (its Compare tab
+on phones, Me on desktops).
+
 Me › My oshi is edited where it is: "+" opens a sheet with the 26 characters by unit (a tap adds
 or takes out, saved at once), and each oshi has a remove button that asks once before taking it
 out. Tapping an oshi's avatar still opens the character. The empty oshi box on Now opens the same sheet.

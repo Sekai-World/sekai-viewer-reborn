@@ -58,12 +58,19 @@
   /* …and the mini-player above it while something is queued (data-player, MiniPlayer). */
   --player-space: 0px;
   --dock-space: calc(var(--dock-height) + var(--player-space));
+  /* Room the compare tray takes at the bottom of the page and of layers (data-compare,
+     CompareTray). */
+  --compare-space: 0px;
 
   color-scheme: light;
 }
 
 :root[data-player] {
   --player-space: 56px;
+}
+
+:root[data-compare] {
+  --compare-space: 72px;
 }
 
 :root.dark {

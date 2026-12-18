@@ -784,26 +784,4 @@
 
     <ShowMore {list} />
   </div>
-
-  {#if cat === "cards" && local.data.compare.length > 0}
-    <div
-      class="sticky bottom-4 z-20 hidden items-center gap-3 self-start bg-brand py-2 pr-2 pl-4 text-brand-fg chamfer lg:flex"
-      role="region"
-      aria-label={text().t("library.compare.label")}
-    >
-      <span class="text-sm font-bold"
-        >{text().f("library.compare.ticked", { count: local.data.compare.length })}</span
-      >
-      <a
-        href="/me?tab=compare"
-        class="chamfer press min-h-9 bg-surf px-3 py-1.5 text-sm font-bold text-fg"
-        >{text().t("library.compare.open")} →</a
-      >
-      <button
-        type="button"
-        class="min-h-9 px-2 text-sm font-bold underline-offset-2 hover:underline"
-        onclick={() => local.set("compare", [])}>{text().t("library.compare.clear")}</button
-      >
-    </div>
-  {/if}
 </div>

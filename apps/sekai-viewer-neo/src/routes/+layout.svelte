@@ -7,6 +7,7 @@
   import { onMount, tick, untrack, type Snippet } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import MiniPlayer from "#lib/audio/MiniPlayer.svelte";
+  import CompareTray from "#lib/views/me/CompareTray.svelte";
   import { player } from "#lib/audio/player.svelte.js";
   import AppHeader from "#lib/components/AppHeader.svelte";
   import Dock from "#lib/components/Dock.svelte";
@@ -255,7 +256,7 @@
     <main
       id="main"
       tabindex="-1"
-      class="min-w-0 flex-1 pb-(--dock-space) outline-none [view-transition-name:page] lg:pb-0"
+      class="min-w-0 flex-1 pb-[calc(var(--dock-space)+var(--compare-space))] outline-none [view-transition-name:page] lg:pb-(--compare-space)"
       aria-busy={busy}
       inert={layers.length > 0}
     >
@@ -276,3 +277,4 @@
 {/if}
 
 <LayerHost stack={layers} {pageLabel} />
+<CompareTray />

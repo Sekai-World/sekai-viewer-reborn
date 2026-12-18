@@ -259,7 +259,7 @@
   <div class="relative flex min-h-0 flex-1 flex-col">
     <div
       bind:this={body}
-      class="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-none"
+      class="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-none pb-(--compare-space)"
       aria-busy={loading}
     >
       {@render children()}
