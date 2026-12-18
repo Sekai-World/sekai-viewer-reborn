@@ -264,6 +264,8 @@ export const nextRepeat = (repeat: Repeat): Repeat =>
 const STORED_VERSION = 1;
 /** Most items kept: a Play all of every song stays well under it. */
 export const MAX_QUEUE = 2000;
+/** Most songs a Play all queues: the Songs tab offers it only for a list this long or shorter. */
+export const PLAY_ALL_MAX = 100;
 
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 const record = (value: unknown): Record<string, unknown> | null =>

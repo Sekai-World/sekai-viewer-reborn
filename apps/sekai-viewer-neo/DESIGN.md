@@ -221,7 +221,8 @@ is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` wit
   one), then one tag at a time (the API takes one) as unit icons, the avatar picker or series
   chips. Chip rows scroll in one line on phones and wrap wider; the series row shows two lines
   until "Show all" (opened when a series is chosen).
-- The Songs tab's **Play all** queues every released song of its filter and order (Player).
+- The Songs tab's **Play all** queues every released song of its filter and order (Player); it
+  shows only while the list has 100 songs or fewer.
 - The old content site's list paths redirect permanently (308) to `/library?cat=…`, keeping the
   region and the filters Neo understands; its detail paths are served at the same URL.
   `pnpm neo:check-routes` lists any old page without a Neo page or redirect and must pass.

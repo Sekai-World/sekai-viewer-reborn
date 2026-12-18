@@ -14,6 +14,7 @@
   } from "@platform/sekai-domain";
   import { untrack } from "svelte";
   import PlayAllSongs from "#lib/audio/PlayAllSongs.svelte";
+  import { PLAY_ALL_MAX } from "#lib/audio/queue.js";
   import Icon from "#lib/components/Icon.svelte";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
@@ -265,7 +266,10 @@
         >{text().f("library.filterCount", { count: filterCount })}</button
       >
     {/if}
-    {#if data.query.cat === "songs"}<PlayAllSongs {region} query={data.query} />{/if}
+    {#if data.query.cat === "songs" && list.total <= PLAY_ALL_MAX}<PlayAllSongs
+        {region}
+        query={data.query}
+      />{/if}
     <span class="ml-auto font-mono text-xs text-muted" role="status"
       >{text().f("library.count", { count: list.total })}</span
     >
