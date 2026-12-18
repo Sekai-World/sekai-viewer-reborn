@@ -6086,6 +6086,86 @@ export type GetSearchByRegionData = {
          * Include spoiler content
          */
         spoiler?: boolean;
+        /**
+         * With type: the kind's list sort field (see the list). Without it, newest first
+         */
+        sort_by?: string;
+        /**
+         * With type: sort order (asc|desc)
+         */
+        sort_order?: string;
+        /**
+         * type=musics: comma-separated music categories
+         */
+        category?: string;
+        /**
+         * type=musics: comma-separated composer names
+         */
+        composer?: string;
+        /**
+         * type=musics: comma-separated arranger names
+         */
+        arranger?: string;
+        /**
+         * type=musics: comma-separated lyricist names
+         */
+        lyricist?: string;
+        /**
+         * type=musics: comma-separated music tags
+         */
+        tag?: string;
+        /**
+         * type=musics: difficulty playLevel, as on the music list. Aliases: play_level, level
+         */
+        playLevel?: string;
+        /**
+         * type=musics: whether the music has an append difficulty
+         */
+        hasAppend?: boolean;
+        /**
+         * type=musics: whether the music is region-limited
+         */
+        regionLimited?: boolean;
+        /**
+         * type=cards: comma-separated character IDs
+         */
+        character?: string;
+        /**
+         * type=cards: comma-separated skill descriptionSpriteName values
+         */
+        skill?: string;
+        /**
+         * type=cards: the card list's type filter, comma-separated card supply IDs or card supply types
+         */
+        cardType?: string;
+        /**
+         * type=cards: comma-separated card rarity types
+         */
+        rarity?: string;
+        /**
+         * type=cards: comma-separated support units
+         */
+        supportUnit?: string;
+        /**
+         * type=cards: only cards that have another3dmvCutIns entries
+         */
+        has3dmvCutIn?: boolean;
+        /**
+         * type=cards: comma-separated character units; type=events: comma-separated event units
+         */
+        unit?: string;
+        /**
+         * type=cards: comma-separated card attributes; type=events: comma-separated deck bonus attributes
+         */
+        attr?: string;
+        /**
+         * type=events: comma-separated event IDs
+         */
+        id?: string;
+        /**
+         * type=events: comma-separated event types
+         */
+        event_type?: string;
     };
     url: '/search/{region}';
 };

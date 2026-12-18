@@ -539,6 +539,7 @@ export const getMysekaiShopsByRegionList = <ThrowOnError extends boolean = false
  * Search musics, cards, and events across languages
  *
  * Matches q (case-insensitive substring) against music titles and pronunciations, card prefixes, and event names in every successfully synced region, and returns the region's own records with a matching ID, newest first, as the items of each kind's list.
+ * With type, the search also takes that kind's list filters and sort, with the list's names, values, and errors, except name (400; q is the search text) and the card list's type, which is cardType here. They need type (400 otherwise), and another kind's filter is a 400. sort_by orders as the list does; without it the order stays newest first.
  */
 export const getSearchByRegion = <ThrowOnError extends boolean = false>(options: Options<GetSearchByRegionData, ThrowOnError>): RequestResult<GetSearchByRegionResponses, GetSearchByRegionErrors, ThrowOnError> => (options.client ?? client).get<GetSearchByRegionResponses, GetSearchByRegionErrors, ThrowOnError>({ url: '/search/{region}', ...options });
 
