@@ -24,10 +24,12 @@ import { fetchComicPage, fetchCostumePage, fetchHonorPage, fetchStampPage } from
 import {
   fetchAllPages,
   fetchEventPage,
+  toEventRow,
   toListPage,
   type EventRow,
   type ListPage
 } from "./events-list.js";
+import { fetchSearch, searchKindPage, textOnlySearch, type SearchKind } from "./search.js";
 
 export type { ListPage } from "./events-list.js";
 
@@ -175,6 +177,37 @@ export type LibraryPage =
 /** Rows per page, like the card lists (`CARD_PAGE_SIZE`). */
 export const LIBRARY_PAGE_SIZE = 20;
 
+/** A card of a list or search answer, as the Library lists it. */
+export const toCardRow = (value: unknown): CardListItem | null => {
+  const card = toCard(value);
+  return card && toCardListItem(card);
+};
+
+/** A tab's page through the cross-language search (`search.ts`). */
+const fetchSearchedPage = async (
+  api: MasterApi,
+  region: Region,
+  q: string,
+  page: number,
+  kind: SearchKind
+): Promise<LibraryPage> => {
+  const body = await fetchSearch(api, region, {
+    q,
+    type: kind,
+    page,
+    pageSize: kind === "cards" ? CARD_PAGE_SIZE : LIBRARY_PAGE_SIZE,
+    spoiler: listSpoiler()
+  });
+  switch (kind) {
+    case "musics":
+      return { cat: "songs", ...searchKindPage(body, kind, toSongRow) };
+    case "cards":
+      return { cat: "cards", ...searchKindPage(body, kind, toCardRow) };
+    case "events":
+      return { cat: "events", ...searchKindPage(body, kind, toEventRow) };
+  }
+};
+
 /** One page of a library category, with the search text's terms applied (`search-apply.ts`). */
 export const fetchLibraryPage = async (
   api: MasterApi,
@@ -182,6 +215,8 @@ export const fetchLibraryPage = async (
   asked: LibraryQuery
 ): Promise<LibraryPage> => {
   const query = applySearch(asked).query;
+  const searchKind = textOnlySearch(query);
+  if (searchKind) return fetchSearchedPage(api, region, query.q, query.page, searchKind);
   const page = query.page;
   const pageSize = LIBRARY_PAGE_SIZE;
   const sortBy = query.sort?.key;
@@ -204,10 +239,7 @@ export const fetchLibraryPage = async (
             sort_by: sortBy ?? "releaseAt",
             sort_order: sortOrder ?? "desc"
           }),
-          (value) => {
-            const card = toCard(value);
-            return card && toCardListItem(card);
-          }
+          toCardRow
         )
       };
     case "songs":

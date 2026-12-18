@@ -1,5 +1,4 @@
 import {
-  toCard,
   type ComicSummary,
   type CostumeSummary,
   type MasterApi,
@@ -9,13 +8,22 @@ import {
 import type { LibraryQuery } from "#lib/views/library/library-query.js";
 import { allSearch } from "#lib/views/library/search-apply.js";
 import { listSpoiler, optional } from "#lib/server/api.js";
-import { toCardListItem, type CardListItem } from "./cards.js";
+import type { CardListItem } from "./cards.js";
 import { fetchComicPage, fetchCostumePage, fetchStampPage } from "./collections.js";
-import { fetchEventPage, toListPage, type EventRow, type ListPage } from "./events-list.js";
+import {
+  fetchEventPage,
+  toEventRow,
+  toListPage,
+  type EventRow,
+  type ListPage
+} from "./events-list.js";
+import { fetchSearch, searchKindPage, type SearchKind } from "./search.js";
 import {
   fetchSongPage,
   toGachaRow,
+  toCardRow,
   toLiveRow,
+  toSongRow,
   type GachaRow,
   type LiveRow,
   type SongRow
@@ -66,36 +74,74 @@ export const loadAll = (api: MasterApi, region: Region, query: LibraryQuery) => 
   const name = (section: Parameters<typeof search.text>[0]): string | undefined =>
     search.text(section) || undefined;
   const size = ALL_SECTION_SIZE;
+  // A section whose only condition is text searches names in every server's language
+  // (`search.ts`); when songs, cards and events search the same text, one request serves them.
+  const searchText: Readonly<Record<SearchKind, string | undefined>> = {
+    musics: byCharacter ? undefined : name("songs"),
+    cards: byCharacter || attr || rarity ? undefined : name("cards"),
+    events: byCharacter || attr ? undefined : name("events")
+  };
+  const together =
+    searchText.musics !== undefined &&
+    searchText.musics === searchText.cards &&
+    searchText.musics === searchText.events
+      ? optional(() =>
+          fetchSearch(api, region, {
+            q: searchText.musics ?? "",
+            pageSize: Math.max(size.cards, size.songs, size.events),
+            spoiler: listSpoiler()
+          })
+        )
+      : null;
+  const fromSearch = <T>(
+    kind: SearchKind,
+    count: number,
+    read: (value: unknown) => T | null
+  ): Section<T> => {
+    const text = searchText[kind];
+    if (text === undefined) return null;
+    const answer =
+      together ??
+      optional(() =>
+        fetchSearch(api, region, { q: text, type: kind, pageSize: count, spoiler: listSpoiler() })
+      );
+    return answer.then((body) => {
+      if (body === null) return null;
+      const page = searchKindPage(body, kind, read);
+      return { ...page, items: page.items.slice(0, count) };
+    });
+  };
 
   const sections: AllSections = {
-    cards: optional(async () =>
-      toListPage(
-        await api.get(`cards/${region}/list`, {
-          page: 1,
-          page_size: size.cards,
-          character: characters.join(",") || undefined,
-          unit: search.meaning.units.join(",") || undefined,
-          attr: attr ?? undefined,
-          rarity: rarity ?? undefined,
-          name: name("cards"),
-          spoiler: listSpoiler(),
-          sort_by: "releaseAt",
-          sort_order: "desc"
-        }),
-        (value) => {
-          const card = toCard(value);
-          return card && toCardListItem(card);
-        }
-      )
-    ),
-    events: optional(() =>
-      fetchEventPage(api, region, {
-        pageSize: size.events,
-        name: name("events"),
-        unit: byCharacter ? [...units] : undefined,
-        attr: attr ?? undefined
-      })
-    ),
+    cards:
+      fromSearch("cards", size.cards, toCardRow) ??
+      optional(async () =>
+        toListPage(
+          await api.get(`cards/${region}/list`, {
+            page: 1,
+            page_size: size.cards,
+            character: characters.join(",") || undefined,
+            unit: search.meaning.units.join(",") || undefined,
+            attr: attr ?? undefined,
+            rarity: rarity ?? undefined,
+            name: name("cards"),
+            spoiler: listSpoiler(),
+            sort_by: "releaseAt",
+            sort_order: "desc"
+          }),
+          toCardRow
+        )
+      ),
+    events:
+      fromSearch("events", size.events, toEventRow) ??
+      optional(() =>
+        fetchEventPage(api, region, {
+          pageSize: size.events,
+          name: name("events"),
+          unit: byCharacter ? [...units] : undefined,
+          attr: attr ?? undefined
+        })
+      ),
     gacha:
       byCharacter || q
         ? null
@@ -110,13 +156,15 @@ export const loadAll = (api: MasterApi, region: Region, query: LibraryQuery) => 
               toGachaRow
             )
           ),
-    songs: optional(() =>
-      fetchSongPage(api, region, {
-        pageSize: size.songs,
-        name: name("songs"),
-        units: byCharacter ? [...units] : undefined
-      })
-    ),
+    songs:
+      fromSearch("musics", size.songs, toSongRow) ??
+      optional(() =>
+        fetchSongPage(api, region, {
+          pageSize: size.songs,
+          name: name("songs"),
+          units: byCharacter ? [...units] : undefined
+        })
+      ),
     live: byCharacter
       ? null
       : optional(async () =>

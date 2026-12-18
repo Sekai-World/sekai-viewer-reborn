@@ -15,6 +15,7 @@ import {
   type UnitCode
 } from "@platform/sekai-domain";
 import { loadMusicDetail } from "./musics.js";
+import { fetchSearch } from "./search.js";
 
 /** A song as the player queues it. */
 export type SongTrackData = {
@@ -57,7 +58,9 @@ export type SongListEntry = {
 export type SongListQuery = {
   readonly unit?: UnitCode | null;
   readonly name?: string;
-  /** The API's `sort_by` (`publishedAt`, `pronunciation`); newest first by default. */
+  /** Text matched in every region's language instead (`search.ts`), newest first. */
+  readonly search?: string;
+  /** The API's `sort_by` (`publishedAt`, `pronunciation`, `masterLevel`); newest first by default. */
   readonly sortBy?: string;
   readonly sortOrder?: "asc" | "desc";
 };
@@ -73,14 +76,19 @@ export const loadSongList = async (
 ): Promise<SongListEntry[]> => {
   const songs: SongListEntry[] = [];
   for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const body = await api.get(`musics/${region}/list`, {
-      page,
-      page_size: 100,
-      name: query.name || undefined,
-      tag: query.unit ? musicTagByUnit[query.unit] : undefined,
-      sort_by: query.sortBy ?? "publishedAt",
-      sort_order: query.sortOrder ?? "desc"
-    });
+    const body = query.search
+      ? (obj(
+          (await fetchSearch(api, region, { q: query.search, type: "musics", page, pageSize: 100 }))
+            .musics
+        ) ?? {})
+      : await api.get(`musics/${region}/list`, {
+          page,
+          page_size: 100,
+          name: query.name || undefined,
+          tag: query.unit ? musicTagByUnit[query.unit] : undefined,
+          sort_by: query.sortBy ?? "publishedAt",
+          sort_order: query.sortOrder ?? "desc"
+        });
     for (const music of objs(body.items).map(toMusic)) {
       if (music === null) continue;
       songs.push(toEntry(music, region));

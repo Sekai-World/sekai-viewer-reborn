@@ -170,8 +170,11 @@ is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` wit
   rarity ("4★", "生日"), with or without spaces ("初音ミクのカード"). A kind opens its tab with
   the text ("miku cards" → Cards; a tab that cannot search opens only for the kind alone). Each
   tab applies the terms its filters express, its filters showing them as chosen (un-choosing
-  one takes its words out of the text); the other words search names. Words in quotes stay
-  text. While typing, the characters and units the last word can begin are offered under the
+  one takes its words out of the text); the other words search names. Song, card and event
+  names match in every server's language (the API's search: "happy synthesizer" finds the song
+  on TW) wherever text is the only condition: All, and Songs, Cards and Events in their default
+  order (Play all too); with another condition or sort they match the server's own language.
+  Words in quotes stay text. While typing, the characters and units the last word can begin are offered under the
   field (↓ to enter the list); choosing one writes its name.
 - **Switching tabs keeps the conditions** (`library-memory.ts`): a tab opens with the
   characters (Cards and All several, Costumes and Stamps one), attribute, unit and text in

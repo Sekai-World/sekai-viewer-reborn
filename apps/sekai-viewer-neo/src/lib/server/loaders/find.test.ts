@@ -64,4 +64,61 @@ describe("loadAll", () => {
     expect(sections.comics).toBeNull();
     expect(sections.live).not.toBeNull();
   });
+
+  it("searches song, card and event names once across languages for plain text", async () => {
+    const calls: { path: string; query: Record<string, unknown> }[] = [];
+    const kind = (ids: number[]) => ({
+      items: ids.map((id) => ({ id, title: `t${id}`, name: `n${id}`, prefix: `p${id}` })),
+      pagination: { total: 9, page: 1, has_next: true }
+    });
+    const api: MasterApi = {
+      get: async (path, query = {}) => {
+        calls.push({ path, query });
+        return path === "search/tw"
+          ? { musics: kind([1, 2, 3, 4]), cards: kind([5, 6, 7, 8]), events: kind([9, 10, 11, 12]) }
+          : { items: [], pagination: { total: 0, page: 1, has_next: false } };
+      }
+    };
+    const { sections } = loadAll(api, "tw", parseAllQuery(new URLSearchParams("q=melt")));
+    const [songs, events] = await Promise.all([sections.songs, sections.events]);
+    await settle(sections);
+    const searches = calls.filter((call) => call.path === "search/tw");
+    expect(searches).toHaveLength(1);
+    expect(searches[0]?.query).toMatchObject({ q: "melt", page_size: 4 });
+    expect(calls.some((call) => /^(musics|cards|events)\//.test(call.path))).toBe(false);
+    expect(songs?.items.map((song) => song.id)).toEqual([1, 2, 3]);
+    expect(events?.total).toBe(9);
+  });
+
+  it("keeps the lists when the text names a character", async () => {
+    const { api, calls } = recorder();
+    const { sections } = loadAll(api, "jp", parseAllQuery(new URLSearchParams("q=miku melt")));
+    await settle(sections);
+    expect(calls.some((call) => call.path.startsWith("search/"))).toBe(false);
+    expect(calls.find((call) => call.path === "musics")?.query.name).toBe("melt");
+  });
+
+  it("searches each section whose only condition is text on its own", async () => {
+    const calls: { path: string; query: Record<string, unknown> }[] = [];
+    const api: MasterApi = {
+      get: async (path, query = {}) => {
+        calls.push({ path, query });
+        return { items: [], pagination: { total: 0, page: 1, has_next: false } };
+      }
+    };
+    const { sections } = loadAll(
+      api,
+      "tw",
+      parseAllQuery(new URLSearchParams("q=happy synthesizer"))
+    );
+    await settle(sections);
+    const searches = calls.filter((call) => call.path === "search/tw");
+    expect(searches.map((call) => call.query)).toEqual([
+      expect.objectContaining({ q: "happy synthesizer", type: "musics" })
+    ]);
+    expect(calls.find((call) => call.path === "cards/tw/list")?.query).toMatchObject({
+      attr: "happy",
+      name: "synthesizer"
+    });
+  });
 });
