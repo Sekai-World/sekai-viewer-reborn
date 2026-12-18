@@ -28,11 +28,14 @@
   import { formatDate, formatNumber } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import { local } from "#lib/local/local-store.svelte.js";
-  import type { CardDetailData } from "#lib/server/loaders/cards.js";
+  import type { CardDetailData, CardGacha } from "#lib/server/loaders/cards.js";
+  import { untrack } from "svelte";
   import LayerLink from "../LayerLink.svelte";
   import ContentRow from "../library/ContentRow.svelte";
   import GallerySection from "../gallery/GallerySection.svelte";
   import EventRowView from "../library/EventRowView.svelte";
+  import { MoreList } from "../library/more-list.svelte.js";
+  import ShowMore from "../library/ShowMore.svelte";
   import Thumb from "../library/Thumb.svelte";
   import { liveTypeKey } from "../live/live-labels.js";
   import { useView, withParam } from "../view-context.js";
@@ -43,6 +46,18 @@
 
   const card = $derived(data.card);
   const region = $derived(data.region);
+
+  // Every other gacha the card can be pulled from, 10 at a time (cards.ts › fetchCardGachaPage).
+  const noGachas = { items: [], total: 0, hasNext: false, page: 1 };
+  const otherGachas = new MoreList<CardGacha>(
+    untrack(() => data.otherGachas ?? noGachas),
+    () => ""
+  );
+  $effect.pre(() => {
+    const skip = data.gachas.map((gacha) => gacha.id).join(",");
+    const base = `/api/card/${data.region}/${data.card.id}/gachas`;
+    otherGachas.reset(data.otherGachas ?? noGachas, (page) => `${base}?page=${page}&skip=${skip}`);
+  });
   // A card that comes trained has only its trained art: no choice to offer.
   const onlyTrained = $derived(trainedOnly(card));
   const trainable = $derived(canTrain(card.rarity) && !onlyTrained);
@@ -203,7 +218,22 @@
     </div>
   </Section>
 
-  <!-- What the card leads to: its event, the gachas that pick it up, the event's virtual live. -->
+  {#snippet gachaRow(gacha: CardGacha)}
+    <li>
+      <ContentRow
+        href={`/gacha/${region}/${gacha.id}`}
+        title={gacha.name}
+        value={formatDate(gacha.startAt, text().locale)}
+      >
+        {#snippet thumb()}
+          <Thumb src={assets.gachaBanner(gacha.id, region)} class="aspect-2/1 w-24" />
+        {/snippet}
+      </ContentRow>
+    </li>
+  {/snippet}
+
+  <!-- What the card leads to: its event, the gachas that pick it up and the others it is in, the
+       event's virtual live. -->
   {#if data.events.length > 0}
     <Section title={text().f("card.events", { count: data.events.length })}>
       <ul class="flex flex-col gap-px border border-line bg-line">
@@ -218,19 +248,22 @@
     <Section title={text().f("card.gachas", { count: data.gachas.length })}>
       <ul class="flex flex-col gap-px border border-line bg-line">
         {#each data.gachas as gacha (gacha.id)}
-          <li>
-            <ContentRow
-              href={`/gacha/${region}/${gacha.id}`}
-              title={gacha.name}
-              value={formatDate(gacha.startAt, text().locale)}
-            >
-              {#snippet thumb()}
-                <Thumb src={assets.gachaBanner(gacha.id, region)} class="aspect-2/1 w-24" />
-              {/snippet}
-            </ContentRow>
-          </li>
+          {@render gachaRow(gacha)}
         {/each}
       </ul>
+    </Section>
+  {/if}
+
+  {#if otherGachas.total > 0}
+    <Section title={text().f("card.otherGachas", { count: otherGachas.total })}>
+      {#if otherGachas.items.length > 0}
+        <ul class="flex flex-col gap-px border border-line bg-line">
+          {#each otherGachas.items as gacha (gacha.id)}
+            {@render gachaRow(gacha)}
+          {/each}
+        </ul>
+      {/if}
+      <ShowMore list={otherGachas} />
     </Section>
   {/if}
 

@@ -17,7 +17,7 @@ import {
 } from "@platform/sekai-domain";
 import { error } from "@sveltejs/kit";
 import { listSpoiler, optional } from "#lib/server/api.js";
-import { toEventRow, type EventRow } from "./events-list.js";
+import { toEventRow, toListPage, type EventRow, type ListPage } from "./events-list.js";
 
 /** A card as lists show it. */
 export type CardListItem = Pick<
@@ -142,10 +142,14 @@ export const loadCardDetail = async (api: MasterApi, region: Region, id: number)
       })()
     : null;
 
-  const { events, virtualLives } = await loadCardEvents(api, region, detail.events);
   const gachas = toCardGachas(detail.gachas);
+  const pickUps = gachas.map((gacha) => gacha.id);
+  const [{ events, virtualLives }, otherGachas] = await Promise.all([
+    loadCardEvents(api, region, detail.events),
+    optional(() => fetchCardGachaPage(api, region, id, 1, pickUps))
+  ]);
 
-  return { region, card, max, powers, episodes, events, gachas, virtualLives };
+  return { region, card, max, powers, episodes, events, gachas, otherGachas, virtualLives };
 };
 
 /** A gacha that picks the card up, as the card layer lists it. */
@@ -158,15 +162,51 @@ export type CardGacha = {
 const newestFirst = (a: { startAt: number | null }, b: { startAt: number | null }): number =>
   (b.startAt ?? 0) - (a.startAt ?? 0);
 
+const toCardGacha = (value: unknown): CardGacha | null => {
+  const gacha = obj(value);
+  const id = num(gacha?.id);
+  return id === null ? null : { id, name: str(gacha?.name) ?? "", startAt: time(gacha?.startAt) };
+};
+
 /** The detail's gachas (those that pick the card up), newest first. */
 export const toCardGachas = (value: unknown): CardGacha[] =>
   objs(value)
-    .map((gacha) => {
-      const id = num(gacha.id);
-      return id === null ? null : { id, name: str(gacha.name) ?? "", startAt: time(gacha.startAt) };
-    })
+    .map(toCardGacha)
     .filter((gacha) => gacha !== null)
     .sort(newestFirst);
+
+/** How many gachas "Also in" adds at a time. */
+export const CARD_GACHA_PAGE_SIZE = 10;
+
+/**
+ * A page of the other gachas the card can be pulled from: every gacha whose pool or pick-ups hold
+ * it (`gachas/<region>/list?card_id=`), newest first, without `pickUps`, which the layer lists
+ * apart. The pick-ups are on the API's pages too, so they come off its total.
+ */
+export const fetchCardGachaPage = async (
+  api: MasterApi,
+  region: Region,
+  cardId: number,
+  page: number,
+  pickUps: readonly number[]
+): Promise<ListPage<CardGacha>> => {
+  const list = toListPage(
+    await api.get(`gachas/${region}/list`, {
+      card_id: String(cardId),
+      page,
+      page_size: CARD_GACHA_PAGE_SIZE,
+      sort_by: "startAt",
+      sort_order: "desc"
+    }),
+    toCardGacha
+  );
+  const skip = new Set(pickUps);
+  return {
+    ...list,
+    items: list.items.filter((gacha) => !skip.has(gacha.id)),
+    total: Math.max(0, list.total - skip.size)
+  };
+};
 
 /**
  * The card's events (the detail's `eventCards` rows) as list rows, and their virtual lives. Each

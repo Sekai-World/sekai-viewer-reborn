@@ -1,6 +1,6 @@
 import { MasterApiError, type Json, type MasterApi } from "@platform/sekai-domain";
 import { describe, expect, it } from "vitest";
-import { loadCardEvents, toCardGachas } from "./cards.js";
+import { fetchCardGachaPage, loadCardEvents, toCardGachas } from "./cards.js";
 
 /** A fake API answering `events/<region>/<id>` from `events`; a missing ID fails like a 404. */
 const fakeApi = (events: Record<number, Json>) => {
@@ -107,6 +107,40 @@ describe("toCardGachas", () => {
       { id: 686, name: "Rerun", startAt: 3_000 },
       { id: 647, name: "New Year", startAt: 2_000 },
       { id: 577, name: "Me and my diva", startAt: 1_000 }
+    ]);
+  });
+});
+
+describe("fetchCardGachaPage", () => {
+  it("lists every gacha holding the card, newest first, without its pick-ups", async () => {
+    const calls: [string, unknown][] = [];
+    const api: MasterApi = {
+      get: (path, query) => {
+        calls.push([path, query]);
+        return Promise.resolve({
+          items: [
+            { id: 900, name: "Colorful Pass", startAt: 3_000 },
+            { id: 686, name: "Rerun", startAt: 2_000 },
+            { id: 650, name: "Select", startAt: 1_000 }
+          ],
+          pagination: { page: 2, total: 30, has_next: true }
+        });
+      }
+    };
+    expect(await fetchCardGachaPage(api, "tw", 120, 2, [686, 577])).toEqual({
+      items: [
+        { id: 900, name: "Colorful Pass", startAt: 3_000 },
+        { id: 650, name: "Select", startAt: 1_000 }
+      ],
+      total: 28,
+      hasNext: true,
+      page: 2
+    });
+    expect(calls).toEqual([
+      [
+        "gachas/tw/list",
+        { card_id: "120", page: 2, page_size: 10, sort_by: "startAt", sort_order: "desc" }
+      ]
     ]);
   });
 });

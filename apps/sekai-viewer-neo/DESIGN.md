@@ -300,6 +300,9 @@ where the device has one) and a QR code of the link, drawn here dark on white.
 - The card layer ends with its actions in one row of chips, short words only: Owned, Compare,
   Favorite (filled while on; the words stay), then "<name>'s cards", which opens the
   character's card list. Side stories use the same chips.
+- Under its events, the card layer lists the gachas that pick it up, then "Also in N gachas":
+  every other gacha whose pool holds it (`gachas/<region>/list?card_id=`), newest first, 10 at a
+  time with "Show more" (`fetchCardGachaPage` in `src/lib/server/loaders/cards.ts`).
 - The layer opens at once, before its data is in. Until then its body shows the page-change
   effect the visitor chose (`LayerLoading.svelte`): with the panel wipe, the panel with the
   layer's name fills the body, its stripes running and the bar under the name sweeping, and
