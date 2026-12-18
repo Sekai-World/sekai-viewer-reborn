@@ -1519,6 +1519,12 @@ export type SharedReleaseConditionResponse = {
     sentence?: string;
 };
 
+export type SharedSearchResponse = {
+    cards?: SharedCardListResponse;
+    events?: SharedEventListResponse;
+    musics?: SharedMusicListResponse;
+};
+
 export type SharedSkillEffectDetailResponse = {
     activateEffectDuration?: number;
     activateEffectValue?: number;
@@ -6050,6 +6056,65 @@ export type GetMysekaiShopsByRegionListResponses = {
 };
 
 export type GetMysekaiShopsByRegionListResponse = GetMysekaiShopsByRegionListResponses[keyof GetMysekaiShopsByRegionListResponses];
+
+export type GetSearchByRegionData = {
+    body?: never;
+    path: {
+        /**
+         * Region
+         */
+        region: string;
+    };
+    query: {
+        /**
+         * Search text, at most 100 characters
+         */
+        q: string;
+        /**
+         * Only this kind
+         */
+        type?: 'musics' | 'cards' | 'events';
+        /**
+         * Page number of each kind
+         */
+        page?: number;
+        /**
+         * Page size of each kind (default 5, max 100)
+         */
+        page_size?: number;
+        /**
+         * Include spoiler content
+         */
+        spoiler?: boolean;
+    };
+    url: '/search/{region}';
+};
+
+export type GetSearchByRegionErrors = {
+    /**
+     * Bad Request
+     */
+    400: SharedErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: SharedErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: SharedErrorResponse;
+};
+
+export type GetSearchByRegionError = GetSearchByRegionErrors[keyof GetSearchByRegionErrors];
+
+export type GetSearchByRegionResponses = {
+    /**
+     * OK
+     */
+    200: SharedSearchResponse;
+};
+
+export type GetSearchByRegionResponse = GetSearchByRegionResponses[keyof GetSearchByRegionResponses];
 
 export type GetSpecialStoriesByRegionListData = {
     body?: never;
