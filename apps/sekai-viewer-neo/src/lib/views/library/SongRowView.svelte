@@ -29,7 +29,7 @@
     >{/if}
 {/snippet}
 
-{#snippet levelTiles()}<LevelTiles levels={song.levels} />{/snippet}
+{#snippet levelTiles()}<LevelTiles levels={song.levels} topOnPhones />{/snippet}
 
 <ContentRow
   href={`/music/${region}/${song.id}`}

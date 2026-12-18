@@ -5,9 +5,12 @@
   import { difficultyLabelKeys, inkOn } from "../song/song-labels.js";
 
   let {
-    levels
+    levels,
+    topOnPhones = false
   }: {
     levels: readonly { readonly difficulty: MusicDifficultyName; readonly level: number }[];
+    /** Below `sm`, show only the MASTER and APPEND tiles, leaving the row's title room. */
+    topOnPhones?: boolean;
   } = $props();
   const text = useText();
   const label = $derived(
@@ -28,6 +31,10 @@
     <span
       class={[
         "flex h-5 w-5.5 items-center justify-center font-mono text-[11px] font-bold",
+        topOnPhones &&
+          item.difficulty !== "master" &&
+          item.difficulty !== "append" &&
+          "max-sm:hidden",
         inkOn(color) === "white" ? "text-white" : "text-black"
       ]}
       style:background={color}
