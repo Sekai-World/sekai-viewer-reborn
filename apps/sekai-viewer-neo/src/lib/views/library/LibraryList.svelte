@@ -619,7 +619,7 @@
                 {@render sortHeader("pronunciation", "library.col.title")}
                 {@render plainHeader("library.col.unit")}
                 {@render plainHeader("library.col.composer")}
-                {@render plainHeader("library.col.levels")}
+                {@render sortHeader("masterLevel", "library.col.levels")}
                 {@render sortHeader("publishedAt", "library.col.released")}
               </tr>
             </thead>

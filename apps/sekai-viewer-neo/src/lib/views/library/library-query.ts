@@ -79,11 +79,28 @@ const oldest = (key: string): SortOption => ({
   labelKey: "library.sort.oldest"
 });
 const byName = (key: string): SortOption => ({ key, order: "asc", labelKey: "library.sort.name" });
+// Songs without a MASTER level (none yet) come last either way.
+const levelHigh: SortOption = {
+  key: "masterLevel",
+  order: "desc",
+  labelKey: "library.sort.levelHigh"
+};
+const levelLow: SortOption = {
+  key: "masterLevel",
+  order: "asc",
+  labelKey: "library.sort.levelLow"
+};
 
 /** Each category's sorts; the first is the default. Only what the master API can sort by. */
 export const sortOptions: Readonly<Record<LibraryCategory, readonly SortOption[]>> = {
   cards: [newest("releaseAt"), oldest("releaseAt"), byName("prefix")],
-  songs: [newest("publishedAt"), oldest("publishedAt"), byName("pronunciation")],
+  songs: [
+    newest("publishedAt"),
+    oldest("publishedAt"),
+    byName("pronunciation"),
+    levelHigh,
+    levelLow
+  ],
   events: [newest("startAt"), oldest("startAt")],
   gacha: [newest("startAt"), oldest("startAt")],
   live: [newest("startAt"), oldest("startAt"), byName("name")],
