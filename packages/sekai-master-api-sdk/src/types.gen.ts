@@ -4,6 +4,13 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}/api/v1` | (string & {});
 };
 
+export type AdminEdgeCachePurgeRequest = {
+    /**
+     * Regions to purge; empty purges every answer of this API (master-data).
+     */
+    regions?: Array<string>;
+};
+
 export type AdminMasterDataSyncRequest = {
     region?: string;
 };
@@ -386,6 +393,11 @@ export type SharedCurrentEventResponse = {
     name?: unknown;
     startAt?: unknown;
     unit?: unknown;
+};
+
+export type SharedEdgeCachePurgeResponse = {
+    status?: string;
+    tags?: Array<string>;
 };
 
 export type SharedErrorBody = {
@@ -1941,6 +1953,50 @@ export type GetAdminLoginErrors = {
 };
 
 export type GetAdminLoginError = GetAdminLoginErrors[keyof GetAdminLoginErrors];
+
+export type PostAdminMasterDataEdgeCachePurgeData = {
+    /**
+     * Optional regions to purge
+     */
+    body?: AdminEdgeCachePurgeRequest;
+    path?: never;
+    query?: never;
+    url: '/admin/master-data/edge-cache/purge';
+};
+
+export type PostAdminMasterDataEdgeCachePurgeErrors = {
+    /**
+     * Bad Request
+     */
+    400: SharedErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: SharedErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: SharedErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: SharedErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: SharedErrorResponse;
+};
+
+export type PostAdminMasterDataEdgeCachePurgeError = PostAdminMasterDataEdgeCachePurgeErrors[keyof PostAdminMasterDataEdgeCachePurgeErrors];
+
+export type PostAdminMasterDataEdgeCachePurgeResponses = {
+    /**
+     * OK
+     */
+    200: SharedEdgeCachePurgeResponse;
+};
+
+export type PostAdminMasterDataEdgeCachePurgeResponse = PostAdminMasterDataEdgeCachePurgeResponses[keyof PostAdminMasterDataEdgeCachePurgeResponses];
 
 export type GetAdminMasterDataEventsData = {
     body?: never;
@@ -5267,9 +5323,9 @@ export type GetMusicsByRegionListData = {
          */
         regionLimited?: boolean;
         /**
-         * Sort field
+         * Sort field. masterLevel and appendLevel order by the master or append difficulty playLevel; songs without that difficulty go last, and ties go by publishedAt descending, then id ascending
          */
-        sort_by?: string;
+        sort_by?: 'id' | 'seq' | 'title' | 'pronunciation' | 'lyricist' | 'composer' | 'arranger' | 'assetbundleName' | 'publishedAt' | 'fillerSec' | 'dancerCount' | 'selfDancerPosition' | 'masterLevel' | 'appendLevel';
         /**
          * Sort order (asc|desc)
          */
