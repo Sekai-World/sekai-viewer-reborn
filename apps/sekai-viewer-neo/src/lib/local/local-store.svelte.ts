@@ -1,8 +1,11 @@
 import { browser } from "$app/env";
+import type { Region } from "@platform/sekai-domain";
 import { untrack } from "svelte";
 import {
   MAX_CRYSTALS,
+  accountKeys,
   clearKey,
+  emptyAccount,
   emptyLocalData,
   nextClearMark,
   localDataKeys,
@@ -11,12 +14,14 @@ import {
   pushViewed,
   toggle,
   toggleCompare,
+  type AccountData,
   type CardDetail,
   type ClearMark,
   type LocalData,
   type Viewed
 } from "./local-data.js";
 import {
+  foldAccountRows,
   legacyRows,
   legacyStorageKey,
   openLocalDb,
@@ -36,6 +41,90 @@ const webStorage = (): Storage | null => {
   }
 };
 
+/** Every key a stored row may have: today's, and the account keys of before servers. */
+const storedKeys: readonly string[] = [...localDataKeys, ...accountKeys];
+
+const NO_ACCOUNT: AccountData = Object.freeze(emptyAccount()) as AccountData;
+
+/**
+ * One server's game account in the local data: owned cards, the visitor's copy of each, clear
+ * marks, wanted cards and crystals (`local.account(region)`). Reads are reactive.
+ */
+export class Account {
+  readonly #store: LocalStore;
+  readonly region: Region;
+
+  constructor(store: LocalStore, region: Region) {
+    this.#store = store;
+    this.region = region;
+  }
+
+  /** The account's data; empty while the server has none. */
+  get data(): AccountData {
+    return this.#store.data.accounts[this.region] ?? NO_ACCOUNT;
+  }
+
+  #update(change: Partial<AccountData>): void {
+    this.#store.set("accounts", {
+      ...this.#store.data.accounts,
+      [this.region]: { ...this.data, ...change }
+    });
+  }
+
+  isOwned = (id: number): boolean => this.data.owned.includes(id);
+  toggleOwned = (id: number): void => {
+    const change: Partial<AccountData> = { owned: toggle(this.data.owned, id) };
+    if (this.data.ownedAddedAt[id]) {
+      const rest = { ...this.data.ownedAddedAt };
+      delete rest[id];
+      change.ownedAddedAt = rest;
+    }
+    this.#update(change);
+  };
+  /** Adds cards to owned; returns how many were new. */
+  addOwned = (ids: readonly number[], now = Date.now()): number => {
+    const fresh = ids.filter((id) => !this.data.owned.includes(id));
+    if (fresh.length === 0) return 0;
+    this.#update({
+      owned: [...this.data.owned, ...fresh],
+      ownedAddedAt: {
+        ...this.data.ownedAddedAt,
+        ...Object.fromEntries(fresh.map((id) => [id, now]))
+      }
+    });
+    return fresh.length;
+  };
+
+  /** The visitor's copy of a card, or null when they have not set one. */
+  cardDetail = (id: number): CardDetail | null => this.data.cardDetails[id] ?? null;
+  setCardDetail = (id: number, detail: Omit<CardDetail, "updatedAt">): void =>
+    this.#update({
+      cardDetails: { ...this.data.cardDetails, [id]: { ...detail, updatedAt: Date.now() } }
+    });
+
+  clearMark = (musicId: number, difficulty: string): ClearMark | null =>
+    this.data.clears[clearKey(musicId, difficulty)]?.mark ?? null;
+  /** None → Clear → FC → AP → none. */
+  cycleClear = (musicId: number, difficulty: string): void => {
+    const key = clearKey(musicId, difficulty);
+    const mark = nextClearMark(this.data.clears[key]?.mark);
+    const rest = { ...this.data.clears };
+    if (mark === null) delete rest[key];
+    else rest[key] = { mark, updatedAt: Date.now() };
+    this.#update({ clears: rest });
+  };
+
+  isWanted = (id: number): boolean => this.data.wanted.includes(id);
+  toggleWanted = (id: number): void => this.#update({ wanted: toggle(this.data.wanted, id) });
+  setCrystals = (value: number | null): void =>
+    this.#update({
+      crystals:
+        value === null || !Number.isFinite(value)
+          ? null
+          : Math.min(MAX_CRYSTALS, Math.max(0, Math.floor(value)))
+    });
+}
+
 /**
  * The visitor's local data, reactive and saved on every change: to IndexedDB (`local-db.ts`), or
  * to localStorage where IndexedDB cannot be opened. Empty on the server and until `load()` has
@@ -50,45 +139,76 @@ class LocalStore {
   #channel: BroadcastChannel | null = null;
   /** Changes made before the data was read, made again on top of it once it is. */
   #early: (() => void)[] = [];
+  #accounts = new Map<Region, Account>();
 
-  load(): void {
+  /**
+   * Reads the data. `region` is the server chosen now: data from before accounts were kept per
+   * server becomes its account.
+   */
+  load(region: Region): void {
     if (!browser || this.#started) return;
     this.#started = true;
-    void this.#open();
+    void this.#open(region);
   }
 
-  async #open(): Promise<void> {
+  /** One server's account (the same object for the same server). */
+  account = (region: Region): Account => {
+    let account = this.#accounts.get(region);
+    if (!account) {
+      account = new Account(this, region);
+      this.#accounts.set(region, account);
+    }
+    return account;
+  };
+
+  async #open(region: Region): Promise<void> {
     const storage = webStorage();
-    const db = await openLocalDb();
+    const db = await openLocalDb(region);
     let rows: LocalRow[] = [];
     if (db) {
       try {
         rows = await readRows(db);
         if (rows.length === 0 && storage) {
           // First load since IndexedDB: move what localStorage held, then drop it there.
-          const legacy = legacyRows(storage, localDataKeys, Date.now());
-          if (legacy.length > 0) {
-            await writeRows(db, legacy);
+          const legacy = legacyRows(storage, storedKeys, Date.now());
+          rows = foldAccountRows(legacy, region, Date.now()).rows;
+          if (rows.length > 0) {
+            await writeRows(db, rows);
             for (const row of legacy) storage.removeItem(legacyStorageKey(row.key));
           }
-          rows = legacy;
         }
         this.#db = db;
       } catch {
         db.close();
       }
     }
-    if (!this.#db && storage) rows = legacyRows(storage, localDataKeys, Date.now());
+    if (!this.#db && storage) rows = this.#fromStorage(storage, region);
 
     const next = emptyLocalData();
     for (const row of rows) {
-      if (localDataKeys.includes(row.key))
-        (next as Record<string, unknown>)[row.key] = parseStored(row.key, row.value);
+      const key = localDataKeys.find((name) => name === row.key);
+      if (key) (next as Record<string, unknown>)[key] = parseStored(key, row.value);
     }
     this.data = next;
     this.loaded = true;
     this.#listen();
     for (const change of this.#early.splice(0)) change();
+  }
+
+  /** The rows of the localStorage fallback; account keys of before servers move once. */
+  #fromStorage(storage: Storage, region: Region): LocalRow[] {
+    const now = Date.now();
+    const { rows, folded } = foldAccountRows(legacyRows(storage, storedKeys, now), region, now);
+    const accounts = rows.find((row) => row.key === "accounts");
+    if (folded.length > 0 && accounts) {
+      try {
+        storage.setItem(legacyStorageKey("accounts"), JSON.stringify(accounts.value));
+        for (const key of folded) storage.removeItem(legacyStorageKey(key));
+      } catch {
+        // Storage full or blocked: the move is made again next visit.
+      }
+    }
+    return rows;
   }
 
   #listen(): void {
@@ -141,27 +261,6 @@ class LocalStore {
   isOshi = (id: number): boolean => this.data.oshi.includes(id);
   toggleOshi = (id: number): void => this.set("oshi", toggle(this.data.oshi, id));
 
-  isOwned = (id: number): boolean => this.data.owned.includes(id);
-  toggleOwned = (id: number): void => {
-    this.set("owned", toggle(this.data.owned, id));
-    if (this.data.ownedAddedAt[id]) {
-      const rest = { ...this.data.ownedAddedAt };
-      delete rest[id];
-      this.set("ownedAddedAt", rest);
-    }
-  };
-  /** Adds cards to owned; returns how many were new. */
-  addOwned = (ids: readonly number[], now = Date.now()): number => {
-    const fresh = ids.filter((id) => !this.data.owned.includes(id));
-    if (fresh.length === 0) return 0;
-    this.set("owned", [...this.data.owned, ...fresh]);
-    this.set("ownedAddedAt", {
-      ...this.data.ownedAddedAt,
-      ...Object.fromEntries(fresh.map((id) => [id, now]))
-    });
-    return fresh.length;
-  };
-
   isFavoriteCard = (id: number): boolean => this.data.favoriteCards.includes(id);
   toggleFavoriteCard = (id: number): void =>
     this.set("favoriteCards", toggle(this.data.favoriteCards, id));
@@ -171,36 +270,6 @@ class LocalStore {
   isFavoriteStory = (key: string): boolean => this.data.favoriteStories.includes(key);
   toggleFavoriteStory = (key: string): void =>
     this.set("favoriteStories", toggle(this.data.favoriteStories, key));
-
-  /** The visitor's copy of a card, or null when they have not set one. */
-  cardDetail = (id: number): CardDetail | null => this.data.cardDetails[id] ?? null;
-  setCardDetail = (id: number, detail: Omit<CardDetail, "updatedAt">): void =>
-    this.set("cardDetails", {
-      ...this.data.cardDetails,
-      [id]: { ...detail, updatedAt: Date.now() }
-    });
-
-  clearMark = (musicId: number, difficulty: string): ClearMark | null =>
-    this.data.clears[clearKey(musicId, difficulty)]?.mark ?? null;
-  /** None → Clear → FC → AP → none. */
-  cycleClear = (musicId: number, difficulty: string): void => {
-    const key = clearKey(musicId, difficulty);
-    const mark = nextClearMark(this.data.clears[key]?.mark);
-    const rest = { ...this.data.clears };
-    if (mark === null) delete rest[key];
-    else rest[key] = { mark, updatedAt: Date.now() };
-    this.set("clears", rest);
-  };
-
-  isWanted = (id: number): boolean => this.data.wanted.includes(id);
-  toggleWanted = (id: number): void => this.set("wanted", toggle(this.data.wanted, id));
-  setCrystals = (value: number | null): void =>
-    this.set(
-      "crystals",
-      value === null || !Number.isFinite(value)
-        ? null
-        : Math.min(MAX_CRYSTALS, Math.max(0, Math.floor(value)))
-    );
 
   inCompare = (id: number): boolean => this.data.compare.includes(id);
   toggleCompare = (id: number): void => this.set("compare", toggleCompare(this.data.compare, id));
@@ -213,7 +282,11 @@ class LocalStore {
       this.data.favoriteCards.length +
       this.data.favoriteSongs.length +
       this.data.favoriteStories.length,
-    owned: this.data.owned.length,
+    /** Owned cards on every server together. */
+    owned: Object.values(this.data.accounts).reduce(
+      (total, account) => total + (account?.owned.length ?? 0),
+      0
+    ),
     read: Object.values(this.data.reading).filter((entry) => entry.read).length
   });
 
@@ -226,8 +299,9 @@ class LocalStore {
     else this.#early.push(record);
   };
 
-  merge = (backup: unknown): void => {
-    const merged = mergeBackup(this.data, backup);
+  /** Merges a backup; one from before servers puts its account into `region`'s. */
+  merge = (backup: unknown, region: Region): void => {
+    const merged = mergeBackup(this.data, backup, region);
     for (const key of localDataKeys) this.set(key, merged[key]);
   };
 

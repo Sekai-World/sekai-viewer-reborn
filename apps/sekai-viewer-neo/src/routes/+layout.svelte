@@ -77,7 +77,7 @@
     document.addEventListener("touchstart", () => {}, { passive: true });
     settleLayersAfterLoad();
     prefs.load();
-    local.load();
+    local.load(prefs.current.region);
     // The queue of the site's player; songs it reads later are named in the current language.
     player.load({ label: (vocal, all) => vocalName(text, vocal, all) });
     prepareHits();

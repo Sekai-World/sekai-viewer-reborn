@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  foldAccountRows,
   legacyRows,
   legacyStorageKey,
   LOCAL_DB_NAME,
@@ -9,6 +10,48 @@ import {
   writeRows,
   type LocalRow
 } from "./local-db.js";
+
+describe("foldAccountRows", () => {
+  it("returns rows without account keys as they are, with nothing folded", () => {
+    const rows = [row("oshi", [1]), row("accounts", { jp: { owned: [2] } })];
+    expect(foldAccountRows(rows, "en", 99)).toEqual({ rows, folded: [] });
+  });
+
+  it("moves the old account rows into the server's account", () => {
+    const { rows, folded } = foldAccountRows(
+      [row("oshi", [1]), row("owned", [2, 3]), row("crystals", 10), row("clears", "junk")],
+      "kr",
+      99
+    );
+    expect(folded.sort()).toEqual(["clears", "crystals", "owned"]);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toEqual(row("oshi", [1]));
+    expect(rows[1]).toMatchObject({ key: "accounts", updatedAt: 99 });
+    expect(rows[1]?.value).toEqual({
+      kr: { owned: [2, 3], ownedAddedAt: {}, cardDetails: {}, clears: {}, wanted: [], crystals: 10 }
+    });
+  });
+
+  it("merges them with the accounts row that is already there", () => {
+    const { rows, folded } = foldAccountRows(
+      [
+        row("owned", [2]),
+        row("accounts", {
+          jp: { owned: [7] },
+          en: { owned: [1], crystals: 5 }
+        })
+      ],
+      "en",
+      99
+    );
+    expect(folded).toEqual(["owned"]);
+    expect(rows).toHaveLength(1);
+    const accounts = rows[0]?.value as Record<string, { owned: number[]; crystals: number }>;
+    expect(accounts.jp?.owned).toEqual([7]);
+    expect(accounts.en?.owned).toEqual([1, 2]);
+    expect(accounts.en?.crystals).toBe(5);
+  });
+});
 
 describe("local database", () => {
   it("reads what localStorage held before, skipping values that are not JSON", () => {
@@ -50,6 +93,9 @@ class FakeStore {
   put(row: LocalRow): void {
     this.rows.set(row.key, structuredClone(row));
   }
+  delete(key: string): void {
+    this.rows.delete(key);
+  }
   getAll(): FakeRequest<LocalRow[]> {
     const request: FakeRequest<LocalRow[]> = {
       result: [],
@@ -76,6 +122,15 @@ type FakeTransaction = {
   onabort: Handler;
   onerror: Handler;
   objectStore: () => FakeStore;
+};
+
+type FakeOpenRequest = {
+  result: unknown;
+  transaction: { objectStore: () => FakeStore };
+  onupgradeneeded: ((event: { oldVersion: number }) => void) | null;
+  onsuccess: Handler;
+  onerror: Handler;
+  onblocked: Handler;
 };
 
 const fake = {
@@ -135,12 +190,16 @@ const fake = {
       }
     };
     this.db = db;
-    const request = {
+    const request: FakeOpenRequest = {
       result: db,
-      onupgradeneeded: null as ((event: { oldVersion: number }) => void) | null,
-      onsuccess: null as Handler,
-      onerror: null as Handler,
-      onblocked: null as Handler
+      // The upgrade's own transaction: the store the database holds at that moment.
+      transaction: {
+        objectStore: () => new FakeStore(this.stores.get("data") ?? new Map())
+      },
+      onupgradeneeded: null,
+      onsuccess: null,
+      onerror: null,
+      onblocked: null
     };
     setTimeout(() => {
       if (this.openOutcome === "error") return request.onerror?.();
@@ -156,7 +215,7 @@ const fake = {
   }
 };
 
-const row = (key: "oshi" | "owned", value: unknown, updatedAt = 1): LocalRow => ({
+const row = (key: string, value: unknown, updatedAt = 1): LocalRow => ({
   key,
   value,
   updatedAt
@@ -170,30 +229,68 @@ afterEach(() => {
 describe("openLocalDb", () => {
   it("is null where there is no IndexedDB", async () => {
     vi.stubGlobal("indexedDB", undefined);
-    expect(await openLocalDb()).toBeNull();
+    expect(await openLocalDb("jp")).toBeNull();
   });
 
   it("is null where opening throws, fails or is blocked", async () => {
     vi.stubGlobal("indexedDB", fake);
     for (const outcome of ["throw", "error", "blocked"] as const) {
       fake.openOutcome = outcome;
-      expect(await openLocalDb()).toBeNull();
+      expect(await openLocalDb("jp")).toBeNull();
     }
   });
 
   it("creates the data store on the first open and does not upgrade again", async () => {
     vi.stubGlobal("indexedDB", fake);
-    expect(LOCAL_DB_VERSION).toBe(1);
-    expect(await openLocalDb()).toBe(fake.db);
+    expect(LOCAL_DB_VERSION).toBe(2);
+    expect(await openLocalDb("jp")).toBe(fake.db);
     expect(fake.upgrades).toEqual([0]);
     expect(fake.stores.has("data")).toBe(true);
-    await openLocalDb();
+    await openLocalDb("jp");
     expect(fake.upgrades).toEqual([0]);
+  });
+
+  it("moves a version 1 database's account rows into the server it is opened for", async () => {
+    vi.stubGlobal("indexedDB", fake);
+    fake.version = 1;
+    fake.stores.set(
+      "data",
+      new Map<string, LocalRow>(
+        [
+          row("oshi", [3]),
+          row("owned", [4, 5]),
+          row("wanted", [6]),
+          row("crystals", 80),
+          row("accounts", { jp: { owned: [1] } })
+        ].map((each) => [each.key, each])
+      )
+    );
+    const db = (await openLocalDb("en")) as unknown as IDBDatabase;
+    expect(fake.upgrades).toEqual([1]);
+    // The upgrade's own requests answer a tick later.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const rows = await readRows(db);
+    expect(rows.map((each) => each.key).sort()).toEqual(["accounts", "oshi"]);
+    const accounts = rows.find((each) => each.key === "accounts")?.value as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(accounts.jp?.owned).toEqual([1]);
+    expect(accounts.en).toMatchObject({ owned: [4, 5], wanted: [6], crystals: 80 });
+  });
+
+  it("leaves a version 1 database without account rows as it is", async () => {
+    vi.stubGlobal("indexedDB", fake);
+    fake.version = 1;
+    fake.stores.set("data", new Map([["oshi", row("oshi", [3])]]));
+    const db = (await openLocalDb("en")) as unknown as IDBDatabase;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(await readRows(db)).toEqual([row("oshi", [3])]);
   });
 
   it("closes when another tab wants a newer version", async () => {
     vi.stubGlobal("indexedDB", fake);
-    await openLocalDb();
+    await openLocalDb("jp");
     expect(fake.closed).toBe(0);
     fake.db?.onversionchange?.();
     expect(fake.closed).toBe(1);
@@ -203,7 +300,7 @@ describe("openLocalDb", () => {
 describe("rows", () => {
   it("are written in one transaction and read back", async () => {
     vi.stubGlobal("indexedDB", fake);
-    const db = (await openLocalDb()) as unknown as IDBDatabase;
+    const db = (await openLocalDb("jp")) as unknown as IDBDatabase;
     await writeRows(db, [row("oshi", [1, 2]), row("owned", [9], 5)]);
     await writeRows(db, [row("oshi", [3], 8)]);
     const rows = await readRows(db);
@@ -212,14 +309,14 @@ describe("rows", () => {
 
   it("report a failed read", async () => {
     vi.stubGlobal("indexedDB", fake);
-    const db = (await openLocalDb()) as unknown as IDBDatabase;
+    const db = (await openLocalDb("jp")) as unknown as IDBDatabase;
     fake.readFails = true;
     await expect(readRows(db)).rejects.toThrow("read failed");
   });
 
   it("report a write that aborts or fails", async () => {
     vi.stubGlobal("indexedDB", fake);
-    const db = (await openLocalDb()) as unknown as IDBDatabase;
+    const db = (await openLocalDb("jp")) as unknown as IDBDatabase;
     fake.txOutcome = "abort";
     await expect(writeRows(db, [row("oshi", [1])])).rejects.toThrow("quota");
     fake.txOutcome = "abort-silent";

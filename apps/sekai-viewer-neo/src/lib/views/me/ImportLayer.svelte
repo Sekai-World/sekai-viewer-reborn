@@ -15,6 +15,7 @@
   import { prefs } from "#lib/prefs/prefs.svelte.js";
   import { useCardIndex } from "./me-api.svelte.js";
   import { matchCards } from "./me-data.js";
+  const account = $derived(local.account(prefs.current.region));
 
   const text = useText();
   const index = useCardIndex(() => prefs.current.region);
@@ -38,11 +39,11 @@
       releasedBy: prefs.current.showUnreleased ? null : Date.now()
     })
   );
-  const owned = $derived(new Set(local.data.owned));
+  const owned = $derived(new Set(account.data.owned));
   const fresh = $derived(matches.filter((card) => !owned.has(card.id)));
 
   const add = (): void => {
-    added = local.addOwned(fresh.map((card) => card.id));
+    added = account.addOwned(fresh.map((card) => card.id));
   };
 
   // ---- restore from a backup ----
