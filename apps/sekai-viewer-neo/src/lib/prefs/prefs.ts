@@ -335,6 +335,8 @@ export const changedPrefCount = (prefs: Prefs): number =>
       );
     }
     if (key === "customFx" && prefs.motion !== "custom") return count;
+    // Your servers is not a setting Restore defaults resets (prefs.svelte.ts).
+    if (key === "playedRegions") return count;
     return count + (samePref(prefs[key], defaultPrefs[key]) ? 0 : 1);
   }, 0);
 

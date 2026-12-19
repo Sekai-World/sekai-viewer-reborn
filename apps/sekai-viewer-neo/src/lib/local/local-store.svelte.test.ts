@@ -302,6 +302,30 @@ describe("changes made before the data is read", () => {
     expect(keys).toEqual(["oshi", "viewed"]);
   });
 
+  it("change an account on top of what was read, keeping the other servers", async () => {
+    let open: (value: IDBDatabase) => void = () => {};
+    db.open.mockReturnValue(new Promise<IDBDatabase>((resolve) => (open = resolve)));
+    db.read.mockResolvedValue([
+      row("accounts", {
+        jp: { owned: [8], clears: { "1/master": { mark: 3, updatedAt: 5 } }, crystals: 300 },
+        en: { owned: [9] }
+      })
+    ]);
+    const store = await fresh();
+    store.load("jp");
+    const jp = store.account("jp");
+    jp.toggleOwned(1);
+    jp.toggleWanted(4);
+    expect(db.write).not.toHaveBeenCalled();
+    open(fakeDb);
+    await vi.waitFor(() => expect(store.loaded).toBe(true));
+    expect(jp.data.owned).toEqual([8, 1]);
+    expect(jp.data.wanted).toEqual([4]);
+    expect(jp.data.crystals).toBe(300);
+    expect(jp.data.clears["1/master"]?.mark).toBe(3);
+    expect(store.account("en").data.owned).toEqual([9]);
+  });
+
   it("are not saved when they say not to", async () => {
     let open: (value: IDBDatabase) => void = () => {};
     db.open.mockReturnValue(new Promise<IDBDatabase>((resolve) => (open = resolve)));

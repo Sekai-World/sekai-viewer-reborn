@@ -232,11 +232,25 @@ describe("openLocalDb", () => {
     expect(await openLocalDb("jp")).toBeNull();
   });
 
-  it("is null where opening throws, fails or is blocked", async () => {
+  it("is null where opening throws or fails", async () => {
     vi.stubGlobal("indexedDB", fake);
-    for (const outcome of ["throw", "error", "blocked"] as const) {
+    for (const outcome of ["throw", "error"] as const) {
       fake.openOutcome = outcome;
       expect(await openLocalDb("jp")).toBeNull();
+    }
+  });
+
+  it("waits while an older version blocks the upgrade, never falling back", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("indexedDB", fake);
+      fake.openOutcome = "blocked";
+      let settled = false;
+      void openLocalDb("jp").then(() => (settled = true));
+      await vi.runAllTimersAsync();
+      expect(settled).toBe(false);
+    } finally {
+      vi.useRealTimers();
     }
   });
 

@@ -122,6 +122,8 @@ describe("prefs", () => {
     };
     expect(changedPrefCount(changed)).toBe(4);
     expect(changedPrefCount({ ...changed, motion: "custom" })).toBe(6);
+    // Your servers is not a setting Restore defaults puts back.
+    expect(changedPrefCount({ ...changed, playedRegions: ["jp", "en"] })).toBe(4);
   });
 
   it("restores the defaults by saving them: nothing stays stored", () => {

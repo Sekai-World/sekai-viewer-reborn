@@ -12,7 +12,8 @@
   import { local } from "#lib/local/local-store.svelte.js";
   import { openLayer, pageUrl } from "#lib/layers/controller.js";
   import { navigate } from "#lib/navigate.js";
-  import { playedRegionsFor } from "#lib/prefs/prefs.js";
+  import { playedRegionsFor, regions, type Region } from "#lib/prefs/prefs.js";
+  import { DEFAULT_REGION } from "#lib/view-query.js";
   import { prefs } from "#lib/prefs/prefs.svelte.js";
   import { setRegion } from "#lib/prefs/region.js";
   import ClearsTab from "#lib/views/me/ClearsTab.svelte";
@@ -30,7 +31,23 @@
   let { data }: { data: PageData } = $props();
   const account = $derived(local.account(data.region));
   const text = useText();
-  const played = $derived(playedRegionsFor(prefs.current));
+  // The chosen servers, and the one Me shows when it is not among them (a shared link, a server
+  // taken out in Settings), so the chips always say whose account this is.
+  const played = $derived.by(() => {
+    const chosen = playedRegionsFor(prefs.current);
+    return chosen.includes(data.region)
+      ? chosen
+      : regions.filter((region) => region === data.region || chosen.includes(region));
+  });
+  /** A chip shows its server's account: the setting changes, or (when it already names that
+   * server, as on a shared link) the page goes to it. */
+  const showServer = (region: Region): void => {
+    if (prefs.current.region !== region) return setRegion(region);
+    navigate(withParam(pageUrl(), "region", region === DEFAULT_REGION ? null : region), {
+      replace: true,
+      reset: false
+    });
+  };
 
   // The first visit asks once which servers the visitor plays (Your servers).
   $effect(() => {
@@ -96,7 +113,7 @@
           {#each played as region (region)}
             <Chip
               pressed={region === data.region}
-              onclick={() => setRegion(region)}
+              onclick={() => showServer(region)}
               class="font-mono">{region.toUpperCase()}</Chip
             >
           {/each}
@@ -110,19 +127,21 @@
         onchange={setTab}
       />
       <div role="tabpanel" aria-labelledby="me-tab-{tab}" class="min-w-0">
-        {#if tab === "favorites"}
-          <FavoritesTab region={data.region} byId={index.byId} {loading} />
-        {:else if tab === "owned"}
-          <OwnedTab region={data.region} byId={index.byId} {loading} failed={index.failed} />
-        {:else if tab === "wishlist"}
-          <WishlistTab region={data.region} byId={index.byId} {loading} />
-        {:else if tab === "clears"}
-          <ClearsTab region={data.region} />
-        {:else if tab === "compare"}
-          <CompareTable region={data.region} />
-        {:else}
-          <HistoryTab region={data.region} />
-        {/if}
+        {#key data.region}
+          {#if tab === "favorites"}
+            <FavoritesTab region={data.region} byId={index.byId} {loading} />
+          {:else if tab === "owned"}
+            <OwnedTab region={data.region} byId={index.byId} {loading} failed={index.failed} />
+          {:else if tab === "wishlist"}
+            <WishlistTab region={data.region} byId={index.byId} {loading} />
+          {:else if tab === "clears"}
+            <ClearsTab region={data.region} />
+          {:else if tab === "compare"}
+            <CompareTable region={data.region} />
+          {:else}
+            <HistoryTab region={data.region} />
+          {/if}
+        {/key}
       </div>
     </div>
 

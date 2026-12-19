@@ -71,58 +71,77 @@ export class Account {
     });
   }
 
+  /**
+   * Runs a change now, or once the data is read: the change is worked out then, on top of what
+   * was read, so one made early never writes an empty account over the stored ones.
+   */
+  #change(apply: () => void): void {
+    this.#store.whenLoaded(apply);
+  }
+
   isOwned = (id: number): boolean => this.data.owned.includes(id);
-  toggleOwned = (id: number): void => {
-    const change: Partial<AccountData> = { owned: toggle(this.data.owned, id) };
-    if (this.data.ownedAddedAt[id]) {
-      const rest = { ...this.data.ownedAddedAt };
-      delete rest[id];
-      change.ownedAddedAt = rest;
-    }
-    this.#update(change);
-  };
-  /** Adds cards to owned; returns how many were new. */
-  addOwned = (ids: readonly number[], now = Date.now()): number => {
-    const fresh = ids.filter((id) => !this.data.owned.includes(id));
-    if (fresh.length === 0) return 0;
-    this.#update({
-      owned: [...this.data.owned, ...fresh],
-      ownedAddedAt: {
-        ...this.data.ownedAddedAt,
-        ...Object.fromEntries(fresh.map((id) => [id, now]))
+  toggleOwned = (id: number): void =>
+    this.#change(() => {
+      const change: Partial<AccountData> = { owned: toggle(this.data.owned, id) };
+      if (this.data.ownedAddedAt[id]) {
+        const rest = { ...this.data.ownedAddedAt };
+        delete rest[id];
+        change.ownedAddedAt = rest;
       }
+      this.#update(change);
     });
-    return fresh.length;
+  /** Adds cards to owned; returns how many were new (0 until the data is read). */
+  addOwned = (ids: readonly number[], now = Date.now()): number => {
+    let added = 0;
+    this.#change(() => {
+      const fresh = ids.filter((id) => !this.data.owned.includes(id));
+      added = fresh.length;
+      if (fresh.length === 0) return;
+      this.#update({
+        owned: [...this.data.owned, ...fresh],
+        ownedAddedAt: {
+          ...this.data.ownedAddedAt,
+          ...Object.fromEntries(fresh.map((id) => [id, now]))
+        }
+      });
+    });
+    return added;
   };
 
   /** The visitor's copy of a card, or null when they have not set one. */
   cardDetail = (id: number): CardDetail | null => this.data.cardDetails[id] ?? null;
   setCardDetail = (id: number, detail: Omit<CardDetail, "updatedAt">): void =>
-    this.#update({
-      cardDetails: { ...this.data.cardDetails, [id]: { ...detail, updatedAt: Date.now() } }
-    });
+    this.#change(() =>
+      this.#update({
+        cardDetails: { ...this.data.cardDetails, [id]: { ...detail, updatedAt: Date.now() } }
+      })
+    );
 
   clearMark = (musicId: number, difficulty: string): ClearMark | null =>
     this.data.clears[clearKey(musicId, difficulty)]?.mark ?? null;
   /** None → Clear → FC → AP → none. */
-  cycleClear = (musicId: number, difficulty: string): void => {
-    const key = clearKey(musicId, difficulty);
-    const mark = nextClearMark(this.data.clears[key]?.mark);
-    const rest = { ...this.data.clears };
-    if (mark === null) delete rest[key];
-    else rest[key] = { mark, updatedAt: Date.now() };
-    this.#update({ clears: rest });
-  };
+  cycleClear = (musicId: number, difficulty: string): void =>
+    this.#change(() => {
+      const key = clearKey(musicId, difficulty);
+      const mark = nextClearMark(this.data.clears[key]?.mark);
+      const rest = { ...this.data.clears };
+      if (mark === null) delete rest[key];
+      else rest[key] = { mark, updatedAt: Date.now() };
+      this.#update({ clears: rest });
+    });
 
   isWanted = (id: number): boolean => this.data.wanted.includes(id);
-  toggleWanted = (id: number): void => this.#update({ wanted: toggle(this.data.wanted, id) });
+  toggleWanted = (id: number): void =>
+    this.#change(() => this.#update({ wanted: toggle(this.data.wanted, id) }));
   setCrystals = (value: number | null): void =>
-    this.#update({
-      crystals:
-        value === null || !Number.isFinite(value)
-          ? null
-          : Math.min(MAX_CRYSTALS, Math.max(0, Math.floor(value)))
-    });
+    this.#change(() =>
+      this.#update({
+        crystals:
+          value === null || !Number.isFinite(value)
+            ? null
+            : Math.min(MAX_CRYSTALS, Math.max(0, Math.floor(value)))
+      })
+    );
 }
 
 /**
@@ -289,6 +308,12 @@ class LocalStore {
     ),
     read: Object.values(this.data.reading).filter((entry) => entry.read).length
   });
+
+  /** Runs `apply` now when the data is read (or on the server), else once it is. */
+  whenLoaded(apply: () => void): void {
+    if (this.loaded || !browser) apply();
+    else this.#early.push(apply);
+  }
 
   /** Records a view; safe to call from an effect (it does not track what it reads). */
   viewed = (item: Omit<Viewed, "at">): void => {

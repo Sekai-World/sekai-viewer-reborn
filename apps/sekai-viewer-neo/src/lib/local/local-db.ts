@@ -120,7 +120,9 @@ export const openLocalDb = (region: Region): Promise<IDBDatabase | null> =>
       resolve(db);
     };
     request.onerror = () => resolve(null);
-    request.onblocked = () => resolve(null);
+    // Blocked: a tab still holds an older version. It closes on `versionchange`, and the upgrade
+    // then runs and `success` follows; falling back to localStorage here would split the data.
+    request.onblocked = () => {};
   });
 
 export const readRows = (db: IDBDatabase): Promise<LocalRow[]> =>
