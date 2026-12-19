@@ -1,11 +1,19 @@
 <script lang="ts" generics="T extends string">
   // A single choice among a few options (WAI-ARIA radio group): Tab enters at the chosen option,
   // arrow keys, Home and End move and choose. The chosen mark slides between options. With
-  // `columns`, the options wrap into rows of that many.
+  // `columns`, the options wrap into rows of that many. An option naming a `character` shows
+  // their avatar before the label, and the avatars alone when a label would not fit
+  // (DESIGN.md › Game content › Characters).
 
+  import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import { hit } from "#lib/motion/hit.js";
 
-  type Option = { readonly value: T; readonly label: string; readonly lang?: string };
+  type Option = {
+    readonly value: T;
+    readonly label: string;
+    readonly lang?: string;
+    readonly character?: number;
+  };
 
   let {
     label,
@@ -25,6 +33,17 @@
 
   const perRow = $derived(Math.min(columns ?? options.length, options.length));
   const rows = $derived(Math.ceil(options.length / perRow));
+
+  // Character options: the labels show when the widest fits its column (avatar, gap, padding).
+  const avatarPx = 20;
+  const characterOptions = $derived(options.some((option) => option.character !== undefined));
+  let room = $state(0);
+  const labelWidths: number[] = $state([]);
+  const named = $derived.by(() => {
+    if (!characterOptions) return true;
+    const widest = Math.max(0, ...labelWidths.slice(0, options.length));
+    return room > 0 && widest > 0 && widest + avatarPx + 6 + 16 <= room / perRow;
+  });
 
   const buttons: HTMLButtonElement[] = $state([]);
   const index = $derived(
@@ -64,6 +83,22 @@
   style:grid-template-columns={`repeat(${perRow}, minmax(0, 1fr))`}
   {onkeydown}
 >
+  {#if characterOptions}
+    <!-- The group's width and the labels as they would show, to measure them. -->
+    <span
+      class="pointer-events-none invisible absolute inset-x-0 top-0"
+      aria-hidden="true"
+      bind:clientWidth={room}
+    ></span>
+    <span class="pointer-events-none invisible absolute top-0 left-0 flex" aria-hidden="true">
+      {#each options as option, i (option.value)}
+        <span
+          class="w-max text-[13px] font-bold whitespace-nowrap"
+          bind:clientWidth={labelWidths[i]}>{option.label}</span
+        >
+      {/each}
+    </span>
+  {/if}
   <span
     class="chamfer pointer-events-none absolute top-0 left-0 bg-brand transition-transform duration-(--dur-layer) ease-(--m-ease-spring)"
     style:width={`${100 / perRow}%`}
@@ -84,8 +119,16 @@
         mono && "font-mono",
         i === index ? "text-brand-fg" : "text-fg hover:text-hi"
       ]}
+      aria-label={option.character !== undefined && !named ? option.label : undefined}
+      title={option.character !== undefined && !named ? option.label : undefined}
       use:hit
-      onclick={() => choose(i)}>{option.label}</button
+      onclick={() => choose(i)}
+      >{#if option.character !== undefined}<span
+          class="inline-flex max-w-full items-center justify-center gap-1.5 align-middle"
+          ><CharAvatar id={option.character} size={avatarPx} />{#if named}<span class="truncate"
+              >{option.label}</span
+            >{/if}</span
+        >{:else}{option.label}{/if}</button
     >
   {/each}
 </div>

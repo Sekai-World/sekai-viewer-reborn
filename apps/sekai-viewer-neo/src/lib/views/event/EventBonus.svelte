@@ -1,11 +1,11 @@
 <script lang="ts">
   // Event › Bonus (spec III.2.c): the bonus characters and attribute, the visitor's owned cards
   // that match (full matches first) and the event's new cards.
+  import CharacterList from "#lib/components/content/CharacterList.svelte";
   import { THUMB_GRID } from "#lib/components/content/thumb-grid.js";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
-  import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Section from "#lib/components/content/Section.svelte";
-  import { attrColors, attrName, characterName } from "#lib/content-labels.js";
+  import { attrColors, attrName } from "#lib/content-labels.js";
   import { useText } from "#lib/i18n/context.js";
   import { local } from "#lib/local/local-store.svelte.js";
   import type { EventDetailData } from "#lib/server/loaders/events.js";
@@ -37,13 +37,7 @@
 
 <Section title={text().t("event.bonus.title")}>
   <div class="flex flex-wrap items-center gap-2">
-    <ul class="flex flex-wrap gap-1.5">
-      {#each data.bonus.characters as id (id)}
-        <li title={characterName(text(), id)}>
-          <CharAvatar {id} size={40} alt={characterName(text(), id)} />
-        </li>
-      {/each}
-    </ul>
+    <CharacterList ids={data.bonus.characters} size={40} class="min-w-0 flex-1 basis-60" />
     {#if data.bonus.attr}
       <span
         class="inline-flex min-h-9 items-center gap-1.5 border border-line bg-surf px-3 text-sm font-bold"

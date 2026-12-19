@@ -2,9 +2,10 @@
   // Event › Overview (spec III.2.a): the day and progress of a running event, the period, and rows
   // that lead to the other tabs and to the event's gacha, songs and virtual live. The type and the
   // time left are in the event's header, on every tab.
+  import CharacterList from "#lib/components/content/CharacterList.svelte";
   import { eventProgress, readingKey, type EventPhase } from "@platform/sekai-domain";
   import Section from "#lib/components/content/Section.svelte";
-  import { attrName, characterName } from "#lib/content-labels.js";
+  import { attrName } from "#lib/content-labels.js";
   import { formatDateTime, formatNumber } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import { local } from "#lib/local/local-store.svelte.js";
@@ -76,9 +77,11 @@
     <button type="button" class={rowClass} onclick={() => setTab("bonus")}>
       <span class="w-20 shrink-0 text-xs text-muted">{text().t("event.tab.bonus")}</span>
       <span class="flex min-w-0 flex-1 flex-col">
-        <span class="truncate font-bold"
-          >{data.bonus.characters.map((id) => characterName(text(), id)).join(" · ") || "—"}</span
-        >
+        {#if data.bonus.characters.length > 0}
+          <CharacterList ids={data.bonus.characters} size={24} class="py-0.5" />
+        {:else}
+          <span class="font-bold">—</span>
+        {/if}
         <span class="truncate text-xs text-muted">
           {#if data.bonus.attr}{text().f("event.overview.bonusAttr", {
               attr: attrName(text(), data.bonus.attr)

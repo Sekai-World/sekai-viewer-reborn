@@ -1,6 +1,8 @@
 <script lang="ts">
   // A gacha (spec III.4): what it is and until when, its pick-up cards, the real rates, how many
   // pulls a pick-up takes, what it costs, a simulated ten-pull and what it relates to.
+  import CharacterTag from "#lib/components/content/CharacterTag.svelte";
+  import CharacterList from "#lib/components/content/CharacterList.svelte";
   import { THUMB_GRID, THUMB_ROW_OF_5 } from "#lib/components/content/thumb-grid.js";
   import {
     chanceAtLeastOne,
@@ -18,7 +20,7 @@
   import OnAir from "#lib/components/content/OnAir.svelte";
   import Section from "#lib/components/content/Section.svelte";
   import StatTile from "#lib/components/content/StatTile.svelte";
-  import { characterName, rarityName } from "#lib/content-labels.js";
+  import { rarityName } from "#lib/content-labels.js";
   import { assets } from "#lib/data/assets.js";
   import { formatDateTime, formatNumber, formatPercent, remaining } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
@@ -95,15 +97,13 @@
   const rated = $derived(
     data.pickups.filter((card): card is GachaPoolCard => card.chance !== null)
   );
-  const oshiNames = $derived(
-    [
-      ...new Set(
-        data.pickups
-          .map((card) => card.characterId)
-          .filter((id): id is number => id !== null && local.isOshi(id))
-      )
-    ].map((id) => characterName(text(), id))
-  );
+  const oshiIds = $derived([
+    ...new Set(
+      data.pickups
+        .map((card) => card.characterId)
+        .filter((id): id is number => id !== null && local.isOshi(id))
+    )
+  ]);
 
   // How many pulls for a pick-up: the choice lives in the view's URL.
   const pullOptions = ["10", "50", "100", "200", "300"] as const;
@@ -260,11 +260,19 @@
 
   {#if data.pickups.length > 0}
     <Section title={text().t("gacha.pickups")}>
-      <p class="text-xs text-muted">
-        {oshiNames.length > 0
-          ? text().f("gacha.oshiIn", { names: oshiNames.join(" · ") })
-          : text().t("gacha.noOshi")}
-      </p>
+      {#if oshiIds.length > 0}
+        <div class="flex items-center gap-2 text-xs text-muted">
+          <span class="shrink-0">{text().t("gacha.oshiIn")}</span>
+          <CharacterList
+            ids={oshiIds}
+            size={20}
+            nameClass="text-xs font-bold text-fg"
+            class="flex-1"
+          />
+        </div>
+      {:else}
+        <p class="text-xs text-muted">{text().t("gacha.noOshi")}</p>
+      {/if}
       <ul class={[THUMB_GRID, "gap-2"]}>
         {#each data.pickups as card (card.id)}
           {@const oshi = card.characterId !== null && local.isOshi(card.characterId)}
@@ -280,8 +288,11 @@
                 >UP</span
               >
             </LayerLink>
-            <span class="truncate text-xs font-bold">{characterName(text(), card.characterId)}</span
-            >
+            {#if card.characterId}<CharacterTag
+                id={card.characterId}
+                size={16}
+                class="text-xs font-bold"
+              />{/if}
             {#if card.chance !== null}
               <span class="font-mono text-[11px] text-muted"
                 >{text().f("gacha.perPull", { rate: percent(card.chance) })}</span

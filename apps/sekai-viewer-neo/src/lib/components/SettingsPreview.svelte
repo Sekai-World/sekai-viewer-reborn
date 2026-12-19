@@ -4,6 +4,7 @@
   // the accent, a story line in the story text size, the next unreleased card as the spoiler
   // setting shows it, and the next virtual live show with its reminder. The data is the server's
   // public schedule (/api/schedule/<region>), fetched in the browser.
+  import CharacterTag from "#lib/components/content/CharacterTag.svelte";
   import { viewHref } from "#lib/prefs/view-url.js";
   import OnAir from "./content/OnAir.svelte";
   import CardThumb from "./content/CardThumb.svelte";
@@ -128,9 +129,10 @@
         <CardThumb {card} class="w-16 shrink-0" alt="" />
         <span class="flex min-w-0 flex-1 flex-col gap-1">
           <span class="truncate text-sm font-bold">{card.prefix}</span>
-          <span class="truncate text-xs text-muted"
-            >{characterName(text(), card.characterId)} · {rarityName(text(), card.rarity)}</span
-          >
+          <span class="flex min-w-0 items-center gap-1 text-xs text-muted">
+            {#if card.characterId}<CharacterTag id={card.characterId} size={16} />{/if}
+            <span class="shrink-0">· {rarityName(text(), card.rarity)}</span>
+          </span>
           <span class="self-start border border-now px-1 font-mono text-[10px] font-bold text-now"
             >{text().t("settings.preview.new")}</span
           >

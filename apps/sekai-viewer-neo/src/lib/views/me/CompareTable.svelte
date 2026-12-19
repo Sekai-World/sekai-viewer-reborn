@@ -1,9 +1,10 @@
 <script lang="ts">
   // Me › Compare: up to three cards side by side; ▲ marks the highest value of a row.
+  import CharacterTag from "#lib/components/content/CharacterTag.svelte";
   import type { Region } from "@platform/sekai-domain";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
-  import { attrName, characterName, skillName } from "#lib/content-labels.js";
+  import { attrName, skillName } from "#lib/content-labels.js";
   import { formatDate, formatNumber } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import { local } from "#lib/local/local-store.svelte.js";
@@ -145,9 +146,11 @@
                 <CardThumb {card} region={thumbRegion} alt={card.prefix} />
               </LayerLink>
               <span class="line-clamp-2 text-xs font-bold">{card.prefix}</span>
-              <span class="truncate text-[11px] text-muted"
-                >{characterName(text(), card.characterId)}</span
-              >
+              {#if card.characterId}<CharacterTag
+                  id={card.characterId}
+                  size={16}
+                  class="text-[11px] text-muted"
+                />{/if}
               <button
                 type="button"
                 class="self-start text-[11px] font-bold text-hi hover:underline"

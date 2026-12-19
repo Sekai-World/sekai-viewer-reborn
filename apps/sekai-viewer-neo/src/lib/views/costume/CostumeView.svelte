@@ -1,12 +1,11 @@
 <script lang="ts">
   // A 3D outfit: its name, designer and release, who wears it, and its parts in the chosen
   // color (`?color=`), each with the characters who wear that part and how it is obtained.
+  import CharacterList from "#lib/components/content/CharacterList.svelte";
   import NotOut from "#lib/components/content/NotOut.svelte";
   import { isUnreleased } from "#lib/spoilers.js";
-  import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
   import Section from "#lib/components/content/Section.svelte";
-  import { characterName } from "#lib/content-labels.js";
   import { assets } from "#lib/data/assets.js";
   import { formatDate } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
@@ -65,15 +64,7 @@
 
   {#if costume.characterIds.length > 0}
     <Section title={text().t("costume.characters")}>
-      <ul class="flex flex-wrap gap-2">
-        {#each costume.characterIds as id (id)}
-          <li>
-            <a href={`/characters?c=${id}`} class="block" title={characterName(text(), id)}>
-              <CharAvatar {id} size={36} alt={characterName(text(), id)} />
-            </a>
-          </li>
-        {/each}
-      </ul>
+      <CharacterList ids={costume.characterIds} size={36} link />
     </Section>
   {/if}
 
@@ -100,11 +91,7 @@
           />
           <span class="flex min-w-0 flex-1 flex-col gap-1">
             <span class="text-xs font-bold text-muted">{partName(part.partType)}</span>
-            <span class="flex flex-wrap gap-1">
-              {#each part.characterIds as id (id)}
-                <CharAvatar {id} size={24} alt={characterName(text(), id)} />
-              {/each}
-            </span>
+            <CharacterList ids={part.characterIds} size={24} nameClass="text-xs font-bold" />
             {#if part.howToObtain}
               <span class="text-xs text-pretty">{part.howToObtain}</span>
             {/if}

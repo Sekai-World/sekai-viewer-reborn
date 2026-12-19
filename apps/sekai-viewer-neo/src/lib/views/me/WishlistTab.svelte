@@ -1,11 +1,11 @@
 <script lang="ts">
   // Me › Want: the visitor's crystals, then each running gacha that holds wanted cards with the
   // chance of pulling them with those crystals, then the wanted cards no gacha holds now.
+  import CharacterTag from "#lib/components/content/CharacterTag.svelte";
   import { chanceAtLeastOne, pullTarget, type Region } from "@platform/sekai-domain";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
   import Countdown from "#lib/components/content/Countdown.svelte";
   import Section from "#lib/components/content/Section.svelte";
-  import { characterName } from "#lib/content-labels.js";
   import { formatPercent } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import { MAX_CRYSTALS } from "#lib/local/local-data.js";
@@ -202,9 +202,11 @@
                   <CardThumb {card} region={thumbRegion} alt="" class="w-12 shrink-0" />
                   <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span class="truncate text-sm font-bold">{card.prefix}</span>
-                    <span class="truncate text-xs text-muted"
-                      >{characterName(text(), card.characterId)}</span
-                    >
+                    {#if card.characterId}<CharacterTag
+                        id={card.characterId}
+                        size={16}
+                        class="text-xs text-muted"
+                      />{/if}
                   </span>
                 </LayerLink>
               </li>

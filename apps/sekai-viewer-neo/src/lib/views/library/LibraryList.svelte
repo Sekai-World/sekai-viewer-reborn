@@ -1,6 +1,7 @@
 <script lang="ts">
   // One library category (spec II.4): a dense list on phones and a sortable table on desktops;
   // image categories as grids. `/library?cat=…&sort=…&order=…&q=…&<filters>`.
+  import CharacterTag from "#lib/components/content/CharacterTag.svelte";
   import NotOut from "#lib/components/content/NotOut.svelte";
   import { eventUnreleased, isUnreleased } from "#lib/spoilers.js";
   import sortIcon from "@iconify-icons/mdi/swap-vertical";
@@ -17,14 +18,12 @@
   import { PLAY_ALL_MAX } from "#lib/audio/queue.js";
   import Icon from "#lib/components/Icon.svelte";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
-  import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
   import UnitIcon from "#lib/components/content/UnitIcon.svelte";
   import CharacterPicker from "../characters/CharacterPicker.svelte";
   import {
     attrIcon,
     attrName,
-    characterName,
     eventTypeName,
     rarityName,
     skillIcon,
@@ -582,10 +581,11 @@
                     )}{#if isUnreleased(card)}<NotOut class="ml-2 align-middle" />{/if}</td
                   >
                   <td class="{tdClass} whitespace-nowrap">
-                    <span class="inline-flex items-center gap-1.5">
-                      {#if card.characterId}<CharAvatar id={card.characterId} size={22} />{/if}
-                      {characterName(text(), card.characterId)}
-                    </span>
+                    {#if card.characterId}<CharacterTag
+                        id={card.characterId}
+                        size={22}
+                        whole
+                      />{:else}—{/if}
                   </td>
                   <td class="{tdClass} whitespace-nowrap font-mono"
                     >{rarityName(text(), card.rarity)}</td

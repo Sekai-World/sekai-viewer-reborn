@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CharacterTag from "#lib/components/content/CharacterTag.svelte";
   import NotOut from "#lib/components/content/NotOut.svelte";
   import { isUnreleased } from "#lib/spoilers.js";
   import cakeIcon from "@iconify-icons/mdi/cake-variant";
@@ -445,8 +446,7 @@
                   class="flex min-h-12 items-center gap-3 bg-surf px-3 py-1.5 hover:text-hi"
                   data-sveltekit-reset="false"
                 >
-                  <CharAvatar id={mate} size={32} />
-                  <span class="truncate text-sm font-bold">{characterName(text(), mate)}</span>
+                  <CharacterTag id={mate} size={32} class="gap-x-3 text-sm font-bold" />
                 </a>
               </li>
             {/each}

@@ -670,6 +670,17 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   covers every attribute matches each), in the Library's events list and in All.
 - These list filters (events `attr`, virtual lives `character`) need master-api with #223;
   older servers ignore them and return the whole list.
+- Characters: wherever a character is named, their round avatar (`CharAvatar`) comes with the
+  name where the whole name fits, and alone where it does not, named in its alt text and
+  tooltip; a name is never cut short. One character is a `CharacterTag` (its name drops to a
+  clipped second line when the room runs out; `whole` in table cells, whose column grows to the
+  name; `nameFrom` to show the name only from a breakpoint; `stack` puts the name under a large
+  avatar, as on unit and oshi tiles). Several on one line are a `CharacterList`: names when the
+  whole line fits (measured as the room changes), otherwise the avatars alone. `Segmented`
+  options take a `character` and follow the same rule (Now's oshi tabs). Plain text stays where
+  an avatar cannot go or adds nothing: headings and titles, sentences (reminders,
+  confirmations), story speaker names, the search history's labels. The 26-character pickers,
+  the story cast filter and a song's overlapping singer avatars are already the narrow case.
 - On phones an icon stands in for text wherever the game has one, unless the text is needed:
   units, attributes and skills in list rows and filters, with the name as alt text and tooltip.
   From sm the name follows the icon. The desktop tables keep icon and name.
@@ -691,8 +702,9 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   `/api/available/…`). The check runs in the browser; server-rendered pages never fold.
 - Game data shaping and formulas (power, skills, gacha rates, event points, schedules) live in
   `@platform/sekai-domain`, with tests; the app's loaders call it.
-- Shared content parts live in `src/lib/components/content/`: `CardThumb`, `CharAvatar`, `UnitIcon`,
-  `Chip`, `Tabs`, `Section`, `StatTile`, `Hero`, `OnAir`, `EventArt`.
+- Shared content parts live in `src/lib/components/content/`: `CardThumb`, `CharAvatar`,
+  `CharacterTag`, `CharacterList`, `UnitIcon`, `Chip`, `Tabs`, `Section`, `StatTile`, `Hero`,
+  `OnAir`, `EventArt`.
 - Figures and skills carry the game's own marks where it has them: the total power microphone
   (`thumbnail/total_power`) and the skill-type icons taken from the game's UI
   (`src/lib/assets/game-icons/`), in `StatTile` before the value.

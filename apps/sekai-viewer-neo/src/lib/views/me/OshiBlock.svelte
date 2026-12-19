@@ -2,6 +2,7 @@
   // Me › My oshi (spec II.5): avatars on phones; on desktops a band with each oshi's newest card
   // and birthday, and the backup buttons (D4). "+" opens the picker layer over Me; each oshi has
   // a remove button that asks once before taking the character out.
+  import CharacterTag from "#lib/components/content/CharacterTag.svelte";
   import { daysUntil, regionTimeZones, type MonthDay, type Region } from "@platform/sekai-domain";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import { characterName } from "#lib/content-labels.js";
@@ -66,13 +67,16 @@
         <li class="relative">
           <a
             href={`/characters?c=${id}`}
-            class="press flex w-16 flex-col items-center gap-1 hover:text-hi"
+            class="press flex w-16 flex-col items-center hover:text-hi"
             use:hit
           >
-            <CharAvatar {id} size={48} selected={removing === id} />
-            <span class="w-full truncate text-center text-xs font-bold"
-              >{characterName(text(), id)}</span
-            >
+            <CharacterTag
+              {id}
+              size={48}
+              stack
+              selected={removing === id}
+              class="w-full text-xs font-bold"
+            />
           </a>
           {@render removeButton(id, "right-0.5 top-0 border-line bg-surf text-muted")}
         </li>

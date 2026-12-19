@@ -102,7 +102,8 @@
         label={text().t("now.oshi.title")}
         options={local.data.oshi.map((id) => ({
           value: String(id),
-          label: characterName(text(), id)
+          label: characterName(text(), id),
+          character: id
         }))}
         value={String(oshi)}
         onchange={(value) => (picked = Number(value))}

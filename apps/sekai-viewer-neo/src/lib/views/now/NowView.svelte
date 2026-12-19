@@ -2,8 +2,8 @@
   // Now (spec II.1, desktop D1): the event on air (or the latest and the next), quick ways into
   // it, what runs at the same time, your oshi, what's coming, and on desktops
   // the week timeline.
+  import CharacterList from "#lib/components/content/CharacterList.svelte";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
-  import { characterName } from "#lib/content-labels.js";
   import { formatDateTime, formatMonthDay, formatTime, remaining } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import { local } from "#lib/local/local-store.svelte.js";
@@ -230,11 +230,10 @@
                 ></span>
                 <span class="flex min-w-0 flex-1 flex-col">
                   <span class="text-[11px] text-muted">{kindLabels[item.kind]}</span>
-                  {#if item.kind !== "cards"}
-                    {@const names =
-                      item.kind === "birthday"
-                        ? (item.characterIds ?? []).map((id) => characterName(text(), id))
-                        : [item.name ?? "", ...item.others]}
+                  {#if item.kind === "birthday"}
+                    <CharacterList ids={item.characterIds ?? []} size={20} class="pt-0.5" />
+                  {:else if item.kind !== "cards"}
+                    {@const names = [item.name ?? "", ...item.others]}
                     <span class="flex min-w-0 items-baseline gap-1.5" title={names.join(", ")}>
                       <span class="truncate text-sm font-bold">{names.join(", ")}</span>
                       {#if item.count > 1}<span class="shrink-0 font-mono text-xs text-muted"

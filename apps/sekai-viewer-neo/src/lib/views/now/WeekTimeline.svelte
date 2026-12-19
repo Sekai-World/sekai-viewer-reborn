@@ -1,7 +1,7 @@
 <script lang="ts">
   // The week around today (desktop D1): lanes of events and gachas as long notes, virtual lives
   // and birthdays as short notes, and the accent NOW line as the judgment line (spec V).
-  import { characterColor } from "@platform/sekai-domain";
+  import CharacterTag from "#lib/components/content/CharacterTag.svelte";
   import { characterName } from "#lib/content-labels.js";
   import { formatDateTime, formatMonthDay, formatTime } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
@@ -147,12 +147,7 @@
               name: characterName(text(), birthday.characterId)
             })}
           >
-            <span
-              class="size-2.5 rounded-full"
-              style:background={characterColor(birthday.characterId)}
-              aria-hidden="true"
-            ></span>
-            {characterName(text(), birthday.characterId)}
+            <CharacterTag id={birthday.characterId} size={20} />
           </li>
         {/each}
       </ul>

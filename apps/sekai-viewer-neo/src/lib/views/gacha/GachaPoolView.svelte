@@ -1,6 +1,7 @@
 <script lang="ts">
   // Every card of a gacha with its chance per pull (spec III.5): the rarity split, filters for
   // the visitor's oshi and the cards they miss, and Have/Missing toggles that write to Me › Owned.
+  import CharacterTag from "#lib/components/content/CharacterTag.svelte";
   import { chanceAtLeastOne, pullTarget, rarityRank, type PoolCard } from "@platform/sekai-domain";
   import { CARD_PAGE_SIZE } from "#lib/card-paging.js";
   import Segmented from "#lib/components/Segmented.svelte";
@@ -404,10 +405,15 @@
                 <CardThumb {card} {region} alt="" ring={oshi} class="w-12 shrink-0" />
                 <span class="flex min-w-0 flex-1 flex-col">
                   <span class="truncate text-sm font-bold">{card.prefix}</span>
-                  <span class="truncate text-xs text-muted"
-                    >{characterName(text(), card.characterId)} · {attrName(text(), card.attr)}{oshi
-                      ? ` · ${text().t("gacha.pool.oshiTag")}`
-                      : ""}</span
+                  <span class="flex min-w-0 items-center gap-1 text-xs text-muted"
+                    >{#if card.characterId}<CharacterTag
+                        id={card.characterId}
+                        size={16}
+                      />{/if}<span class="shrink-0"
+                      >· {attrName(text(), card.attr)}{oshi
+                        ? ` · ${text().t("gacha.pool.oshiTag")}`
+                        : ""}</span
+                    ></span
                   >
                 </span>
                 <span class={["shrink-0 font-mono text-sm font-bold", card.pickup && "text-hi"]}
@@ -454,7 +460,12 @@
                   >
                 </td>
                 <td class="px-2 py-1.5 whitespace-nowrap">
-                  {characterName(text(), card.characterId)}
+                  {#if card.characterId}<CharacterTag
+                      id={card.characterId}
+                      size={18}
+                      whole
+                      class="align-middle"
+                    />{/if}
                   {#if oshi}<span class="ml-1 bg-brand px-1 text-[10px] font-bold text-brand-fg"
                       >{text().t("gacha.pool.oshiTag")}</span
                     >{/if}

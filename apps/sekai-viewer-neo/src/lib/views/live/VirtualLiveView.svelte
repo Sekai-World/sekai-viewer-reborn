@@ -1,6 +1,7 @@
 <script lang="ts">
   // A virtual live (spec III.6): its next show with a countdown and a reminder, every show by day
   // in the visitor's time or the server's, the setlist, the cheer items and the rewards.
+  import CharacterList from "#lib/components/content/CharacterList.svelte";
   import {
     dayKey,
     expandWeeklyShows,
@@ -193,11 +194,7 @@
         {#if showLength}· {text().f("live.showLength", { minutes: showLength })}{/if}
       </p>
       {#if live.characterIds.length > 0}
-        <ul class="flex flex-wrap gap-1" aria-label={text().t("live.cast")}>
-          {#each live.characterIds as id (id)}
-            <li><CharAvatar {id} size={28} alt={characterName(text(), id)} /></li>
-          {/each}
-        </ul>
+        <CharacterList ids={live.characterIds} size={28} label={text().t("live.cast")} />
       {/if}
       {#if now.current !== null && (live.startAt || live.endAt)}
         <p class="font-mono text-xs text-muted">

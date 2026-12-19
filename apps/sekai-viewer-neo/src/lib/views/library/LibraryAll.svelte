@@ -3,13 +3,13 @@
   // (characters, attribute) and the search field's text; the query lives in the URL
   // (`/library?c=17,20&attr=cute&q=…`). Results: a few of every kind that matches, each
   // leading to its category for the rest (`src/lib/server/loaders/find.ts`).
+  import CharacterTag from "#lib/components/content/CharacterTag.svelte";
   import NotOut from "#lib/components/content/NotOut.svelte";
   import { isUnreleased } from "#lib/spoilers.js";
   import close from "@iconify-icons/mdi/close";
   import { cardAttributes } from "@platform/sekai-domain";
   import Icon from "#lib/components/Icon.svelte";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
-  import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
   import Section from "#lib/components/content/Section.svelte";
   import { THUMB_GRID } from "#lib/components/content/thumb-grid.js";
@@ -233,8 +233,7 @@
                 href={`/characters?c=${id}`}
                 class="flex min-h-11 min-w-0 flex-1 items-center gap-3 hover:text-hi"
               >
-                <CharAvatar {id} size={36} />
-                <span class="truncate font-bold">{characterName(text(), id)}</span>
+                <CharacterTag {id} size={36} class="gap-x-3 font-bold" />
               </a>
               <a
                 href={`/characters?c=${id}&tab=story`}

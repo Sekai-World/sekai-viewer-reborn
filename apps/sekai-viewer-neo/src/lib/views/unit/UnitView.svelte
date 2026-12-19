@@ -1,14 +1,13 @@
 <script lang="ts">
   // A unit: its profile, its members (each opens the character), its newest events, cards and
   // songs (each with the Library's list of the unit), its newest virtual lives and its unit story.
+  import CharacterTag from "#lib/components/content/CharacterTag.svelte";
   import { storyPath, unitColorByCode } from "@platform/sekai-domain";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
-  import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Hero from "#lib/components/content/Hero.svelte";
   import NotOut from "#lib/components/content/NotOut.svelte";
   import Section from "#lib/components/content/Section.svelte";
   import { THUMB_GRID } from "#lib/components/content/thumb-grid.js";
-  import { characterName } from "#lib/content-labels.js";
   import { assets } from "#lib/data/assets.js";
   import { formatDate, formatNumber } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
@@ -55,10 +54,9 @@
         <li>
           <a
             href={`/characters?c=${id}`}
-            class="flex flex-col items-center gap-1.5 text-center text-xs font-bold hover:text-hi"
+            class="flex flex-col items-center text-xs font-bold hover:text-hi"
           >
-            <CharAvatar {id} size={56} />
-            {characterName(text(), id)}
+            <CharacterTag {id} size={56} stack class="w-full" />
           </a>
         </li>
       {/each}

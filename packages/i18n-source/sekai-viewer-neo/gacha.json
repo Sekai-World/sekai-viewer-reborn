@@ -41,7 +41,7 @@
   "gacha.note.boosted": "Pick-up cards have a higher rate within their rarity.",
   "gacha.note.floor": "At least {rarity} every pull.",
   "gacha.note.guarantee": "If a ten-pull has no {rarity} or higher, its 10th card is drawn again from the guarantee rates.",
-  "gacha.oshiIn": "Has your oshi: {names}",
+  "gacha.oshiIn": "Has your oshi",
   "gacha.perPull": "{rate} a pull",
   "gacha.pickups": "Pick-up cards",
   "gacha.pool.all": "All",

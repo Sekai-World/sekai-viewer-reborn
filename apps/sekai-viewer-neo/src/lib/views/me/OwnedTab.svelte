@@ -1,10 +1,11 @@
 <script lang="ts">
   // Me › Owned: every owned card as a toggle. Cards switched off stay in view (to switch back)
   // until the visitor leaves; cards added in bulk carry a "New" mark until toggled.
+  import CharacterTag from "#lib/components/content/CharacterTag.svelte";
   import { THUMB_GRID } from "#lib/components/content/thumb-grid.js";
   import { untrack } from "svelte";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
-  import { characterName, rarityName } from "#lib/content-labels.js";
+  import { rarityName } from "#lib/content-labels.js";
   import { useText } from "#lib/i18n/context.js";
   import { openLayer } from "#lib/layers/controller.js";
   import { local } from "#lib/local/local-store.svelte.js";
@@ -107,9 +108,11 @@
                 owned ? "bg-brand text-brand-fg" : "bg-surf text-muted ring-1 ring-line2 ring-inset"
               ]}>{owned ? text().t("me.owned.owned") : text().t("me.owned.notOwned")}</span
             >
-            <span class="truncate text-[11px] text-muted group-hover:text-hi"
-              >{characterName(text(), card.characterId)}</span
-            >
+            {#if card.characterId}<CharacterTag
+                id={card.characterId}
+                size={16}
+                class="text-[11px] text-muted group-hover:text-hi"
+              />{/if}
           </button>
         </li>
       {/each}

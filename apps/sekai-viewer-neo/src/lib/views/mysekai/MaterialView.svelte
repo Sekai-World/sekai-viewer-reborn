@@ -1,15 +1,14 @@
 <script lang="ts">
   // A MySekai material: what it is, where it is gathered, whose it is, and the fixtures it
   // builds (with how many each takes).
+  import CharacterTag from "#lib/components/content/CharacterTag.svelte";
   import {
     mysekaiFixturePath,
     mysekaiMaterialPath,
     mysekaiMaterialTab
   } from "@platform/sekai-domain";
-  import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Section from "#lib/components/content/Section.svelte";
   import { FIXTURE_GRID } from "#lib/components/content/thumb-grid.js";
-  import { characterName } from "#lib/content-labels.js";
   import { formatNumber } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import { hit } from "#lib/motion/hit.js";
@@ -84,10 +83,9 @@
           <li>
             <a
               href={`/characters?c=${id}`}
-              class="flex items-center gap-2 text-sm font-bold hover:text-hi"
+              class="flex items-center text-sm font-bold hover:text-hi"
             >
-              <CharAvatar {id} size={36} />
-              {characterName(text(), id)}
+              <CharacterTag {id} size={36} class="gap-x-2" />
             </a>
           </li>
         {/each}
