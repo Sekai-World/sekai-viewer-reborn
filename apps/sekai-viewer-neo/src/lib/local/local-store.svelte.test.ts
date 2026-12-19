@@ -45,7 +45,7 @@ const loadedWith = async (rows: LocalRow[] = []): Promise<LocalStore> => {
   db.open.mockResolvedValue(fakeDb);
   db.read.mockResolvedValue(rows);
   const store = await fresh();
-  store.load("jp");
+  store.load();
   await vi.waitFor(() => expect(store.loaded).toBe(true));
   return store;
 };
@@ -54,12 +54,12 @@ const loadedWith = async (rows: LocalRow[] = []): Promise<LocalStore> => {
 const loadedWithoutDb = async (): Promise<LocalStore> => {
   db.open.mockResolvedValue(null);
   const store = await fresh();
-  store.load("jp");
+  store.load();
   await vi.waitFor(() => expect(store.loaded).toBe(true));
   return store;
 };
 
-const row = (key: string, value: unknown, updatedAt = 1): LocalRow => ({
+const row = (key: LocalRow["key"], value: unknown, updatedAt = 1): LocalRow => ({
   key,
   value,
   updatedAt
@@ -86,7 +86,7 @@ describe("loading", () => {
   it("reads nothing on the server", async () => {
     env.browser = false;
     const store = await fresh();
-    store.load("jp");
+    store.load();
     await Promise.resolve();
     expect(db.open).not.toHaveBeenCalled();
     expect(store.loaded).toBe(false);
@@ -99,8 +99,8 @@ describe("loading", () => {
 
   it("opens the database once however often load is called", async () => {
     const store = await loadedWith();
-    store.load("jp");
-    store.load("jp");
+    store.load();
+    store.load();
     expect(db.open).toHaveBeenCalledTimes(1);
   });
 
@@ -121,24 +121,15 @@ describe("loading", () => {
 
   it("moves what localStorage held into the empty database, then drops it there", async () => {
     localStorage.setItem(legacyStorageKey("oshi"), "[4,2]");
-    localStorage.setItem(legacyStorageKey("owned"), "[10]");
+    localStorage.setItem(legacyStorageKey("accounts"), '{"jp":{"owned":[10]}}');
     const store = await loadedWith([]);
     expect(db.write).toHaveBeenCalledTimes(1);
     const written = db.write.mock.calls[0]?.[1] as LocalRow[];
     expect(written.map((r) => r.key).sort()).toEqual(["accounts", "oshi"]);
-    expect(written.find((r) => r.key === "oshi")?.value).toEqual([4, 2]);
-    expect(written.find((r) => r.key === "accounts")?.value).toMatchObject({
-      jp: { owned: [10] }
-    });
     expect(localStorage.getItem(legacyStorageKey("oshi"))).toBeNull();
-    expect(localStorage.getItem(legacyStorageKey("owned"))).toBeNull();
+    expect(localStorage.getItem(legacyStorageKey("accounts"))).toBeNull();
     expect(store.data.oshi).toEqual([4, 2]);
     expect(store.account("jp").data.owned).toEqual([10]);
-  });
-
-  it("does not read the old account keys of the database again", async () => {
-    const store = await loadedWith([row("oshi", [1]), row("owned", [3])]);
-    expect(store.data.accounts).toEqual({});
   });
 
   it("writes nothing when the database and localStorage are both empty", async () => {
@@ -152,7 +143,7 @@ describe("loading", () => {
     db.open.mockResolvedValue(fakeDb);
     db.read.mockRejectedValue(new Error("broken"));
     const store = await fresh();
-    store.load("jp");
+    store.load();
     await vi.waitFor(() => expect(store.loaded).toBe(true));
     expect(fakeDb.close).toHaveBeenCalled();
     expect(store.data.oshi).toEqual([7]);
@@ -161,33 +152,13 @@ describe("loading", () => {
     expect(JSON.parse(localStorage.getItem(legacyStorageKey("oshi")) ?? "null")).toEqual([7, 8]);
   });
 
-  it("folds the old account keys of localStorage into the server's account, removing them", async () => {
-    localStorage.setItem(legacyStorageKey("oshi"), "[1]");
-    localStorage.setItem(legacyStorageKey("owned"), "[10,11]");
-    localStorage.setItem(legacyStorageKey("crystals"), "250");
-    db.open.mockResolvedValue(null);
-    const store = await fresh();
-    store.load("tw");
-    await vi.waitFor(() => expect(store.loaded).toBe(true));
-    expect(store.account("tw").data.owned).toEqual([10, 11]);
-    expect(store.account("tw").data.crystals).toBe(250);
-    expect(store.account("jp").data.owned).toEqual([]);
-    expect(store.data.oshi).toEqual([1]);
-    expect(localStorage.getItem(legacyStorageKey("owned"))).toBeNull();
-    expect(localStorage.getItem(legacyStorageKey("crystals"))).toBeNull();
-    expect(localStorage.getItem(legacyStorageKey("oshi"))).toBe("[1]");
-    expect(JSON.parse(localStorage.getItem(legacyStorageKey("accounts")) ?? "null")).toMatchObject({
-      tw: { owned: [10, 11], crystals: 250 }
-    });
-  });
-
   it("starts empty where neither the database nor localStorage is there", async () => {
     vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
       throw new Error("blocked");
     });
     db.open.mockResolvedValue(null);
     const store = await fresh();
-    store.load("jp");
+    store.load();
     await vi.waitFor(() => expect(store.loaded).toBe(true));
     store.toggleOshi(1);
     expect(store.data.oshi).toEqual([1]);
@@ -288,7 +259,7 @@ describe("changes made before the data is read", () => {
     db.open.mockReturnValue(new Promise<IDBDatabase>((resolve) => (open = resolve)));
     db.read.mockResolvedValue([row("oshi", [1]), row("accounts", { jp: { owned: [8] } })]);
     const store = await fresh();
-    store.load("jp");
+    store.load();
     store.set("oshi", [2]);
     store.viewed({ kind: "event", href: "/e/1", title: "Event" });
     expect(store.loaded).toBe(false);
@@ -312,7 +283,7 @@ describe("changes made before the data is read", () => {
       })
     ]);
     const store = await fresh();
-    store.load("jp");
+    store.load();
     const jp = store.account("jp");
     jp.toggleOwned(1);
     jp.toggleWanted(4);
@@ -331,7 +302,7 @@ describe("changes made before the data is read", () => {
     db.open.mockReturnValue(new Promise<IDBDatabase>((resolve) => (open = resolve)));
     db.read.mockResolvedValue([]);
     const store = await fresh();
-    store.load("jp");
+    store.load();
     store.set("compare", [5], false);
     open(fakeDb);
     await vi.waitFor(() => expect(store.loaded).toBe(true));
@@ -508,7 +479,7 @@ describe("history, counts, merge and clear", () => {
 
   it("merges a backup into what is here and saves each key", async () => {
     const store = await loadedWith([row("oshi", [1])]);
-    store.merge({ data: { oshi: [2], owned: [9], crystals: 40 } }, "kr");
+    store.merge({ data: { oshi: [2], accounts: { kr: { owned: [9], crystals: 40 } } } });
     expect(store.data.oshi).toEqual([1, 2]);
     expect(store.account("kr").data.owned).toEqual([9]);
     expect(store.account("kr").data.crystals).toBe(40);

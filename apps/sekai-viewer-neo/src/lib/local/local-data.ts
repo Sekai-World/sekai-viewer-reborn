@@ -114,11 +114,7 @@ export const emptyLocalData = (): LocalData => ({
 });
 
 export const localDataKeys = Object.keys(emptyLocalData()) as (keyof LocalData)[];
-/**
- * The keys an account's data had before it was kept per server (one set for every server):
- * stored rows and backups that still have them are moved into one server's account.
- */
-export const accountKeys = Object.keys(emptyAccount()) as (keyof AccountData)[];
+const accountKeys = Object.keys(emptyAccount()) as (keyof AccountData)[];
 
 export const MAX_COMPARE = 3;
 export const MAX_VIEWED = 30;
@@ -234,17 +230,13 @@ const parseAccountField = <K extends keyof AccountData>(key: K, raw: unknown): A
   }
 };
 
-/** An account read from `source`, which holds its fields (a stored account, or an old backup). */
-export const parseAccount = (source: unknown): AccountData => {
+/** A stored account, its malformed fields at their defaults. */
+const parseAccount = (source: unknown): AccountData => {
   const record = isRecord(source) ? source : {};
   return Object.fromEntries(
     accountKeys.map((key) => [key, parseAccountField(key, record[key])])
   ) as AccountData;
 };
-
-/** Whether `source` holds any account field (stored rows or a backup from before servers). */
-export const hasAccountFields = (source: Record<string, unknown>): boolean =>
-  accountKeys.some((key) => source[key] !== undefined);
 
 const parseAccounts = (raw: unknown): Accounts => {
   if (!isRecord(raw)) return {};
@@ -305,26 +297,21 @@ export const mergeAccount = (current: AccountData, other: AccountData): AccountD
   crystals: current.crystals ?? other.crystals
 });
 
-/** `accounts` with `account` merged into `region`'s. */
-export const withAccount = (accounts: Accounts, region: Region, account: AccountData): Accounts => {
-  const here = accounts[region];
-  return { ...accounts, [region]: here ? mergeAccount(here, account) : account };
-};
-
 /**
  * Restores a backup into `current`: lists are merged and nothing already here is overwritten,
- * except dated records (card details, clears), where the newer of the two stays. A backup from
- * before accounts were kept per server goes into `region`'s account.
+ * except dated records (card details, clears), where the newer of the two stays. Accounts merge
+ * server by server.
  */
-export const mergeBackup = (current: LocalData, backup: unknown, region: Region): LocalData => {
+export const mergeBackup = (current: LocalData, backup: unknown): LocalData => {
   const source = isRecord(backup) && isRecord(backup.data) ? backup.data : backup;
   if (!isRecord(source)) return current;
   const read = <K extends keyof LocalData>(key: K): LocalData[K] => parseStored(key, source[key]);
-  let accounts = current.accounts;
+  const accounts: Accounts = { ...current.accounts };
   for (const [server, account] of Object.entries(read("accounts"))) {
-    if (isRegion(server) && account) accounts = withAccount(accounts, server, account);
+    if (!isRegion(server) || !account) continue;
+    const here = accounts[server];
+    accounts[server] = here ? mergeAccount(here, account) : account;
   }
-  if (hasAccountFields(source)) accounts = withAccount(accounts, region, parseAccount(source));
   return {
     oshi: union(current.oshi, read("oshi")),
     favoriteCards: union(current.favoriteCards, read("favoriteCards")),
@@ -368,8 +355,7 @@ export const backupFileName = (now: number): string => {
 
 export const toBackup = (data: LocalData, settings: Record<string, string>, now: number) => ({
   format: BACKUP_FORMAT,
-  /** 2: accounts kept per server (`accounts`); 1 had one account's fields at the top. */
-  version: 2,
+  version: 1,
   exportedAt: new Date(now).toISOString(),
   data,
   settings

@@ -55,7 +55,7 @@ export const restoreBackup = (content: string): boolean => {
     return false;
   }
   if (!isBackup(parsed)) return false;
-  local.merge(parsed, prefs.current.region);
+  local.merge(parsed);
   const settings = backupSettings(parsed);
   let changed = false;
   for (const key of settingStorageKeys) {

@@ -770,10 +770,9 @@ crystals keep what is on the device.
 
 - An account is the server's in use where Me and Now show it (Me's server chips switch it), and
   the server of what is in view in a layer: a card's Owned, Your copy and Want, a song's clear
-  marks, an event's bonus and team, a gacha's pool. Data from before accounts were kept per
-  server (version 1 rows, version 1 backups) becomes the account of the server chosen when it
-  is read. A change made before the data is read waits for it and is worked out on top of
-  it. Bulk add goes to the account of the page under it (Me's `?region=`).
+  marks, an event's bonus and team, a gacha's pool. A change made before the data is read
+  waits for it and is worked out on top of it. Bulk add goes to the account of the page under
+  it (Me's `?region=`).
 - Storage is IndexedDB `neo_local` (store `data`, one row `{key, value, updatedAt}` a key),
   opened at `LOCAL_DB_VERSION` (`local-db.ts`); a change of the stored shape raises the version
   and migrates in `onupgradeneeded`. On the first visit with it, what localStorage held under

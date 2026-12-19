@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  BACKUP_FORMAT,
   backupFileName,
   backupSettings,
   clearKey,
@@ -11,16 +10,15 @@ import {
   isBackup,
   mergeAccount,
   mergeBackup,
-  parseAccount,
-  withAccount,
-  hasAccountFields,
-  accountKeys,
   parseStored,
   pushViewed,
   toBackup,
   toggle,
   toggleCompare
 } from "./local-data.js";
+
+/** One account read as `parseStored("accounts")` reads it. */
+const acc = (raw: unknown) => parseStored("accounts", { jp: raw }).jp ?? emptyAccount();
 
 const withAccounts = (accounts: LocalData["accounts"]): LocalData => ({
   ...emptyLocalData(),
@@ -70,12 +68,12 @@ describe("local data", () => {
       {},
       0
     );
-    const merged = mergeBackup(current, backup, "jp");
+    const merged = mergeBackup(current, backup);
     expect(merged.oshi).toEqual([20, 18]);
     expect(merged.accounts.jp?.owned).toEqual([1, 2]);
     expect(merged.reading.a.line).toBe(5);
     expect(merged.reading.b.read).toBe(true);
-    expect(mergeBackup(current, "nonsense", "jp")).toBe(current);
+    expect(mergeBackup(current, "nonsense")).toBe(current);
   });
 
   it("recognizes backup files and reads their settings", () => {
@@ -97,27 +95,23 @@ describe("local data", () => {
 describe("backup safety", () => {
   it("keeps the cards already in compare when a backup adds more", () => {
     const current = { ...emptyLocalData(), compare: [1, 2, 3] };
-    expect(mergeBackup(current, { compare: [4] }, "jp").compare).toEqual([1, 2, 3]);
+    expect(mergeBackup(current, { compare: [4] }).compare).toEqual([1, 2, 3]);
     expect(
-      mergeBackup({ ...emptyLocalData(), compare: [1] }, { compare: [4, 5, 6] }, "jp").compare
+      mergeBackup({ ...emptyLocalData(), compare: [1] }, { compare: [4, 5, 6] }).compare
     ).toEqual([1, 4, 5]);
   });
 
   it("drops malformed entries instead of keeping them", () => {
-    const merged = mergeBackup(
-      emptyLocalData(),
-      {
-        viewed: [
-          { kind: "card", href: "javascript:alert(1)", title: "x", at: 1 },
-          { kind: "card", href: "//evil.example/x", title: "x", at: 1 },
-          { kind: "card", href: "/card/jp/1", title: "ok", at: 2 }
-        ],
-        reading: { "event/1/1": null, "event/1/2": { line: 3, total: 10, read: false, at: 5 } },
-        ownedAddedAt: { "1": "x", "2": 7 },
-        planner: { "jp-1": 4 }
-      },
-      "jp"
-    );
+    const merged = mergeBackup(emptyLocalData(), {
+      viewed: [
+        { kind: "card", href: "javascript:alert(1)", title: "x", at: 1 },
+        { kind: "card", href: "//evil.example/x", title: "x", at: 1 },
+        { kind: "card", href: "/card/jp/1", title: "ok", at: 2 }
+      ],
+      reading: { "event/1/1": null, "event/1/2": { line: 3, total: 10, read: false, at: 5 } },
+      accounts: { jp: { ownedAddedAt: { "1": "x", "2": 7 } } },
+      planner: { "jp-1": 4 }
+    });
     expect(merged.viewed.map((item) => item.href)).toEqual(["/card/jp/1"]);
     expect(Object.keys(merged.reading)).toEqual(["event/1/2"]);
     expect(merged.accounts.jp?.ownedAddedAt).toEqual({ "2": 7 });
@@ -134,11 +128,11 @@ describe("backup safety", () => {
       updatedAt: 5
     };
     expect(
-      parseAccount({ cardDetails: { "12": detail, "13": { ...detail, masterRank: 6 }, x: detail } })
+      acc({ cardDetails: { "12": detail, "13": { ...detail, masterRank: 6 }, x: detail } })
         .cardDetails
     ).toEqual({ "12": detail });
     expect(
-      parseAccount({
+      acc({
         clears: {
           "1/master": { mark: 3, updatedAt: 1 },
           "1/append": { mark: 4, updatedAt: 1 },
@@ -146,10 +140,10 @@ describe("backup safety", () => {
         }
       }).clears
     ).toEqual({ "1/master": { mark: 3, updatedAt: 1 } });
-    expect(parseAccount({ crystals: 1200 }).crystals).toBe(1200);
-    expect(parseAccount({ crystals: -1 }).crystals).toBeNull();
-    expect(parseAccount({ wanted: [3, "4"] }).wanted).toEqual([]);
-    expect(parseAccount("junk")).toEqual(emptyAccount());
+    expect(acc({ crystals: 1200 }).crystals).toBe(1200);
+    expect(acc({ crystals: -1 }).crystals).toBeNull();
+    expect(acc({ wanted: [3, "4"] }).wanted).toEqual([]);
+    expect(acc("junk")).toEqual(emptyAccount());
   });
 
   it("cycles clear marks and names their keys", () => {
@@ -173,15 +167,15 @@ describe("backup safety", () => {
         crystals: 300
       }
     });
-    const merged = mergeBackup(
-      current,
-      {
-        clears: { "1/hard": { mark: 3, updatedAt: 20 }, "2/hard": { mark: 1, updatedAt: 5 } },
-        wanted: [9],
-        crystals: 9000
-      },
-      "jp"
-    ).accounts.jp;
+    const merged = mergeBackup(current, {
+      accounts: {
+        jp: {
+          clears: { "1/hard": { mark: 3, updatedAt: 20 }, "2/hard": { mark: 1, updatedAt: 5 } },
+          wanted: [9],
+          crystals: 9000
+        }
+      }
+    }).accounts.jp;
     expect(merged?.clears).toEqual({
       "1/hard": { mark: 3, updatedAt: 20 },
       "2/hard": { mark: 3, updatedAt: 10 }
@@ -222,19 +216,6 @@ describe("accounts per server", () => {
     expect(parseStored("accounts", [])).toEqual({});
   });
 
-  it("knows which sources hold account fields", () => {
-    expect(hasAccountFields({ oshi: [1] })).toBe(false);
-    expect(hasAccountFields({ oshi: [1], wanted: [] })).toBe(true);
-    expect(accountKeys).toEqual([
-      "owned",
-      "ownedAddedAt",
-      "cardDetails",
-      "clears",
-      "wanted",
-      "crystals"
-    ]);
-  });
-
   it("joins two accounts: lists merged, the newer record and the crystals here kept", () => {
     const here = {
       ...emptyAccount(),
@@ -257,28 +238,9 @@ describe("accounts per server", () => {
       cardDetails: { "7": detail(20), "8": detail(1) },
       crystals: 70
     });
-    expect(withAccount({}, "en", other).en).toBe(other);
-    expect(withAccount({ en: here }, "en", other).en?.owned).toEqual([1, 2]);
   });
 
-  it("puts a version 1 backup's account fields into the server it is given", () => {
-    const old = {
-      format: BACKUP_FORMAT,
-      version: 1,
-      data: { oshi: [3], owned: [8], wanted: [2], crystals: 40 }
-    };
-    const merged = mergeBackup(withAccounts({ jp: { ...emptyAccount(), owned: [1] } }), old, "en");
-    expect(merged.oshi).toEqual([3]);
-    expect(merged.accounts.en).toEqual({
-      ...emptyAccount(),
-      owned: [8],
-      wanted: [2],
-      crystals: 40
-    });
-    expect(merged.accounts.jp?.owned).toEqual([1]);
-  });
-
-  it("merges a version 2 backup's accounts per server", () => {
+  it("merges a backup's accounts per server", () => {
     const current = withAccounts({
       jp: { ...emptyAccount(), owned: [1], crystals: 300, cardDetails: { "5": detail(30) } }
     });
@@ -295,8 +257,8 @@ describe("accounts per server", () => {
       {},
       0
     );
-    expect(backup.version).toBe(2);
-    const merged = mergeBackup(current, JSON.parse(JSON.stringify(backup)), "en");
+    expect(backup.version).toBe(1);
+    const merged = mergeBackup(current, JSON.parse(JSON.stringify(backup)));
     expect(merged.accounts.jp?.owned).toEqual([1, 2]);
     expect(merged.accounts.jp?.crystals).toBe(300);
     expect(merged.accounts.jp?.cardDetails).toEqual({ "5": detail(30), "6": detail(10) });

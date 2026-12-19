@@ -4,8 +4,7 @@ import { ACCENT_STORAGE_KEY, CUSTOM_FX_STORAGE_KEY, SPEED_STORAGE_KEY } from "#l
 import { BACKUP_FORMAT, emptyLocalData } from "./local-data.js";
 
 const prefsLoad = vi.hoisted(() => vi.fn());
-const current = vi.hoisted(() => ({ region: "jp" }));
-vi.mock("#lib/prefs/prefs.svelte.js", () => ({ prefs: { load: prefsLoad, current } }));
+vi.mock("#lib/prefs/prefs.svelte.js", () => ({ prefs: { load: prefsLoad } }));
 
 const modules = async () => {
   vi.resetModules();
@@ -20,7 +19,6 @@ const backupText = (data: object, settings?: object): string =>
 beforeEach(() => {
   localStorage.clear();
   prefsLoad.mockReset();
-  current.region = "jp";
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -48,7 +46,7 @@ describe("exportBackup", () => {
 
   it("downloads one dated JSON file with the local data and the settings that are set", async () => {
     const { local, exportBackup } = await modules();
-    local.merge({ data: { oshi: [4, 9] } }, "jp");
+    local.merge({ data: { oshi: [4, 9] } });
     localStorage.setItem(SPEED_STORAGE_KEY, "fast");
     localStorage.setItem(ACCENT_STORAGE_KEY, "amber");
     const { created, clicked } = download();
@@ -106,26 +104,19 @@ describe("restoreBackup", () => {
   it("merges the data into what is here", async () => {
     const { local, restoreBackup } = await modules();
     local.toggleOshi(1);
-    expect(restoreBackup(backupText({ oshi: [1, 2], owned: [8] }))).toBe(true);
+    expect(restoreBackup(backupText({ oshi: [1, 2], accounts: { jp: { owned: [8] } } }))).toBe(
+      true
+    );
     expect(local.data.oshi).toEqual([1, 2]);
     expect(local.data.accounts.jp?.owned).toEqual([8]);
     expect(prefsLoad).not.toHaveBeenCalled();
   });
 
-  it("puts the account of a backup from before servers into the server in use", async () => {
+  it("keeps each server's account on its server", async () => {
     const { local, restoreBackup } = await modules();
-    current.region = "tw";
-    expect(restoreBackup(backupText({ owned: [8], crystals: 60 }))).toBe(true);
-    expect(local.data.accounts.tw).toMatchObject({ owned: [8], crystals: 60 });
-    expect(local.data.accounts.jp).toBeUndefined();
-  });
-
-  it("keeps each server's account of a version 2 backup on its server", async () => {
-    const { local, restoreBackup } = await modules();
-    current.region = "tw";
     const text = JSON.stringify({
       format: BACKUP_FORMAT,
-      version: 2,
+      version: 1,
       data: { accounts: { jp: { owned: [1] }, en: { wanted: [2] } } }
     });
     expect(restoreBackup(text)).toBe(true);

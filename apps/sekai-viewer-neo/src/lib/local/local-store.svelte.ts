@@ -3,7 +3,6 @@ import type { Region } from "@platform/sekai-domain";
 import { untrack } from "svelte";
 import {
   MAX_CRYSTALS,
-  accountKeys,
   clearKey,
   emptyAccount,
   emptyLocalData,
@@ -21,7 +20,6 @@ import {
   type Viewed
 } from "./local-data.js";
 import {
-  foldAccountRows,
   legacyRows,
   legacyStorageKey,
   openLocalDb,
@@ -40,9 +38,6 @@ const webStorage = (): Storage | null => {
     return null;
   }
 };
-
-/** Every key a stored row may have: today's, and the account keys of before servers. */
-const storedKeys: readonly string[] = [...localDataKeys, ...accountKeys];
 
 const NO_ACCOUNT: AccountData = Object.freeze(emptyAccount()) as AccountData;
 
@@ -160,14 +155,10 @@ class LocalStore {
   #early: (() => void)[] = [];
   #accounts = new Map<Region, Account>();
 
-  /**
-   * Reads the data. `region` is the server chosen now: data from before accounts were kept per
-   * server becomes its account.
-   */
-  load(region: Region): void {
+  load(): void {
     if (!browser || this.#started) return;
     this.#started = true;
-    void this.#open(region);
+    void this.#open();
   }
 
   /** One server's account (the same object for the same server). */
@@ -180,54 +171,38 @@ class LocalStore {
     return account;
   };
 
-  async #open(region: Region): Promise<void> {
+  async #open(): Promise<void> {
     const storage = webStorage();
-    const db = await openLocalDb(region);
+    const db = await openLocalDb();
     let rows: LocalRow[] = [];
     if (db) {
       try {
         rows = await readRows(db);
         if (rows.length === 0 && storage) {
           // First load since IndexedDB: move what localStorage held, then drop it there.
-          const legacy = legacyRows(storage, storedKeys, Date.now());
-          rows = foldAccountRows(legacy, region, Date.now()).rows;
-          if (rows.length > 0) {
-            await writeRows(db, rows);
+          const legacy = legacyRows(storage, localDataKeys, Date.now());
+          if (legacy.length > 0) {
+            await writeRows(db, legacy);
             for (const row of legacy) storage.removeItem(legacyStorageKey(row.key));
           }
+          rows = legacy;
         }
         this.#db = db;
       } catch {
         db.close();
       }
     }
-    if (!this.#db && storage) rows = this.#fromStorage(storage, region);
+    if (!this.#db && storage) rows = legacyRows(storage, localDataKeys, Date.now());
 
     const next = emptyLocalData();
     for (const row of rows) {
-      const key = localDataKeys.find((name) => name === row.key);
-      if (key) (next as Record<string, unknown>)[key] = parseStored(key, row.value);
+      if (localDataKeys.includes(row.key))
+        (next as Record<string, unknown>)[row.key] = parseStored(row.key, row.value);
     }
     this.data = next;
     this.loaded = true;
     this.#listen();
     for (const change of this.#early.splice(0)) change();
-  }
-
-  /** The rows of the localStorage fallback; account keys of before servers move once. */
-  #fromStorage(storage: Storage, region: Region): LocalRow[] {
-    const now = Date.now();
-    const { rows, folded } = foldAccountRows(legacyRows(storage, storedKeys, now), region, now);
-    const accounts = rows.find((row) => row.key === "accounts");
-    if (folded.length > 0 && accounts) {
-      try {
-        storage.setItem(legacyStorageKey("accounts"), JSON.stringify(accounts.value));
-        for (const key of folded) storage.removeItem(legacyStorageKey(key));
-      } catch {
-        // Storage full or blocked: the move is made again next visit.
-      }
-    }
-    return rows;
   }
 
   #listen(): void {
@@ -324,9 +299,8 @@ class LocalStore {
     else this.#early.push(record);
   };
 
-  /** Merges a backup; one from before servers puts its account into `region`'s. */
-  merge = (backup: unknown, region: Region): void => {
-    const merged = mergeBackup(this.data, backup, region);
+  merge = (backup: unknown): void => {
+    const merged = mergeBackup(this.data, backup);
     for (const key of localDataKeys) this.set(key, merged[key]);
   };
 
