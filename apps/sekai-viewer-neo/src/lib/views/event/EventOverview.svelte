@@ -1,11 +1,11 @@
 <script lang="ts">
-  // Event › Overview (spec III.2.a): type, progress, time left, the period, and rows that lead to
-  // the other tabs and to the event's gacha, songs and virtual live.
+  // Event › Overview (spec III.2.a): the day and progress of a running event, the period, and rows
+  // that lead to the other tabs and to the event's gacha, songs and virtual live. The type and the
+  // time left are in the event's header, on every tab.
   import { eventProgress, readingKey, type EventPhase } from "@platform/sekai-domain";
   import Section from "#lib/components/content/Section.svelte";
-  import StatTile from "#lib/components/content/StatTile.svelte";
-  import { attrName, characterName, eventTypeName } from "#lib/content-labels.js";
-  import { formatDateTime, formatNumber, remaining } from "#lib/format.js";
+  import { attrName, characterName } from "#lib/content-labels.js";
+  import { formatDateTime, formatNumber } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import { local } from "#lib/local/local-store.svelte.js";
   import type { EventDetailData } from "#lib/server/loaders/events.js";
@@ -36,7 +36,6 @@
   const progress = $derived(
     event.startAt !== null && end !== null ? eventProgress(event.startAt, end, now) : null
   );
-  const left = $derived(end === null ? null : remaining(end, now));
   const ownedCharacterCards = $derived(owned.filter((card) => card.match.kind !== "attr"));
 
   const readCount = $derived(
@@ -50,39 +49,21 @@
     "flex min-h-14 w-full items-center gap-3 bg-surf px-3 py-2 text-left hover:text-hi";
 </script>
 
-<div class="grid grid-cols-3 gap-2">
-  <StatTile
-    label={text().t("event.overview.type")}
-    value={eventTypeName(text(), event.eventType)}
-    mono={false}
-  />
-  <StatTile
-    label={text().t("event.overview.progress")}
-    value={phase === "upcoming"
-      ? text().t("event.overview.notStarted")
-      : phase === "ongoing" && progress
-        ? text().f("event.overview.day", { day: progress.day, days: progress.days })
-        : text().t("content.ended")}
-    mono={false}
-  />
-  <StatTile
-    label={text().t("event.overview.remaining")}
-    value={phase === "ongoing" && left
-      ? text().f("event.overview.remainingValue", { days: left.days, clock: left.clock })
-      : "—"}
-  />
-</div>
-
 {#if phase === "ongoing" && progress}
-  <div
-    class="relative h-1.5 overflow-hidden bg-line"
-    role="progressbar"
-    aria-label={text().t("event.overview.progress")}
-    aria-valuemin={0}
-    aria-valuemax={100}
-    aria-valuenow={Math.round(progress.fraction * 100)}
-  >
-    <span class="absolute inset-y-0 left-0 bg-hi" style:width="{progress.fraction * 100}%"></span>
+  <div class="flex flex-col gap-1.5">
+    <p class="text-sm font-bold">
+      {text().f("event.overview.day", { day: progress.day, days: progress.days })}
+    </p>
+    <div
+      class="relative h-1.5 overflow-hidden bg-line"
+      role="progressbar"
+      aria-label={text().t("event.overview.progress")}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(progress.fraction * 100)}
+    >
+      <span class="absolute inset-y-0 left-0 bg-hi" style:width="{progress.fraction * 100}%"></span>
+    </div>
   </div>
 {/if}
 
