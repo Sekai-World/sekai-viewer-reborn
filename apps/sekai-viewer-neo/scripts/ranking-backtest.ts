@@ -18,6 +18,7 @@ import {
   thinPoints,
   toEventSummary,
   toRankingPoints,
+  trimTrailingSlashes,
   type EventSummary,
   type RankingPoint
 } from "@platform/sekai-domain";
@@ -57,7 +58,7 @@ const K = Number(args.get("k") ?? ANALOGUE_COUNT);
 const WRITE = args.has("write");
 
 const trimBase = (value: string | undefined, fallback: string): string =>
-  (value ?? fallback).trim().replace(/\/+$/, "");
+  trimTrailingSlashes((value ?? fallback).trim());
 const SEKAI_API = trimBase(process.env.SEKAI_API_BASE_URL, "https://api.sekai.best").replace(
   /\/api$/,
   ""
@@ -145,7 +146,7 @@ type Case = {
 };
 
 const quantile = (sorted: readonly number[], q: number): number => {
-  if (sorted.length === 0) return NaN;
+  if (sorted.length === 0) return Number.NaN;
   const position = (sorted.length - 1) * q;
   const low = Math.floor(position);
   const high = Math.ceil(position);

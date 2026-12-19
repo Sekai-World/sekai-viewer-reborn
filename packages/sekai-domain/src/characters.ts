@@ -110,10 +110,14 @@ export const parseBirthday = (value: string | null | undefined): MonthDay | null
     "nov",
     "dec"
   ];
-  const named = /([a-z]{3})[a-z]*\.?\s+(\d{1,2})/i.exec(text);
-  if (named) {
-    const month = months.indexOf(named[1].toLowerCase()) + 1;
-    return month > 0 ? validDay(month, Number(named[2])) : null;
+  // A month name (or its first three letters) then the day: "August 27", "Aug. 27th".
+  const words = text.toLowerCase().split(/[\s.]+/);
+  for (let index = 0; index + 1 < words.length; index += 1) {
+    const word = words[index] ?? "";
+    const day = /^\d{1,2}/.exec(words[index + 1] ?? "");
+    if (!day || word.length < 3 || !/^[a-z]+$/.test(word)) continue;
+    const month = months.indexOf(word.slice(0, 3)) + 1;
+    return month > 0 ? validDay(month, Number(day[0])) : null;
   }
   return null;
 };

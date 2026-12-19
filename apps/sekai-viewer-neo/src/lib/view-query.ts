@@ -38,21 +38,28 @@ export const spoilerQueryRoutes = [
   "/unit/[region]/[unit]"
 ] as const;
 
-const toPattern = (routeId: string): RegExp =>
-  routeId === "/"
-    ? /^\/$/
-    : new RegExp(`^${routeId.replaceAll(/\[[^\]]+\]/g, "[^/]+").replaceAll(".", "\\.")}/?$`);
-
-const regionPatterns = regionQueryRoutes.map(toPattern);
-const spoilerPatterns = spoilerQueryRoutes.map(toPattern);
+/** Whether `pathname` (with or without a trailing slash) is a page of `routeId`; a `[param]`
+ * segment takes any one non-empty segment. */
+const matchesRoute = (routeId: string, pathname: string): boolean => {
+  const path = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  const routeParts = routeId.split("/");
+  const pathParts = path.split("/");
+  return (
+    routeParts.length === pathParts.length &&
+    routeParts.every((part, index) => {
+      const segment = pathParts[index] ?? "";
+      return part.startsWith("[") && part.endsWith("]") ? segment !== "" : part === segment;
+    })
+  );
+};
 
 /** Whether the page or endpoint at `pathname` reads `?region=`. */
 export const readsRegionQuery = (pathname: string): boolean =>
-  regionPatterns.some((pattern) => pattern.test(pathname));
+  regionQueryRoutes.some((routeId) => matchesRoute(routeId, pathname));
 
 /** Whether the page or endpoint at `pathname` reads `?spoiler=`. */
 export const readsSpoilerQuery = (pathname: string): boolean =>
-  spoilerPatterns.some((pattern) => pattern.test(pathname));
+  spoilerQueryRoutes.some((routeId) => matchesRoute(routeId, pathname));
 
 /** The query of a URL, as `URL` and SvelteKit's read-only `page.url` both have it. */
 type QueryParams = Pick<URLSearchParams, "getAll">;

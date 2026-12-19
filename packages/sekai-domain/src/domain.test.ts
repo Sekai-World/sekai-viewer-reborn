@@ -193,6 +193,9 @@ describe("characters", () => {
   it("reads birthdays in the regions' formats", () => {
     expect(parseBirthday("8月11日")).toEqual({ month: 8, day: 11 });
     expect(parseBirthday("August 27")).toEqual({ month: 8, day: 27 });
+    expect(parseBirthday("Birthday: Aug. 27th")).toEqual({ month: 8, day: 27 });
+    expect(parseBirthday("Smarch 3")).toBeNull();
+    expect(parseBirthday("someday")).toBeNull();
     expect(parseBirthday("12/25")).toEqual({ month: 12, day: 25 });
     expect(parseBirthday("soon")).toBeNull();
   });

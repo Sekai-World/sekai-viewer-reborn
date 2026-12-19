@@ -9,6 +9,7 @@ import {
   type I18nMessages,
   type I18nTranslator
 } from "@platform/i18n-runtime";
+import { trimTrailingSlashes } from "@platform/sekai-domain";
 import commonSourceMessages from "@platform/i18n-source/sekai-viewer-neo/common.json";
 import contentSourceMessages from "@platform/i18n-source/sekai-viewer-neo/content.json";
 import nowSourceMessages from "@platform/i18n-source/sekai-viewer-neo/now.json";
@@ -90,7 +91,7 @@ const toRepoLocale = (locale: SupportedUiLocale): string => repoLocaleByUiLocale
 
 /** The dictionary host and path, without a trailing slash. */
 export const getI18nBaseUrl = (): string =>
-  (PUBLIC_SEKAI_I18N_BASE_URL?.trim() || DEFAULT_SEKAI_I18N_BASE_URL).replace(/\/+$/, "");
+  trimTrailingSlashes(PUBLIC_SEKAI_I18N_BASE_URL?.trim() || DEFAULT_SEKAI_I18N_BASE_URL);
 
 /**
  * The dictionary file of a namespace, relative to the locale directory: Neo's own strings live

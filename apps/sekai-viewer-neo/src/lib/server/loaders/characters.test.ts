@@ -61,6 +61,12 @@ describe("parseCharacterTab", () => {
 });
 
 describe("toCharacterProfile", () => {
+  it("joins broken lines with a space outside Japanese and Chinese text", () => {
+    expect(toCharacterProfile({ hobby: "Making  \n\n  bead art\n作り" }).hobby).toBe(
+      "Making bead art 作り"
+    );
+  });
+
   it("keeps line breaks and turns missing or blank values into null", () => {
     expect(toCharacterProfile(profileBody)).toEqual({
       introduction: "自己紹介。",

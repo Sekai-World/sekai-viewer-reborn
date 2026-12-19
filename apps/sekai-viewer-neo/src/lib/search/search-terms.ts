@@ -117,7 +117,7 @@ const attrWords: Readonly<Record<CardAttribute, readonly string[]>> = {
 const birthdayWords = ["birthday", "bd", "バースデー", "生日", "생일"];
 
 const toHiragana = (value: string): string =>
-  value.replace(/[ァ-ヶ]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0x60));
+  value.replace(/[ァ-ヶ]/g, (char) => String.fromCodePoint((char.codePointAt(0) ?? 0) - 0x60));
 
 /** One character as the alias table holds it: compatible form, lower case, hiragana, no marks. */
 const normChar = (char: string): string =>

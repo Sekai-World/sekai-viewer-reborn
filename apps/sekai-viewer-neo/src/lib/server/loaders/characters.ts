@@ -56,8 +56,21 @@ export type CharacterProfile = {
 // The game breaks profile lines for its own text box, often mid-word ("動画視\n聴"): join them
 // again, with nothing between Japanese or Chinese characters and a space elsewhere.
 const cjk = String.raw`\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー、。・，`;
-const cjkBreak = new RegExp(`(?<=[${cjk}])\\s*\\n\\s*(?=[${cjk}])`, "gu");
-const unwrap = (text: string): string => text.replace(cjkBreak, "").replace(/\s*\n\s*/g, " ");
+const cjkChar = new RegExp(`^[${cjk}]$`, "u");
+const isCjk = (char: string | undefined): boolean => char !== undefined && cjkChar.test(char);
+const unwrap = (text: string): string => {
+  let joined = "";
+  let last: string | undefined;
+  for (const line of text.split("\n")) {
+    const part = line.trim();
+    if (!part) continue;
+    const first = String.fromCodePoint(part.codePointAt(0) ?? 0);
+    if (joined) joined += isCjk(last) && isCjk(first) ? "" : " ";
+    joined += part;
+    last = Array.from(part).at(-1);
+  }
+  return joined;
+};
 const profileText = (value: unknown): string | null => unwrap(str(value)?.trim() ?? "") || null;
 
 export const toCharacterProfile = (body: Record<string, unknown>): CharacterProfile => ({
@@ -190,7 +203,7 @@ const fetchCardStories = async (
   }
   return cardIds
     .filter((id) => parts.has(id))
-    .map((cardId) => ({ cardId, parts: [...(parts.get(cardId) ?? [])].sort() }));
+    .map((cardId) => ({ cardId, parts: [...(parts.get(cardId) ?? [])].sort((a, b) => a - b) }));
 };
 
 export type CharacterPageQuery = {

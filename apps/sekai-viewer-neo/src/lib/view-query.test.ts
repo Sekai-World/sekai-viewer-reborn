@@ -28,6 +28,9 @@ describe("view query", () => {
     expect(readsRegionQuery("/library/more")).toBe(true);
     expect(readsRegionQuery("/card/jp/1")).toBe(false);
     expect(readsRegionQuery("/libraryx")).toBe(false);
+    expect(readsRegionQuery("/library/")).toBe(true);
+    expect(readsRegionQuery("/model/")).toBe(false);
+    expect(readsRegionQuery("/model/a/b")).toBe(false);
     expect(readsSpoilerQuery("/unit/tw/piapro")).toBe(true);
     expect(readsSpoilerQuery("/api/schedule/en")).toBe(true);
     expect(readsSpoilerQuery("/me")).toBe(false);
