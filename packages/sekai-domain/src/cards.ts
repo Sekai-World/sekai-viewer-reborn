@@ -159,10 +159,31 @@ export type CardPower = {
   readonly stamina: number;
 };
 
-/** Power by level from `params.cardParameters` (param1–3 = performance, technique, stamina). */
+/**
+ * Power by level from `params.cardParameters` (param1–3 = performance, technique, stamina).
+ * JP sends rows (`[{cardLevel, cardParameterType, power}]`); TW, KR and CN send one list per
+ * parameter (`{param1: [power at level 1, …]}`).
+ */
 export const toCardPowers = (params: unknown): CardPower[] => {
+  const raw = obj(params)?.cardParameters;
+  const lists = obj(raw);
+  if (lists && !Array.isArray(raw)) {
+    const at = (key: string, index: number): number =>
+      Array.isArray(lists[key]) ? (num(lists[key][index]) ?? 0) : 0;
+    const levels = Math.max(
+      ...["param1", "param2", "param3"].map((key) =>
+        Array.isArray(lists[key]) ? lists[key].length : 0
+      )
+    );
+    return Array.from({ length: levels }, (_, index) => ({
+      level: index + 1,
+      performance: at("param1", index),
+      technique: at("param2", index),
+      stamina: at("param3", index)
+    }));
+  }
   const byLevel = new Map<number, { performance: number; technique: number; stamina: number }>();
-  for (const item of objs(obj(params)?.cardParameters)) {
+  for (const item of objs(raw)) {
     const level = num(item.cardLevel);
     const power = num(item.power);
     const type = str(item.cardParameterType);

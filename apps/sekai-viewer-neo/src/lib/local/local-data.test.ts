@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   backupFileName,
   backupSettings,
+  clearKey,
   emptyLocalData,
+  nextClearMark,
   isBackup,
   mergeBackup,
   parseStored,
@@ -103,5 +105,61 @@ describe("backup safety", () => {
     expect(Object.keys(merged.reading)).toEqual(["event/1/2"]);
     expect(merged.ownedAddedAt).toEqual({ "2": 7 });
     expect(merged.planner).toEqual({});
+  });
+
+  it("keeps only well-formed card details, clears and crystals", () => {
+    const detail = {
+      level: 60,
+      trained: true,
+      masterRank: 2,
+      skillLevel: 3,
+      sideStories: 1,
+      updatedAt: 5
+    };
+    expect(
+      parseStored("cardDetails", { "12": detail, "13": { ...detail, masterRank: 6 }, x: detail })
+    ).toEqual({ "12": detail });
+    expect(
+      parseStored("clears", {
+        "1/master": { mark: 3, updatedAt: 1 },
+        "1/append": { mark: 4, updatedAt: 1 },
+        "../x": { mark: 1, updatedAt: 1 }
+      })
+    ).toEqual({ "1/master": { mark: 3, updatedAt: 1 } });
+    expect(parseStored("crystals", 1200)).toBe(1200);
+    expect(parseStored("crystals", -1)).toBeNull();
+    expect(parseStored("wanted", [3, "4"])).toEqual([]);
+  });
+
+  it("cycles clear marks and names their keys", () => {
+    expect([null, 1, 2, 3].map((mark) => nextClearMark(mark as 1 | 2 | 3 | null))).toEqual([
+      1,
+      2,
+      3,
+      null
+    ]);
+    expect(clearKey(74, "master")).toBe("74/master");
+  });
+
+  it("merges dated records by their time, newest first", () => {
+    const current = {
+      ...emptyLocalData(),
+      clears: {
+        "1/hard": { mark: 1 as const, updatedAt: 10 },
+        "2/hard": { mark: 3 as const, updatedAt: 10 }
+      },
+      crystals: 300
+    };
+    const merged = mergeBackup(current, {
+      clears: { "1/hard": { mark: 3, updatedAt: 20 }, "2/hard": { mark: 1, updatedAt: 5 } },
+      wanted: [9],
+      crystals: 9000
+    });
+    expect(merged.clears).toEqual({
+      "1/hard": { mark: 3, updatedAt: 20 },
+      "2/hard": { mark: 3, updatedAt: 10 }
+    });
+    expect(merged.wanted).toEqual([9]);
+    expect(merged.crystals).toBe(300);
   });
 });

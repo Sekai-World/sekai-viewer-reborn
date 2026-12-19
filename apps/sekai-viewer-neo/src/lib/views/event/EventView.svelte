@@ -78,7 +78,16 @@
     };
   });
   const owned = $derived(
-    index === null ? [] : ownedBonusCards(index, local.data.owned, data.bonus, data.cards)
+    index === null
+      ? []
+      : ownedBonusCards(
+          index,
+          local.data.owned,
+          data.bonus,
+          data.cards,
+          false,
+          local.data.cardDetails
+        )
   );
   const ownedLoading = $derived(hasOwned && index === null && !indexFailed);
   const gallery = $derived(eventGallery(assets, event, region));

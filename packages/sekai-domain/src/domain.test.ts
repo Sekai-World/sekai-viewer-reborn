@@ -162,6 +162,15 @@ describe("cards", () => {
     ).toEqual([{ level: 1, performance: 10, technique: 20, stamina: 30 }]);
   });
 
+  it("reads the per-parameter lists of TW, KR and CN", () => {
+    expect(
+      toCardPowers({ cardParameters: { param1: [10, 11], param2: [20, 21], param3: [30, 31] } })
+    ).toEqual([
+      { level: 1, performance: 10, technique: 20, stamina: 30 },
+      { level: 2, performance: 11, technique: 21, stamina: 31 }
+    ]);
+  });
+
   it("fills the skill description for a level", () => {
     const card = toCard(rawCard);
     const skill = card?.skill;

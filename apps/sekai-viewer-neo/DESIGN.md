@@ -44,6 +44,7 @@ color).
 | `brand-fg`   | `#0f2724` | `#0f2724` | Text and marks on `brand` and `hero`                 |
 | `brand-tint` | `#00635a` | `#00574f` | "VIEWER" in the wordmark, text on `brand`            |
 | `now`        | `#e6005a` |           | "Happening now" only: countdowns, ON AIR, new marks  |
+| `ap`         | `#e3b33f` | `#e3b33f` | All Perfect marks only, with `ap-fg` (`#0f2724`) ink |
 
 - The theme color is the brand. `now` is the only other strong color (besides the news
   categories' labels, below) and means "live right now"; it is rose (`#e6005a`), coral (`#ff4d3d`) or amber (`#ffb224`), never derived from the theme
@@ -298,8 +299,13 @@ where the device has one) and a QR code of the link, drawn here dark on white.
   members appear in, through the list's `character` filter) and its unit story
   (`src/lib/server/loaders/units.ts`).
 - The card layer ends with its actions in one row of chips, short words only: Owned, Compare,
-  Favorite (filled while on; the words stay), then "<name>'s cards", which opens the
+  Favorite, Want (filled while on; the words stay), Share, then "<name>'s cards", which opens the
   character's card list. Side stories use the same chips.
+- For an owned card, the card layer adds Your copy (`MyCard.svelte`) before the chips: level
+  (−/+, typed, Max), training, master rank 0–5, skill level and side stories, each saved at
+  once, with the thumbnail as it now looks, the power they give against the fully raised power,
+  and the running event's bonus at that master rank (`/api/now/<region>/event-bonus`). A figure
+  the data cannot give is left out.
 - Under its events, the card layer lists the gachas that pick it up, then "Also in N gachas":
   every other gacha whose pool holds it (`gachas/<region>/list?card_id=`), newest first, 10 at a
   time with "Show more" (`fetchCardGachaPage` in `src/lib/server/loaders/cards.ts`).
@@ -646,6 +652,8 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   and its link preview (`og:image`) use the composed landscape card. `/img` reads the art from
   `SEKAI_REMOTE_ASSET_BASE_URL` (an absolute storage URL), answers 404 while the flag is off and
   sends no-store on every error.
+- Where the visitor has described an owned card (Me › Owned, Your copy), its thumbnail adds the
+  level bar and the master rank diamond, as the game draws them.
 - A 3★ or 4★ card that comes already trained (`initialSpecialTrainingStatus: "done"`,
   `trainedOnly` in `@platform/sekai-domain`) has only its trained art: thumbnails and the card
   layer always show it, with the trained stars, and the card layer offers no art choice.
@@ -730,12 +738,29 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
 
 ## Local data
 
-What the visitor collects stays on the device (`src/lib/local`, localStorage `neo_local_*`):
-oshi, favorites (cards, songs, stories), owned cards, the compare list (3 cards at most),
+What the visitor collects stays on the device (`src/lib/local`): oshi, favorites (cards, songs,
+stories), owned cards and the visitor's copy of each (level, training, master rank, skill level,
+side stories read), wanted cards, crystals, song clear marks, the compare list (3 cards at most),
 reading progress, recently viewed, the last search (`lastFind`, the Library's query), the event
 planner and live reminders. The player's queue (`neo_player`) is kept too, outside the backup.
 Settings › Local data exports it as a backup file and restores one by merging, never by
-overwriting.
+overwriting: dated records (a card's copy, a clear mark) keep the newer one, lists join, and
+crystals keep what is on the device.
+
+- Storage is IndexedDB `neo_local` (store `data`, one row `{key, value, updatedAt}` a key),
+  opened at `LOCAL_DB_VERSION` (`local-db.ts`); a change of the stored shape raises the version
+  and migrates in `onupgradeneeded`. On the first visit with it, what localStorage held under
+  `neo_local_*` moves in and those keys go. Where IndexedDB cannot open (private modes), the
+  data stays in localStorage. Other tabs hear changes over the `neo_local` BroadcastChannel
+  (the `storage` event in the fallback). Changes made before the data is read (a page recording
+  a view as it opens) are made again on top of it.
+- A card the visitor owns but has not described counts as fully raised (top level, trained,
+  both side stories, top skill level) at master rank 0. Power counts the level, training and
+  the side stories read; master rank counts only in event bonuses (its own power needs master
+  data the API does not serve). `maxLevel` is the cap before training; the power table runs to
+  the cap after it.
+- Clear marks go none → Clear → FC → AP → none with each tap (`ClearMark`), in the song layer
+  under the difficulties and in Me › Clears. `ap` is their only color of their own.
 
 While the compare list holds cards, the compare tray (`CompareTray.svelte`) stays on every page
 and over layers: above the dock on phones, at the bottom right from lg. It shows three slots
@@ -743,6 +768,19 @@ and over layers: above the dock on phones, at the bottom right from lg. It shows
 opens Me › Compare, and × to clear; tapping a thumbnail takes that card out. Pages and layers leave
 room for it (`--compare-space`). It hides where Me already shows the comparison (its Compare tab
 on phones, Me on desktops).
+
+Me has six tabs on phones: Favorites, Owned, Want, Clears, Compare and History; desktops leave
+Compare out (it has its own column). Want holds the visitor's crystals (± a ten-pull), each
+running gacha that holds wanted cards with the chance of at least one with those crystals
+(likeliest first), and the wanted cards no gacha holds now. Clears shows each difficulty's AP,
+FC and Clear share, then the chosen difficulty's songs, hardest first, filtered to all, not FC
+or not AP.
+
+On Now, a band above the event (`ap`, chamfered) says when a running gacha picks up a wanted
+card, with the time left and the chance with the visitor's crystals; it leads to Me › Want. Your
+oshi shows one oshi at a time (tabs when there are several): the newest card, cards and 4★
+owned against released, the 4★ still missing (each with Want), card stories not read, the event
+bonus and the birthday. Favorite songs plays them as one queue, in order or shuffled.
 
 Me › My oshi is edited where it is: "+" opens a sheet with the 26 characters by unit (a tap adds
 or takes out, saved at once), and each oshi has a remove button that asks once before taking it

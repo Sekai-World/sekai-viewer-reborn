@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Me (spec II.5): oshi, favorites, owned cards, compare and history, all kept on this device.
-  // Phones: four tabs. Desktops (D4): the oshi band, then the tabs beside Compare and settings.
+  // Me (spec II.5): oshi, favorites, owned and wanted cards, song clears, compare and history,
+  // all kept on this device. Phones: six tabs. Desktops (D4): the oshi band, then the tabs beside Compare and settings.
   import heartOutline from "@iconify-icons/mdi/heart-outline";
   import { MediaQuery } from "svelte/reactivity";
   import Icon from "#lib/components/Icon.svelte";
@@ -10,12 +10,14 @@
   import { local } from "#lib/local/local-store.svelte.js";
   import { pageUrl } from "#lib/layers/controller.js";
   import { navigate } from "#lib/navigate.js";
+  import ClearsTab from "#lib/views/me/ClearsTab.svelte";
   import CompareTable from "#lib/views/me/CompareTable.svelte";
   import FavoritesTab from "#lib/views/me/FavoritesTab.svelte";
   import HistoryTab from "#lib/views/me/HistoryTab.svelte";
   import OshiBlock from "#lib/views/me/OshiBlock.svelte";
   import OwnedTab from "#lib/views/me/OwnedTab.svelte";
   import QuickSettings from "#lib/views/me/QuickSettings.svelte";
+  import WishlistTab from "#lib/views/me/WishlistTab.svelte";
   import { useCardIndex } from "#lib/views/me/me-api.svelte.js";
   import { withParam } from "#lib/views/view-context.js";
   import type { PageData } from "./$types";
@@ -24,11 +26,13 @@
   const text = useText();
   const desktop = new MediaQuery("min-width: 64rem", true);
 
-  const tabs = ["favorites", "owned", "compare", "history"] as const;
+  const tabs = ["favorites", "owned", "wishlist", "clears", "compare", "history"] as const;
   type Tab = (typeof tabs)[number];
   const tabLabels: Record<Tab, { labelKey: string }> = {
     favorites: { labelKey: "me.tab.favorites" },
     owned: { labelKey: "me.tab.owned" },
+    wishlist: { labelKey: "me.tab.wishlist" },
+    clears: { labelKey: "me.tab.clears" },
     compare: { labelKey: "me.tab.compare" },
     history: { labelKey: "me.tab.history" }
   };
@@ -52,7 +56,10 @@
 
   // Cards are fetched only when there is something of the visitor's to show.
   const needsCards = $derived(
-    local.data.owned.length > 0 || local.data.favoriteCards.length > 0 || local.data.oshi.length > 0
+    local.data.owned.length > 0 ||
+      local.data.favoriteCards.length > 0 ||
+      local.data.oshi.length > 0 ||
+      local.data.wanted.length > 0
   );
   const index = useCardIndex(() => (needsCards ? data.region : null));
   const loading = $derived(needsCards && index.cards === null && !index.failed);
@@ -80,6 +87,10 @@
           <FavoritesTab region={data.region} byId={index.byId} {loading} />
         {:else if tab === "owned"}
           <OwnedTab byId={index.byId} {loading} failed={index.failed} />
+        {:else if tab === "wishlist"}
+          <WishlistTab region={data.region} byId={index.byId} {loading} />
+        {:else if tab === "clears"}
+          <ClearsTab region={data.region} />
         {:else if tab === "compare"}
           <CompareTable region={data.region} />
         {:else}

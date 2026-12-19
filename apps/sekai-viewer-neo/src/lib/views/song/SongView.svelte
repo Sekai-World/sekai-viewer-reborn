@@ -27,6 +27,7 @@
   import SongPlayer from "./SongPlayer.svelte";
   import { audioLength } from "./audio-length.js";
   import { difficultyLabelKeys, videoLabelKeys } from "./song-labels.js";
+  import ClearMark from "#lib/components/content/ClearMark.svelte";
   import { singerName, vocalKindName } from "./vocal-label.js";
 
   let { data }: { data: MusicDetailData } = $props();
@@ -188,6 +189,18 @@
         value={difficulty.difficulty}
         onchange={(next) => setParam("difficulty", next === "master" ? null : next)}
       />
+      <div class="grid grid-cols-6 gap-1.5" role="group" aria-label={text().t("song.clear.title")}>
+        {#each data.difficulties as item (item.difficulty)}
+          <ClearMark
+            mark={local.clearMark(music.id, item.difficulty)}
+            label={text().f("song.difficultyLevel", {
+              difficulty: text().t(difficultyLabelKeys[item.difficulty].labelKey),
+              level: item.level
+            })}
+            onclick={() => local.cycleClear(music.id, item.difficulty)}
+          />
+        {/each}
+      </div>
       <div class="grid grid-cols-2 gap-2">
         <StatTile
           label={text().f("song.notes", { difficulty: difficultyName })}

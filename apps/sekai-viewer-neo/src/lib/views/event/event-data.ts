@@ -17,7 +17,7 @@ export type IndexCard = MeCard & { readonly supportUnit?: string | null };
 
 export type OwnedBonusCard = IndexCard & {
   readonly match: BonusMatch;
-  /** The card's whole event bonus: its row, its rarity (master rank 0) and its own event. */
+  /** The card's whole event bonus: its row, its rarity at its master rank and its own event. */
   readonly bonus: number;
 };
 
@@ -28,14 +28,16 @@ export type EventBonusTable = {
 
 /**
  * The owned cards that get the event's bonus: full matches first, then by bonus and rarity.
- * `characterOnly` leaves out cards matched by attribute alone.
+ * `characterOnly` leaves out cards matched by attribute alone. `details` gives the visitor's
+ * master ranks (`LocalData.cardDetails`); a card without one counts at master rank 0.
  */
 export const ownedBonusCards = (
   cards: readonly IndexCard[],
   owned: readonly number[],
   table: EventBonusTable,
   eventCards: readonly EventCard[],
-  characterOnly = false
+  characterOnly = false,
+  details: Readonly<Record<string, { readonly masterRank: number }>> = {}
 ): OwnedBonusCard[] => {
   const ownedSet = new Set(owned);
   const eventBonus = new Map(eventCards.map((card) => [card.cardId, card.bonusRate]));
@@ -49,7 +51,9 @@ export const ownedBonusCards = (
       );
       if (match === null || (characterOnly && match.kind === "attr")) return null;
       const bonus =
-        match.rate + rarityBonusRate(table.rarity, card.rarity) + (eventBonus.get(card.id) ?? 0);
+        match.rate +
+        rarityBonusRate(table.rarity, card.rarity, details[card.id]?.masterRank ?? 0) +
+        (eventBonus.get(card.id) ?? 0);
       return { ...card, match, bonus };
     })
     .filter((card): card is OwnedBonusCard => card !== null)

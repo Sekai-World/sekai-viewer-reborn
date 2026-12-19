@@ -33,6 +33,7 @@
   import LayerLink from "../LayerLink.svelte";
   import ContentRow from "../library/ContentRow.svelte";
   import GallerySection from "../gallery/GallerySection.svelte";
+  import MyCard from "./MyCard.svelte";
   import EventRowView from "../library/EventRowView.svelte";
   import { MoreList } from "../library/more-list.svelte.js";
   import ShowMore from "../library/ShowMore.svelte";
@@ -318,6 +319,17 @@
 
   <GallerySection title={card.prefix} images={gallery} />
 
+  {#if local.isOwned(card.id)}
+    <MyCard
+      {card}
+      {region}
+      powers={data.powers}
+      episodes={data.episodes}
+      trainingBonus={data.trainingBonus}
+      maxTotal={data.max?.total ?? null}
+    />
+  {/if}
+
   <div class="flex flex-wrap gap-2">
     <!-- Toggles: the filled state says it is on; the words stay the same. -->
     <Chip pressed={local.isOwned(card.id)} onclick={() => local.toggleOwned(card.id)}>
@@ -328,6 +340,9 @@
     </Chip>
     <Chip pressed={local.isFavoriteCard(card.id)} onclick={() => local.toggleFavoriteCard(card.id)}>
       {text().t("card.favorite")}
+    </Chip>
+    <Chip pressed={local.isWanted(card.id)} onclick={() => local.toggleWanted(card.id)}>
+      {text().t("card.want")}
     </Chip>
     <button type="button" class={action} onclick={share}>{text().t("card.share")}</button>
     {#if card.characterId}

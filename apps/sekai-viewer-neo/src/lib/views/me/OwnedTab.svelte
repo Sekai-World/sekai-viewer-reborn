@@ -72,6 +72,7 @@
       {#each visible as card (card.id)}
         {@const owned = local.isOwned(card.id)}
         {@const fresh = owned && local.data.ownedAddedAt[card.id] !== undefined}
+        {@const detail = owned ? local.cardDetail(card.id) : null}
         <li>
           <button
             type="button"
@@ -88,8 +89,10 @@
               <CardThumb
                 {card}
                 region={thumbRegion}
+                trained={detail?.trained ?? false}
                 dim={!owned}
                 ring={local.isOshi(card.characterId ?? 0)}
+                marks={detail ? { level: detail.level, masterRank: detail.masterRank } : null}
               />
               {#if fresh}
                 <span

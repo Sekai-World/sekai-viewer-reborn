@@ -1,4 +1,5 @@
 import type { CompareCard, SongTitle } from "#lib/server/loaders/me.js";
+import type { WantedGacha } from "#lib/server/loaders/wanted.js";
 import { cardsById, type MeCard } from "./me-data.js";
 
 // The browser side of /api/me/*: the visitor's data is local, so Me asks for what it shows.
@@ -35,6 +36,23 @@ export const loadSongTitles = (region: string, ids: readonly number[]): Promise<
     : getJson<SongTitle[]>(
         `/api/me/${region}/songs?ids=${[...ids].sort((a, b) => a - b).join(",")}`
       );
+
+const wantedRequests: Record<string, Promise<WantedGacha[]> | undefined> = {};
+
+/** The running gachas holding the wanted cards, once per region and list of cards a visit. */
+export const loadWanted = (region: string, ids: readonly number[]): Promise<WantedGacha[]> => {
+  if (ids.length === 0) return Promise.resolve([]);
+  const url = `/api/me/${region}/wanted?ids=${[...ids].sort((a, b) => a - b).join(",")}`;
+  let request = wantedRequests[url];
+  if (!request) {
+    request = getJson<WantedGacha[]>(url);
+    request.catch(() => {
+      wantedRequests[url] = undefined;
+    });
+    wantedRequests[url] = request;
+  }
+  return request;
+};
 
 /**
  * A region's cards as reactive state: `cards` is null while they load, `failed` when they could

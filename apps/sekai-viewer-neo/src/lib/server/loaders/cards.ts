@@ -149,7 +149,18 @@ export const loadCardDetail = async (api: MasterApi, region: Region, id: number)
     optional(() => fetchCardGachaPage(api, region, id, 1, pickUps))
   ]);
 
-  return { region, card, max, powers, episodes, events, gachas, otherGachas, virtualLives };
+  return {
+    region,
+    card,
+    max,
+    powers,
+    episodes,
+    trainingBonus,
+    events,
+    gachas,
+    otherGachas,
+    virtualLives
+  };
 };
 
 /** A gacha that picks the card up, as the card layer lists it. */

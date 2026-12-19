@@ -27,6 +27,9 @@
   --lane: color-mix(in srgb, #008074 9%, transparent);
   --scrim: color-mix(in srgb, #0f2724 45%, transparent);
   --now: #e6005a;
+  /* All Perfect marks (DESIGN.md › Color): fixed, whatever the theme; dark ink on it. */
+  --ap: #e3b33f;
+  --ap-fg: #0f2724;
   /* News categories (DESIGN.md › Color): fixed, whatever the theme; 4.5:1 on surf and bg. */
   --news-information: #56677a;
   --news-event: #c2410c;
@@ -148,6 +151,8 @@
   --color-brand-tint: var(--brand-tint);
   --color-scrim: var(--scrim);
   --color-now: var(--now);
+  --color-ap: var(--ap);
+  --color-ap-fg: var(--ap-fg);
 
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Hiragino Sans", "Noto Sans CJK SC",

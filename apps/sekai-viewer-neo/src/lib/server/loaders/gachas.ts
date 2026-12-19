@@ -96,7 +96,7 @@ const BATCH_SIZE = 100;
 const PICKUP_DETAILS = 6;
 
 /** The pool's cards (rarity, attribute, art, character), in batches of 100. */
-const fetchCardMeta = async (
+export const fetchCardMeta = async (
   api: MasterApi,
   region: Region,
   ids: readonly number[]

@@ -14,7 +14,9 @@
   import { ownedBonusCards, type IndexCard } from "../event/event-data.js";
   import { loadCardIndex } from "../me/me-api.svelte.js";
   import NowHero from "./NowHero.svelte";
+  import FavoriteSongs from "./FavoriteSongs.svelte";
   import OshiPanel from "./OshiPanel.svelte";
+  import WantedAlert from "./WantedAlert.svelte";
   import WeekTimeline from "./WeekTimeline.svelte";
   import { useClock } from "./clock.svelte.js";
   import type { NewsItem } from "#lib/server/loaders/news.js";
@@ -55,7 +57,10 @@
     };
   });
   const bonusOwned = $derived(
-    index === null ? null : ownedBonusCards(index, local.data.owned, data.bonus, [], true).length
+    index === null
+      ? null
+      : ownedBonusCards(index, local.data.owned, data.bonus, [], true, local.data.cardDetails)
+          .length
   );
 
   let mounted = $state(false);
@@ -96,6 +101,9 @@
 <svelte:head><title>{text().f("page.title", { page: text().t("nav.now") })}</title></svelte:head>
 
 <div class="flex flex-col gap-6 px-4 pt-4 pb-8 lg:px-8 lg:pt-8">
+  {#if local.data.wanted.length > 0}
+    <WantedAlert {region} {now} />
+  {/if}
   {#if hero}
     <div data-reveal class="flex flex-col gap-2">
       <NowHero event={hero} {region} {now} />
@@ -192,6 +200,9 @@
 
   <div class="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start">
     <div data-reveal><OshiPanel {data} eventLive={live} /></div>
+    {#if local.data.favoriteSongs.length > 0}
+      <div data-reveal><FavoriteSongs {region} /></div>
+    {/if}
 
     <section data-reveal class="flex flex-col gap-2" aria-labelledby="now-upcoming">
       <h3 id="now-upcoming" class="tick-heading text-[15px] font-black">

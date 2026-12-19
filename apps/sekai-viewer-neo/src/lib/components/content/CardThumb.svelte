@@ -9,9 +9,14 @@
   import frame3Url from "@platform/image-composer/assets/card-frames/cardFrame_S_3.png";
   import frame4Url from "@platform/image-composer/assets/card-frames/cardFrame_S_4.png";
   import frameBirthdayUrl from "@platform/image-composer/assets/card-frames/cardFrame_S_bd.png";
+  import masterRank1Url from "@platform/image-composer/assets/master-rank/masterRank_S_1.png";
+  import masterRank2Url from "@platform/image-composer/assets/master-rank/masterRank_S_2.png";
+  import masterRank3Url from "@platform/image-composer/assets/master-rank/masterRank_S_3.png";
+  import masterRank4Url from "@platform/image-composer/assets/master-rank/masterRank_S_4.png";
+  import masterRank5Url from "@platform/image-composer/assets/master-rank/masterRank_S_5.png";
   import { canTrain, rarityStars, trainedOnly, type Region } from "@platform/sekai-domain";
   import { attrIcon } from "#lib/content-labels.js";
-  import { composedThumbnailUrl } from "#lib/composed-image.js";
+  import { composedThumbnailUrl, type ThumbnailMarks } from "#lib/composed-image.js";
   import { assets } from "#lib/data/assets.js";
 
   export type ThumbCard = {
@@ -29,6 +34,7 @@
     alt = "",
     ring = false,
     dim = false,
+    marks = null,
     class: className = ""
   }: {
     card: ThumbCard;
@@ -40,6 +46,8 @@
     ring?: boolean;
     /** Not owned: drawn faded. */
     dim?: boolean;
+    /** The visitor's level (the bar along the bottom) and master rank (the diamond). */
+    marks?: ThumbnailMarks | null;
     class?: string;
   } = $props();
 
@@ -77,7 +85,19 @@
 
   // One picture composed on the server (`/img`) draws the art with the frame and icons; when it
   // fails, the art is drawn under the layered frame and icons below.
-  const composed = $derived(composedThumbnailUrl(card, region, showTrained));
+  const composed = $derived(composedThumbnailUrl(card, region, showTrained, marks));
+  const masterRanks = [
+    masterRank1Url,
+    masterRank2Url,
+    masterRank3Url,
+    masterRank4Url,
+    masterRank5Url
+  ];
+  // The game's thumbnail (152 px, image-composer card-thumbnail.ts) on this 100-unit box: the
+  // level bar is the bottom 32 px, the stars sit on it, the diamond is 54 px at the corner.
+  const level = $derived(marks?.level ?? null);
+  const diamond = $derived(masterRanks[(marks?.masterRank ?? 0) - 1] ?? null);
+  const starY = $derived(level === null ? 73 : 57);
   let composedFailed = $state(false);
   $effect(() => {
     void composed;
@@ -120,9 +140,18 @@
       {#if attrIcon(card.attr)}
         <image href={attrIcon(card.attr)} x="0" y="0" width="29" height="29" />
       {/if}
+      {#if level !== null}
+        <rect y="79" width="100" height="21" fill="#444466" />
+        <text x="6" y="95" fill="#fff" font-size="13" font-weight="900" class="font-display"
+          >Lv.{level}</text
+        >
+      {/if}
       {#each Array.from({ length: stars }, (_, index) => index) as index (index)}
-        <image href={star} x={2 + index * 21} y="73" width="22" height="22" />
+        <image href={star} x={2 + index * 21} y={starY} width="22" height="22" />
       {/each}
+      {#if diamond}
+        <image href={diamond} x="64.5" y="64.5" width="35.5" height="35.5" />
+      {/if}
     </svg>
   {/if}
 </div>
