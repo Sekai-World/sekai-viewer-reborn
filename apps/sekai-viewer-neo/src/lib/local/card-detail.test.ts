@@ -33,9 +33,31 @@ describe("card detail", () => {
 
   it("adds training and the side stories read to the level's power", () => {
     const detail = { level: 60, trained: true, masterRank: 0, skillLevel: 1, sideStories: 1 };
-    expect(detailStats(powers, episodes, training, detail)?.total).toBe(600 + 3 + 10);
+    expect(detailStats(powers, episodes, training, [], detail)?.total).toBe(600 + 3 + 10);
     expect(
-      detailStats(powers, episodes, training, { ...detail, level: 55, trained: false })?.total
+      detailStats(powers, episodes, training, [], { ...detail, level: 55, trained: false })?.total
     ).toBe(300 + 10);
+  });
+
+  it("adds what each master rank up to the card's own gives", () => {
+    const ranks = [1, 2, 3, 4, 5].map((rank) => ({
+      performance: rank,
+      technique: rank * 10,
+      stamina: rank * 100
+    }));
+    const detail = { level: 60, trained: false, masterRank: 2, skillLevel: 1, sideStories: 0 };
+    expect(detailStats(powers, episodes, training, ranks, detail)).toEqual({
+      performance: 203,
+      technique: 230,
+      stamina: 500,
+      total: 933
+    });
+    expect(
+      detailStats(powers, episodes, training, ranks, { ...detail, masterRank: 0 })?.total
+    ).toBe(600);
+    expect(
+      detailStats(powers, episodes, training, ranks.slice(0, 1), { ...detail, masterRank: 5 })
+        ?.total
+    ).toBe(600 + 111);
   });
 });

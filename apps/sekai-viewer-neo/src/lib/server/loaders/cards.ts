@@ -109,8 +109,27 @@ export type CardStats = {
   readonly total: number;
 };
 
-const sum = (stats: { performance: number; technique: number; stamina: number }): number =>
-  stats.performance + stats.technique + stats.stamina;
+type Stats = { performance: number; technique: number; stamina: number };
+
+const sum = (stats: Stats): number => stats.performance + stats.technique + stats.stamina;
+
+/** What each master rank (1, 2, …) adds to a card of `rarity`, in rank order. */
+export const fetchMasterRankBonuses = async (
+  api: MasterApi,
+  region: Region,
+  rarity: string | null
+): Promise<Stats[]> => {
+  if (rarity === null) return [];
+  const body = await api.get(`masterLessons/${region}/list`, { page_size: 100 });
+  return objs(body.items)
+    .filter((lesson) => lesson.cardRarityType === rarity && (num(lesson.masterRank) ?? 0) > 0)
+    .sort((a, b) => (num(a.masterRank) ?? 0) - (num(b.masterRank) ?? 0))
+    .map((lesson) => ({
+      performance: num(lesson.power1BonusFixed) ?? 0,
+      technique: num(lesson.power2BonusFixed) ?? 0,
+      stamina: num(lesson.power3BonusFixed) ?? 0
+    }));
+};
 
 /** One card with everything its layer and page show. */
 export const loadCardDetail = async (api: MasterApi, region: Region, id: number) => {
@@ -144,9 +163,10 @@ export const loadCardDetail = async (api: MasterApi, region: Region, id: number)
 
   const gachas = toCardGachas(detail.gachas);
   const pickUps = gachas.map((gacha) => gacha.id);
-  const [{ events, virtualLives }, otherGachas] = await Promise.all([
+  const [{ events, virtualLives }, otherGachas, masterRankBonuses] = await Promise.all([
     loadCardEvents(api, region, detail.events),
-    optional(() => fetchCardGachaPage(api, region, id, 1, pickUps))
+    optional(() => fetchCardGachaPage(api, region, id, 1, pickUps)),
+    optional(() => fetchMasterRankBonuses(api, region, card.rarity))
   ]);
 
   return {
@@ -156,6 +176,7 @@ export const loadCardDetail = async (api: MasterApi, region: Region, id: number)
     powers,
     episodes,
     trainingBonus,
+    masterRankBonuses: masterRankBonuses ?? [],
     events,
     gachas,
     otherGachas,

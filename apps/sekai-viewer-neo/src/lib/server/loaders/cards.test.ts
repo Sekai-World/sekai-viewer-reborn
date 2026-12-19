@@ -1,6 +1,11 @@
 import { MasterApiError, type Json, type MasterApi } from "@platform/sekai-domain";
 import { describe, expect, it } from "vitest";
-import { fetchCardGachaPage, loadCardEvents, toCardGachas } from "./cards.js";
+import {
+  fetchCardGachaPage,
+  fetchMasterRankBonuses,
+  loadCardEvents,
+  toCardGachas
+} from "./cards.js";
 
 /** A fake API answering `events/<region>/<id>` from `events`; a missing ID fails like a 404. */
 const fakeApi = (events: Record<number, Json>) => {
@@ -142,5 +147,37 @@ describe("fetchCardGachaPage", () => {
         { card_id: "120", page: 2, page_size: 10, sort_by: "startAt", sort_order: "desc" }
       ]
     ]);
+  });
+});
+
+describe("fetchMasterRankBonuses", () => {
+  it("lists a rarity's master rank bonuses in rank order", async () => {
+    const asked: string[] = [];
+    const lesson = (rarity: string, rank: number, bonus: number) => ({
+      cardRarityType: rarity,
+      masterRank: rank,
+      power1BonusFixed: bonus,
+      power2BonusFixed: bonus + 1,
+      power3BonusFixed: bonus + 2
+    });
+    const api: MasterApi = {
+      get: (path) => {
+        asked.push(path);
+        return Promise.resolve({
+          items: [
+            lesson("rarity_4", 2, 200),
+            lesson("rarity_3", 1, 150),
+            lesson("rarity_4", 1, 100)
+          ]
+        });
+      }
+    };
+    expect(await fetchMasterRankBonuses(api, "tw", "rarity_4")).toEqual([
+      { performance: 100, technique: 101, stamina: 102 },
+      { performance: 200, technique: 201, stamina: 202 }
+    ]);
+    expect(asked).toEqual(["masterLessons/tw/list"]);
+    expect(await fetchMasterRankBonuses(api, "tw", null)).toEqual([]);
+    expect(asked).toHaveLength(1);
   });
 });

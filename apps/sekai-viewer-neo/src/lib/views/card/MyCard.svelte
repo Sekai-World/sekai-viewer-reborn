@@ -58,6 +58,7 @@
     powers,
     episodes,
     trainingBonus,
+    masterRankBonuses,
     maxTotal
   }: {
     card: Card;
@@ -65,7 +66,9 @@
     powers: readonly CardPower[];
     episodes: readonly CardEpisode[];
     trainingBonus: Stats | null;
-    /** The power fully raised, for the bar. */
+    /** What each master rank adds, rank 1 first. */
+    masterRankBonuses: readonly Stats[];
+    /** The power at the top level, trained, with every side story read. */
     maxTotal: number | null;
   } = $props();
   const text = useText();
@@ -88,7 +91,16 @@
   const save = (change: Partial<CardDetailInput>): void =>
     local.setCardDetail(card.id, fitDetail({ ...detail, ...change }, range));
 
-  const stats = $derived(detailStats(powers, stories, trainingBonus, detail));
+  const stats = $derived(detailStats(powers, stories, trainingBonus, masterRankBonuses, detail));
+  // The bar's end: fully raised, master rank included.
+  const fullTotal = $derived(
+    maxTotal === null
+      ? null
+      : masterRankBonuses.reduce(
+          (total, add) => total + add.performance + add.technique + add.stamina,
+          maxTotal
+        )
+  );
 
   // The running event's bonus table, once per region and visit.
   let bonus = $state<CurrentEventBonus | null>(null);
@@ -240,15 +252,15 @@
         <div class="flex flex-col gap-1.5 bg-surf px-3 py-2">
           <dt class="text-xs text-muted">{text().t("card.power")}</dt>
           <dd class="font-mono text-xl font-bold">{formatNumber(stats.total, text().locale)}</dd>
-          {#if maxTotal}
+          {#if fullTotal}
             <dd class="relative h-1 bg-line" aria-hidden="true">
               <span
                 class="absolute inset-y-0 left-0 bg-hi"
-                style:width="{Math.min(100, (stats.total / maxTotal) * 100)}%"
+                style:width="{Math.min(100, (stats.total / fullTotal) * 100)}%"
               ></span>
             </dd>
             <dd class="font-mono text-xs text-muted">
-              {text().f("card.ofMax", { value: formatNumber(maxTotal, text().locale) })}
+              {text().f("card.ofMax", { value: formatNumber(fullTotal, text().locale) })}
             </dd>
           {/if}
         </div>

@@ -326,6 +326,7 @@
       powers={data.powers}
       episodes={data.episodes}
       trainingBonus={data.trainingBonus}
+      masterRankBonuses={data.masterRankBonuses}
       maxTotal={data.max?.total ?? null}
     />
   {/if}

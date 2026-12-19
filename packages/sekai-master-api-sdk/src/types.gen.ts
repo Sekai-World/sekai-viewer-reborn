@@ -995,6 +995,20 @@ export type SharedMasterDataVersionsResponse = {
     dataVersion?: string;
 };
 
+export type SharedMasterLessonListResponse = {
+    items?: Array<SharedMasterLessonResponse>;
+    pagination?: SharedPaginationResponse;
+};
+
+export type SharedMasterLessonResponse = {
+    cardRarityType?: string;
+    characterRankExp?: number;
+    masterRank?: number;
+    power1BonusFixed?: number;
+    power2BonusFixed?: number;
+    power3BonusFixed?: number;
+};
+
 export type SharedMissionListResponse = {
     items?: Array<SharedMissionResponse>;
     pagination?: SharedPaginationResponse;
@@ -5052,6 +5066,53 @@ export type PostInternalGithubWebhooksMasterDataResponses = {
 };
 
 export type PostInternalGithubWebhooksMasterDataResponse = PostInternalGithubWebhooksMasterDataResponses[keyof PostInternalGithubWebhooksMasterDataResponses];
+
+export type GetMasterLessonsByRegionListData = {
+    body?: never;
+    path: {
+        /**
+         * Region
+         */
+        region: string;
+    };
+    query?: {
+        /**
+         * Page number
+         */
+        page?: number;
+        /**
+         * Page size
+         */
+        page_size?: number;
+    };
+    url: '/masterLessons/{region}/list';
+};
+
+export type GetMasterLessonsByRegionListErrors = {
+    /**
+     * Bad Request
+     */
+    400: SharedErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: SharedErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: SharedErrorResponse;
+};
+
+export type GetMasterLessonsByRegionListError = GetMasterLessonsByRegionListErrors[keyof GetMasterLessonsByRegionListErrors];
+
+export type GetMasterLessonsByRegionListResponses = {
+    /**
+     * OK
+     */
+    200: SharedMasterLessonListResponse;
+};
+
+export type GetMasterLessonsByRegionListResponse = GetMasterLessonsByRegionListResponses[keyof GetMasterLessonsByRegionListResponses];
 
 export type GetMissionsByRegionListData = {
     body?: never;

@@ -56,13 +56,14 @@ export type DetailStats = {
 type Stats = { performance: number; technique: number; stamina: number };
 
 /**
- * The card's power as the visitor has it: its level's figures, plus training and the side
- * stories read. Master rank's own power is not counted (the master data it needs is not served).
+ * The card's power as the visitor has it: its level's figures, plus training, the side stories
+ * read and what each master rank up to its own adds (`masterRankBonuses`, rank 1 first).
  */
 export const detailStats = (
   powers: readonly CardPower[],
   episodes: readonly Pick<CardEpisode, "bonus">[],
   trainingBonus: Stats | null,
+  masterRankBonuses: readonly Stats[],
   detail: CardDetailInput
 ): DetailStats | null => {
   const at =
@@ -71,7 +72,8 @@ export const detailStats = (
   if (!at) return null;
   const extra: Stats[] = [
     ...(detail.trained && trainingBonus ? [trainingBonus] : []),
-    ...episodes.slice(0, detail.sideStories).map((episode) => episode.bonus)
+    ...episodes.slice(0, detail.sideStories).map((episode) => episode.bonus),
+    ...masterRankBonuses.slice(0, detail.masterRank)
   ];
   const sum = extra.reduce(
     (total, add) => ({
