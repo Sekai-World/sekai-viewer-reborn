@@ -1,5 +1,20 @@
 # @apps/classic-site
 
+## 0.2.0
+
+### Minor Changes
+
+- 3dcac8e: The classic site can serve its own composed pictures under `/img/`, as the Reborn content site does. With `PUBLIC_COMPOSED_CARD_THUMBNAILS` set to `true` (off by default), square card thumbnails, including their level bar and master rank, titles, and the event tracker's leader thumbnails and titles load as one finished picture each; a picture that cannot be drawn or fails to load falls back to the layered drawing. `COMPOSED_IMAGE_ALLOWED_REFERERS` limits which hosts may embed the pictures.
+
+### Patch Changes
+
+- 62b6f78: A composed card thumbnail that fails to load is now asked for again at the same address, so a busy renderer no longer drops the card to the layered thumbnail. Local development: the content site's dev server no longer fails every request.
+- 9f76c51: Regenerate the master API SDK for the new admin edge-cache purge endpoint and the Sekai Viewer Neo list filters (virtual live `character`, event `attr`, gacha `card_id`, and `endAt` on card gacha banners). No site uses them yet; nothing changes for visitors.
+- Updated dependencies [62b6f78]
+- Updated dependencies [9f76c51]
+  - @platform/ui-shell@0.16.3
+  - @platform/sekai-master-api-sdk@1.1.5
+
 ## 0.1.4
 
 ### Patch Changes

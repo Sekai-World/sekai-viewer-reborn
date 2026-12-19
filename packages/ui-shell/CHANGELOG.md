@@ -1,5 +1,11 @@
 # @platform/ui-shell
 
+## 0.16.3
+
+### Patch Changes
+
+- 62b6f78: A composed card thumbnail that fails to load is now asked for again at the same address, so a busy renderer no longer drops the card to the layered thumbnail. Local development: the content site's dev server no longer fails every request.
+
 ## 0.16.2
 
 ### Patch Changes
