@@ -6,6 +6,7 @@
 import { PATREON_ACCESS_TOKEN, PATREON_CAMPAIGN_ID } from "$app/env/private";
 import { num, obj, objs, str } from "@platform/sekai-domain";
 import type { SupporterTier } from "#lib/supporters.js";
+import { skipEdgeCache } from "./page-cache.js";
 
 export type { SupporterTier };
 
@@ -112,6 +113,7 @@ export const loadSupporters = (fetcher: typeof fetch = fetch): Promise<Supporter
     })
     .catch((error: unknown) => {
       console.error(error);
+      skipEdgeCache();
       return cached?.tiers ?? null;
     })
     .finally(() => {

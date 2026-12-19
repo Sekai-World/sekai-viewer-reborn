@@ -3,6 +3,7 @@
   // card, how many of their cards the visitor owns, the 4★ still missing, the card stories not
   // read yet, whether they give this event's bonus, and their birthday countdown. The oshi and
   // the visitor's cards are local, so the cards load in the browser.
+  import { viewHref } from "#lib/prefs/view-url.js";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Section from "#lib/components/content/Section.svelte";
@@ -60,7 +61,7 @@
     if (id === null) return;
     let live = true;
     loading = true;
-    fetch(`/api/now/${data.region}/latest-card?character=${id}`)
+    fetch(viewHref(`/api/now/${data.region}/latest-card?character=${id}`))
       .then((response) => (response.ok ? (response.json() as Promise<CardListItem | null>) : null))
       .then(
         (loaded) => {

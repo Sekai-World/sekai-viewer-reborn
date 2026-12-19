@@ -219,6 +219,10 @@ optional `SEKAI_API_BASE_URL` for event ranking borders (unset, the ranking
 shows as unavailable). It also declares `PUBLIC_SEKAI_I18N_BASE_URL` (the same
 default as `content-site`) and an empty, optional `PUBLIC_SHARED_COOKIE_DOMAIN`,
 which works as on the other apps; keep it empty on a staging host.
+Its `PAGE_CACHE` defaults to `true`, since Neo is meant to run behind
+Cloudflare with a single origin: its tiers, cache tag (`neo-pages`) and the
+zone rules it needs are in `docs/viewer-implementation/helm-deployments.md`
+(Neo edge caching).
 `content-site` also declares an empty, optional private `ROBOTS_NOINDEX`. Set
 it to `true` on a publicly reachable non-production host, such as staging, and
 every response the app renders carries `X-Robots-Tag: noindex, nofollow` (static

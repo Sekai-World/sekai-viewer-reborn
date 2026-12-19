@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { RenderedPicture } from "@platform/image-composer/server";
 
 vi.mock("$app/env/private", () => ({
+  PAGE_CACHE: "",
   COMPOSED_IMAGE_ALLOWED_REFERERS: "",
   SEKAI_REMOTE_ASSET_BASE_URL: "https://storage.test"
 }));

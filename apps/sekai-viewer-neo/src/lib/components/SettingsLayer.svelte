@@ -32,8 +32,6 @@
   import { accentColors, colorDistance, type Accent } from "#lib/theme/palette.js";
   import { hit } from "#lib/motion/hit.js";
   import { prefs } from "#lib/prefs/prefs.svelte.js";
-  import { refreshAll } from "$app/navigation";
-  import { trackLoad } from "#lib/loading.svelte.js";
   import { onMount } from "svelte";
   import { reminderKinds, type Region, type ReminderKind } from "#lib/prefs/prefs.js";
   import Chip from "./content/Chip.svelte";
@@ -118,7 +116,7 @@
   let confirmReset = $state(false);
   let resetDone = $state(false);
   const onReset = (): void => {
-    if (prefs.reset()) void trackLoad(refreshAll);
+    prefs.reset();
     confirmReset = false;
     resetDone = true;
   };

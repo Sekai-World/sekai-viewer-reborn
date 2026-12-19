@@ -1,11 +1,12 @@
 import type { CompareCard, SongTitle } from "#lib/server/loaders/me.js";
 import type { WantedGacha } from "#lib/server/loaders/wanted.js";
 import { cardsById, type MeCard } from "./me-data.js";
+import { viewHref } from "#lib/prefs/view-url.js";
 
 // The browser side of /api/me/*: the visitor's data is local, so Me asks for what it shows.
 
 const getJson = async <T>(url: string): Promise<T> => {
-  const response = await fetch(url, { headers: { accept: "application/json" } });
+  const response = await fetch(viewHref(url), { headers: { accept: "application/json" } });
   if (!response.ok) throw new Error(`${response.status}`);
   return (await response.json()) as T;
 };

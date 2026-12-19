@@ -47,6 +47,8 @@ class PrefsState {
   #applied = false;
 
   current = $state<Prefs>({ ...defaultPrefs });
+  /** Whether `current` holds the saved settings yet (they are read once the layout mounts). */
+  loaded = $state(false);
 
   dark = $derived(resolveDark(this.current.themeMode, systemDark.current));
   level: MotionLevel = $derived(resolveLevel(this.current.motion, systemReduce.current));
@@ -66,6 +68,7 @@ class PrefsState {
 
   load(): void {
     this.current = readPrefs();
+    this.loaded = true;
     this.#appliedCss = document.getElementById(THEME_STYLE_ID)?.textContent ?? null;
   }
 
@@ -75,21 +78,13 @@ class PrefsState {
     savePref(key, value, PUBLIC_SHARED_COOKIE_DOMAIN);
   }
 
-  /**
-   * Puts every setting back to its default (not the local data: oshi, favorites, history…).
-   * Returns whether a setting the server reads changed (the server, unreleased content), so the
-   * caller can reload the page's data.
-   */
-  reset(): boolean {
-    const serverChanged =
-      this.current.region !== defaultPrefs.region ||
-      this.current.showUnreleased !== defaultPrefs.showUnreleased;
+  /** Puts every setting back to its default (not the local data: oshi, favorites, history…). */
+  reset(): void {
     for (const key of Object.keys(defaultPrefs) as (keyof Prefs)[]) {
       if (!samePref(this.current[key], defaultPrefs[key])) {
         this.set(key, structuredClone(defaultPrefs[key]));
       }
     }
-    return serverChanged;
   }
 
   /** Chooses a motion level; "custom" starts from the effects of the level in use. */

@@ -1,6 +1,6 @@
 import type { MasterApi, Query } from "@platform/sekai-domain";
 import { afterEach, describe, expect, it } from "vitest";
-import { requestCookies } from "#lib/test/app-server.js";
+import { request, resetRequest } from "#lib/test/app-server.js";
 import { fetchMusicPage } from "./musics.js";
 
 const song = (id: number, master: number, regions = ["jp", "en"]) => ({
@@ -39,12 +39,12 @@ const fakeApi = (songs: ReturnType<typeof song>[]) => {
 };
 
 describe("fetchMusicPage", () => {
-  afterEach(() => requestCookies.clear());
+  afterEach(resetRequest);
 
-  it("asks for unreleased songs only when the visitor chose to see them", async () => {
+  it("asks for unreleased songs only when the URL asks for them", async () => {
     const { api, calls } = fakeApi([song(1, 26)]);
     await fetchMusicPage(api, "jp");
-    requestCookies.set("neo_unreleased", "on");
+    request.url = new URL("http://localhost/library?spoiler=1");
     await fetchMusicPage(api, "jp");
     expect(calls.map((query) => query.spoiler)).toEqual([undefined, true]);
   });

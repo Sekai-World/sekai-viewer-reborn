@@ -1,6 +1,7 @@
 import { num, obj, objs, str, type MasterApi, type Region } from "@platform/sekai-domain";
 import { error } from "@sveltejs/kit";
 import { assetCharacterId } from "#lib/views/model/model-list.js";
+import { skipEdgeCache } from "../page-cache.js";
 
 /** What the model viewer shows: a card's character, or a character directly. */
 export type ModelSubject =
@@ -67,6 +68,7 @@ export const loadModel = async (api: MasterApi, region: Region, key: string) => 
     }
   } catch {
     // Without master data the viewer still shows the Live2D models.
+    skipEdgeCache();
     chibis = [];
   }
 

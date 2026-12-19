@@ -5,6 +5,7 @@
   import type { HTMLAnchorAttributes } from "svelte/elements";
   import { preloadData } from "$app/navigation";
   import { openHref } from "#lib/layers/controller.js";
+  import { viewHref } from "#lib/prefs/view-url.js";
 
   let {
     href,
@@ -24,7 +25,7 @@
 
   // Loads the layer's data while the pointer rests on the link, so it opens at once.
   const warm = (): void => {
-    void preloadData(href).catch(() => {});
+    void preloadData(viewHref(href)).catch(() => {});
   };
 </script>
 

@@ -610,6 +610,49 @@ scenarios and story Live2D model data from `PUBLIC_REMOTE_ASSET_BASE_URL` (or it
 `https://storage.sekai.best` fallback) and the Live2D catalog and asset relay from
 `https://storage.sekai.best`.
 
+### Neo edge caching
+
+`sekai-viewer-neo` declares the same private `PAGE_CACHE` switch, on (`"true"`) in its chart
+entry: Neo has one origin, so the edge should answer nearly every request. The rules live in
+`apps/sekai-viewer-neo/src/lib/server/page-cache.ts` (tables checked by its test) and its
+DESIGN.md, Edge caching. Every URL renders the same for every visitor: the server and the
+spoiler switch travel as `?region=` and `?spoiler=1` where a route reads them, never as
+cookies.
+
+| Tier        | What                                                                                        | `Cloudflare-CDN-Cache-Control`               |
+| ----------- | ------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `live`      | Now, Library, event, gacha and virtual live pages; schedule, wanted, Now and pick endpoints | `max-age=60, stale-while-revalidate=3600`    |
+| `catalogue` | every other page, the old site's 301/308 redirects, the other GET endpoints                 | `max-age=300, stale-while-revalidate=604800` |
+| `ranking`   | `/api/ranking/…` (graph, forecast, latest)                                                  | `max-age=30, stale-while-revalidate=60`      |
+
+Pages and the `__data.json` of layers and client navigations are read to their end before the
+headers go out (at most 3 s from the request's start and 4 MB): an answer that completes,
+whose data payload holds every streamed promise resolved, and that no fallback marked gets the
+tier's headers with `Cache-Control: public, max-age=0` and `Cache-Tag: neo-pages`; a slower or
+larger one streams on as `private, no-store`. Endpoints mark a shareable answer with their own
+`public` header. Composed pictures (`/img/`) keep their year-long browser lifetime and get
+`max-age=2592000, stale-while-revalidate=31536000` at the edge (five minutes for a picture drawn
+without an optional layer), untagged. Every other answer without a header of its own is
+`private, no-store`. Neo renders the same for crawlers, so it needs no crawler bypass.
+
+Cloudflare needs, for the Neo host:
+
+1. A Cache Rule making the host eligible for cache with the edge TTL taken from the origin's
+   headers ("Use cache-control header if present"). Static files (`/_app/immutable/` sends a
+   year, immutable; `static/` sends no header) take Cloudflare's defaults.
+2. Smart Tiered Cache, so a miss at one edge asks an upper tier near the origin instead of the
+   origin itself.
+3. A cache key with the query string. It must keep `x-sveltekit-invalidated` and
+   `x-sveltekit-trailing-slash` (SvelteKit's, on every `__data.json`), `region`, `spoiler` and
+   every Library and `/img/` parameter; leaving out tracking parameters (`utm_*`, `fbclid`,
+   `gclid`) saves origin renders where the plan allows an exclude list.
+4. A purge by cache tag `neo-pages` after each deploy (or of the host's cache where the plan has
+   no purge by tag): cached HTML names its build's `/_app/immutable/` files and may be served
+   stale for up to seven days. The purge leaves `/img/` pictures cached.
+
+`COMPOSED_IMAGE_ALLOWED_REFERERS` is checked only when the origin draws a picture; a cached
+picture is served to any page, so hotlink protection, if wanted, is a Cloudflare rule.
+
 ## Confirmed workflow
 
 From the repository root, validate the chart and render a release that exposes

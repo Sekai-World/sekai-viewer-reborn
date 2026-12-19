@@ -6,7 +6,10 @@ declare global {
       /** Correlation id of an unexpected server error, matching its server log entry. */
       errorId?: string;
     }
-    interface Locals {}
+    interface Locals {
+      /** "skip": a fallback rendered for a failed request; the edge must not keep the answer. */
+      edgeCache?: "skip";
+    }
     interface PageData {}
     interface PageState {
       /** The open layers, bottom first (see src/lib/layers). Absent: no layer is open. */

@@ -1,5 +1,6 @@
 import { navigate } from "#lib/navigate.js";
 import { page } from "$app/state";
+import { viewHref } from "#lib/prefs/view-url.js";
 import {
   contentLayerFor,
   readLayerStack,
@@ -65,7 +66,8 @@ export const openHref = (href: string): boolean => {
   if (url.origin !== page.url.origin) return false;
   const id = contentLayerFor(url.pathname);
   if (id === null) return false;
-  const path = `${url.pathname}${url.search}`;
+  // The visitor's server and spoiler setting go in the URL where the page reads them.
+  const path = viewHref(`${url.pathname}${url.search}`);
   const stack = currentLayers();
   const next = stackWithLayer(stack, id, newKey(id), path);
   if (next !== null) show(stack, next);

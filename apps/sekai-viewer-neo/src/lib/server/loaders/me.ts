@@ -16,6 +16,7 @@ import {
   type Region
 } from "@platform/sekai-domain";
 import { fetchCardPage, toCardListItem, type CardListItem } from "./cards.js";
+import { skipEdgeCache } from "../page-cache.js";
 
 // Me (spec II.5) and the bulk-add layer (III.9). The visitor's own data lives in the browser,
 // so the page asks for the cards, songs and compare details it needs through /api/me/*.
@@ -60,6 +61,7 @@ export const loadCompareCards = async (
         );
         return { ...toCardListItem(card), max };
       } catch {
+        skipEdgeCache();
         return null;
       }
     })
@@ -91,6 +93,7 @@ export const loadSongTitles = async (
         const title = str(music.title);
         return title === null ? null : { id, title };
       } catch {
+        skipEdgeCache();
         return null;
       }
     })

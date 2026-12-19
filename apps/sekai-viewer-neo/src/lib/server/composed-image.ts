@@ -21,6 +21,7 @@ import {
 } from "@platform/image-composer/server";
 import { createAssetUrls, type Region } from "@platform/sekai-domain";
 import { COMPOSED_IMAGE_BASE, composedImagesOn } from "#lib/composed-image.js";
+import { composedImageCacheHeaders } from "./page-cache.js";
 
 export type ComposedImageRenderer = { render: (spec: PictureSpec) => Promise<RenderedPicture> };
 
@@ -127,7 +128,11 @@ export const createComposedImageHandler = ({
     if (matchesEtag(ifNoneMatch, completeEtag, false)) {
       return new Response(null, {
         status: 304,
-        headers: { etag: completeEtag, "cache-control": COMPLETE_CACHE }
+        headers: {
+          etag: completeEtag,
+          "cache-control": COMPLETE_CACHE,
+          ...composedImageCacheHeaders(true)
+        }
       });
     }
 
@@ -147,7 +152,8 @@ export const createComposedImageHandler = ({
 
     const headers = {
       etag: picture.etag,
-      "cache-control": picture.complete ? COMPLETE_CACHE : PARTIAL_CACHE
+      "cache-control": picture.complete ? COMPLETE_CACHE : PARTIAL_CACHE,
+      ...composedImageCacheHeaders(picture.complete)
     };
     if (matchesEtag(ifNoneMatch, picture.etag, true)) {
       return new Response(null, { status: 304, headers });

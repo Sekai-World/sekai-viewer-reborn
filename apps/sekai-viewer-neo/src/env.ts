@@ -21,6 +21,9 @@ export const variables = defineEnvVars({
   // leaves the list out. Server-only: the token can read members' emails.
   PATREON_ACCESS_TOKEN: { schema: (input) => input ?? "" },
   PATREON_CAMPAIGN_ID: { schema: (input) => input ?? "" },
+  // "true" lets Cloudflare keep pages, layer data, endpoints and legacy redirects
+  // (`#lib/server/page-cache`); unset or "false" sends no edge headers.
+  PAGE_CACHE: { schema: envFlag },
   // Absolute asset base the server reads card art from for composed pictures (`/img`); unset
   // uses PUBLIC_REMOTE_ASSET_BASE_URL when that one is absolute.
   SEKAI_REMOTE_ASSET_BASE_URL: { schema: envUrl() },

@@ -6,6 +6,7 @@ import {
 import { UI_LOCALE_COOKIE_NAMES } from "#lib/i18n/client-locale.js";
 import { DEFAULT_UI_LOCALE } from "#lib/i18n/config.js";
 import { getI18nBaseUrl, layoutI18nNamespaces, toRemoteNamespace } from "#lib/i18n/runtime.js";
+import { applyEdgeCache } from "#lib/server/page-cache.js";
 
 /** The inline script that picks the visitor's UI language before first paint. */
 const createI18nHeadScript = (): string =>
@@ -17,9 +18,14 @@ const createI18nHeadScript = (): string =>
   });
 
 // The HTML is the same for every visitor, in the bundled English: the browser picks the UI
-// language (see `createI18nHeadScript`).
-export const handle: Handle = ({ event, resolve }) =>
-  resolve(event, { transformPageChunk: createUiLocaleHeadScriptTransform(createI18nHeadScript) });
+// language (see `createI18nHeadScript`), so the edge may keep it (`applyEdgeCache`).
+export const handle: Handle = async ({ event, resolve }) => {
+  const startedAt = Date.now();
+  const response = await resolve(event, {
+    transformPageChunk: createUiLocaleHeadScriptTransform(createI18nHeadScript)
+  });
+  return applyEdgeCache(event, response, startedAt);
+};
 
 // Walks the `cause` chain like SvelteKit's default handler.
 const describeErrorChain = (error: unknown): string => {
@@ -39,6 +45,8 @@ const describeErrorChain = (error: unknown): string => {
 // logged once with a correlation id, the route pattern and the method only: never the URL,
 // query, headers or cookies. The visitor receives the generic message and the id.
 export const handleError: HandleServerError = ({ kind, error, event }) => {
+  // An answer that met an error (a streamed promise that rejected, too) is not for the edge.
+  event.locals.edgeCache = "skip";
   if (kind !== "unknown") return;
   const errorId = crypto.randomUUID();
   console.error(

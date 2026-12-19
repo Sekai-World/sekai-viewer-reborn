@@ -23,6 +23,7 @@ import {
 } from "@platform/sekai-domain";
 import { error } from "@sveltejs/kit";
 import { optional } from "../api.js";
+import { skipEdgeCache } from "../page-cache.js";
 
 // The event layer (spec III.2): the event, its bonus, cards, songs, gacha, story and rewards from
 // the master API, and its ranking from sekai-api (streamed: it arrives after the page). The
@@ -66,8 +67,10 @@ const SNAPSHOT_LIMIT = 200;
 const getJson = async (fetch: typeof globalThis.fetch, url: string): Promise<unknown> => {
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(RANKING_TIMEOUT_MS) });
+    if (response.status >= 500) skipEdgeCache();
     return response.ok ? await response.json() : null;
   } catch {
+    skipEdgeCache();
     return null;
   }
 };
@@ -172,6 +175,7 @@ const withCardArt = async (
   try {
     body = await api.get(`cards/${region}/batch`, { ids: ids.join(",") });
   } catch {
+    skipEdgeCache();
     return tiers;
   }
   const meta = new Map(

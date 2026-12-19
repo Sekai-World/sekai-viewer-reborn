@@ -1,21 +1,16 @@
-import { refreshAll } from "$app/navigation";
-import { trackLoad } from "#lib/loading.svelte.js";
 import type { Region } from "./prefs.js";
 import { prefs } from "./prefs.svelte.js";
 
-/**
- * Switches the visitor's server and reloads the page's data for it. `refreshAll` keeps the open
- * layers (unlike `invalidateAll`, it leaves `page.state` alone).
- */
+// The server and the spoiler switch never reach the server as cookies: pages and endpoints read
+// them from their URL (`#lib/view-query`). The root layout moves the page in view to its new URL
+// when one changes, which loads its data again.
+
+/** Switches the visitor's server. */
 export const setRegion = (region: Region): void => {
-  if (prefs.current.region === region) return;
   prefs.set("region", region);
-  void trackLoad(refreshAll);
 };
 
-/** Settings › Spoilers: lists include unreleased content or leave it out, so the data reloads. */
+/** Settings › Spoilers: lists include unreleased content or leave it out. */
 export const setShowUnreleased = (show: boolean): void => {
-  if (prefs.current.showUnreleased === show) return;
   prefs.set("showUnreleased", show);
-  void trackLoad(refreshAll);
 };

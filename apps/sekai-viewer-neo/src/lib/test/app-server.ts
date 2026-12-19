@@ -1,6 +1,13 @@
-// $app/server for tests: a request whose cookies a test can set.
-export const requestCookies = new Map<string, string>();
+// $app/server for tests: a request whose URL and locals a test can set.
+export const request: { url: URL; locals: App.Locals } = {
+  url: new URL("http://localhost/"),
+  locals: {}
+};
 
-export const getRequestEvent = () => ({
-  cookies: { get: (name: string): string | undefined => requestCookies.get(name) }
-});
+/** Puts the stub back to a plain request for `/`. */
+export const resetRequest = (): void => {
+  request.url = new URL("http://localhost/");
+  request.locals = {};
+};
+
+export const getRequestEvent = () => request;

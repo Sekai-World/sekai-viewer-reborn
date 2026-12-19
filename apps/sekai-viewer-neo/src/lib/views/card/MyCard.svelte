@@ -1,15 +1,18 @@
 <script lang="ts" module>
+  import { viewHref } from "#lib/prefs/view-url.js";
+
   const bonuses: Record<string, Promise<CurrentEventBonus | null> | undefined> = {};
   const loadBonus = (region: string): Promise<CurrentEventBonus | null> => {
-    let request = bonuses[region];
+    const href = viewHref(`/api/now/${region}/event-bonus`);
+    let request = bonuses[href];
     if (!request) {
-      request = fetch(`/api/now/${region}/event-bonus`).then((response) =>
+      request = fetch(href).then((response) =>
         response.ok ? (response.json() as Promise<CurrentEventBonus | null>) : null
       );
       request.catch(() => {
-        bonuses[region] = undefined;
+        bonuses[href] = undefined;
       });
-      bonuses[region] = request;
+      bonuses[href] = request;
     }
     return request;
   };

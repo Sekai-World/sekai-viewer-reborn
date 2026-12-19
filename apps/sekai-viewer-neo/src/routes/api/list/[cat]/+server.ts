@@ -5,11 +5,10 @@ import { isExtraCategory, parseExtraQuery } from "#lib/views/extra/extra-query.j
 import type { RequestHandler } from "./$types";
 
 /** Further pages of a MySekai, missions or news list ("Show more"): the page's list only. */
-export const GET: RequestHandler = async ({ params, url, cookies, fetch }) => {
+export const GET: RequestHandler = async ({ params, url, fetch, setHeaders }) => {
   if (!isExtraCategory(params.cat)) error(404, "Not found");
   const query = parseExtraQuery(params.cat, url.searchParams);
-  const list = await withApi(() =>
-    fetchExtraList(masterApi(fetch), pageRegion(url, cookies), query)
-  );
+  const list = await withApi(() => fetchExtraList(masterApi(fetch), pageRegion(url), query));
+  setHeaders({ "cache-control": "public, max-age=300" });
   return json(list.page);
 };

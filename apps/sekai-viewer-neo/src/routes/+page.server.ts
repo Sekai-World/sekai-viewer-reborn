@@ -4,9 +4,9 @@ import { loadGameVersions, loadNowNews } from "#lib/server/loaders/now-extras.js
 import type { PageServerLoad } from "./$types";
 
 // The news and the game versions stream in after the page.
-export const load: PageServerLoad = async ({ fetch, url, cookies }) => {
+export const load: PageServerLoad = async ({ fetch, url }) => {
   const api = masterApi(fetch);
-  const region = pageRegion(url, cookies);
+  const region = pageRegion(url);
   const now = await withApi(() => loadNow(api, region));
   return {
     ...now,

@@ -18,6 +18,7 @@ import {
   type Reminder,
   type Schedule
 } from "./reminders.js";
+import { viewHref } from "#lib/prefs/view-url.js";
 
 const SHOWN_STORAGE_KEY = "neo_reminders_shown";
 /** How often due reminders are looked for. */
@@ -110,7 +111,9 @@ export const startReminders = (text: () => NeoText): (() => void) => {
     if ((retryAt.get(region) ?? 0) > now) return Promise.resolve();
     let pending = fetching.get(region);
     if (pending) return pending;
-    pending = fetch(`/api/schedule/${region}`, { headers: { accept: "application/json" } })
+    pending = fetch(viewHref(`/api/schedule/${region}`), {
+      headers: { accept: "application/json" }
+    })
       .then(async (response) => {
         if (!response.ok) throw new Error(`${response.status}`);
         schedules.set(region, { schedule: (await response.json()) as Schedule, fetchedAt: now });

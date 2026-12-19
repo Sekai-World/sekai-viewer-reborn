@@ -3,8 +3,8 @@ import { loadBirthdays } from "#lib/server/loaders/me.js";
 import type { PageServerLoad } from "./$types";
 
 // The visitor's own data is in the browser; the page loads only what is the same for everyone.
-export const load: PageServerLoad = async ({ url, cookies, fetch }) => {
-  const region = pageRegion(url, cookies);
+export const load: PageServerLoad = async ({ url, fetch }) => {
+  const region = pageRegion(url);
   const birthdays = await optional(() => loadBirthdays(masterApi(fetch), region));
   return { region, birthdays: birthdays ?? {} };
 };

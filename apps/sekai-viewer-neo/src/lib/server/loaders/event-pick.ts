@@ -20,6 +20,7 @@ import {
   type Region,
   type UnitCode
 } from "@platform/sekai-domain";
+import { skipEdgeCache } from "../page-cache.js";
 
 // Event › Song pick (spec III.2.e): per-live event points of every song for a team, with the JP
 // community formula over `music_metas.json` (as the tools site does). TW, EN and KR use the JP
@@ -140,6 +141,7 @@ export const loadPickRows = async (
   try {
     [metas, songs] = await Promise.all([loadMetas(fetch), loadSongs(api, region)]);
   } catch {
+    skipEdgeCache();
     return { status: "unavailable", reason: "data" };
   }
   const now = Date.now();
@@ -194,6 +196,7 @@ export const loadTeamMembers = async (
         );
         return { id, power: max?.total ?? null, skill: skillScoreUpRate(card) };
       } catch {
+        skipEdgeCache();
         return null;
       }
     })

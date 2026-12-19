@@ -1,6 +1,8 @@
 // "Show more" for a paged list: the first page comes from the page's load, later pages from
 // the `/library/more` endpoint, appended in place.
 
+import { viewHref } from "#lib/prefs/view-url.js";
+
 export type Paged<T> = {
   readonly items: readonly T[];
   readonly hasNext: boolean;
@@ -42,7 +44,7 @@ export class MoreList<T> {
     this.loading = true;
     this.failed = false;
     try {
-      const response = await fetch(this.#href(this.#page + 1));
+      const response = await fetch(viewHref(this.#href(this.#page + 1)));
       if (!response.ok) throw new Error(String(response.status));
       const next = (await response.json()) as Paged<T>;
       if (generation !== this.#generation) return;

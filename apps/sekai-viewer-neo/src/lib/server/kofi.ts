@@ -8,6 +8,7 @@ import { obj, objs, str } from "@platform/sekai-domain";
 import { payloadOf, sekaiApiBase } from "#lib/server/sekai-api.js";
 import { kofiUrl } from "#lib/support-links.js";
 import type { SupporterTier } from "#lib/supporters.js";
+import { skipEdgeCache } from "./page-cache.js";
 
 const TTL_MS = 300_000;
 const TIMEOUT_MS = 5_000;
@@ -66,6 +67,7 @@ export const loadKofiSupporters = (
     })
     .catch((error: unknown) => {
       console.error(error);
+      skipEdgeCache();
       return cached?.tiers ?? null;
     })
     .finally(() => {

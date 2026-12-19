@@ -8,6 +8,7 @@
   import { setViewContext } from "#lib/views/view-context.js";
   import { viewComponents } from "#lib/views/registry.js";
   import JpFirstFold from "#lib/views/JpFirstFold.svelte";
+  import { viewHref } from "#lib/prefs/view-url.js";
   import { replaceTopHref } from "./controller.js";
   import type { LayerEntry } from "./layers.js";
 
@@ -33,7 +34,7 @@
     const href = untrack(() => entry.href ?? "/");
     let active = true;
     failed = false;
-    void preloadData(href)
+    void preloadData(viewHref(href))
       .then((result) => {
         if (!active) return;
         if (result.type === "loaded" && result.status === 200) {

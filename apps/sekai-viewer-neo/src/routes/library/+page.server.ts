@@ -10,8 +10,8 @@ import {
 import { isExtraCategory, parseExtraQuery } from "#lib/views/extra/extra-query.js";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ url, cookies, fetch }) => {
-  const region = pageRegion(url, cookies);
+export const load: PageServerLoad = async ({ url, fetch }) => {
+  const region = pageRegion(url);
   // MySekai, missions and news have their own conditions and loaders.
   const cat = url.searchParams.get("cat");
   if (isExtraCategory(cat)) {

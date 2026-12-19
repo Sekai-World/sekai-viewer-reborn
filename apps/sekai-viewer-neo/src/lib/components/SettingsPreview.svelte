@@ -4,6 +4,7 @@
   // the accent, a story line in the story text size, the next unreleased card as the spoiler
   // setting shows it, and the next virtual live show with its reminder. The data is the server's
   // public schedule (/api/schedule/<region>), fetched in the browser.
+  import { viewHref } from "#lib/prefs/view-url.js";
   import OnAir from "./content/OnAir.svelte";
   import CardThumb from "./content/CardThumb.svelte";
   import { characterName, rarityName } from "#lib/content-labels.js";
@@ -27,7 +28,7 @@
     const region = prefs.current.region;
     let live = true;
     failed = false;
-    fetch(`/api/schedule/${region}`, { headers: { accept: "application/json" } })
+    fetch(viewHref(`/api/schedule/${region}`), { headers: { accept: "application/json" } })
       .then(async (response) => {
         if (!response.ok) throw new Error(`${response.status}`);
         const body = (await response.json()) as Schedule;

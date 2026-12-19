@@ -677,7 +677,7 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   sentences such as reminders keep the word.
 - Region-exclusive content is labeled "Exclusive", never "Limited".
 - Settings › Spoilers has one switch, "Show what isn't out on your server yet" (off by default,
-  the `neo_unreleased` cookie, which the server reads), covering both cases below; there is no
+  the `neo_unreleased` cookie, read only in the browser: see Edge caching), covering both cases below; there is no
   separate switch for JP content.
 - Content early in the chosen server's data (cards, songs, costumes, events): off, the server
   leaves it out of every list (no `spoiler` on the request; gachas and virtual lives are
@@ -785,3 +785,27 @@ bonus and the birthday. Favorite songs plays them as one queue, in order or shuf
 Me › My oshi is edited where it is: "+" opens a sheet with the 26 characters by unit (a tap adds
 or takes out, saved at once), and each oshi has a remove button that asks once before taking it
 out. Tapping an oshi's avatar still opens the character. The empty oshi box on Now opens the same sheet.
+
+## Edge caching
+
+Neo runs on one origin in Europe behind Cloudflare, so the edge answers almost every request
+(`src/lib/server/page-cache.ts`; the tiers, zone rules and purge are in
+`docs/viewer-implementation/helm-deployments.md`, Neo edge caching).
+
+- Every URL renders the same for every visitor: the server reads no cookie and no request
+  header that changes the answer. The interface language, theme and motion apply in the browser.
+- The server and Settings › Spoilers stay in their cookies, which only the browser reads. A page
+  or endpoint whose answer depends on one reads it from its URL instead (`src/lib/view-query.ts`):
+  `?region=` where the path names no server (Now, Library, Characters, Me, the model viewer, the
+  Library's "Show more"), `?spoiler=1` where unreleased content changes the answer. The defaults
+  (JP, spoilers off) are never written, so most visitors share one URL.
+- The browser adds them: the inline script in `src/app.html` replaces a page's URL before first
+  paint; links get them as the pointer, a finger or the focus reaches them (before a preload),
+  `navigate`, layers and the browser's own `fetch`es use `viewHref`; a change of either setting
+  replaces the page's URL, which loads its data again with the layers left open. A server a
+  shared link names wins until the visitor picks another.
+- A route that starts reading either parameter joins `regionQueryRoutes` or `spoilerQueryRoutes`
+  (and the copy in `src/app.html`; a test compares them); in development a route outside the
+  lists fails when it reads one.
+- Only complete answers are kept: a load or endpoint that renders a fallback for a failed request
+  (`optional`, `skipEdgeCache`) or meets an error sends `private, no-store`.

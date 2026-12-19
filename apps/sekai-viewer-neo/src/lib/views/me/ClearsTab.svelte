@@ -1,16 +1,19 @@
 <script lang="ts" module>
+  import { viewHref } from "#lib/prefs/view-url.js";
+
   const songLevels: Record<string, Promise<ClearSong[]> | undefined> = {};
   const loadSongLevels = (region: string): Promise<ClearSong[]> => {
-    let request = songLevels[region];
+    const href = viewHref(`/api/me/${region}/song-levels`);
+    let request = songLevels[href];
     if (!request) {
-      request = fetch(`/api/me/${region}/song-levels`).then((response) => {
+      request = fetch(href).then((response) => {
         if (!response.ok) throw new Error(`${response.status}`);
         return response.json() as Promise<ClearSong[]>;
       });
       request.catch(() => {
-        songLevels[region] = undefined;
+        songLevels[href] = undefined;
       });
-      songLevels[region] = request;
+      songLevels[href] = request;
     }
     return request;
   };

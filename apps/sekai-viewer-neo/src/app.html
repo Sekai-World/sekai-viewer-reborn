@@ -5,6 +5,66 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#33ccbb" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script id="neo-view-query">
+      (() => {
+        // A page that reads the visitor's server or spoiler switch from its URL is replaced,
+        // before first paint, by its URL with them: the server never reads the cookies, so each
+        // URL renders the same for everyone and the edge can keep it. Keep in step with
+        // src/lib/view-query.ts (a test runs this script against viewTarget).
+        const REGION_ROUTES = [
+          "/",
+          "/api/list/[cat]",
+          "/characters",
+          "/library",
+          "/library/more",
+          "/me",
+          "/model/[key]"
+        ];
+        const SPOILER_ROUTES = [
+          "/",
+          "/api/me/[region]/cards",
+          "/api/me/[region]/song-levels",
+          "/api/me/[region]/songs",
+          "/api/now/[region]/event-bonus",
+          "/api/now/[region]/latest-card",
+          "/api/schedule/[region]",
+          "/characters",
+          "/library",
+          "/library/more",
+          "/unit/[region]/[unit]"
+        ];
+        const REGIONS = ["jp", "en", "tw", "kr", "cn"];
+        try {
+          const cookie = (name) => {
+            const match = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
+            return match ? decodeURIComponent(match[1]) : null;
+          };
+          const url = new URL(location.href);
+          const reads = (routes) =>
+            routes.some((id) =>
+              new RegExp(
+                id === "/" ? "^/$" : "^" + id.replace(/\[[^\]]+\]/g, "[^/]+") + "/?$"
+              ).test(url.pathname)
+            );
+          const params = url.searchParams;
+          const named = params.getAll("region");
+          if (reads(REGION_ROUTES) && !(named.length === 1 && REGIONS.includes(named[0]))) {
+            const region = cookie("sekai_preferred_region");
+            params.delete("region");
+            if (REGIONS.includes(region) && region !== "jp") params.set("region", region);
+          }
+          const spoiler = cookie("neo_unreleased") === "on";
+          const asked = params.getAll("spoiler");
+          if (reads(SPOILER_ROUTES) && (asked.length === 1 && asked[0] === "1") !== spoiler) {
+            params.delete("spoiler");
+            if (spoiler) params.set("spoiler", "1");
+          }
+          if (url.href !== location.href) location.replace(url.href);
+        } catch {
+          // Without cookies or URL support the page shows the defaults.
+        }
+      })();
+    </script>
     <script>
       (() => {
         // Before first paint: color mode (cookie shared with the other sites), animations, the

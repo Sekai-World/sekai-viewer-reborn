@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { navigate } from "#lib/navigate.js";
+  import { goToView, navigate } from "#lib/navigate.js";
   import "../app.css";
   import { beforeNavigate, onNavigate } from "$app/navigation";
-  import { navigating } from "$app/state";
+  import { navigating, page } from "$app/state";
   import { revealPendingUiText } from "@platform/i18n-runtime";
   import { onMount, tick, untrack, type Snippet } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
@@ -36,7 +36,9 @@
   import { timeZoneFor } from "#lib/prefs/prefs.js";
   import { displayFormat, displayTimeZone } from "#lib/prefs/display-time-zone.svelte.js";
   import { requestSearchFocus } from "#lib/search-focus.js";
-  import { backgroundLoad } from "#lib/loading.svelte.js";
+  import { backgroundLoad, trackLoad } from "#lib/loading.svelte.js";
+  import { currentView, viewHref } from "#lib/prefs/view-url.js";
+  import { viewTarget, type ViewSettings } from "#lib/view-query.js";
   import { vocalName } from "#lib/views/song/vocal-label.js";
   import type { LayoutData } from "./$types";
 
@@ -95,6 +97,24 @@
     })();
   });
 
+  // A link into a page that reads the server or the spoiler switch from its URL gets them in its
+  // href as the pointer, a finger or the focus reaches it, before SvelteKit preloads it: the
+  // preload, the click and "open in a new tab" all use the visitor's URL.
+  onMount(() => {
+    const carryView = (event: Event): void => {
+      const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!(anchor instanceof HTMLAnchorElement) || anchor.origin !== location.origin) return;
+      const href = anchor.getAttribute("href") ?? "";
+      const next = viewHref(href);
+      if (next !== href) anchor.setAttribute("href", next);
+    };
+    const types = ["mouseover", "focusin", "touchstart", "mousedown"] as const;
+    for (const type of types) addEventListener(type, carryView, { capture: true, passive: true });
+    return () => {
+      for (const type of types) removeEventListener(type, carryView, { capture: true });
+    };
+  });
+
   // Browser reminders (settings › Time and reminders), while this tab is open.
   onMount(() => startReminders(() => text));
 
@@ -147,6 +167,39 @@
   let shallowNav = false;
   beforeNavigate((navigation) => {
     shallowNav = navigation.shallow;
+  });
+
+  // The visitor's server and spoiler setting travel in the URL where a page reads them
+  // (#lib/view-query), so every URL renders the same for everyone and the edge can keep it.
+  // `navigate` and layer links add them; a plain link into such a page is sent on with them.
+  beforeNavigate((navigation) => {
+    const { to, type, willUnload } = navigation;
+    if (!prefs.loaded || willUnload || type !== "link" || !to?.url) return;
+    const target = viewTarget(to.url, currentView());
+    if (target === null) return;
+    navigation.cancel();
+    navigate(target.href);
+  });
+
+  // The page in view follows a change of the setting (or a history step to an older URL): its
+  // URL is replaced, which loads its data again; the open layers stay. While a content layer
+  // has the address bar, the page under it waits until the layer closes.
+  let shownView: ViewSettings | null = null;
+  $effect(() => {
+    const view = currentView();
+    const url = page.url;
+    if (!prefs.loaded || navigating.to !== null) return;
+    untrack(() => {
+      if (currentLayers().some((entry) => entry.href !== undefined)) return;
+      // A server just picked replaces the one the URL names; a shared link keeps its own.
+      const changed = shownView !== null && shownView.region !== view.region;
+      shownView = view;
+      const target = viewTarget(url, view, changed);
+      if (target === null) return;
+      void trackLoad(() =>
+        goToView(target.href, { replace: true, reset: false, state: page.state })
+      );
+    });
   });
 
   $effect(() => {
