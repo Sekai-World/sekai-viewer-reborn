@@ -1,5 +1,7 @@
 <script lang="ts">
-  // A character's round avatar on their color (DESIGN.md › Shape: round only for avatars).
+  // A character's round avatar on their color (DESIGN.md › Shape: round only for avatars). A new
+  // character gets a new image element, so the old picture never lingers while the new one
+  // loads: their color shows until it is in.
   import { characterColor } from "@platform/sekai-domain";
   import { asset } from "$app/paths";
   import type { AssetPath } from "$app/types";
@@ -25,5 +27,7 @@
   style:height="{size}px"
   style:background={characterColor(id)}
 >
-  <img {src} {alt} width={size} height={size} loading="lazy" decoding="async" class="size-full" />
+  {#key src}
+    <img {src} {alt} width={size} height={size} loading="lazy" decoding="async" class="size-full" />
+  {/key}
 </span>
