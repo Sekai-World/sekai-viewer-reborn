@@ -640,15 +640,18 @@ Cloudflare needs, for the Neo host:
 1. A Cache Rule making the host eligible for cache with the edge TTL taken from the origin's
    headers ("Use cache-control header if present"). Static files (`/_app/immutable/` sends a
    year, immutable; `static/` sends no header) take Cloudflare's defaults.
-2. Smart Tiered Cache, so a miss at one edge asks an upper tier near the origin instead of the
-   origin itself.
-3. A cache key with the query string. It must keep `x-sveltekit-invalidated` and
+2. Smart Tiered Cache (Tiered Cache › Smart Topology, on every plan), so a miss at one edge asks
+   an upper tier near the origin instead of the origin itself.
+3. A cache key with the whole query string ("All query string parameters", the default) and
+   Sort query string on. It must keep `x-sveltekit-invalidated` and
    `x-sveltekit-trailing-slash` (SvelteKit's, on every `__data.json`), `region`, `spoiler` and
-   every Library and `/img/` parameter; leaving out tracking parameters (`utm_*`, `fbclid`,
-   `gclid`) saves origin renders where the plan allows an exclude list.
-4. A purge by cache tag `neo-pages` after each deploy (or of the host's cache where the plan has
-   no purge by tag): cached HTML names its build's `/_app/immutable/` files and may be served
-   stale for up to seven days. The purge leaves `/img/` pictures cached.
+   every Library and `/img/` parameter. Leaving tracking parameters (`utm_*`, `fbclid`, `gclid`)
+   out of the key ("All query string parameters except") is an Enterprise option, so on the
+   current plan each tracked link takes its own cache entry and one origin render; it never
+   gets another page's content.
+4. A purge by cache tag `neo-pages` after each deploy (purge by tag is on every plan; Free allows
+   5 purge requests a minute): cached HTML names its build's `/_app/immutable/` files and may be
+   served stale for up to seven days. The purge leaves `/img/` pictures cached.
 
 `COMPOSED_IMAGE_ALLOWED_REFERERS` is checked only when the origin draws a picture; a cached
 picture is served to any page, so hotlink protection, if wanted, is a Cloudflare rule.
