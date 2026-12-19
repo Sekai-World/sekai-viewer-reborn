@@ -13,6 +13,7 @@
     masterRankIconURL
   } from "#classic/card-type.js";
   import { getClassicComposedCardThumbnailURL } from "#classic/composed-image.js";
+  import { ComposedPictureLoad, requestedSrc } from "#classic/composed-picture.svelte.js";
 
   type Props = {
     card: {
@@ -63,21 +64,22 @@
         })
       : null
   );
-  // The composed URL that failed to load; the layers are drawn for it from then on.
-  let failedComposedSrc = $state<string | null>(null);
+  const composed = new ComposedPictureLoad(() => composedSrc);
 </script>
 
-{#if composedSrc && failedComposedSrc !== composedSrc}
-  <img
-    src={composedSrc}
-    {alt}
-    class={["block aspect-square h-auto w-full", className]}
-    width="152"
-    height="152"
-    loading="lazy"
-    decoding="async"
-    onerror={() => (failedComposedSrc = composedSrc)}
-  />
+{#if composed.src}
+  {#key composed.attempt}
+    <img
+      src={composed.src}
+      {alt}
+      class={["block aspect-square h-auto w-full", className]}
+      width="152"
+      height="152"
+      loading="lazy"
+      decoding="async"
+      onerror={(event) => composed.fail(requestedSrc(event))}
+    />
+  {/key}
 {:else}
   <svg
     class={["block h-auto w-full", className]}

@@ -13,9 +13,9 @@ import { GET } from "./+server";
 
 const PICTURE = "/classic/img/card/thumbnail/en/res001_no001_normal.webp";
 
-const get = (pathAndQuery: string): Promise<Response> => {
+const get = async (pathAndQuery: string): Promise<Response> => {
   const url = new URL(`https://classic.example.test${pathAndQuery}`);
-  return GET({ request: new Request(url), url } as Parameters<typeof GET>[0]);
+  return await GET({ request: new Request(url), url } as Parameters<typeof GET>[0]);
 };
 
 afterEach(() => {

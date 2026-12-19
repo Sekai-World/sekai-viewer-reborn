@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render } from "@testing-library/svelte";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { failComposedPicture, failComposedPictureOnce } from "#classic/test/composed-picture.js";
 
 const publicEnv = vi.hoisted(() => ({ PUBLIC_COMPOSED_CARD_THUMBNAILS: "true" }));
 vi.mock("$app/env/public", async (importOriginal) => ({
@@ -22,7 +23,8 @@ const honor = {
   rankAsset: { bundlePath: "honor/honor_top_000001", resourceName: "rank_sub.png" }
 } as const;
 
-const renderHonor = (props: Partial<Parameters<typeof ComposedHonorDegree>[1]> = {}) =>
+type Props = Partial<Parameters<typeof ComposedHonorDegree>[1]>;
+const renderHonor = (props: Props = {}) =>
   render(ComposedHonorDegree, {
     honor,
     region: "tw",
@@ -30,16 +32,22 @@ const renderHonor = (props: Partial<Parameters<typeof ComposedHonorDegree>[1]> =
     label: "Event title",
     class: "extra",
     ...props
-  }).container;
+  });
+const honorContainer = (props: Props = {}) => renderHonor(props).container;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   publicEnv.PUBLIC_COMPOSED_CARD_THUMBNAILS = "true";
 });
 
 describe("ComposedHonorDegree", () => {
   it("draws one composed picture of the slot, sized as the layered honor", () => {
-    const image = renderHonor({ slot: "sub2", size: "M" }).querySelector("img");
+    const image = honorContainer({ slot: "sub2", size: "M" }).querySelector("img");
     expect(image?.getAttribute("src")).toBe(
       "/classic/img/honor/event/tw/sub.webp?b=honor_bg_event_0001&rk=honor_top_000001&r=4&v=1"
     );
@@ -49,7 +57,7 @@ describe("ComposedHonorDegree", () => {
   });
 
   it("gives a decorative picture no accessible name", () => {
-    const image = renderHonor({ decorative: true }).querySelector("img");
+    const image = honorContainer({ decorative: true }).querySelector("img");
     expect(image?.getAttribute("src")).toMatch(/^\/classic\/img\/honor\/event\/tw\/main\.webp\?/);
     expect(image?.getAttribute("alt")).toBe("");
     expect(image?.hasAttribute("title")).toBe(false);
@@ -57,15 +65,33 @@ describe("ComposedHonorDegree", () => {
 
   it("draws the layers while composed pictures are off", () => {
     publicEnv.PUBLIC_COMPOSED_CARD_THUMBNAILS = "false";
-    const container = renderHonor();
+    const container = honorContainer();
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("svg[aria-label='Event title']")).not.toBeNull();
   });
 
-  it("falls back to the layers when the composed picture fails", async () => {
-    const container = renderHonor();
+  it("draws the layers for an honor the picture cannot name", () => {
+    const container = honorContainer({ honor: { ...honor, assetBundleName: null } });
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("svg[aria-label='Event title']")).not.toBeNull();
+  });
+
+  it("requests a failed picture once more at the same URL, then draws the layers", async () => {
+    const container = honorContainer();
+    const src = container.querySelector("img")?.getAttribute("src");
+    await failComposedPictureOnce(container);
+    expect(container.querySelector("img")?.getAttribute("src")).toBe(src);
     await fireEvent.error(container.querySelector("img")!);
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("svg[aria-label='Event title']")).not.toBeNull();
+  });
+
+  it("starts afresh for another honor after a final failure", async () => {
+    const { container, rerender } = renderHonor();
+    await failComposedPicture(container);
+    await rerender({ region: "jp" });
+    expect(container.querySelector("img")?.getAttribute("src")).toMatch(
+      /^\/classic\/img\/honor\/event\/jp\/main\.webp\?/
+    );
   });
 });
