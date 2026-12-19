@@ -1,5 +1,16 @@
 # @apps/media-lab-site
 
+## 0.10.5
+
+### Patch Changes
+
+- 62b6f78: A composed card thumbnail that fails to load is now asked for again at the same address, so a busy renderer no longer drops the card to the layered thumbnail. Local development: the content site's dev server no longer fails every request.
+- 9f76c51: Regenerate the master API SDK for the new admin edge-cache purge endpoint and the Sekai Viewer Neo list filters (virtual live `character`, event `attr`, gacha `card_id`, and `endAt` on card gacha banners). No site uses them yet; nothing changes for visitors.
+- Updated dependencies [62b6f78]
+- Updated dependencies [9f76c51]
+  - @platform/ui-shell@0.16.3
+  - @platform/sekai-master-api-sdk@1.1.5
+
 ## 0.10.4
 
 ### Patch Changes

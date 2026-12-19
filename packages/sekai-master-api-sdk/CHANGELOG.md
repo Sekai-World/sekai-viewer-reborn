@@ -1,5 +1,11 @@
 # @platform/sekai-master-api-sdk
 
+## 1.1.5
+
+### Patch Changes
+
+- 9f76c51: Regenerate the master API SDK for the new admin edge-cache purge endpoint and the Sekai Viewer Neo list filters (virtual live `character`, event `attr`, gacha `card_id`, and `endAt` on card gacha banners). No site uses them yet; nothing changes for visitors.
+
 ## 1.1.4
 
 ### Patch Changes
