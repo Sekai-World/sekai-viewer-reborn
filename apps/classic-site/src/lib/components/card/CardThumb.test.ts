@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { failComposedPicture, failComposedPictureOnce } from "#classic/test/composed-picture.js";
+import { COMPOSED_RETRY_DELAY_MS } from "#classic/composed-picture.svelte.js";
+import { failComposedPicture } from "#classic/test/composed-picture.js";
 
 const publicEnv = vi.hoisted(() => ({ PUBLIC_COMPOSED_CARD_THUMBNAILS: "true" }));
 vi.mock("$app/env/public", async (importOriginal) => ({
@@ -65,12 +66,18 @@ describe("CardThumb", () => {
     expect(container.querySelector("svg")).not.toBeNull();
   });
 
-  it("requests a failed picture once more at the same URL, then draws the layers", async () => {
+  it("hides a failed picture, requests it once more at the same URL, then draws the layers", async () => {
     const container = thumbContainer();
-    const src = container.querySelector("img")?.getAttribute("src");
-    await failComposedPictureOnce(container);
-    expect(container.querySelector("img")?.getAttribute("src")).toBe(src);
-    await fireEvent.error(container.querySelector("img")!);
+    const first = container.querySelector("img")!;
+    const src = first.getAttribute("src");
+    await fireEvent.error(first);
+    expect(first.style.visibility).toBe("hidden");
+    await vi.advanceTimersByTimeAsync(COMPOSED_RETRY_DELAY_MS);
+    const second = container.querySelector("img")!;
+    expect(second).not.toBe(first);
+    expect(second.getAttribute("src")).toBe(src);
+    expect(second.style.visibility).toBe("");
+    await fireEvent.error(second);
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("svg[aria-label='Card']")).not.toBeNull();
   });
@@ -98,5 +105,28 @@ describe("CardThumb", () => {
     image.setAttribute("src", newSrc!);
     await vi.runAllTimersAsync();
     expect(container.querySelector("img")).toBe(image);
+  });
+
+  it("drops the retry of a previous card and retries the new one", async () => {
+    const { container, rerender } = renderThumb();
+    await fireEvent.error(container.querySelector("img")!);
+    await rerender({ card: { ...card, assetBundleName: "res001_no002" } });
+    const next = container.querySelector("img")!;
+    expect(next.style.visibility).toBe("");
+    await fireEvent.error(next);
+    await vi.advanceTimersByTimeAsync(COMPOSED_RETRY_DELAY_MS);
+    const retried = container.querySelector("img")!;
+    expect(retried).not.toBe(next);
+    expect(retried.getAttribute("src")).toBe(
+      "/classic/img/card/thumbnail/jp/res001_no002_normal.webp?r=4&a=cool&v=3"
+    );
+  });
+
+  it("leaves no pending retry once unmounted", async () => {
+    const { container, unmount } = renderThumb();
+    await fireEvent.error(container.querySelector("img")!);
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

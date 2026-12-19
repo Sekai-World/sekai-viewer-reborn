@@ -77,6 +77,7 @@
       height="152"
       loading="lazy"
       decoding="async"
+      style:visibility={composed.waiting ? "hidden" : undefined}
       onerror={(event) => composed.fail(requestedSrc(event))}
     />
   {/key}

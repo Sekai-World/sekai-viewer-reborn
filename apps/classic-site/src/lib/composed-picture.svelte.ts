@@ -11,6 +11,7 @@ export class ComposedPictureLoad {
   readonly #getSrc: () => string | null;
   #state = $state<PictureState | null>(null);
   #timer: ReturnType<typeof setTimeout> | undefined;
+  #waiting = $state(false);
 
   /** Call while a component initialises; `getSrc` gives the composed URL, or null for none. */
   constructor(getSrc: () => string | null) {
@@ -38,6 +39,11 @@ export class ComposedPictureLoad {
     return this.#current()?.attempt ?? 0;
   }
 
+  /** True while a failed picture waits to be requested again; hide it meanwhile. */
+  get waiting(): boolean {
+    return this.#waiting;
+  }
+
   /** The `error` of an `<img>`; `failedSrc` is the URL that element requested. */
   fail(failedSrc: string | null): void {
     const src = this.#getSrc();
@@ -48,8 +54,10 @@ export class ComposedPictureLoad {
       return;
     }
     this.#state = current;
+    this.#waiting = true;
     this.#timer = setTimeout(() => {
       this.#timer = undefined;
+      this.#waiting = false;
       if (this.#getSrc() === src) this.#state = { src, attempt: 1, failed: false };
     }, COMPOSED_RETRY_DELAY_MS);
   }
@@ -57,6 +65,7 @@ export class ComposedPictureLoad {
   #clearTimer(): void {
     clearTimeout(this.#timer);
     this.#timer = undefined;
+    this.#waiting = false;
   }
 }
 

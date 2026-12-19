@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { failComposedPicture, failComposedPictureOnce } from "#classic/test/composed-picture.js";
+import { COMPOSED_RETRY_DELAY_MS } from "#classic/composed-picture.svelte.js";
+import { failComposedPicture } from "#classic/test/composed-picture.js";
 
 const publicEnv = vi.hoisted(() => ({ PUBLIC_COMPOSED_CARD_THUMBNAILS: "true" }));
 vi.mock("$app/env/public", async (importOriginal) => ({
@@ -76,12 +77,18 @@ describe("ComposedHonorDegree", () => {
     expect(container.querySelector("svg[aria-label='Event title']")).not.toBeNull();
   });
 
-  it("requests a failed picture once more at the same URL, then draws the layers", async () => {
+  it("hides a failed picture, requests it once more at the same URL, then draws the layers", async () => {
     const container = honorContainer();
-    const src = container.querySelector("img")?.getAttribute("src");
-    await failComposedPictureOnce(container);
-    expect(container.querySelector("img")?.getAttribute("src")).toBe(src);
-    await fireEvent.error(container.querySelector("img")!);
+    const first = container.querySelector("img")!;
+    const src = first.getAttribute("src");
+    await fireEvent.error(first);
+    expect(first.style.visibility).toBe("hidden");
+    await vi.advanceTimersByTimeAsync(COMPOSED_RETRY_DELAY_MS);
+    const second = container.querySelector("img")!;
+    expect(second).not.toBe(first);
+    expect(second.getAttribute("src")).toBe(src);
+    expect(second.style.visibility).toBe("");
+    await fireEvent.error(second);
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("svg[aria-label='Event title']")).not.toBeNull();
   });

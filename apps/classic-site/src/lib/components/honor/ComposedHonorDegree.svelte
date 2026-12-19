@@ -31,6 +31,7 @@
       style={`width:${Math.round(width * scale)}px;height:${Math.round(80 * scale)}px;flex-shrink:0;vertical-align:middle`}
       loading="lazy"
       decoding="async"
+      style:visibility={composed.waiting ? "hidden" : undefined}
       onerror={(event) => composed.fail(requestedSrc(event))}
     />
   {/key}

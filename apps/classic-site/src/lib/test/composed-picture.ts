@@ -9,14 +9,9 @@ const image = (container: HTMLElement): HTMLImageElement => {
   return element;
 };
 
-/** The picture's first error, then the wait until it is requested again. */
-export const failComposedPictureOnce = async (container: HTMLElement): Promise<void> => {
+/** Both errors, with the wait between them: the layers are drawn afterwards. */
+export const failComposedPicture = async (container: HTMLElement): Promise<void> => {
   await fireEvent.error(image(container));
   await vi.advanceTimersByTimeAsync(COMPOSED_RETRY_DELAY_MS);
-};
-
-/** Both errors: the layers are drawn afterwards. */
-export const failComposedPicture = async (container: HTMLElement): Promise<void> => {
-  await failComposedPictureOnce(container);
   await fireEvent.error(image(container));
 };
