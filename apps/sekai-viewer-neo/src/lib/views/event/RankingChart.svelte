@@ -50,9 +50,20 @@
   let measured = $state(0);
   const width = $derived(Math.max(240, measured || 600));
   const height = 240;
-  const pad = { left: 56, right: 44, top: 12, bottom: 24 };
+  // The right margin holds the rank labels: room for the longest (11 px mono, about 7 px a
+  // character) after LABEL_INSET.
+  const LABEL_INSET = 6;
+  const pad = $derived({
+    left: 56,
+    right: Math.max(
+      44,
+      LABEL_INSET + 4 + 7 * Math.max(0, ...series.map((line) => `T${line.rank}`.length))
+    ),
+    top: 12,
+    bottom: 24
+  });
   const plotWidth = $derived(width - pad.left - pad.right);
-  const plotHeight = height - pad.top - pad.bottom;
+  const plotHeight = $derived(height - pad.top - pad.bottom);
   /** The least room between two date labels (px). */
   const LABEL_GAP = 44;
 
@@ -103,16 +114,34 @@
     }))
   );
   const endX = $derived(pad.left + plotWidth);
-  // The rank labels at the lines' ends, pushed apart so close lines keep readable labels.
+  // The score where a line leaves the plot: at its projection's end, or at the right edge, or
+  // at its last point if it stops before that.
+  const scoreAtEdge = (points: RankingSeries["points"]): number | null => {
+    const last = points.at(-1);
+    if (!last) return null;
+    if (last.at <= to) return last.score;
+    const after = points.findIndex((point) => point.at > to);
+    const before = points[after - 1];
+    if (!before) return points[after].score;
+    const share = (to - before.at) / (points[after].at - before.at);
+    return before.score + share * (points[after].score - before.score);
+  };
+  // The rank labels in the right margin, level with where their lines leave the plot and
+  // pushed apart so close lines keep readable labels.
   const LABEL_STEP = 12;
   const labelY = $derived.by(() => {
-    const placed = lines
-      .filter((line) => line.last)
-      .map((line) => ({ rank: line.rank, y: y(line.last!.score) + 4 }))
+    const placed = shownSeries
+      .map((line) => {
+        const projection = shownProjections.find((dashed) => dashed.rank === line.rank);
+        const score = scoreAtEdge([...line.points, ...(projection?.points ?? [])]);
+        return score === null ? null : { rank: line.rank, y: y(score) + 4 };
+      })
+      .filter((label) => label !== null)
       .sort((a, b) => a.y - b.y);
     for (let i = 1; i < placed.length; i += 1)
       placed[i].y = Math.max(placed[i].y, placed[i - 1].y + LABEL_STEP);
-    const overflow = (placed.at(-1)?.y ?? 0) - (pad.top + plotHeight + 4);
+    const floor = pad.top + plotHeight + 4;
+    const overflow = (placed.at(-1)?.y ?? 0) - floor;
     if (overflow > 0) for (const label of placed) label.y -= overflow;
     return new Map(placed.map((label) => [label.rank, label.y]));
   });
@@ -286,11 +315,6 @@
             stroke-linejoin="round"
           />
           {#if line.last}
-            <text
-              x={x(line.last.at) + 4}
-              y={labelY.get(line.rank) ?? y(line.last.score) + 4}
-              class="fill-fg font-mono text-[11px] font-bold">T{line.rank}</text
-            >
             {#if live}
               <g
                 transform="translate({x(line.last.at).toFixed(1)} {y(line.last.score).toFixed(1)})"
@@ -309,6 +333,14 @@
         {/each}
       </g>
     </g>
+    {#each lines as line (line.rank)}
+      {@const labelAt = labelY.get(line.rank)}
+      {#if labelAt !== undefined}
+        <text x={endX + LABEL_INSET} y={labelAt} class="fill-fg font-mono text-[11px] font-bold"
+          >T{line.rank}</text
+        >
+      {/if}
+    {/each}
     {#if nowX !== null}
       <line
         x1={nowX}
