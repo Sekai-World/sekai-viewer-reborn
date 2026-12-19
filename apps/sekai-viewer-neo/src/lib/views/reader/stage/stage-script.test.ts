@@ -190,3 +190,151 @@ describe("stage assets", () => {
     });
   });
 });
+
+/** A scenario of `effects` as waiting special-effect snippets, then a final talk. */
+const effectScenario = (
+  effects: ReturnType<typeof effect>[],
+  extra: Record<string, unknown> = {}
+): NonNullable<ReturnType<typeof playbackScenario>> => {
+  const scenario = playbackScenario({
+    ScenarioId: "event_01_01",
+    Snippets: [
+      ...effects.map((_, index) => ({
+        Action: 6,
+        ProgressBehavior: WAIT,
+        ReferenceIndex: index,
+        Delay: 0
+      })),
+      { Action: 1, ProgressBehavior: WAIT, ReferenceIndex: 0, Delay: 0 },
+      { Action: 7, ProgressBehavior: WAIT, ReferenceIndex: 0, Delay: 0 }
+    ],
+    TalkData: [talk("Ichika", "Hello.", null)],
+    SpecialEffectData: effects,
+    ...extra
+  });
+  if (scenario === null) throw new Error("fixture is not a scenario");
+  return scenario;
+};
+
+describe("checkpoints of special effects", () => {
+  it("stops at a caption, full-screen text and an asking choice, not at other effects", () => {
+    const scenario = effectScenario([
+      effect(7, "bg_b"),
+      effect(24, "text_a"),
+      effect(23, "A/B"),
+      effect(20, "")
+    ]);
+    expect(stageMap(scenario).steps).toEqual([0, 1, 2, 4]);
+  });
+
+  it("does not stop at an immediate snippet, even a talk", () => {
+    const scenario = effectScenario([effect(8, "caption")]);
+    scenario.Snippets[0].ProgressBehavior = NOW;
+    expect(nextCheckpoint(scenario, -1)).toBe(1);
+  });
+
+  it("does not stop at an effect whose data is missing", () => {
+    const scenario = effectScenario([effect(8, "caption")]);
+    scenario.Snippets[0].ReferenceIndex = 9;
+    expect(nextCheckpoint(scenario, -1)).toBe(1);
+  });
+
+  it("does not stop at a snippet that is neither talk nor effect", () => {
+    const scenario = effectScenario([effect(8, "caption")]);
+    scenario.Snippets[0].Action = 2;
+    expect(nextCheckpoint(scenario, -1)).toBe(1);
+  });
+});
+
+describe("stageMedia of special effects and sounds", () => {
+  it("lists full-screen text voices and movies on their paths, each once", () => {
+    const scenario = effectScenario([
+      effect(24, "fs_voice"),
+      effect(24, "fs_voice"),
+      effect(19, "opening_01"),
+      effect(19, "movie_02"),
+      effect(19, "")
+    ]);
+    const media = stageMedia(scenario, false).map((asset) => [asset.type, asset.path]);
+    expect(media).toEqual([
+      [Live2DAssetType.Talk, "sound/scenario/voice/event_01_01/fs_voice.mp3"],
+      [Live2DAssetType.Video, "movie/opening_01/opening_01.mp4"],
+      [Live2DAssetType.Video, "scenario/movie/movie_02/movie_02.mp4"]
+    ]);
+  });
+
+  it("skips a background without a name and snippets whose data is missing", () => {
+    const blank = { ...effect(7, ""), StringValSub: "" };
+    const scenario = effectScenario([blank]);
+    scenario.Snippets.push(
+      { Action: 6, ProgressBehavior: WAIT, ReferenceIndex: 9, Delay: 0 },
+      { Action: 7, ProgressBehavior: WAIT, ReferenceIndex: 9, Delay: 0 }
+    );
+    expect(stageMedia(scenario, false)).toEqual([]);
+  });
+
+  it("puts sound effects in the pack their number belongs to, and event ones in their event", () => {
+    const sound = (Se: string) => ({
+      PlayMode: 0,
+      Bgm: "",
+      Se,
+      Volume: 1,
+      SeBundleName: "",
+      Duration: 0
+    });
+    const scenario = effectScenario([], {
+      SoundData: [sound("se00528"), sound("se00529"), sound("se_event_05_x_01")]
+    });
+    scenario.Snippets.unshift(
+      { Action: 7, ProgressBehavior: WAIT, ReferenceIndex: 0, Delay: 0 },
+      { Action: 7, ProgressBehavior: WAIT, ReferenceIndex: 1, Delay: 0 },
+      { Action: 7, ProgressBehavior: WAIT, ReferenceIndex: 2, Delay: 0 }
+    );
+    expect(stageMedia(scenario, false).map((asset) => asset.path)).toEqual([
+      "sound/scenario/se/se_pack00001/se00528.mp3",
+      "sound/scenario/se/se_pack00001_b/se00529.mp3",
+      "event_story/event_05_x/scenario_se/se_event_05_x_01.mp3"
+    ]);
+  });
+
+  it("ignores a talk voice without an ID", () => {
+    const scenario = effectScenario([]);
+    scenario.TalkData[0].Voices = [{ Character2dId: 1, VoiceId: "", Volume: 1 }];
+    expect(stageMedia(scenario, false)).toEqual([]);
+  });
+});
+
+describe("stageUi effect sheets", () => {
+  const ids = (effects: ReturnType<typeof effect>[]): string[] =>
+    stageUi(effectScenario(effects))
+      .slice(3)
+      .map((asset) => asset.identifier);
+
+  it("adds the hologram sheets for an attached character shader, once", () => {
+    expect(ids([effect(22, ""), effect(22, "")])).toEqual([
+      "ui/tex_scenario_tri_01",
+      "ui/tex_scenario_kira",
+      "ui/tex_scenario_light"
+    ]);
+  });
+
+  it("shares the triangle sheet between sekai and hologram effects", () => {
+    expect(ids([effect(20, ""), effect(22, "")])).toEqual([
+      "ui/tex_scenario_tri_01",
+      "ui/tex_scenario_kira",
+      "ui/tex_scenario_light"
+    ]);
+  });
+
+  it("adds the sheet of a played scenario effect by its name", () => {
+    expect(ids([effect(15, "kirakira_02")])).toEqual(["ui/tex_kirakira_01"]);
+    expect(ids([effect(15, "light_up_legend_01")])).toEqual(["ui/tex_light_up_legend"]);
+    expect(ids([effect(15, "line")])).toEqual([]);
+  });
+
+  it("ignores effects whose data is missing", () => {
+    const scenario = effectScenario([effect(20, "")]);
+    scenario.Snippets[0].ReferenceIndex = 9;
+    expect(stageUi(scenario)).toHaveLength(3);
+  });
+});

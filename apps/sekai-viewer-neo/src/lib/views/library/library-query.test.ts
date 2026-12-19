@@ -115,6 +115,41 @@ describe("library tabs", () => {
   });
 });
 
+describe("librarySearchHref by named category", () => {
+  const at = (path: string) => new URL(path, "https://example.test");
+
+  it("opens the category a search names, with the text kept where the API can search", () => {
+    expect(librarySearchHref("miku cards", null)).toBe("/library?cat=cards&q=miku+cards");
+    expect(librarySearchHref("miku songs", at("/library?cat=cards"))).toBe(
+      "/library?cat=songs&q=miku+songs"
+    );
+  });
+
+  it("opens a category that cannot search only for its name alone", () => {
+    expect(librarySearchHref("gacha", null)).toBe("/library?cat=gacha");
+    expect(librarySearchHref("miku gacha", null)).toBe("/library?q=miku+gacha");
+  });
+
+  it("opens a searchable extra category with the rest of the text", () => {
+    expect(librarySearchHref("fixtures", null)).toBe("/library?cat=fixtures");
+    expect(librarySearchHref("miku fixtures", null)).toBe("/library?cat=fixtures&q=miku");
+  });
+
+  it("keeps searching an extra category in view, with its own filters", () => {
+    expect(librarySearchHref("x", at("/library?cat=news&tag=event"))).toBe(
+      "/library?cat=news&tag=event&q=x"
+    );
+  });
+
+  it("searches All from an extra category that cannot search", () => {
+    expect(librarySearchHref("x", at("/library?cat=frames"))).toBe("/library?q=x");
+  });
+
+  it("does not switch tabs when the named category is the one in view", () => {
+    expect(librarySearchHref("cards", at("/library?cat=cards"))).toBe("/library?cat=cards&q=cards");
+  });
+});
+
 describe("event time", () => {
   const event = { startAt: 0, aggregateAt: 8 * 86_400_000 + 3_600_000 };
   it("counts the days an event runs", () => {

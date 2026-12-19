@@ -13,6 +13,7 @@ import {
   composedImageCacheHeaders,
   EDGE_CACHE_CONTROL,
   EDGE_CACHE_TAG,
+  EDGE_HOLD_MAX_BYTES,
   EDGE_HOLD_MS,
   endpointPolicies,
   isCompleteDataPayload,
@@ -20,6 +21,7 @@ import {
   pageTiers,
   redirectPageRoutes,
   skipEdgeCache,
+  withHeaders,
   type EdgeCacheEvent
 } from "./page-cache.js";
 import { request, resetRequest } from "#lib/test/app-server.js";
@@ -228,5 +230,198 @@ describe("skipEdgeCache", () => {
   it("marks the current request", () => {
     skipEdgeCache();
     expect(request.locals.edgeCache).toBe("skip");
+  });
+});
+
+describe("applyEdgeCache holds", () => {
+  const chunked = (chunks: Uint8Array[], onPull?: () => Promise<void>) => {
+    let index = 0;
+    return new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        await onPull?.();
+        const chunk = chunks[index++];
+        if (chunk) controller.enqueue(chunk);
+        else controller.close();
+      }
+    });
+  };
+  const htmlOf = (body: ReadableStream<Uint8Array>) =>
+    new Response(body, { headers: { "content-type": "text/html" } });
+
+  it("joins a body that arrives in several chunks", async () => {
+    const encoder = new TextEncoder();
+    const answer = await applyEdgeCache(
+      event("/"),
+      htmlOf(chunked([encoder.encode("<p>one "), encoder.encode("two</p>")])),
+      Date.now()
+    );
+    expect(await answer.text()).toBe("<p>one two</p>");
+    expect(await headersOf(Promise.resolve(answer))).toEqual(edge("live"));
+  });
+
+  it("streams a body larger than the hold limit on uncached, whole", async () => {
+    const big = new Uint8Array(EDGE_HOLD_MAX_BYTES + 1).fill(97);
+    const answer = await applyEdgeCache(
+      event("/"),
+      htmlOf(chunked([big, new TextEncoder().encode("tail")])),
+      Date.now()
+    );
+    expect(answer.headers.get("cache-control")).toBe(NO_STORE_CONTROL);
+    expect(answer.headers.get(CDN_CACHE_CONTROL_HEADER)).toBeNull();
+    const text = await answer.text();
+    expect(text).toHaveLength(EDGE_HOLD_MAX_BYTES + 1 + 4);
+    expect(text.endsWith("aatail")).toBe(true);
+  });
+
+  it("streams a body that is too slow on uncached, keeping the bytes already read", async () => {
+    vi.useFakeTimers();
+    const encoder = new TextEncoder();
+    let pulls = 0;
+    const slow = chunked([encoder.encode("<p>fast "), encoder.encode("slow</p>")], async () => {
+      if (++pulls === 2) await new Promise((resolve) => setTimeout(resolve, EDGE_HOLD_MS * 2));
+    });
+    const pending = applyEdgeCache(event("/"), htmlOf(slow), Date.now());
+    await vi.advanceTimersByTimeAsync(EDGE_HOLD_MS);
+    const answer = await pending;
+    expect(answer.headers.get("cache-control")).toBe(NO_STORE_CONTROL);
+    const text = answer.text();
+    await vi.advanceTimersByTimeAsync(EDGE_HOLD_MS * 2);
+    expect(await text).toBe("<p>fast slow</p>");
+  });
+
+  it("streams a body whose read fails on uncached", async () => {
+    const failing = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.error(new Error("reset"));
+      }
+    });
+    const answer = await applyEdgeCache(event("/"), htmlOf(failing), Date.now());
+    expect(answer.headers.get("cache-control")).toBe(NO_STORE_CONTROL);
+    await expect(answer.text()).rejects.toThrow("reset");
+  });
+
+  it("passes cancel on to the body it streams on", async () => {
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({
+      pull: () => new Promise(() => undefined),
+      cancel
+    });
+    const answer = await applyEdgeCache(event("/"), htmlOf(body), Date.now() - EDGE_HOLD_MS);
+    await answer.body!.cancel("done");
+    expect(cancel).toHaveBeenCalledWith("done");
+  });
+
+  it("does not wait for complete layer data when the hold is spent", async () => {
+    const complete = '{"type":"data","nodes":[null]}\n';
+    const answer = await applyEdgeCache(
+      event("/me", { data: true }),
+      data(complete),
+      Date.now() - EDGE_HOLD_MS
+    );
+    // Layer data already says `private, no-store`; the unkept copy keeps its headers.
+    expect(answer.headers.get("cache-control")).toBe(NO_STORE_CONTROL);
+    expect(answer.headers.get(CDN_CACHE_CONTROL_HEADER)).toBeNull();
+    expect(await answer.text()).toBe(complete);
+  });
+
+  it("keeps layer data with a mismatched promise count off the edge", async () => {
+    const head = '{"type":"data","nodes":[null,{"type":"data","data":[["Promise",1]]}]}';
+    const answer = applyEdgeCache(event("/me", { data: true }), data(`${head}\n`), Date.now());
+    expect(await headersOf(answer)).toMatchObject({ "cache-control": NO_STORE_CONTROL });
+  });
+});
+
+describe("edge plans for other requests", () => {
+  it("does not keep layer data of a page outside the tables or a non-200 data answer", async () => {
+    const payload = '{"type":"data","nodes":[null]}\n';
+    const untiered = await applyEdgeCache(event("/nowhere", { data: true }), data(payload), 0);
+    expect(untiered.headers.get(CDN_CACHE_CONTROL_HEADER)).toBeNull();
+    const failed = new Response(payload, {
+      status: 500,
+      headers: { "content-type": "text/sveltekit-data" }
+    });
+    expect(
+      (await applyEdgeCache(event("/me", { data: true }), failed, Date.now())).headers.get(
+        CDN_CACHE_CONTROL_HEADER
+      )
+    ).toBeNull();
+    const json = new Response(payload, { headers: { "content-type": "text/plain" } });
+    expect(
+      (await applyEdgeCache(event("/me", { data: true }), json, Date.now())).headers.get(
+        CDN_CACHE_CONTROL_HEADER
+      )
+    ).toBeNull();
+  });
+
+  it("leaves a page's own cache-control alone", async () => {
+    const own = html(200, { "cache-control": "private, max-age=5" });
+    expect(await applyEdgeCache(event("/"), own, Date.now())).toBe(own);
+  });
+
+  it("marks a page that is not HTML, or a HEAD request, without holding the body", async () => {
+    const image = new Response("x", { headers: { "content-type": "image/png" } });
+    expect(await headersOf(applyEdgeCache(event("/"), image, Date.now()))).toEqual(noStore);
+    expect(
+      await headersOf(applyEdgeCache(event("/", { method: "HEAD" }), html(), Date.now()))
+    ).toEqual(edge("live"));
+  });
+
+  it("keeps an endpoint answer with a private header of its own, and caches a 204", async () => {
+    const own = endpoint(200, "private, max-age=5");
+    expect(await applyEdgeCache(event("/api/list/[cat]"), own, Date.now())).toBe(own);
+    const empty = new Response(null, {
+      status: 204,
+      headers: { "cache-control": "public, max-age=30" }
+    });
+    expect(
+      await headersOf(applyEdgeCache(event("/api/ranking/[region]/[id]/latest"), empty, 0))
+    ).toEqual(edge("ranking"));
+    const cookie = new Response("{}", {
+      headers: { "cache-control": "public, max-age=30", "set-cookie": "a=b" }
+    });
+    expect(await headersOf(applyEdgeCache(event("/api/list/[cat]"), cookie, 0))).toEqual(noStore);
+  });
+
+  it("leaves image endpoints to set their own headers", async () => {
+    const picture = new Response("png", { headers: { "content-type": "image/png" } });
+    expect(await applyEdgeCache(event("/img/[...path]"), picture, Date.now())).toBe(picture);
+  });
+});
+
+describe("withHeaders", () => {
+  it("sets headers on a mutable response in place", () => {
+    const response = new Response("ok");
+    expect(withHeaders(response, { "x-a": "1" })).toBe(response);
+    expect(response.headers.get("x-a")).toBe("1");
+  });
+
+  it("copies a response whose headers are immutable", () => {
+    const redirect = Response.redirect("https://neo.test/library", 308);
+    const copy = withHeaders(redirect, { "x-a": "1" });
+    expect(copy).not.toBe(redirect);
+    expect(copy.status).toBe(308);
+    expect(copy.headers.get("location")).toBe("https://neo.test/library");
+    expect(copy.headers.get("x-a")).toBe("1");
+  });
+});
+
+describe("isCompleteDataPayload nodes", () => {
+  it("rejects unparsable bodies, error nodes and skipped page nodes", () => {
+    expect(isCompleteDataPayload("not json")).toBe(false);
+    expect(isCompleteDataPayload('{"type":"data","nodes":"x"}')).toBe(false);
+    expect(isCompleteDataPayload('{"type":"data","nodes":[{"type":"error"}]}')).toBe(false);
+    expect(isCompleteDataPayload('{"type":"data","nodes":[null,{"type":"skip"}]}')).toBe(false);
+    expect(isCompleteDataPayload('{"type":"data","nodes":[{"type":"skip"}]}')).toBe(true);
+    expect(isCompleteDataPayload("[1]")).toBe(false);
+  });
+
+  it("rejects a repeated or out-of-range chunk id and an unparsable chunk", () => {
+    const head =
+      '{"type":"data","nodes":[null,{"type":"data","data":[["Promise",1],["Promise",2]]}]}';
+    const chunk = (id: number) => `{"type":"chunk","id":${id},"data":[1]}`;
+    expect(isCompleteDataPayload(`${head}\n${chunk(1)}\n${chunk(2)}\n`)).toBe(true);
+    expect(isCompleteDataPayload(`${head}\n${chunk(1)}\n${chunk(1)}\n`)).toBe(false);
+    expect(isCompleteDataPayload(`${head}\n${chunk(1)}\n${chunk(3)}\n`)).toBe(false);
+    expect(isCompleteDataPayload(`${head}\n${chunk(1)}\n{oops\n`)).toBe(false);
   });
 });

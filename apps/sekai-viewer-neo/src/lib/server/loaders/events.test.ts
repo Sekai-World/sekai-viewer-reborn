@@ -1,6 +1,12 @@
-import type { EventSummary, MasterApi } from "@platform/sekai-domain";
+import {
+  MasterApiError,
+  type EventSummary,
+  type MasterApi,
+  type Query
+} from "@platform/sekai-domain";
 import { describe, expect, it, vi } from "vitest";
 import {
+  loadEventDetail,
   loadEventRanking,
   loadRankingGraph,
   speedBaseTime,
@@ -255,5 +261,190 @@ describe("loadRankingGraph", () => {
     ]);
     expect(urls).toEqual(["/event/229/rankings/graph?region=jp&rank=10"]);
     expect(await loadRankingGraph(fakeFetch({}).fetch, "jp", 229, 10)).toBeNull();
+  });
+});
+
+describe("loadEventDetail", () => {
+  type Call = [string, Query | undefined];
+  const unreachable = vi.fn(() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
+
+  const eventDetail = {
+    event: {
+      id: 229,
+      name: "Spark the Pulse",
+      eventType: "marathon",
+      unit: { unit: "street", unitName: "Vivid BAD SQUAD" },
+      assetbundleName: "event_229",
+      startAt: T0,
+      aggregateAt: T0 + 10 * HOUR,
+      closedAt: T0 + 11 * HOUR,
+      virtualLive: { id: 326, name: "After live" }
+    },
+    bonuses: {
+      eventDeckBonuses: [
+        { gameCharacterId: 9, unit: "street", bonusRate: 25 },
+        { gameCharacterId: 10, unit: "street", bonusRate: 25 },
+        { gameCharacterId: 9, unit: "street", bonusRate: 50 },
+        { cardAttr: "cool", bonusRate: 20 },
+        { bonusRate: 1 }
+      ],
+      eventRarityBonusRates: [
+        { cardRarityType: "rarity_4", masterRank: 0, bonusRate: 25 },
+        { masterRank: 1, bonusRate: 5 }
+      ]
+    },
+    cards: {
+      items: [
+        { cardId: 10, prefix: "Common", cardRarityType: "rarity_2", bonusRate: 25 },
+        { cardId: 11, prefix: "Unboosted", cardRarityType: "rarity_4", bonusRate: 0 },
+        { cardId: 12, prefix: "Featured", cardRarityType: "rarity_4", bonusRate: 50 },
+        { prefix: "no card id" }
+      ]
+    },
+    musics: {
+      items: [
+        { musicId: 5, title: "Song", assetbundleName: "jacket_5" },
+        { title: "no id" },
+        { musicId: 6 }
+      ]
+    },
+    rewards: { summary: { totalRangeCount: 12 } }
+  };
+
+  const stories = {
+    items: [
+      { eventId: 1, outline: "Another event" },
+      {
+        eventId: 229,
+        outline: "A story",
+        eventStoryEpisodes: [
+          { episodeNo: 2, title: "Two", scenarioId: "s2" },
+          { episodeNo: 1, title: "One", scenarioId: "s1" },
+          { title: "no number" }
+        ]
+      }
+    ]
+  };
+
+  const fakeDetailApi = (answers: Record<string, unknown | (() => never)>) => {
+    const calls: Call[] = [];
+    const api: MasterApi = {
+      get: (path, query) => {
+        calls.push([path, query]);
+        const answer = answers[path];
+        if (answer === undefined) {
+          return Promise.reject(new MasterApiError(path, 404, "Not found"));
+        }
+        return typeof answer === "function"
+          ? (Promise.resolve().then(answer as () => never) as never)
+          : Promise.resolve(answer as never);
+      }
+    };
+    return { api, calls };
+  };
+
+  it("assembles the bonus, cards, songs, story, rewards and the gacha nearest the start", async () => {
+    const { api, calls } = fakeDetailApi({
+      "events/jp/229/detail": eventDetail,
+      "eventStories/jp/list": stories,
+      "cards/jp/12/gachas": {
+        gachas: [
+          { id: 1, name: "Far", startAt: T0 + 40 * HOUR },
+          { id: 2, name: "Near", startAt: T0 + HOUR },
+          { id: 3, name: "Undated" },
+          { name: "no id", startAt: T0 }
+        ]
+      }
+    });
+    const data = await loadEventDetail(api, unreachable, "jp", 229);
+
+    expect(calls.map(([path]) => path).sort()).toEqual([
+      "cards/jp/12/gachas",
+      "eventStories/jp/list",
+      "events/jp/229/detail"
+    ]);
+    expect(calls.find(([path]) => path === "eventStories/jp/list")?.[1]).toEqual({ event_id: 229 });
+    expect(data.region).toBe("jp");
+    expect(data.event).toMatchObject({ id: 229, name: "Spark the Pulse", unit: "street" });
+    expect(data.unitName).toBe("Vivid BAD SQUAD");
+    expect(data.bonus.characters).toEqual([9, 10]);
+    expect(data.bonus.attr).toBe("cool");
+    expect(data.bonus.deck).toHaveLength(4);
+    expect(data.bonus.rarity).toEqual([{ rarity: "rarity_4", masterRank: 0, rate: 25 }]);
+    expect(data.cards.map((card) => card.cardId)).toEqual([10, 11, 12]);
+    // A song without an ID is left out; one without a title keeps its ID.
+    expect(data.songs).toEqual([
+      { id: 5, title: "Song", assetBundleName: "jacket_5" },
+      { id: 6, title: "", assetBundleName: null }
+    ]);
+    expect(data.gacha).toEqual({ id: 2, name: "Near", startAt: T0 + HOUR });
+    expect(data.story).toEqual({
+      outline: "A story",
+      episodes: [
+        { episodeNo: 1, title: "One", scenarioId: "s1" },
+        { episodeNo: 2, title: "Two", scenarioId: "s2" }
+      ]
+    });
+    expect(data.rewardTiers).toBe(12);
+    expect(data.virtualLive).toEqual({ id: 326, name: "After live" });
+    expect(data.loadedAt).toBeGreaterThan(0);
+    // sekai-api cannot be reached, so the streamed ranking says so.
+    await expect(data.ranking).resolves.toEqual({ status: "unavailable" });
+  });
+
+  it("goes without a gacha, story or virtual live when the event has none", async () => {
+    const { api, calls } = fakeDetailApi({
+      "events/jp/229/detail": {
+        event: { id: 229, name: "Plain", virtualLive: { name: "no id" } },
+        bonuses: null,
+        cards: { items: [{ cardId: 10, cardRarityType: "rarity_4", bonusRate: 0 }] }
+      },
+      "eventStories/jp/list": () => {
+        throw new MasterApiError("eventStories/jp/list", 503, "down");
+      }
+    });
+    const data = await loadEventDetail(api, unreachable, "jp", 229);
+
+    // No ★4 card adds a bonus, so no gacha is looked up.
+    expect(calls.map(([path]) => path).sort()).toEqual([
+      "eventStories/jp/list",
+      "events/jp/229/detail"
+    ]);
+    expect(data.gacha).toBeNull();
+    expect(data.story).toEqual({ outline: null, episodes: [] });
+    expect(data.virtualLive).toBeNull();
+    expect(data.unitName).toBeNull();
+    expect(data.rewardTiers).toBeNull();
+    expect(data.songs).toEqual([]);
+    expect(data.bonus).toEqual({ characters: [], attr: null, deck: [], rarity: [] });
+  });
+
+  it("ignores a story of another event and a gacha list that cannot be read", async () => {
+    const { api } = fakeDetailApi({
+      "events/jp/229/detail": eventDetail,
+      "eventStories/jp/list": { items: [{ eventId: 1, outline: "Another event" }] }
+    });
+    const data = await loadEventDetail(api, unreachable, "jp", 229);
+    expect(data.story).toEqual({ outline: null, episodes: [] });
+    expect(data.gacha).toBeNull();
+  });
+
+  it("keeps a gacha when the event has no start to measure from", async () => {
+    const { api } = fakeDetailApi({
+      "events/jp/229/detail": { ...eventDetail, event: { id: 229, name: "Undated" } },
+      "eventStories/jp/list": { items: [] },
+      "cards/jp/12/gachas": { gachas: [{ id: 7, name: "Only", startAt: T0 }] }
+    });
+    expect((await loadEventDetail(api, unreachable, "jp", 229)).gacha).toMatchObject({ id: 7 });
+  });
+
+  it("answers 404 for a body without an event", async () => {
+    const { api } = fakeDetailApi({
+      "events/jp/229/detail": { event: {} },
+      "eventStories/jp/list": { items: [] }
+    });
+    await expect(loadEventDetail(api, unreachable, "jp", 229)).rejects.toMatchObject({
+      status: 404
+    });
   });
 });
