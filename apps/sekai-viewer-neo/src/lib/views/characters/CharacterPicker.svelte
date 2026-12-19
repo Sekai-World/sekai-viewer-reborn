@@ -1,7 +1,8 @@
 <script lang="ts">
   // The 26 characters grouped by unit, each group behind its unit color tick (DESIGN.md: unit
   // colors only as ticks). Buttons toggle (`aria-pressed`, find) or links lead to a character
-  // (`aria-current`, characters page).
+  // (`aria-current`, characters page). In link mode, `busy` names the character whose page is
+  // loading: a ring runs around their avatar until it is in.
   import { unitCodes, unitColorByCode, unitMembers } from "@platform/sekai-domain";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import { characterName, unitName } from "#lib/content-labels.js";
@@ -15,7 +16,8 @@
     hrefFor,
     layout = "rows",
     size = 44,
-    label
+    label,
+    busy = null
   }: {
     selected: readonly number[];
     /** Toggle mode: called with the character tapped. */
@@ -26,6 +28,8 @@
     layout?: "rows" | "strip" | "wrap";
     size?: number;
     label: string;
+    /** Link mode: the character whose page is loading. */
+    busy?: number | null;
   } = $props();
   const text = useText();
 
@@ -65,7 +69,7 @@
           {#if hrefFor}
             <a
               href={hrefFor(id)}
-              class="press flex rounded-full p-0.5"
+              class="press relative flex rounded-full p-0.5"
               data-character={id}
               aria-current={on ? "page" : undefined}
               aria-label={characterName(text(), id)}
@@ -73,6 +77,12 @@
               data-sveltekit-reset="false"
             >
               <CharAvatar {id} {size} selected={on} />
+              {#if busy === id}
+                <span
+                  class="char-busy pointer-events-none absolute -inset-0.5 rounded-full border-2 border-transparent border-t-brand border-r-brand"
+                  aria-hidden="true"
+                ></span>
+              {/if}
             </a>
           {:else}
             <button

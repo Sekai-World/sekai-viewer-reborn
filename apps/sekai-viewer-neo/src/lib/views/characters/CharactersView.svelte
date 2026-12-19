@@ -135,6 +135,8 @@
     const asked = pending.searchParams.get("tab");
     return tabs.find((tab) => tab.value === asked)?.value ?? "profile";
   });
+  // Another character is loading: their avatar in the picker runs a ring and the page dims.
+  const switching = $derived(pending !== null && pickedId !== id);
   const shownRarity = $derived(
     pending && pickedId === id ? pending.searchParams.get("rarity") : data.rarity
   );
@@ -157,6 +159,7 @@
       selected={[pickedId]}
       hrefFor={(other) => `/characters?c=${other}`}
       size={44}
+      busy={switching ? pickedId : null}
     />
   </div>
   <div class="hidden lg:block">
@@ -166,58 +169,66 @@
       selected={[pickedId]}
       hrefFor={(other) => `/characters?c=${other}`}
       size={40}
+      busy={switching ? pickedId : null}
     />
   </div>
 
-  <Hero {color} fill>
-    <div class="flex flex-wrap items-center gap-4 p-4 lg:p-5">
-      <CharAvatar {id} size={88} alt="" />
-      <div class="flex min-w-0 flex-1 flex-col gap-1">
-        <p class="text-xs font-bold text-muted">{unitName(text(), unit)}</p>
-        <h1 class="text-2xl/tight font-black lg:text-3xl">{name}</h1>
-        {#if birthdayLabel !== null && birthdayDays !== null}
-          <p
-            class="flex items-center gap-1 font-mono text-sm whitespace-nowrap max-[389px]:text-xs"
+  <div data-results={switching || undefined}>
+    <Hero {color} fill>
+      <div class="flex flex-wrap items-center gap-4 p-4 lg:p-5">
+        <CharAvatar {id} size={88} alt="" />
+        <div class="flex min-w-0 flex-1 flex-col gap-1">
+          <p class="text-xs font-bold text-muted">{unitName(text(), unit)}</p>
+          <h1 class="text-2xl/tight font-black lg:text-3xl">{name}</h1>
+          {#if birthdayLabel !== null && birthdayDays !== null}
+            <p
+              class="flex items-center gap-1 font-mono text-sm whitespace-nowrap max-[389px]:text-xs"
+            >
+              <Icon icon={cakeIcon} size={16} class="shrink-0" />
+              <span class="sr-only">{text().t("characters.profile.birthday")}</span>
+              {text().f("characters.birthday.countdown", {
+                date: birthdayLabel,
+                days: birthdayDays
+              })}
+            </p>
+          {/if}
+        </div>
+        <!-- One row on phones: three equal buttons with short names. -->
+        <div class="grid w-full grid-cols-3 gap-2 lg:flex lg:w-auto lg:flex-wrap">
+          <Chip
+            pressed={local.isOshi(id)}
+            onclick={() => local.toggleOshi(id)}
+            label={text().t(local.isOshi(id) ? "characters.oshi.on" : "characters.oshi.add")}
+            class="justify-center max-lg:min-h-10"
           >
-            <Icon icon={cakeIcon} size={16} class="shrink-0" />
-            <span class="sr-only">{text().t("characters.profile.birthday")}</span>
-            {text().f("characters.birthday.countdown", { date: birthdayLabel, days: birthdayDays })}
-          </p>
-        {/if}
-      </div>
-      <!-- One row on phones: three equal buttons with short names. -->
-      <div class="grid w-full grid-cols-3 gap-2 lg:flex lg:w-auto lg:flex-wrap">
-        <Chip
-          pressed={local.isOshi(id)}
-          onclick={() => local.toggleOshi(id)}
-          label={text().t(local.isOshi(id) ? "characters.oshi.on" : "characters.oshi.add")}
-          class="justify-center max-lg:min-h-10"
-        >
-          {local.isOshi(id) ? "★" : "☆"}
-          <span class="lg:hidden">{text().t("characters.oshi.short")}</span>
-          <span class="hidden lg:inline"
-            >{text().t(local.isOshi(id) ? "characters.oshi.on" : "characters.oshi.add")}</span
+            {local.isOshi(id) ? "★" : "☆"}
+            <span class="lg:hidden">{text().t("characters.oshi.short")}</span>
+            <span class="hidden lg:inline"
+              >{text().t(local.isOshi(id) ? "characters.oshi.on" : "characters.oshi.add")}</span
+            >
+          </Chip>
+          <LayerLink href={`/model/character-${id}?region=${region}`} class={actionClass}
+            >{text().t("characters.model")}</LayerLink
           >
-        </Chip>
-        <LayerLink href={`/model/character-${id}?region=${region}`} class={actionClass}
-          >{text().t("characters.model")}</LayerLink
-        >
-        <a href={`/library?c=${id}`} class={actionClass}
-          ><span class="lg:hidden">{text().t("nav.library")}</span><span class="hidden lg:inline"
-            >{text().t("characters.openLibrary")}</span
-          ></a
-        >
+          <a href={`/library?c=${id}`} class={actionClass}
+            ><span class="lg:hidden">{text().t("nav.library")}</span><span class="hidden lg:inline"
+              >{text().t("characters.openLibrary")}</span
+            ></a
+          >
+        </div>
       </div>
-    </div>
-  </Hero>
+    </Hero>
+  </div>
 
-  <Tabs
-    label={text().f("characters.tabsLabel", { name })}
-    idPrefix="character-tab"
-    {tabs}
-    value={shownTab}
-    onchange={setTab}
-  />
+  <div data-results={switching || undefined}>
+    <Tabs
+      label={text().f("characters.tabsLabel", { name })}
+      idPrefix="character-tab"
+      {tabs}
+      value={shownTab}
+      onchange={setTab}
+    />
+  </div>
 
   <div data-results class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
     <div

@@ -523,7 +523,9 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
 - **New results on the same page** (Library, Characters): the filter, chip, tab or
   character tapped shows as chosen at once (the controls read the address being loaded,
   `pendingUrl`), so a second tap builds on the first; the results under them
-  (`data-results`) dim until the new ones are in.
+  (`data-results`) dim until the new ones are in. Choosing another character on Characters
+  also dims the banner and the tabs, and a ring runs around the avatar tapped (still with
+  reduced motion) until their page is in.
 - **Tap hits** (`hit` action): pressing a navigation entry, a choice or a primary button
   bursts a ring and four diamond shards from the point of contact, like hitting a note. One
   short-lived element per tap, at most 6 at once.

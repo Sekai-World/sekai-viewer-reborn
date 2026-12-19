@@ -532,6 +532,20 @@ main[aria-busy="true"] [data-results] {
   opacity: 0.5;
 }
 
+/* A character page loading (CharacterPicker): a ring runs around the avatar tapped; still with
+   reduced motion. */
+.char-busy {
+  animation: calc(800ms * var(--motion-scale)) linear infinite char-busy;
+}
+:root[data-motion="reduce"] .char-busy {
+  animation: none;
+}
+@keyframes char-busy {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 /* A navigation without the wipe, or a reload of the page's data: a thin running bar over the
    content, from the moment it starts. */
 .nav-progress {
