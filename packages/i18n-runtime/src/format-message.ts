@@ -307,6 +307,8 @@ export const formatMessage = (
 /**
  * Wraps a key translator so the looked-up message is formatted for the locale. Pass the
  * English source messages so a translation that cannot be formatted falls back to English.
+ * A key the locale has no translation for comes back as its English source message, which is
+ * formatted with English plural rules ("1 ticket", not "1 tickets" under a one-form locale).
  */
 export const createI18nFormatter =
   (
@@ -314,5 +316,10 @@ export const createI18nFormatter =
     translate: (key: string, fallback?: string) => string,
     sourceMessages?: Readonly<Record<string, string>>
   ): I18nFormatter =>
-  (key, values, fallback) =>
-    formatMessage(translate(key, fallback), values, localeValue, sourceMessages?.[key] ?? fallback);
+  (key, values, fallback) => {
+    const message = translate(key, fallback);
+    const source = sourceMessages?.[key];
+    const locale =
+      source !== undefined && message === source ? FALLBACK_FORMAT_LOCALE : localeValue;
+    return formatMessage(message, values, locale, source ?? fallback);
+  };

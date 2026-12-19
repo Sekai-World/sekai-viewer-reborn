@@ -260,4 +260,15 @@ describe("createI18nFormatter", () => {
       createI18nFormatter("fr", translate, { "comic.count": comics })("comic.count", { count: 2 })
     ).toBe("2 comics");
   });
+
+  it("formats an untranslated key's English source with English plural rules", () => {
+    const translate = (_key: string, fallback = _key): string => fallback;
+    const source = { "ticket.count": "{count, plural, one {# ticket} other {# tickets}}" };
+    const translateSource = (key: string): string =>
+      source[key as keyof typeof source] ?? translate(key);
+
+    expect(
+      createI18nFormatter("zh-CN", translateSource, source)("ticket.count", { count: 1 })
+    ).toBe("1 ticket");
+  });
 });
