@@ -271,4 +271,13 @@ describe("createI18nFormatter", () => {
       createI18nFormatter("zh-CN", translateSource, source)("ticket.count", { count: 1 })
     ).toBe("1 ticket");
   });
+
+  it("keeps the locale's numbers in an untranslated key's English source", () => {
+    const source = { "event.count": "{count, plural, one {# event} other {# events}}" };
+    const translate = (key: string): string => source[key as keyof typeof source] ?? key;
+
+    expect(createI18nFormatter("de", translate, source)("event.count", { count: 1200 })).toBe(
+      "1.200 events"
+    );
+  });
 });

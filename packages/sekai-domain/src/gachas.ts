@@ -208,6 +208,11 @@ export const toGachaCardMeta = (value: unknown): GachaCardMeta | null => {
   };
 };
 
+const EXCHANGE_COST_MARK = "枚消費して";
+const EXCHANGE_MARK = "メンバーと交換";
+const isDigit = (char: string | undefined): boolean =>
+  char !== undefined && char >= "0" && char <= "9";
+
 /**
  * Seals a card exchange costs, when the gacha's summary says so ("…シールを300枚消費して…メンバー
  * と交換"). The API has no field for it; null when the text does not say.
@@ -215,8 +220,12 @@ export const toGachaCardMeta = (value: unknown): GachaCardMeta | null => {
 export const exchangeCostFromSummary = (summary: string | null): number | null => {
   if (!summary) return null;
   for (const line of summary.split("\n")) {
-    const match = /(\d+)枚消費して.*メンバーと交換/.exec(line);
-    if (match) return Number(match[1]);
+    const cost = line.indexOf(EXCHANGE_COST_MARK);
+    if (cost < 0 || !line.includes(EXCHANGE_MARK, cost + EXCHANGE_COST_MARK.length)) continue;
+    // Walks back over the digits before the mark, without a regex that scans each start.
+    let start = cost;
+    while (start > 0 && isDigit(line[start - 1])) start -= 1;
+    if (start < cost) return Number(line.slice(start, cost));
   }
   return null;
 };

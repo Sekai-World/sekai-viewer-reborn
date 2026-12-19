@@ -152,6 +152,9 @@ describe("gacha facts", () => {
     expect(exchangeCostFromSummary(rawGacha.gachaInformation.summary)).toBe(300);
     expect(exchangeCostFromSummary("no exchange")).toBeNull();
     expect(exchangeCostFromSummary(null)).toBeNull();
+    expect(exchangeCostFromSummary("シールを枚消費してメンバーと交換")).toBeNull();
+    expect(exchangeCostFromSummary("シールを300枚消費して")).toBeNull();
+    expect(exchangeCostFromSummary("A\nシールを50枚消費して、好きなメンバーと交換")).toBe(50);
   });
 
   it("takes the crystal price per pull from the regular ten-pull", () => {

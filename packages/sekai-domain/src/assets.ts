@@ -25,6 +25,12 @@ const trimSlashes = (value: string | null | undefined): string => {
   return trimmed.slice(start, end);
 };
 
+const trimTrailingSlashes = (value: string): string => {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end -= 1;
+  return value.slice(0, end);
+};
+
 /**
  * Music audio and jackets: a song on the JP server uses the JP assets, shared by every server;
  * a region-exclusive song uses its own region's bucket.
@@ -42,7 +48,7 @@ const variant = (trained: boolean, normal = "normal"): string =>
  * Each returns null for an empty bundle name, so a missing asset never becomes a bucket URL.
  */
 export const createAssetUrls = (base: string) => {
-  const root = trimSlashes(base) === "" && base.startsWith("/") ? "" : base.replace(/\/+$/, "");
+  const root = trimSlashes(base) === "" && base.startsWith("/") ? "" : trimTrailingSlashes(base);
   const url = (server: AssetServer, path: string): string =>
     `${root}/${buckets[server]}/${trimSlashes(path)}`;
   const named =
