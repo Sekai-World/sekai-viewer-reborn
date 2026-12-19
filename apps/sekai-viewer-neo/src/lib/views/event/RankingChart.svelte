@@ -5,7 +5,8 @@
   // high final. While `live`, the lines draw in from the left, each line's newest point pulses and
   // a light runs along the projections toward the end (settings › Animations › Live effects).
   // It shows `from`–`to` of the event, with the scores scaled to what is in view; with `onpan`,
-  // dragging sideways moves that range.
+  // dragging sideways moves that range. It draws at its own width, one unit a pixel, so its
+  // labels keep their size on every screen; date labels thin out to stay apart.
   import { formatMonthDay, formatTime } from "#lib/format.js";
   import { displayTimeZone } from "#lib/prefs/display-time-zone.svelte.js";
   import { pauseOffscreen } from "#lib/motion/pause-offscreen.js";
@@ -45,11 +46,15 @@
   const text = useText();
   const id = $props.id();
 
-  const width = 600;
+  // Measured once mounted; the server draws at a common width.
+  let measured = $state(0);
+  const width = $derived(Math.max(240, measured || 600));
   const height = 240;
   const pad = { left: 56, right: 44, top: 12, bottom: 24 };
-  const plotWidth = width - pad.left - pad.right;
+  const plotWidth = $derived(width - pad.left - pad.right);
   const plotHeight = height - pad.top - pad.bottom;
+  /** The least room between two date labels (px). */
+  const LABEL_GAP = 44;
 
   const span = $derived(Math.max(1, to - from));
   const view = $derived({ from, to });
@@ -97,7 +102,20 @@
       path: path(line.points)
     }))
   );
-  const endX = pad.left + plotWidth;
+  const endX = $derived(pad.left + plotWidth);
+  // The rank labels at the lines' ends, pushed apart so close lines keep readable labels.
+  const LABEL_STEP = 12;
+  const labelY = $derived.by(() => {
+    const placed = lines
+      .filter((line) => line.last)
+      .map((line) => ({ rank: line.rank, y: y(line.last!.score) + 4 }))
+      .sort((a, b) => a.y - b.y);
+    for (let i = 1; i < placed.length; i += 1)
+      placed[i].y = Math.max(placed[i].y, placed[i - 1].y + LABEL_STEP);
+    const overflow = (placed.at(-1)?.y ?? 0) - (pad.top + plotHeight + 4);
+    if (overflow > 0) for (const label of placed) label.y -= overflow;
+    return new Map(placed.map((label) => [label.rank, label.y]));
+  });
   const brackets = $derived(
     shownRanges.map((range) => {
       const high = y(range.high).toFixed(1);
@@ -118,6 +136,11 @@
     return Array.from({ length: Math.floor(highest / step) }, (_, index) => (index + 1) * step);
   });
   const ticks = $derived(timeTicks(view, start, displayTimeZone.current));
+  // Every how many ticks a label goes: six at most, and never closer than LABEL_GAP.
+  const labelEvery = $derived.by(() => {
+    const gap = ticks.length > 1 ? ((ticks[1].at - ticks[0].at) / span) * plotWidth : Infinity;
+    return Math.max(1, Math.ceil(ticks.length / 6), Math.ceil(LABEL_GAP / gap));
+  });
   const tickLabel = (tick: { at: number; daily: boolean }): string =>
     tick.daily ? formatMonthDay(tick.at, text().locale) : formatTime(tick.at, text().locale);
   const nowX = $derived(now > start && now < end && now >= from && now <= to ? x(now) : null);
@@ -145,7 +168,7 @@
   };
 </script>
 
-<div class={["flex flex-col gap-1", className]}>
+<div class={["flex flex-col gap-1", className]} bind:clientWidth={measured}>
   <svg
     use:pauseOffscreen
     viewBox="0 0 {width} {height}"
@@ -170,7 +193,7 @@
         x={pad.left - 6}
         y={y(value) + 4}
         text-anchor="end"
-        class="fill-muted font-mono text-[10px]">{shortPoints(value, text().locale)}</text
+        class="fill-muted font-mono text-[11px]">{shortPoints(value, text().locale)}</text
       >
     {/each}
     <line
@@ -181,12 +204,12 @@
       stroke="var(--line2)"
     />
     {#each ticks as tick, index (tick.at)}
-      {#if index % Math.max(1, Math.ceil(ticks.length / 6)) === 0}
+      {#if index % labelEvery === 0}
         <text
           x={x(tick.at)}
           y={height - 6}
           text-anchor="middle"
-          class="fill-muted font-mono text-[10px]">{tickLabel(tick)}</text
+          class="fill-muted font-mono text-[11px]">{tickLabel(tick)}</text
         >
       {/if}
     {/each}
@@ -265,8 +288,8 @@
           {#if line.last}
             <text
               x={x(line.last.at) + 4}
-              y={y(line.last.score) + 4}
-              class="fill-fg font-mono text-[10px] font-bold">T{line.rank}</text
+              y={labelY.get(line.rank) ?? y(line.last.score) + 4}
+              class="fill-fg font-mono text-[11px] font-bold">T{line.rank}</text
             >
             {#if live}
               <g
@@ -295,7 +318,7 @@
         stroke="var(--now)"
         stroke-width="2"
       />
-      <text x={nowX + 4} y={pad.top + 10} class="fill-now font-mono text-[10px] font-bold"
+      <text x={nowX + 4} y={pad.top + 10} class="fill-now font-mono text-[11px] font-bold"
         >{text().t("event.now")}</text
       >
     {/if}
