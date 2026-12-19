@@ -2,8 +2,8 @@
   // A single choice among a few options (WAI-ARIA radio group): Tab enters at the chosen option,
   // arrow keys, Home and End move and choose. The chosen mark slides between options. With
   // `columns`, the options wrap into rows of that many. An option naming a `character` shows
-  // their avatar before the label, and the avatars alone when a label would not fit
-  // (DESIGN.md › Game content › Characters).
+  // their avatar before the label; where a label would not fit, its `shortLabel` (a given name);
+  // where neither would, the avatars alone (DESIGN.md › Game content › Characters).
 
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import { hit } from "#lib/motion/hit.js";
@@ -13,6 +13,8 @@
     readonly label: string;
     readonly lang?: string;
     readonly character?: number;
+    /** What shows where the label does not fit, such as a character's given name. */
+    readonly shortLabel?: string;
   };
 
   let {
@@ -34,16 +36,23 @@
   const perRow = $derived(Math.min(columns ?? options.length, options.length));
   const rows = $derived(Math.ceil(options.length / perRow));
 
-  // Character options: the labels show when the widest fits its column (avatar, gap, padding).
+  // Character options: the labels show when the widest fits its column (avatar, gap, padding),
+  // else the short labels when the widest of those fits, else none.
   const avatarPx = 20;
   const characterOptions = $derived(options.some((option) => option.character !== undefined));
   let room = $state(0);
   const labelWidths: number[] = $state([]);
-  const named = $derived.by(() => {
-    if (!characterOptions) return true;
-    const widest = Math.max(0, ...labelWidths.slice(0, options.length));
+  const shortWidths: number[] = $state([]);
+  const fits = (widths: number[]): boolean => {
+    const widest = Math.max(0, ...widths.slice(0, options.length));
     return room > 0 && widest > 0 && widest + avatarPx + 6 + 16 <= room / perRow;
-  });
+  };
+  const shown = $derived<"label" | "short" | null>(
+    !characterOptions ? "label" : fits(labelWidths) ? "label" : fits(shortWidths) ? "short" : null
+  );
+  const named = $derived(shown !== null);
+  const labelOf = (option: Option): string =>
+    shown === "short" ? (option.shortLabel ?? option.label) : option.label;
 
   const buttons: HTMLButtonElement[] = $state([]);
   const index = $derived(
@@ -96,6 +105,10 @@
           class="w-max text-[13px] font-bold whitespace-nowrap"
           bind:clientWidth={labelWidths[i]}>{option.label}</span
         >
+        <span
+          class="w-max text-[13px] font-bold whitespace-nowrap"
+          bind:clientWidth={shortWidths[i]}>{option.shortLabel ?? option.label}</span
+        >
       {/each}
     </span>
   {/if}
@@ -119,14 +132,14 @@
         mono && "font-mono",
         i === index ? "text-brand-fg" : "text-fg hover:text-hi"
       ]}
-      aria-label={option.character !== undefined && !named ? option.label : undefined}
-      title={option.character !== undefined && !named ? option.label : undefined}
+      aria-label={option.character !== undefined && shown !== "label" ? option.label : undefined}
+      title={option.character !== undefined && shown !== "label" ? option.label : undefined}
       use:hit
       onclick={() => choose(i)}
       >{#if option.character !== undefined}<span
           class="inline-flex max-w-full items-center justify-center gap-1.5 align-middle"
           ><CharAvatar id={option.character} size={avatarPx} />{#if named}<span class="truncate"
-              >{option.label}</span
+              >{labelOf(option)}</span
             >{/if}</span
         >{:else}{option.label}{/if}</button
     >

@@ -7,7 +7,7 @@
   import CardThumb from "#lib/components/content/CardThumb.svelte";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Section from "#lib/components/content/Section.svelte";
-  import { attrName, characterName, rarityName } from "#lib/content-labels.js";
+  import { attrName, characterName, characterShortName, rarityName } from "#lib/content-labels.js";
   import Segmented from "#lib/components/Segmented.svelte";
   import { formatMonthDay } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
@@ -103,6 +103,7 @@
         options={local.data.oshi.map((id) => ({
           value: String(id),
           label: characterName(text(), id),
+          shortLabel: characterShortName(text(), id),
           character: id
         }))}
         value={String(oshi)}

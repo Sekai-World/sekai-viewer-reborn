@@ -671,14 +671,17 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
 - These list filters (events `attr`, virtual lives `character`) need master-api with #223;
   older servers ignore them and return the whole list.
 - Characters: wherever a character is named, their round avatar (`CharAvatar`) comes with the
-  name where the whole name fits, and alone where it does not, named in its alt text and
-  tooltip; a name is never cut short. One character is a `CharacterTag` (its name drops to a
-  clipped second line when the room runs out; `whole` in table cells, whose column grows to the
-  name; `nameFrom` to show the name only from a breakpoint; `stack` puts the name under a large
-  avatar, as on unit and oshi tiles). Several on one line are a `CharacterList`: names when the
-  whole line fits (measured as the room changes), otherwise the avatars alone. `Segmented`
-  options take a `character` and follow the same rule (Now's oshi tabs). Plain text stays where
-  an avatar cannot go or adds nothing: headings and titles, sentences (reminders,
+  full name where it fits, with the given name (`character.short.N`: Ichika, Saki, Miku) where
+  only that fits, and alone where neither does, with the full name in its alt text and tooltip
+  and for screen readers; a name is never cut short. Family names are not a short form:
+  siblings share them. One character is a `CharacterTag` (a name that does not fit drops to a
+  clipped second line, so it tries the full name, then the given name; `whole` in table cells,
+  whose column grows to the full name; `nameFrom` to show the name only from a breakpoint;
+  `stack` puts the name under a large avatar, as on unit and oshi tiles). Several on one line are
+  a `CharacterList`: full names when the whole line fits, given names when that line fits
+  (both measured as the room changes), otherwise the avatars alone. `Segmented` options take a
+  `character` and a `shortLabel` and follow the same rule (Now's oshi tabs). Plain text stays
+  where an avatar cannot go or adds nothing: headings and titles, sentences (reminders,
   confirmations), story speaker names, the search history's labels. The 26-character pickers,
   the story cast filter and a song's overlapping singer avatars are already the narrow case.
 - On phones an icon stands in for text wherever the game has one, unless the text is needed:

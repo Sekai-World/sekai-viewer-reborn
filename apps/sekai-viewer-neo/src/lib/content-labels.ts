@@ -27,6 +27,10 @@ import skillScoreUp from "#lib/assets/game-icons/skill_score_up.webp";
 export const characterName = (text: NeoText, id: number | null | undefined): string =>
   id ? text.t(`character.${id}`) : "—";
 
+/** A character's given name ("Ichika"), where the full name does not fit. */
+export const characterShortName = (text: NeoText, id: number | null | undefined): string =>
+  id ? text.t(`character.short.${id}`) : "—";
+
 /** A unit code of the master API ("light_sound") as its name. */
 export const unitName = (text: NeoText, code: string | null | undefined): string =>
   isUnitCode(code) ? text.t(`unit.${unitKeyByCode[code]}`) : "—";
