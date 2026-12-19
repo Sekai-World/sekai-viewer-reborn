@@ -24,6 +24,9 @@ export const variables = defineEnvVars({
   // "true" lets Cloudflare keep pages, layer data, endpoints and legacy redirects
   // (`#lib/server/page-cache`); unset or "false" sends no edge headers.
   PAGE_CACHE: { schema: envFlag },
+  // "true" keeps a non-production host out of search indexes (`X-Robots-Tag: noindex, nofollow`
+  // on every rendered response, `#lib/server/robots`); unset or "false" adds nothing.
+  ROBOTS_NOINDEX: { schema: envFlag },
   // Absolute asset base the server reads card art from for composed pictures (`/img`); unset
   // uses PUBLIC_REMOTE_ASSET_BASE_URL when that one is absolute.
   SEKAI_REMOTE_ASSET_BASE_URL: { schema: envUrl() },

@@ -222,7 +222,8 @@ which works as on the other apps; keep it empty on a staging host.
 Its `PAGE_CACHE` defaults to `true`, since Neo is meant to run behind
 Cloudflare with a single origin: its tiers, cache tag (`neo-pages`) and the
 zone rules it needs are in `docs/viewer-implementation/helm-deployments.md`
-(Neo edge caching).
+(Neo edge caching). Set its empty `ROBOTS_NOINDEX` to `true` on a staging host,
+as on `content-site` below.
 `content-site` also declares an empty, optional private `ROBOTS_NOINDEX`. Set
 it to `true` on a publicly reachable non-production host, such as staging, and
 every response the app renders carries `X-Robots-Tag: noindex, nofollow` (static

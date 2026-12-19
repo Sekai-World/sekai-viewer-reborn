@@ -7,6 +7,7 @@ import { UI_LOCALE_COOKIE_NAMES } from "#lib/i18n/client-locale.js";
 import { DEFAULT_UI_LOCALE } from "#lib/i18n/config.js";
 import { getI18nBaseUrl, layoutI18nNamespaces, toRemoteNamespace } from "#lib/i18n/runtime.js";
 import { applyEdgeCache } from "#lib/server/page-cache.js";
+import { applyRobotsNoindex } from "#lib/server/robots.js";
 
 /** The inline script that picks the visitor's UI language before first paint. */
 const createI18nHeadScript = (): string =>
@@ -24,7 +25,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   const response = await resolve(event, {
     transformPageChunk: createUiLocaleHeadScriptTransform(createI18nHeadScript)
   });
-  return applyEdgeCache(event, response, startedAt);
+  return applyRobotsNoindex(await applyEdgeCache(event, response, startedAt));
 };
 
 // Walks the `cause` chain like SvelteKit's default handler.

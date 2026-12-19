@@ -94,7 +94,7 @@ when unset. It also declares `PUBLIC_SEKAI_I18N_BASE_URL`, with the same default
 as `content-site`, and an empty `PUBLIC_SHARED_COOKIE_DOMAIN`, which shares the interface language, theme
 mode and preferred region cookies as on the other apps; keep it empty on a
 staging host so it never writes the cookies the production sites share. Neo
-does not implement `ROBOTS_NOINDEX` or `PAGE_CACHE` yet. Neo's `/support` page reads
+declares `ROBOTS_NOINDEX` (below) and `PAGE_CACHE` (see "Neo edge caching"). Neo's `/support` page reads
 the optional public `PUBLIC_PATREON_URL` and `PUBLIC_KOFI_URL` (only an HTTPS link to
 the provider's own site shows; anything else hides that button), and lists supporters
 from the Patreon API v2 when both private `PATREON_ACCESS_TOKEN` (the creator access
@@ -126,9 +126,9 @@ the beacon sets no cookies and counts client-side navigation as page views.
 Empty loads nothing, so test and local deployments report no data. Keep
 Cloudflare's automatic injection off for the zone, or the sites report twice.
 
-`ROBOTS_NOINDEX` keeps a publicly reachable non-production content-site host,
+`ROBOTS_NOINDEX` keeps a publicly reachable non-production content-site or Neo host,
 such as staging, out of search indexes. Set to `true`, the `handle` hook in
-`apps/content-site/src/hooks.server.ts` adds `X-Robots-Tag: noindex, nofollow`
+`apps/content-site/src/hooks.server.ts` (Neo: `apps/sekai-viewer-neo/src/lib/server/robots.ts`) adds `X-Robots-Tag: noindex, nofollow`
 to every response the app renders: pages, data requests, endpoints, and the
 app's own redirects. Files under `static/` and `/_app/`, and SvelteKit's
 trailing-slash redirects, are served before the hook and do not carry it; no
@@ -595,8 +595,8 @@ and a set `COMPOSED_IMAGE_ALLOWED_REFERERS` must list lower-case host names, or 
 | `PUBLIC_KOFI_URL`                       | content                              | public  | Button hidden                                                                                            |
 | `PUBLIC_SHARED_COOKIE_DOMAIN`           | content, tools, media-lab            | public  | Settings cookies are host-only, so they are not shared between hosts                                     |
 | `PUBLIC_CF_WEB_ANALYTICS_TOKEN`         | content, tools, media-lab            | public  | No analytics script is loaded                                                                            |
-| `ROBOTS_NOINDEX`                        | content                              | private | No `X-Robots-Tag` header is sent, so the host can be indexed                                             |
-| `PAGE_CACHE`                            | content                              | private | No cache headers change, so Cloudflare does not cache pages or data; the render stays visitor-neutral    |
+| `ROBOTS_NOINDEX`                        | content, neo                         | private | No `X-Robots-Tag` header is sent, so the host can be indexed                                             |
+| `PAGE_CACHE`                            | content, neo                         | private | No cache headers change, so Cloudflare does not cache pages or data; the render stays visitor-neutral    |
 | `PUBLIC_COMPOSED_CARD_THUMBNAILS`       | content                              | public  | Card thumbnails keep their layered frame and icons                                                       |
 | `COMPOSED_IMAGE_ALLOWED_REFERERS`       | content                              | private | `/img/` pictures answer any `Referer`                                                                    |
 | `COMPOSED_IMAGE_MAX_CONCURRENT_RENDERS` | content                              | private | One pod draws 4 `/img/` pictures at once                                                                 |

@@ -315,6 +315,8 @@ apps:
     # origin, so pages, layer data (__data.json), its GET endpoints and the old
     # site's redirects carry Cloudflare-CDN-Cache-Control and the "neo-pages"
     # cache tag; set it to "false" only on a host without Cloudflare in front.
+    # ROBOTS_NOINDEX "true" keeps a public non-production host (staging) out
+    # of search indexes; leave it empty in production.
     # PUBLIC_COMPOSED_CARD_THUMBNAILS and COMPOSED_IMAGE_ALLOWED_REFERERS work
     # as on content-site. PATREON_ACCESS_TOKEN and PATREON_CAMPAIGN_ID (the
     # supporters on /support) are secrets: pass them through envFrom.
@@ -330,6 +332,7 @@ apps:
       PUBLIC_SEKAI_I18N_BASE_URL: https://sekai-world.github.io/sekai-i18n-reborn
       PUBLIC_SHARED_COOKIE_DOMAIN: ""
       PAGE_CACHE: "true"
+      ROBOTS_NOINDEX: ""
       PUBLIC_COMPOSED_CARD_THUMBNAILS: ""
       COMPOSED_IMAGE_ALLOWED_REFERERS: ""
       PUBLIC_PATREON_URL: ""
