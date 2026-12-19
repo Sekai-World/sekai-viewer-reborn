@@ -1,8 +1,8 @@
 <script lang="ts">
   // A countdown to `end` (DESIGN.md › Motion › Live effects). From a day left it ticks every
-  // second with sliding digits; under 6 h it beats each second, under 1 h harder with a bar
-  // draining over the last hour, under 10 min each second bursts a ring, and in the last minute
-  // the seconds grow. `message` wraps the clock, such as "{clock} left".
+  // second with sliding digits; under 1 h a bar drains over the last hour, and in the last
+  // minute the seconds grow. Its size never pulses. `message` wraps the clock, such as
+  // "{clock} left".
   import { onMount } from "svelte";
   import { fly } from "svelte/transition";
   import { remaining } from "#lib/format.js";
@@ -28,10 +28,7 @@
 
   // Its own clock, on the second.
   let ticking = $state<number | null>(null);
-  // The beat and the ring land on each second of the browser's clock.
-  let phase = $state(0);
   onMount(() => {
-    phase = -(Date.now() % 1000);
     let timer: ReturnType<typeof setTimeout>;
     const tick = () => {
       ticking = Date.now();
@@ -53,13 +50,8 @@
     fly(node, { y: -8, duration: fxOn("live") ? 220 * motionScale() : 0, opacity: 0 });
 </script>
 
-<span
-  use:pauseOffscreen
-  class={["countdown inline-flex flex-col", className]}
-  data-urgency={level || undefined}
-  style:--beat-delay={`${phase}ms`}
->
-  <span class="countdown-beat inline-block origin-left"
+<span use:pauseOffscreen class={["countdown inline-flex flex-col", className]}>
+  <span class="inline-block"
     >{parts[0]}<span class="relative inline-block tabular-nums"
       >{#each clock.split("") as char, index (index)}<span
           class={[
@@ -67,7 +59,7 @@
             lastMinute && index >= clock.length - 2 && "text-[1.5em] leading-none"
           ]}
           >{#key char}<span class="inline-block" in:slide>{char}</span>{/key}</span
-        >{/each}{#if level === 3}<span class="countdown-ring" aria-hidden="true"></span>{/if}</span
+        >{/each}</span
     >{parts[1] ?? ""}</span
   >
   {#if bar && level >= 2}

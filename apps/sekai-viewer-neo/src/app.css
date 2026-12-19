@@ -913,59 +913,8 @@ main[aria-busy="true"] [data-results] {
   animation-play-state: paused;
 }
 
-/* The urgent countdown (src/lib/components/content/Countdown.svelte, UrgencyStripes.svelte;
-   settings › Animations › Live effects): a beat each second under 6 h, harder under 1 h, a
-   ring burst each second under 10 min; stripes slide behind it in the last hour. */
-:root[data-fx~="live"] .countdown[data-urgency] .countdown-beat {
-  animation: 1s var(--m-ease-out) var(--beat-delay, 0s) infinite countdown-beat;
-}
-:root[data-fx~="live"] .countdown:is([data-urgency="2"], [data-urgency="3"]) .countdown-beat {
-  animation-name: countdown-beat-hard;
-}
-@keyframes countdown-beat {
-  0% {
-    transform: scale(1.05);
-  }
-  30%,
-  100% {
-    transform: scale(1);
-  }
-}
-@keyframes countdown-beat-hard {
-  0% {
-    transform: scale(1.1);
-  }
-  35%,
-  100% {
-    transform: scale(1);
-  }
-}
-.countdown-ring {
-  position: absolute;
-  right: -0.15em;
-  top: 50%;
-  width: 1.4em;
-  height: 1.4em;
-  margin-top: -0.7em;
-  border: 2px solid currentColor;
-  border-radius: 9999px;
-  opacity: 0;
-  pointer-events: none;
-}
-:root[data-fx~="live"] .countdown-ring {
-  animation: 1s var(--m-ease-out) var(--beat-delay, 0s) infinite countdown-ring;
-}
-@keyframes countdown-ring {
-  0% {
-    transform: scale(0.5);
-    opacity: 0.9;
-  }
-  70%,
-  100% {
-    transform: scale(2.2);
-    opacity: 0;
-  }
-}
+/* The urgent countdown's stripes (src/lib/components/content/UrgencyStripes.svelte; settings ›
+   Animations › Live effects): they slide behind it in the last hour, faster under 10 min. */
 .urgency-stripes-band {
   position: absolute;
   inset: 0 0 0 -40px;
@@ -988,7 +937,6 @@ main[aria-busy="true"] [data-results] {
   }
 }
 /* Above the `animation` shorthands, which reset the play state. */
-:root[data-fx] [data-paused] :is(.countdown-beat, .countdown-ring),
 :root[data-fx] [data-paused].urgency-stripes .urgency-stripes-band {
   animation-play-state: paused;
 }

@@ -1,12 +1,12 @@
 // The urgent countdown (DESIGN.md › Motion › Live effects): under a day left it shows seconds, and
-// it presses harder as the end nears.
+// it presses harder as the end nears (bar, stripes), without pulsing.
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-/** 0 above 6 h left; 1 (a beat each second) under 6 h; 2 (draining bar, stripes) under 1 h; 3 (alarm) under 10 min. */
+/** 0 above 6 h left; 1 (ON AIR blinks faster) under 6 h; 2 (draining bar, stripes) under 1 h; 3 (faster stripes) under 10 min. */
 export type Urgency = 0 | 1 | 2 | 3;
 
 export const urgencyLevel = (left: number): Urgency =>

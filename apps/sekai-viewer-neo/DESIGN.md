@@ -549,10 +549,10 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
   scores roll (900 ms) and changed rows flash; the chart's lines draw in, each newest point
   pulses and a light runs along the forecasts toward the end. The event header's and the Now
   hero's countdown (`Countdown.svelte`) shows hh:mm:ss under a day left, its digits sliding as
-  they change, and presses harder as the end nears: under 6 h it beats each second and ON AIR
-  blinks faster; under 1 h the beat is harder, a bar under it drains over the last hour (in the
-  Now hero it replaces the event's progress bar) and slanted stripes slide behind the header or
-  hero (`UrgencyStripes.svelte`); under 10 min each second bursts a ring from the clock and the
+  they change, and presses harder as the end nears without ever pulsing in size (a beat each
+  second was dizzying at the hero's size): under 6 h ON AIR blinks faster; under 1 h a bar under
+  it drains over the last hour (in the Now hero it replaces the event's progress bar) and
+  slanted stripes slide behind the header or hero (`UrgencyStripes.svelte`); under 10 min the
   stripes run faster; in the last minute the seconds are drawn large. With the switch off the
   numbers and the bar still update, without motion.
 
