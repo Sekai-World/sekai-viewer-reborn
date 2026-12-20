@@ -267,7 +267,9 @@ navigating away (`src/lib/layers`).
   released while still moving); a shorter pull springs back. A sheet's body does the same
   once it is scrolled to the top: pulling further down, also in the touch that scrolled it
   back up, moves the sheet instead of the content (not from inside something scrolled down,
-  a sideways swipe, or a slider or text field). The close button is always there too.
+  a sideways swipe, or a slider or text field). From lg a sheet stands at the right edge
+  instead: a finger (a tablet in landscape) swipes its header right to close it; a mouse does
+  not drag it. The close button is always there too.
 - Covered layers step back (phones: scale 0.94 and up 8 px; desktop panels: 24 px left).
 - For 400 ms after a layer closes, a click outside the layers is dropped, so a tap that closed
   a layer never lands on what was under it (touch browsers send the click after the touch).
@@ -307,6 +309,12 @@ where the device has one) and a QR code of the link, drawn here dark on white.
 - The card layer ends with its actions in one row of chips, short words only: Owned, Compare,
   Favorite, Want (filled while on; the words stay), Share, then "<name>'s cards", which opens the
   character's card list. Side stories use the same chips.
+- Stats (`CardStats.svelte`) show the power and its three figures at any level (slider with
+  −/+ and Max), trained or not, with any side stories read and any master rank 0–5; nothing is
+  saved. They start at Your copy for an owned card, otherwise fully raised at master rank 0.
+  Below lg the conditions fold into one summary button ("Lv 60 · Trained · Side stories 2/2 ·
+  MR 0", Adjust); from lg they stay open beside the figures. The skill section picks its level
+  (Lv 1–4, Your copy's level or the top one first) and rewrites the description.
 - For an owned card, the card layer adds Your copy (`MyCard.svelte`) before the chips: level
   (−/+, typed, Max), training, master rank 0–5, skill level and side stories, each saved at
   once, with the thumbnail as it now looks, the power they give against the fully raised power,
@@ -635,6 +643,11 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
 
 - Targets are at least 44 × 44 px (40 px tall inside dense groups).
 - Hover styles exist only where the device can hover; nothing depends on hover.
+- Tablets are touch devices first, whatever their width: from lg they get the wide layout,
+  never mouse-only behavior. Width decides layout; the input decides interaction. Keyboard
+  hints (the search field's `/`, the side navigation's number keys, the reader's key line)
+  hide on screens with no fine pointer (`touch:hidden!`, the `touch:` variant, `not (any-pointer: fine)`), and
+  appear when a trackpad or mouse is attached.
 - Every tap shows while it is held, at every animation level: a held link or control fades a
   little (`:active`, app.css), on top of the press shrink and tap hits when those are on. No
   tap highlight flash.
