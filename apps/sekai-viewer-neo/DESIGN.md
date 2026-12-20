@@ -19,7 +19,11 @@ non-visual helpers: `env-url`, `shared-settings`, `character-colors`, `i18n-pend
   line under it only when its name cannot say something the visitor needs (a non-obvious
   condition, a calculation's assumptions, what a destructive action deletes, why an option is
   off). No "tap X to…" for ordinary controls, no "saved on this device" notes, no subtitle that
-  repeats the title. Errors and empty states say what happened in one line.
+  repeats the title. Errors and empty states say what happened in one line. A control whose use
+  its look cannot show (the clear marks) gets a labeled row and a one-time tip (`Tip`,
+  `src/lib/tips/`: shown until dismissed or used, then never again in that browser,
+  `neo_tips_seen`). A sheet the site opens on its own says why it opened and what each answer
+  changes.
 - **Fast to operate with a thumb, a mouse or a keyboard.** Every action is reachable by touch
   (44 px targets), pointer and keyboard, and every motion can be turned off.
 
@@ -785,8 +789,9 @@ crystals keep what is on the device.
   waits for it and is worked out on top of it. Bulk add goes to the account of the page under
   it (Me's `?region=`).
 - Marking a card owned or wanted, or giving a song its first clear mark, on a server that is not
-  among Your servers asks once in a sheet (`AddServerLayer.svelte`): "Add TW to your
-  servers?", Add or Not now. Not now is kept (`neo_declined_regions`) and that server is never
+  among Your servers asks once in a sheet (`AddServerLayer.svelte`): "Do you play on TW?", what
+  the visitor just did there (owned, wishlist or clear), and that adding it puts that account on
+  Me and in reminders while the mark is kept either way; "Add TW" or Not now. Not now is kept (`neo_declined_regions`) and that server is never
   asked about again; closing the sheet without answering asks again next time.
 - Storage is IndexedDB `neo_local` (store `data`, one row `{key, value, updatedAt}` a key),
   opened at `LOCAL_DB_VERSION` (`local-db.ts`); a change of the stored shape raises the version
@@ -800,8 +805,9 @@ crystals keep what is on the device.
   the side stories read; master rank counts only in event bonuses (its own power needs master
   data the API does not serve). `maxLevel` is the cap before training; the power table runs to
   the cap after it.
-- Clear marks go none → Clear → FC → AP → none with each tap (`ClearMark`), in the song layer
-  under the difficulties and in Me › Clears. `ap` is their only color of their own.
+- Clear marks go none → Clear → FC → AP → none with each tap (`ClearMark`; unmarked is a faint
+  dashed C), in the song layer under the difficulties (labeled "Your clears", with the one-time
+  `clears` tip until the first tap) and in Me › Clears. `ap` is their only color of their own.
 
 While the compare list holds cards, the compare tray (`CompareTray.svelte`) stays on every page
 and over layers: above the dock on phones, at the bottom right from lg. It shows three slots
