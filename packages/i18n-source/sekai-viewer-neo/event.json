@@ -10,7 +10,7 @@
   "event.bonus.rateFull": "Character and attribute +{rate}%",
   "event.bonus.tagCharacter": "Char only",
   "event.bonus.tagFull": "Char+Attr",
-  "event.bonus.title": "Bonus characters · attribute",
+  "event.bonus.title": "Bonus characters",
   "event.bonus.yours": "Mine · {count, plural, one {# card} other {# cards}}",
   "event.endedOn": "Ended {date}",
   "event.now": "NOW",

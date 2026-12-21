@@ -2,4 +2,4 @@
 "@apps/sekai-viewer-neo": patch
 ---
 
-The event overview's Bonus row shows the attribute as its icon and name, without the word "Attribute".
+The event overview's Bonus row and the Bonus tab drop the word "attribute": the attribute's icon and name already say it.
