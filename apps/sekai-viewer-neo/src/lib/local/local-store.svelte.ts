@@ -41,12 +41,8 @@ const webStorage = (): Storage | null => {
 };
 
 /** `writeRows`, with a database that closed under us (another tab upgrading it) as a rejection. */
-const writeRowsSafely = (db: IDBDatabase, rows: readonly LocalRow[]): Promise<void> => {
-  try {
-    return writeRows(db, rows);
-  } catch (error) {
-    return Promise.reject(error instanceof Error ? error : new Error(String(error)));
-  }
+const writeRowsSafely = async (db: IDBDatabase, rows: readonly LocalRow[]): Promise<void> => {
+  await writeRows(db, rows);
 };
 
 const NO_ACCOUNT: AccountData = Object.freeze(emptyAccount()) as AccountData;
