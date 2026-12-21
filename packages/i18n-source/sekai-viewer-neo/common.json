@@ -5,6 +5,8 @@
   "account.syncFailed": "Couldn't sync · Retry",
   "account.synced": "Synced at {time}",
   "account.syncing": "Syncing…",
+  "ads.label": "Ad",
+  "ads.remove": "Remove ads",
   "character.1": "Ichika Hoshino",
   "character.10": "An Shiraishi",
   "character.11": "Akito Shinonome",

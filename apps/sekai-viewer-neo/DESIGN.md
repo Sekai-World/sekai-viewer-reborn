@@ -496,7 +496,7 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
 
 - One full layer, six groups (server and language, spoilers, appearance, animations, time
   and reminders, local data) plus keyboard and about. Changes apply at once. Where the
-  deployment offers sign-in, an Account group comes first (see Account).
+  deployment offers sign-in, an Account group follows Support (see Account).
 - Server and language also has My servers: the servers the visitor plays (chips, several at
   once, at least one stays; `neo_played_regions`). It is the visitor's own answer, never the
   server in view: the first visit saves the server in use and opens the welcome sheet, once
@@ -516,8 +516,34 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   during the load keeps it. Open content layers (a card, an event…) move to the same item on
   the new server in place (the address bar follows); the page under them follows once they
   close.
-- About shows the version and credits, and links to the update log (`/updates`) and Support
-  (`/support`). Both are plain pages with no dock entry, titled for screen readers only.
+- Support is asked for in the brand color (`SupportCard.svelte`, the brand background with
+  brand-fg text, chamfered): a heart, then the donation buttons (Patreon, Ko-fi and 爱发电 from
+  `PUBLIC_AFDIAN_URL`, each opening a new window; one button to `/support` when none is set).
+  爱发电 comes first for visitors from mainland China: `/api/visitor/country` (never cached)
+  passes Cloudflare's `cf-ipcountry` on, asked once per browser session. It tops Now as a band
+  whose line is one slogan picked at random each page load (`src/lib/support/slogans.ts`; the
+  ad-free ones only while ads run), and whose × hides it on this device for 30 days
+  (`neo_support_hidden_until`, read before first paint by `src/app.html`, which sets
+  `data-support-hidden` on <html>, so it never flashes). It tops Settings too, first in the
+  section list, its title leading to `/support`, with Special thanks under the buttons.
+- Special thanks (`SpecialThanks.svelte`): the top tier's names, Patreon's best-paying tier with
+  members (`/api/supporters/top`, edge-cached like the live pages), as one line at the very end
+  of Now and inside Settings' Support card; nothing shows while they load or when there are
+  none. `/support` adds "What you get" after the donation links: no ads while signed in (only
+  while ads run), the name on `/support`, and for the top tier the name on Now and in Settings.
+- Ads (`src/lib/ads/`): manual AdSense units, never Auto ads, in three places only: Now, under
+  what runs at the same time; a Library list, after its 8th row on phones and under the table on
+  desktops; and the end of a card, event, song or gacha (page or layer). Each is a small "Ad"
+  label with "Remove ads ›" (to `/support`) above a bordered box with 100 px kept for the ad.
+  The publisher and one unit per place come from `PUBLIC_ADSENSE_CLIENT` and
+  `PUBLIC_ADSENSE_SLOT_NOW|LIST|DETAIL`; a place without a valid unit renders nothing, and the
+  ad script loads only once a box is on screen. A box AdSense leaves unfilled collapses. The
+  ad-free perk hides the boxes and keeps the script out: `neo_entitlements`
+  (`{ adFree: { until } }`, written once accounts carry it; workspace
+  `docs/cross-repository/account-sync.md`) is read before first paint by `src/app.html`, which
+  sets `data-ad-free` on <html>. `static/ads.txt` names the publisher.
+- About shows the version and credits, and links to the update log (`/updates`). It and Support
+  (`/support`) are plain pages with no dock entry, titled for screen readers only.
   `/updates` lists every release newest first (`src/lib/site-updates.ts`, words in `about.json`
   under `updates.<version>.*`) and marks the running version Current: each release adds its
   entry for the version it sets. `/support` shows the donation links the deployment sets
@@ -954,7 +980,7 @@ Where the deployment sets `PUBLIC_OIDC_ISSUER_URL` and `PUBLIC_OIDC_CLIENT_ID`, 
 sign in with Keycloak (realm `sekai-viewer`, public client `sekai-viewer-neo`) and their data
 follows the account (`src/lib/account`). Without them nothing of this shows.
 
-- Entry points: Settings' first group, Account, and the first row of Me › Settings, both the
+- Entry points: Settings' Account group, after Support, and the first row of Me › Settings, both the
   same row (`AccountRow.svelte`, 56 px). Signed out: "Sign in" (Keycloak's own page also offers
   to register). Signed in: the name, one line for the sync (Syncing…, Synced at 12:34, or
   "Couldn't sync · Retry", which makes the block a retry button) and "Sign out". A sign-in that

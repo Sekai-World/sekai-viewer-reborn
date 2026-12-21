@@ -53,5 +53,13 @@ export const variables = defineEnvVars({
   PUBLIC_OIDC_CLIENT_ID: { public: true, schema: (input) => input?.trim() ?? "" },
   // donation links on /support; unset (or not the provider's own https link) hides them
   PUBLIC_PATREON_URL: { public: true, schema: (input) => input ?? "" },
-  PUBLIC_KOFI_URL: { public: true, schema: (input) => input ?? "" }
+  PUBLIC_KOFI_URL: { public: true, schema: (input) => input ?? "" },
+  // 爱发电 (afdian), offered first to visitors from mainland China; same rule as the two above
+  PUBLIC_AFDIAN_URL: { public: true, schema: (input) => input ?? "" },
+  // AdSense (`#lib/ads`): the publisher ("ca-pub-…") and one ad unit id per place; a place without
+  // a valid unit, or no valid publisher, shows no ad and loads no ad script
+  PUBLIC_ADSENSE_CLIENT: { public: true, schema: (input) => input ?? "" },
+  PUBLIC_ADSENSE_SLOT_NOW: { public: true, schema: (input) => input ?? "" },
+  PUBLIC_ADSENSE_SLOT_LIST: { public: true, schema: (input) => input ?? "" },
+  PUBLIC_ADSENSE_SLOT_DETAIL: { public: true, schema: (input) => input ?? "" }
 });
