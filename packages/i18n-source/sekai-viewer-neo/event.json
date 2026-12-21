@@ -14,7 +14,6 @@
   "event.bonus.yours": "Mine · {count, plural, one {# card} other {# cards}}",
   "event.endedOn": "Ended {date}",
   "event.now": "NOW",
-  "event.overview.bonusAttr": "Attribute {attr}",
   "event.overview.day": "Day {day} of {days}",
   "event.overview.gacha": "Gacha",
   "event.overview.live": "Virtual Live",
