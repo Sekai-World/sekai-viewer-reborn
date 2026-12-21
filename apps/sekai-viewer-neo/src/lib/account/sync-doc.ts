@@ -113,8 +113,8 @@ export const firstLink = (local: Entries, remote: Entries, now: number): Plan =>
   );
   const joined = mergeBackup(current as LocalData, accountData);
   const settings = {
-    ...((remote[SETTINGS_KEY]?.value as Settings | undefined) ?? {}),
-    ...((local[SETTINGS_KEY]?.value as Settings | undefined) ?? {})
+    ...(remote[SETTINGS_KEY]?.value as Settings | undefined),
+    ...(local[SETTINGS_KEY]?.value as Settings | undefined)
   };
   const entries: Entries = { [SETTINGS_KEY]: { value: settings, updatedAt: now } };
   for (const key of localDataKeys) entries[key] = { value: joined[key], updatedAt: now };

@@ -108,7 +108,7 @@ class AccountState {
     const result = await session.completeSignIn(window.location.href);
     if (result !== "none") {
       // The answer is in the fragment: take it out of the address bar and history.
-      replaceState(returnUri(window.location.href), page.state);
+      void replaceState(returnUri(window.location.href), page.state);
       this.signInFailed = result === "failed";
     }
     this.#refresh();

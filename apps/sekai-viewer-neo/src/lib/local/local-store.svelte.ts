@@ -40,6 +40,15 @@ const webStorage = (): Storage | null => {
   }
 };
 
+/** `writeRows`, with a database that closed under us (another tab upgrading it) as a rejection. */
+const writeRowsSafely = (db: IDBDatabase, rows: readonly LocalRow[]): Promise<void> => {
+  try {
+    return writeRows(db, rows);
+  } catch (error) {
+    return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+  }
+};
+
 const NO_ACCOUNT: AccountData = Object.freeze(emptyAccount()) as AccountData;
 
 /**
@@ -295,11 +304,7 @@ class LocalStore {
     const plain = $state.snapshot(value);
     if (this.#db) {
       // A failed write (storage full, a closed database) leaves the change to this visit.
-      try {
-        writeRows(this.#db, [{ key, value: plain, updatedAt }]).catch(() => {});
-      } catch {
-        // The database closed under us (another tab upgrading it).
-      }
+      writeRowsSafely(this.#db, [{ key, value: plain, updatedAt }]).catch(() => {});
       this.#channel?.postMessage({ key, value: plain, updatedAt });
       return;
     }

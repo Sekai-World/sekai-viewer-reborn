@@ -81,7 +81,7 @@ class PrefsState {
     if (syncedPrefKeys.includes(key)) this.syncedChanged();
   }
 
-  #syncedListeners = new Set<() => void>();
+  readonly #syncedListeners = new Set<() => void>();
 
   /**
    * Calls `listener` each time a setting that follows the account changes in this tab. Returns

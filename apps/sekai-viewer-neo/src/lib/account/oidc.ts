@@ -24,8 +24,8 @@ export const tokenEndpoint = (config: OidcConfig): string => endpoint(config, "t
 /** Bytes as base64url without padding. */
 export const base64Url = (bytes: Uint8Array): string => {
   let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  for (const byte of bytes) binary += String.fromCodePoint(byte);
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 };
 
 /** A random, URL-safe string of `bytes` random bytes (state, nonce, PKCE verifier). */
@@ -122,7 +122,7 @@ export const claimsOf = (jwt: string): Record<string, unknown> | null => {
   if (!part) return null;
   try {
     const base64 = part.replaceAll("-", "+").replaceAll("_", "/");
-    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const bytes = Uint8Array.from(atob(base64), (char) => char.codePointAt(0) ?? 0);
     const claims: unknown = JSON.parse(new TextDecoder().decode(bytes));
     return typeof claims === "object" && claims !== null && !Array.isArray(claims)
       ? (claims as Record<string, unknown>)
