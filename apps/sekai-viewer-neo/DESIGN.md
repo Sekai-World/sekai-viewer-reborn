@@ -502,6 +502,8 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   (`WelcomeLayer.svelte`): My servers, the interface language and the oshi, one step at a
   time ("1/3", Back, Next, Skip, Done), each saved at once; leaving the servers step makes the
   server in use one of them. Restore defaults leaves My servers alone.
+- Server and language ends with a Welcome guide row (icon, label, ›) that opens the welcome
+  sheet again over Settings, at any time.
 - Picking a server puts it in the address bar at once, then loads the page's data, so a reload
   during the load keeps it. Open content layers (a card, an event…) move to the same item on
   the new server in place (the address bar follows); the page under them follows once they
