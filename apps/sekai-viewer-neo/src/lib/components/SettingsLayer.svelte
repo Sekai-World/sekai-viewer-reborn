@@ -28,6 +28,8 @@
   import { regionInView, setRegion, setShowUnreleased, togglePlayed } from "#lib/prefs/region.js";
   import StatTile from "./content/StatTile.svelte";
   import { exportBackup } from "#lib/local/backup.js";
+  import { account } from "#lib/account/account.svelte.js";
+  import AccountRow from "#lib/views/account/AccountRow.svelte";
   import { local } from "#lib/local/local-store.svelte.js";
   import { formatNumber } from "#lib/format.js";
   import { version } from "../../../package.json";
@@ -56,7 +58,8 @@
   });
 
   // ---- sections: the desktop navigation lists them and marks the one in view ----
-  const sections = [
+  const allSections = [
+    { id: "account", labelKey: "settings.account" },
     { id: "region", labelKey: "settings.regionAndLanguage" },
     { id: "spoilers", labelKey: "settings.spoilers" },
     { id: "look", labelKey: "settings.appearance" },
@@ -67,8 +70,10 @@
     { id: "data", labelKey: "settings.data" },
     { id: "about", labelKey: "settings.about" }
   ] as const;
-  type SectionId = (typeof sections)[number]["id"];
-  let currentSection = $state<SectionId>("region");
+  type SectionId = (typeof allSections)[number]["id"];
+  // Account only where this deployment offers sign-in.
+  const sections = allSections.filter((section) => section.id !== "account" || account.enabled);
+  let currentSection = $state<SectionId>(sections[0]?.id ?? "region");
   let root = $state<HTMLDivElement>();
   /** Until then the navigation keeps the section clicked while the scroll runs to it. */
   let holdUntil = 0;
@@ -171,6 +176,8 @@
     exported = exportBackup();
   };
   const onClear = (): void => {
+    // Clearing this device signs it out first, so the account keeps its copy.
+    account.forget();
     local.clear();
     confirmClear = false;
     cleared = true;
@@ -239,6 +246,23 @@
   </nav>
 
   <div data-reveal class="flex w-full min-w-0 flex-col gap-6 px-4 pt-4 pb-10 lg:px-7 lg:pt-6">
+    {#if account.enabled}
+      <section
+        id="settings-sec-account"
+        data-settings-section
+        class="flex scroll-mt-4 flex-col gap-2"
+        aria-labelledby="settings-account"
+      >
+        <h3
+          id="settings-account"
+          tabindex="-1"
+          class="tick-heading outline-none text-[15px] font-black"
+        >
+          {t("settings.account")}
+        </h3>
+        <RowList as="div"><AccountRow /></RowList>
+      </section>
+    {/if}
     <section
       id="settings-sec-region"
       data-settings-section
