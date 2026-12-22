@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const env = vi.hoisted(() => ({ AFDIAN_USER_ID: "", AFDIAN_API_TOKEN: "" }));
 vi.mock("$app/env/private", () => env);
+const skipEdgeCache = vi.hoisted(() => vi.fn());
+vi.mock("./page-cache.js", () => ({ skipEdgeCache }));
 
 const NOW = 1_800_000_000_000;
 const seconds = NOW / 1000;
@@ -29,11 +31,12 @@ const page = (list: unknown[], total_page = 1) => ({
 
 const setUp = () => {
   env.AFDIAN_USER_ID = "abc";
-  env.AFDIAN_API_TOKEN = "123";
+  env.AFDIAN_API_TOKEN = "tok3n";
 };
 
 beforeEach(() => {
   vi.resetModules();
+  skipEdgeCache.mockClear();
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
   env.AFDIAN_USER_ID = "";
   env.AFDIAN_API_TOKEN = "";
@@ -53,7 +56,10 @@ describe("afdianTiers", () => {
             sponsor("4", "Tip", none, 89),
             sponsor("5", "Old tip", none, 91),
             sponsor("6", "Ran out", { ...big, expire_time: seconds - 1 }, 40),
-            sponsor("7", "  ", big)
+            sponsor("7", "  ", big),
+            { ...sponsor("9", "Never paid", none), all_sum_amount: "0.00" },
+            // joined before the tier's price went up
+            sponsor("10", "Early", { ...big, price: "20.00" })
           ]),
           // the same person again: the list moved while it was read
           page([
@@ -64,7 +70,7 @@ describe("afdianTiers", () => {
         NOW
       )
     ).toEqual([
-      { title: "Big", amountCents: 3000, names: ["ann", "Bob"] },
+      { title: "Big", amountCents: 3000, names: ["ann", "Bob", "Early"] },
       { title: "Small", amountCents: 500, names: ["Forever", "Yuki"] },
       { title: null, amountCents: 0, names: ["Ran out", "Tip"], tips: true }
     ]);
@@ -118,7 +124,12 @@ describe("loadAfdianSupporters", () => {
       { url: "https://afdian.com/api/open/query-sponsor", params: '{"page":1}' },
       { url: "https://afdian.com/api/open/query-sponsor", params: '{"page":2}' }
     ]);
-    expect(JSON.stringify(fetcher.mock.calls)).not.toContain('"123"');
+    for (const [, init] of fetcher.mock.calls) {
+      const body = String(init?.body);
+      expect(Object.keys(JSON.parse(body)).sort()).toEqual(["params", "sign", "ts", "user_id"]);
+      expect(body).not.toContain("tok3n");
+    }
+    expect(skipEdgeCache).not.toHaveBeenCalled();
   });
 
   it("is null when it fails before ever answering, and logs only the error code", async () => {
@@ -128,13 +139,30 @@ describe("loadAfdianSupporters", () => {
     const fetcher = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json({ ec: 400005, data: { request: { sign: "s3cret" } } }))
-      .mockResolvedValueOnce(new Response("", { status: 502 }));
-    expect(await loadAfdianSupporters(fetcher)).toBeNull();
-    expect(await loadAfdianSupporters(fetcher)).toBeNull();
+      .mockResolvedValueOnce(new Response("", { status: 502 }))
+      .mockResolvedValueOnce(Response.json({ ec: 200, data: {} }));
+    for (let read = 0; read < 3; read += 1) {
+      expect(await loadAfdianSupporters(fetcher)).toBeNull();
+      vi.setSystemTime(Date.now() + 60_000);
+    }
     expect(error.mock.calls.map(([thrown]) => String(thrown))).toEqual([
       "Error: afdian sponsors: code 400005",
-      "Error: afdian sponsors: HTTP 502"
+      "Error: afdian sponsors: HTTP 502",
+      "Error: afdian sponsors: no list"
     ]);
+  });
+
+  it("shares one read, keeps every page that missed it out of the edge cache, then pauses", async () => {
+    setUp();
+    const { loadAfdianSupporters } = await import("./afdian.js");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetcher = vi.fn<typeof fetch>().mockRejectedValue(new Error("timeout"));
+    await Promise.all([loadAfdianSupporters(fetcher), loadAfdianSupporters(fetcher)]);
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(skipEdgeCache).toHaveBeenCalledTimes(2);
+    expect(await loadAfdianSupporters(fetcher)).toBeNull();
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(skipEdgeCache).toHaveBeenCalledTimes(3);
   });
 
   it("keeps the last list when a later read fails", async () => {

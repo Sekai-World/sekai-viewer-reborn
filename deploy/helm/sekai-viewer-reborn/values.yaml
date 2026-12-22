@@ -346,6 +346,7 @@ apps:
       COMPOSED_IMAGE_ALLOWED_REFERERS: ""
       PUBLIC_PATREON_URL: ""
       PUBLIC_KOFI_URL: ""
+      PUBLIC_AFDIAN_URL: ""
     envFrom: []
     extraEnv: []
     ingress:
