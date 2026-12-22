@@ -28,8 +28,7 @@
   const sub = $derived(account.profile?.sub);
   const level = $derived(supporter.level ?? 0);
   $effect(() => {
-    void level;
-    void votes.loadMine(sub);
+    void votes.loadMine(sub, level);
   });
 
   const clock = useClock(() => loadedAt);
@@ -46,7 +45,7 @@
       open={opened}
       now={clock.current}
       mine={votes.mine?.get(poll.id) ?? null}
-      supporting={level > 0}
+      supporting={level > 0 && votes.mineLevel === level}
       oncast={(cast) => votes.cast(poll.id, cast)}
       onstale={() => {
         void votes.loadMine(sub);

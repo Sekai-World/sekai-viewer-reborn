@@ -55,4 +55,23 @@ describe("PollVotes", () => {
     await settle();
     expect(votes.mine?.get("p2")?.allowance).toBe(5);
   });
+
+  it("counts votes that arrived though their answer was lost", async () => {
+    const votes = new PollVotes([poll]);
+    const first = votes.loadMine("u1", 3);
+    await settle();
+    waiting[0]!.answer({ polls: [mine(3, {})] });
+    await first;
+    const cast = votes.cast("p1", { a: 2 });
+    await settle();
+    waiting[1]!.answer({});
+    await expect(cast).rejects.toThrow();
+    expect(votes.polls?.[0]?.options[0]?.votes).toBe(3);
+    const loaded = votes.loadMine("u1", 3);
+    await settle();
+    waiting[2]!.answer({ polls: [mine(3, { a: 2 })] });
+    await loaded;
+    expect(votes.polls?.[0]?.options[0]?.votes).toBe(5);
+    expect(votes.mineLevel).toBe(3);
+  });
 });

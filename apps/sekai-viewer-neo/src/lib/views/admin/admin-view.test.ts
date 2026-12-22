@@ -370,4 +370,25 @@ describe("the admin page", () => {
     answer();
     await waitFor(() => expect(sent("actions")).toHaveLength(2));
   });
+
+  it("closes the form of a poll that is gone", async () => {
+    const poll = {
+      id: "p1",
+      title: { en: "Q" },
+      opensAt: at,
+      closesAt: "2027-01-01T00:00:00.000Z",
+      options: ["a", "b"].map((id) => ({ id, text: { en: "O" }, votes: 0 }))
+    };
+    answers["admin/polls"] = { body: { polls: [poll] } };
+    render(AdminView);
+    await fireEvent.click(await screen.findByRole("tab", { name: "admin.polls" }));
+    await press("admin.poll.edit");
+    await press("admin.poll.delete");
+    answers["admin/polls"] = { body: { polls: [] } };
+    // Its answer is lost: `admin/polls/p1` has none here.
+    await press("admin.poll.delete");
+    await waitFor(async () =>
+      expect((await button("admin.poll.new")).hasAttribute("disabled")).toBe(false)
+    );
+  });
 });

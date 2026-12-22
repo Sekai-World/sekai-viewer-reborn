@@ -66,5 +66,11 @@ describe("the poll form", () => {
       expect(fromLocalInput(value, "Europe/Berlin")).toBe(Date.parse(at));
     }
     expect(fromLocalInput("", undefined)).toBeNaN();
+    // As the field reports a year while it is typed, and the largest it takes.
+    for (const value of ["0001-01-01T00:00", "0002-01-01T09:00", "275760-09-13T23:59"]) {
+      for (const zone of [undefined, ZONE, "America/Los_Angeles"]) {
+        expect(() => fromLocalInput(value, zone)).not.toThrow();
+      }
+    }
   });
 });

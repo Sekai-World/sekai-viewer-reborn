@@ -135,7 +135,10 @@ describe("/vote", () => {
     await press("vote.more", 0);
     await press("vote.more", 1);
     expect(screen.getByText("vote.mine 3/3")).toBeTruthy();
-    expect(button("vote.more", 1).disabled).toBe(true);
+    // At the limit it stays focusable and does nothing.
+    expect(button("vote.more", 1).getAttribute("aria-disabled")).toBe("true");
+    await press("vote.more", 1);
+    expect(screen.getByText("vote.mine 3/3")).toBeTruthy();
     expect(counts()).toEqual(["3/3", "1/1"]);
 
     const votes = { "p1-0": 2, "p1-1": 1 };
@@ -234,6 +237,8 @@ describe("/vote", () => {
     signIn(1, 1, { "p1-0": 2, "p1-1": 1 });
     show();
     await screen.findByText("vote.mine 3/1");
+    // Votes cast before still count: nothing is wrong until they are changed.
+    expect(screen.queryByRole("alert")).toBeNull();
     await press("vote.less", 0);
     expect(screen.getByText("vote.mine 2/1")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain("vote.problem.notEnough");

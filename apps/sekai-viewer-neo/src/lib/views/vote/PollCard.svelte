@@ -3,7 +3,6 @@
   // then sends them together; with one vote an option is pressed, with more each has − and +.
   import minusIcon from "@iconify-icons/mdi/minus";
   import plusIcon from "@iconify-icons/mdi/plus";
-  import { tick } from "svelte";
   import Icon from "#lib/components/Icon.svelte";
   import Button from "#lib/components/content/Button.svelte";
   import Countdown from "#lib/components/content/Countdown.svelte";
@@ -75,15 +74,6 @@
   const give = (id: string, count: number): void => {
     steps.problem = null;
     draft = picking && count > 0 ? { [id]: 1 } : withVotes(shown, id, count);
-  };
-  /** Gives with − or +, with the focus on the other one when the pressed one cannot go on. */
-  const step = async (event: MouseEvent, id: string, count: number): Promise<void> => {
-    const pressed = event.currentTarget as HTMLButtonElement;
-    give(id, count);
-    await tick();
-    if (pressed.disabled) {
-      pressed.parentElement?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
-    }
   };
   const send = (): void => {
     const votes = shown;
@@ -161,8 +151,9 @@
                 size="lg"
                 class="w-11 px-0!"
                 aria-label={t("vote.less")}
-                disabled={busy || given === 0}
-                onclick={(event: MouseEvent) => step(event, option.id, given - 1)}
+                disabled={busy}
+                aria-disabled={given === 0}
+                onclick={() => given > 0 && give(option.id, given - 1)}
                 ><Icon icon={minusIcon} size={20} /></Button
               >
               <span class="w-7 text-center font-mono text-base font-bold tabular-nums">{given}</span
@@ -171,8 +162,9 @@
                 size="lg"
                 class="w-11 px-0!"
                 aria-label={t("vote.more")}
-                disabled={busy || left <= 0}
-                onclick={(event: MouseEvent) => step(event, option.id, given + 1)}
+                disabled={busy}
+                aria-disabled={left <= 0}
+                onclick={() => left > 0 && give(option.id, given + 1)}
                 ><Icon icon={plusIcon} size={20} /></Button
               >
             </span>
@@ -194,7 +186,7 @@
             disabled={busy || !changed || tooMany}
             onclick={send}>{t(totalOf(cast) > 0 ? "vote.change" : "vote.send")}</Button
           >
-          {#if problem || tooMany}
+          {#if changed && (problem || tooMany)}
             <p class="w-full text-xs font-bold text-now" role="alert">
               {t(problem ?? "vote.problem.notEnough")}
             </p>

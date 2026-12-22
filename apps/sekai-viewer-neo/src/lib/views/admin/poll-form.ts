@@ -25,6 +25,7 @@ const DAY_MS = 86_400_000;
 
 /** A time as `datetime-local` holds it, in a time zone (undefined is the browser's own). */
 export const toLocalInput = (time: number, timeZone: string | undefined): string => {
+  if (Number.isNaN(new Date(time).getTime())) return "";
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
     hourCycle: "h23",
@@ -35,7 +36,8 @@ export const toLocalInput = (time: number, timeZone: string | undefined): string
     minute: "2-digit"
   }).formatToParts(time);
   const part = (type: string): string => parts.find((each) => each.type === type)?.value ?? "";
-  return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
+  // While a year is typed the field holds years such as 0002.
+  return `${part("year").padStart(4, "0")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
 };
 
 /** The time a `datetime-local` value means in a time zone, NaN without one. */

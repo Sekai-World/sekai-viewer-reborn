@@ -1,6 +1,6 @@
 <script lang="ts">
   // The polls on the admin page: each opens its form in place, a new one at the top.
-  import { tick } from "svelte";
+  import { onMount, tick } from "svelte";
   import { adminApi } from "#lib/admin/admin-api.js";
   import Button from "#lib/components/content/Button.svelte";
   import RowList from "#lib/components/content/RowList.svelte";
@@ -26,12 +26,15 @@
     failed = false;
     try {
       const read = await adminApi.polls();
-      if (turn === asked) polls = read;
+      if (turn !== asked) return;
+      polls = read;
+      // The poll being edited is gone, and its form with it.
+      if (editing && !read.some((poll) => poll.id === editing)) await close();
     } catch {
       if (turn === asked) failed = true;
     }
   };
-  $effect(() => void load());
+  onMount(() => void load());
 
   let list = $state<HTMLElement>();
   /** Closes the form, with the focus back on the button that opened it. */

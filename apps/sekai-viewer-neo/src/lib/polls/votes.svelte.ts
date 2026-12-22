@@ -9,6 +9,7 @@ import {
   myVotesOf,
   pollsOf,
   recounted,
+  sameVotes,
   type MyVotes,
   type Poll,
   type Votes
@@ -23,11 +24,15 @@ export class PollVotes {
   polls = $state.raw<readonly Poll[] | null>(null);
   mine = $state.raw<ReadonlyMap<string, MyVotes> | null>(null);
   mineFailed = $state(false);
+  /** The level the visitor had when `mine` was read. */
+  mineLevel = $state(0);
   /** Whose votes `mine` holds. */
   #sub: string | undefined;
   /** Goes up whenever the visitor's votes are asked for: only the last answer counts. */
   #turn = 0;
   #loading = false;
+  /** Votes sent without an answer, as they were before: they may have arrived. */
+  #lost: MyVotes | null = null;
 
   constructor(polls: readonly Poll[] | null) {
     this.polls = polls;
@@ -65,10 +70,13 @@ export class PollVotes {
   }
 
   /** Reads the votes of who is signed in; signed out (no `sub`) there are none. */
-  async loadMine(sub: string | undefined): Promise<void> {
+  async loadMine(sub: string | undefined, level = this.mineLevel): Promise<void> {
     const turn = ++this.#turn;
     this.mineFailed = false;
-    if (sub !== this.#sub) this.mine = null;
+    if (sub !== this.#sub) {
+      this.mine = null;
+      this.#lost = null;
+    }
     this.#sub = sub;
     this.#loading = sub !== undefined;
     if (sub === undefined) return;
@@ -76,28 +84,47 @@ export class PollVotes {
       const mine = await supporter.as(async (token) =>
         readAnswer(await send(token, "votes"), allMyVotesOf)
       );
-      if (turn === this.#turn) this.mine = mine;
+      if (turn === this.#turn) {
+        this.mine = mine;
+        this.mineLevel = level;
+        const lost = this.#lost;
+        this.#lost = null;
+        if (lost) this.#recount(lost.id, lost.votes, mine.get(lost.id)?.votes ?? {});
+      }
     } catch {
       if (turn === this.#turn) this.mineFailed = true;
     }
     if (turn === this.#turn) this.#loading = false;
   }
 
-  /** Replaces the visitor's votes in a poll. */
-  async cast(id: string, votes: Votes): Promise<void> {
-    const before = this.mine?.get(id)?.votes ?? {};
-    const mine = await supporter.as(async (token) =>
-      readAnswer(await send(token, `votes/${id}`, "PUT", { votes }), myVotesOf)
-    );
-    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- replaced as a whole
-    this.mine = new Map([...(this.mine ?? []), [id, mine]]);
+  /** Counts the visitor's votes in a poll as they are now, when they are other ones. */
+  #recount(id: string, before: Votes, after: Votes): void {
+    if (sameVotes(before, after)) return;
     this.polls =
       this.polls?.map((poll) => {
         if (poll.id !== id) return poll;
-        const counted = recounted(poll, before, mine.votes);
+        const counted = recounted(poll, before, after);
         keepCounts(counted);
         return counted;
       }) ?? null;
+  }
+
+  /** Replaces the visitor's votes in a poll. */
+  async cast(id: string, votes: Votes): Promise<void> {
+    const before = this.mine?.get(id)?.votes ?? {};
+    let mine: MyVotes;
+    try {
+      mine = await supporter.as(async (token) =>
+        readAnswer(await send(token, `votes/${id}`, "PUT", { votes }), myVotesOf)
+      );
+    } catch (error) {
+      this.#lost = { id, allowance: 0, votes: before };
+      throw error;
+    }
+    this.#lost = null;
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- replaced as a whole
+    this.mine = new Map([...(this.mine ?? []), [id, mine]]);
+    this.#recount(id, before, mine.votes);
     // Its answer can be from before these votes.
     if (this.#loading) void this.loadMine(this.#sub);
   }
