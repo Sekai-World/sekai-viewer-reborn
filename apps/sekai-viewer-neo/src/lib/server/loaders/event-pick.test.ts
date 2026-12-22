@@ -92,7 +92,10 @@ describe("loadPickRows", () => {
   it("yields score and event points per released song with records at the difficulty", async () => {
     const { loadPickRows } = await load();
     const { api, calls } = musicApi([
-      song(1, { tags: ["vocaloid"] }),
+      song(1, {
+        tags: ["vocaloid"],
+        difficulties: [{ musicDifficulty: "master", playLevel: 31, isPlus: true }]
+      }),
       song(2, { publishedAt: NOW + 1_000 }),
       song(3),
       song(4, { publishedAt: null, difficulties: [{ musicDifficulty: "expert", playLevel: 25 }] }),
@@ -122,7 +125,7 @@ describe("loadPickRows", () => {
           title: "Song 1",
           assetBundleName: "jacket_1",
           unit: "piapro",
-          level: 31,
+          level: { level: 31, plus: true },
           musicTime: 101,
           score: 40_000,
           points: 510

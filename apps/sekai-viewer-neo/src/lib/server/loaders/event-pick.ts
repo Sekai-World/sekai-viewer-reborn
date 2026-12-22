@@ -15,6 +15,7 @@ import {
   type BoostRow,
   type EventPointMode,
   type MasterApi,
+  type MusicDifficulty,
   type MusicMeta,
   type PickDifficulty,
   type Region,
@@ -60,13 +61,15 @@ const loadMetas = (fetch: typeof globalThis.fetch): Promise<Map<string, MusicMet
   return value;
 };
 
+type PickLevel = Pick<MusicDifficulty, "level" | "plus">;
+
 type PickSong = {
   readonly id: number;
   readonly title: string;
   readonly assetBundleName: string | null;
   readonly unit: UnitCode | null;
   readonly publishedAt: number | null;
-  readonly levels: Partial<Record<string, number>>;
+  readonly levels: Partial<Record<string, PickLevel>>;
 };
 
 /** Every song of a region, briefly cached: one page, then the rest side by side. */
@@ -85,7 +88,9 @@ const loadSongs = (api: MasterApi, region: Region): Promise<PickSong[]> => {
         assetBundleName: music.assetBundleName,
         unit: music.unit,
         publishedAt: music.publishedAt,
-        levels: Object.fromEntries(music.difficulties.map((item) => [item.difficulty, item.level]))
+        levels: Object.fromEntries(
+          music.difficulties.map(({ difficulty, level, plus }) => [difficulty, { level, plus }])
+        )
       }));
   const value = (async () => {
     const first = await page(1);
@@ -108,7 +113,7 @@ export type PickRow = {
   readonly title: string;
   readonly assetBundleName: string | null;
   readonly unit: UnitCode | null;
-  readonly level: number | null;
+  readonly level: PickLevel | null;
   /** Song time in seconds. */
   readonly musicTime: number;
   readonly score: number;
