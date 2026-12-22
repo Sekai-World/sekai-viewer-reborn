@@ -3,14 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { jwt } from "#lib/test/jwt.js";
 import { emptyLocalData, type LocalData } from "#lib/local/local-data.js";
 import { SETTINGS_STAMP_STORAGE_KEY } from "#lib/prefs/prefs.js";
-import { AUTH_STORAGE_KEY, PENDING_STORAGE_KEY } from "./session.js";
+import { ANSWER_STORAGE_KEY, AUTH_STORAGE_KEY, PENDING_STORAGE_KEY } from "./session.js";
 import { SETTINGS_KEY, SYNC_FORMAT } from "./sync-doc.js";
 
 const env = vi.hoisted(() => ({
   issuer: "https://auth.test/realms/r",
   client: "neo"
 }));
-const nav = vi.hoisted(() => ({ replaceState: vi.fn() }));
 const fake = vi.hoisted(() => {
   const listeners = new Set<() => void>();
   const store = {
@@ -42,7 +41,6 @@ vi.mock("$app/env/public", () => ({
     return env.client;
   }
 }));
-vi.mock("$app/navigation", () => nav);
 vi.mock("#lib/local/local-store.svelte.js", () => ({ local: fake.store }));
 vi.mock("#lib/prefs/prefs.svelte.js", () => ({
   prefs: {
@@ -83,7 +81,6 @@ beforeEach(() => {
   fake.store.applySynced.mockClear();
   fake.prefsLoad.mockClear();
   fake.prefsListeners.clear();
-  nav.replaceState.mockClear();
   accountDoc = { data: null, revision: 0 };
   fetch = vi.fn(async (input: string, init?: RequestInit) => {
     if (input.endsWith("/token")) {
@@ -161,7 +158,6 @@ describe("account", () => {
     expect(accountDoc.revision).toBe(1);
     expect((accountDoc.data as { format: string }).format).toBe(SYNC_FORMAT);
     expect(localStorage.getItem("neo_sync")).toBe("u1");
-    expect(nav.replaceState).not.toHaveBeenCalled();
   });
 
   it("writes this tab's changes after a pause", async () => {
@@ -185,12 +181,12 @@ describe("account", () => {
     );
   });
 
-  it("finishes a sign-in in the URL and takes the answer out of it", async () => {
+  it("finishes a sign-in Keycloak has answered", async () => {
     sessionStorage.setItem(
       PENDING_STORAGE_KEY,
       JSON.stringify({ state: "s", nonce: "n", verifier: "v" })
     );
-    window.history.replaceState(null, "", "/me#state=s&code=c");
+    sessionStorage.setItem(ANSWER_STORAGE_KEY, "http://localhost:3000/me#state=s&code=c");
     fetch.mockImplementationOnce(async () =>
       Response.json({
         access_token: "a",
@@ -203,9 +199,7 @@ describe("account", () => {
     await account.start();
     expect(account.profile?.name).toBe("rin");
     expect(account.signInFailed).toBe(false);
-    expect(nav.replaceState).toHaveBeenCalledTimes(1);
-    expect(String(nav.replaceState.mock.calls[0]?.[0])).toBe("http://localhost:3000/me");
-    window.history.replaceState(null, "", "/");
+    expect(sessionStorage.getItem(ANSWER_STORAGE_KEY)).toBeNull();
   });
 
   it("notes a sign-in that came back without one", async () => {
@@ -213,12 +207,14 @@ describe("account", () => {
       PENDING_STORAGE_KEY,
       JSON.stringify({ state: "s", nonce: "n", verifier: "v" })
     );
-    window.history.replaceState(null, "", "/#error=access_denied&state=s");
+    sessionStorage.setItem(
+      ANSWER_STORAGE_KEY,
+      "http://localhost:3000/#error=access_denied&state=s"
+    );
     const { account } = await fresh();
     await account.start();
     expect(account.signInFailed).toBe(true);
     expect(account.profile).toBeNull();
-    window.history.replaceState(null, "", "/");
   });
 
   it("follows a sign-out in another tab and forgets on request", async () => {

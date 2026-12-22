@@ -23,6 +23,8 @@ import {
 
 export const AUTH_STORAGE_KEY = "neo_auth";
 export const PENDING_STORAGE_KEY = "neo_auth_pending";
+/** The URL Keycloak came back to, its answer in the fragment (written by `src/app.html`). */
+export const ANSWER_STORAGE_KEY = "neo_auth_answer";
 
 /** An access token this close to its end is refreshed before use. */
 const EARLY_REFRESH_MS = 30_000;
@@ -49,10 +51,14 @@ export type SessionDeps = {
 /** What happened to a sign-in answer found in the URL. */
 export type CallbackResult = "none" | "signedIn" | "failed";
 
-const read = <T>(storage: SessionDeps["local"], key: string): T | null => {
+const read = <T>(
+  storage: SessionDeps["local"],
+  key: string,
+  parse: (raw: string) => T = JSON.parse
+): T | null => {
   try {
     const raw = storage?.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
+    return raw ? parse(raw) : null;
   } catch {
     return null;
   }
@@ -133,13 +139,15 @@ export class Session {
   }
 
   /**
-   * Finishes a sign-in whose answer is in `href`'s fragment. "none" when the fragment holds no
-   * answer for a sign-in this tab started; the caller then leaves the fragment alone.
+   * Finishes a sign-in Keycloak has answered. "none" when there is no answer for a sign-in this
+   * tab started.
    */
-  async completeSignIn(href: string): Promise<CallbackResult> {
-    const callback = callbackOf(new URL(href).hash);
+  async completeSignIn(): Promise<CallbackResult> {
+    const href = read<string>(this.#deps.session, ANSWER_STORAGE_KEY, String);
+    write(this.#deps.session, ANSWER_STORAGE_KEY, null);
+    const callback = href === null ? null : callbackOf(new URL(href).hash);
     const pending = read<Pending>(this.#deps.session, PENDING_STORAGE_KEY);
-    if (!callback || !pending || callback.state !== pending.state) return "none";
+    if (href === null || !callback || !pending || callback.state !== pending.state) return "none";
     write(this.#deps.session, PENDING_STORAGE_KEY, null);
     if (callback.kind === "error") return "failed";
     try {

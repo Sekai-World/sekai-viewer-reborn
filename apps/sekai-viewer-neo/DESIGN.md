@@ -987,8 +987,8 @@ follows the account (`src/lib/account`). Without them nothing of this shows.
   comes back without one says so on the row once. No header entry.
 - Sign-in is the Authorization Code flow with PKCE (S256), entirely in the browser: a top-level
   visit to Keycloak that comes back to the same page with the answer in the fragment
-  (`response_mode=fragment`), so no request carrying it reaches the server or the edge. The
-  fragment is taken out of the address bar at once. The access token stays in memory; the
+  (`response_mode=fragment`), so no request carrying it reaches the server or the edge.
+  `src/app.html` takes the fragment out of the address bar before SvelteKit starts. The access token stays in memory; the
   refresh token, the ID token and the name are kept in localStorage (`neo_auth`), so the
   visitor stays signed in across tabs and visits until the Keycloak session ends; a sign-in in
   progress keeps its verifier, state and nonce in sessionStorage. Sign out ends the Keycloak

@@ -2,8 +2,6 @@
 // the actions Settings and Me offer. `start()` runs once in the browser from the root layout.
 import { browser } from "$app/env";
 import { PUBLIC_OIDC_CLIENT_ID, PUBLIC_OIDC_ISSUER_URL } from "$app/env/public";
-import { replaceState } from "$app/navigation";
-import { page } from "$app/state";
 import { localDataKeys } from "#lib/local/local-data.js";
 import { local } from "#lib/local/local-store.svelte.js";
 import {
@@ -12,7 +10,7 @@ import {
   writeStorage
 } from "#lib/prefs/prefs.js";
 import { prefs } from "#lib/prefs/prefs.svelte.js";
-import { oidcConfig, returnUri, type OidcConfig, type Profile } from "./oidc.js";
+import { oidcConfig, type OidcConfig, type Profile } from "./oidc.js";
 import { AUTH_STORAGE_KEY, Session } from "./session.js";
 import { SETTINGS_KEY, type Entries, type Settings } from "./sync-doc.js";
 import { SyncEngine, accountApi, type SyncSide, type SyncStatus } from "./sync.js";
@@ -105,12 +103,8 @@ class AccountState {
     if (!browser || this.#started || !this.config) return;
     this.#started = true;
     const session = this.#sessionOf(this.config);
-    const result = await session.completeSignIn(window.location.href);
-    if (result !== "none") {
-      // The answer is in the fragment: take it out of the address bar and history.
-      void replaceState(returnUri(window.location.href), page.state);
-      this.signInFailed = result === "failed";
-    }
+    const result = await session.completeSignIn();
+    if (result !== "none") this.signInFailed = result === "failed";
     this.#refresh();
     window.addEventListener("storage", (event) => {
       if (event.key === AUTH_STORAGE_KEY) this.#refresh();

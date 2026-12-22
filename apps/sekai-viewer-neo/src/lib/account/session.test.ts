@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { jwt } from "#lib/test/jwt.js";
-import { AUTH_STORAGE_KEY, PENDING_STORAGE_KEY, Session, type SessionDeps } from "./session.js";
+import {
+  ANSWER_STORAGE_KEY,
+  AUTH_STORAGE_KEY,
+  PENDING_STORAGE_KEY,
+  Session,
+  type SessionDeps
+} from "./session.js";
 
 const config = { issuer: "https://auth.test/realms/r", clientId: "neo" };
 const PAGE = "https://neo.test/me?region=en";
@@ -45,6 +51,12 @@ const returnWith = async (target: Session, answer: (state: string) => string): P
   return `${PAGE}#${answer(state)}`;
 };
 
+/** Finishes a sign-in as if the browser had come back to `href` (src/app.html keeps it). */
+const complete = (target: Session, href: string) => {
+  session.setItem(ANSWER_STORAGE_KEY, href);
+  return target.completeSignIn();
+};
+
 const nonceOf = (): string =>
   new URL(go.mock.calls.at(-1)?.[0] as string).searchParams.get("nonce") ?? "";
 
@@ -73,7 +85,7 @@ describe("signing in", () => {
     fetch.mockResolvedValue(
       tokenAnswer({ sub: "u1", preferred_username: "miku", nonce: nonceOf() })
     );
-    expect(await target.completeSignIn(href)).toBe("signedIn");
+    expect(await complete(target, href)).toBe("signedIn");
     const [url, init] = fetch.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://auth.test/realms/r/protocol/openid-connect/token");
     const body = new URLSearchParams(init.body as URLSearchParams);
@@ -88,10 +100,10 @@ describe("signing in", () => {
 
   it("leaves fragments alone that answer no sign-in of this tab", async () => {
     const target = make();
-    expect(await target.completeSignIn(`${PAGE}#state=x&code=y`)).toBe("none");
+    expect(await complete(target, `${PAGE}#state=x&code=y`)).toBe("none");
     await target.signIn(PAGE);
-    expect(await target.completeSignIn(`${PAGE}#state=other&code=y`)).toBe("none");
-    expect(await target.completeSignIn(`${PAGE}#about`)).toBe("none");
+    expect(await complete(target, `${PAGE}#state=other&code=y`)).toBe("none");
+    expect(await complete(target, `${PAGE}#about`)).toBe("none");
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -113,7 +125,7 @@ describe("signing in", () => {
       const target = make();
       const href = await returnWith(target, answer);
       arrange();
-      expect(await target.completeSignIn(href)).toBe("failed");
+      expect(await complete(target, href)).toBe("failed");
       expect(target.profile()).toBeNull();
     }
   });
@@ -122,7 +134,7 @@ describe("signing in", () => {
     const target = make();
     const href = await returnWith(target, (state) => `state=${state}&code=c`);
     fetch.mockResolvedValue(tokenAnswer({ nonce: nonceOf() }));
-    expect(await target.completeSignIn(href)).toBe("failed");
+    expect(await complete(target, href)).toBe("failed");
   });
 });
 
