@@ -116,6 +116,12 @@ class SupporterState {
     await this.#take("read", api.entitlements).catch(() => {});
   }
 
+  /** Reads the entitlements again though they were just read: something changed them. */
+  #readAgain(): Promise<void> {
+    this.#readAt = -Infinity;
+    return this.refresh();
+  }
+
   /** Reads which supporter accounts are linked. */
   async loadLinks(): Promise<void> {
     this.linksFailed = false;
@@ -170,7 +176,7 @@ class SupporterState {
         // A reload sends the same answer twice, which Patreon refuses though the first linked.
         if (problem === "LINK_REFUSED") await this.loadLinks();
         const linked = problem === "LINK_REFUSED" && this.links?.linked.includes("patreon");
-        if (linked) await this.refresh();
+        if (linked) await this.#readAgain();
         else this.patreonProblem = problem;
       }
     } else if (query.get("error") !== "access_denied") {
@@ -201,8 +207,7 @@ class SupporterState {
   async unlink(provider: LinkProvider): Promise<void> {
     await this.#as((token) => api.unlink(token, provider));
     this.#mark(provider, false);
-    this.#readAt = -Infinity;
-    await this.refresh();
+    await this.#readAgain();
   }
 }
 

@@ -273,10 +273,14 @@ describe("Patreon", () => {
 
   it("takes a refusal of an answer that linked before a reload as linked", async () => {
     answers["POST /api/account/links/patreon"] = { status: 400, body: { code: "LINK_REFUSED" } };
+    answers["GET /api/account/entitlements"] = { body: none };
     const { supporter } = await fresh();
     supporter.follow(who());
+    await vi.waitFor(() => expect(saved()?.level).toBe(0));
+    answers["GET /api/account/entitlements"] = { body: running };
     await supporter.finishPatreon(new URLSearchParams("code=c&state=s"));
     expect(supporter.patreonProblem).toBeNull();
+    expect(supporter.level).toBe(2);
     answers["GET /api/account/links"] = { body: { ...allLinks, links: [] } };
     await supporter.finishPatreon(new URLSearchParams("code=c&state=s"));
     expect(supporter.patreonProblem).toBe("LINK_REFUSED");

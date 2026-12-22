@@ -83,6 +83,27 @@ describe("LinkRow", () => {
     expect(supporter.startPatreon).toHaveBeenCalledWith("/library?cat=cards");
   });
 
+  it("leaves the focus where the visitor moved it meanwhile", async () => {
+    const other = document.body.appendChild(document.createElement("input"));
+    for (const fail of [true, false]) {
+      let settle: () => void = () => {};
+      supporter.unlink.mockReturnValueOnce(
+        new Promise<void>((resolve, reject) => {
+          settle = () => (fail ? reject(new Error("x")) : resolve());
+        })
+      );
+      render(LinkRow, { provider: "afdian", linked: true });
+      await press("support.link.unlink support.afdian");
+      await press("support.link.unlink");
+      other.focus();
+      settle();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(document.activeElement).toBe(other);
+      cleanup();
+    }
+    other.remove();
+  });
+
   it("asks before it unlinks", async () => {
     render(LinkRow, { provider: "afdian", linked: true });
     await press("support.link.unlink support.afdian");

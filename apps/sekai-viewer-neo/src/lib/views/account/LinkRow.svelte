@@ -27,13 +27,20 @@
   let problem = $state<string | null>(null);
   let row = $state<HTMLElement>();
 
+  /** Whether the focus is nowhere or in this row: never take it from another control. */
+  const focusIsFree = (): boolean =>
+    !document.activeElement ||
+    document.activeElement === document.body ||
+    row?.contains(document.activeElement) === true;
+
   /** Shows a step with the focus on its first control (the row's button when it closes). */
   const show = async (next: typeof step): Promise<void> => {
+    const free = focusIsFree();
     step = next;
     problem = null;
     code = "";
     await tick();
-    row?.querySelector<HTMLElement>("input, button")?.focus();
+    if (free) row?.querySelector<HTMLElement>("input, button")?.focus();
   };
 
   /** The code as digits, however it was pasted ("123 456", full-width). */
@@ -58,7 +65,7 @@
     busy = false;
     if (problem === null) return show(next);
     await tick();
-    if (asked instanceof HTMLElement && row?.contains(asked)) asked.focus();
+    if (focusIsFree() && asked instanceof HTMLElement && row?.contains(asked)) asked.focus();
   };
 
   const start = (): void => {
