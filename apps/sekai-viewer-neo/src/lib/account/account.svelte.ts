@@ -15,8 +15,9 @@ import { AUTH_STORAGE_KEY, Session } from "./session.js";
 import { SETTINGS_KEY, type Entries, type Settings } from "./sync-doc.js";
 import { SyncEngine, accountApi, type SyncSide, type SyncStatus } from "./sync.js";
 
-/** The account this device last synced with: a different one is joined on its first sync. */
-export const LINKED_STORAGE_KEY = "neo_sync";
+const SYNC_LOCK = "neo_sync";
+/** How long a sync waits for one in another tab, which may be suspended, before it fails. */
+const LOCK_TIMEOUT_MS = 30_000;
 
 const storage = (kind: "localStorage" | "sessionStorage"): Storage | null => {
   try {
@@ -36,8 +37,8 @@ const readStored = (key: string): string | null => {
 
 /** One sync at a time across tabs; without Web Locks (no secure context) each tab runs its own. */
 const exclusive = async (run: () => Promise<void>): Promise<void> => {
-  if (navigator.locks) await navigator.locks.request(LINKED_STORAGE_KEY, run);
-  else await run();
+  if (!navigator.locks) return run();
+  await navigator.locks.request(SYNC_LOCK, { signal: AbortSignal.timeout(LOCK_TIMEOUT_MS) }, run);
 };
 
 /** This device's side of the sync: the local data store and the synced settings. */
@@ -61,7 +62,7 @@ export const deviceSide: SyncSide = {
     return entries;
   },
   readBase: () => local.readSyncBase(),
-  apply(entries, base): Promise<boolean> {
+  apply(entries, base, mark) {
     const { [SETTINGS_KEY]: settings, ...values } = entries;
     if (settings) {
       const stored = settings.value as Settings;
@@ -69,7 +70,7 @@ export const deviceSide: SyncSide = {
       writeStorage(SETTINGS_STAMP_STORAGE_KEY, String(settings.updatedAt));
       prefs.load();
     }
-    return local.applySynced(values, base);
+    return local.applySynced(values, base, mark);
   }
 };
 
@@ -139,11 +140,8 @@ class AccountState {
     const engine = new SyncEngine({
       api: accountApi((...args) => globalThis.fetch(...args)),
       side: deviceSide,
-      linked: {
-        read: () => readStored(LINKED_STORAGE_KEY),
-        write: (sub) => writeStorage(LINKED_STORAGE_KEY, sub)
-      },
       sub: profile.sub,
+      signedIn: () => session.profile()?.sub === profile.sub,
       token: async () => {
         const token = await session.accessToken();
         if (!token) this.#refresh();
@@ -197,7 +195,6 @@ class AccountState {
   #stopSync(): void {
     this.#engine?.stop();
     this.#engine = null;
-    writeStorage(LINKED_STORAGE_KEY, null);
     this.profile = null;
     this.status = "idle";
     this.syncedAt = null;

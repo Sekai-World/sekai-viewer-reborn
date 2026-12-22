@@ -27,7 +27,10 @@ import {
   openLocalDb,
   readRows,
   writeRows,
-  type LocalRow
+  writeSynced,
+  type LocalRow,
+  type StoredRow,
+  type SyncRow
 } from "./local-db.js";
 
 const CHANNEL = "neo_local";
@@ -41,9 +44,13 @@ const webStorage = (): Storage | null => {
   }
 };
 
-/** `writeRows`, with a database that closed under us (another tab upgrading it) as a rejection. */
-const writeRowsSafely = async (db: IDBDatabase, rows: readonly LocalRow[]): Promise<void> => {
-  await writeRows(db, rows);
+/** The sync base as saved, and the mark a later save has to name (null: none is saved). */
+export type SavedBase = { readonly base: unknown; readonly mark: string | null };
+
+/** `stale`: the base has been written since it was read; nothing was saved. */
+export type SyncSave = {
+  readonly state: "saved" | "failed" | "stale";
+  readonly mark: string | null;
 };
 
 const NO_ACCOUNT: AccountData = Object.freeze(emptyAccount()) as AccountData;
@@ -174,7 +181,10 @@ class LocalStore {
   /** The last write of each key that is not saved: still under way, or failed. */
   #unsaved = new Map<keyof LocalData, symbol>();
   /** The sync base for this visit, where there is no database to keep it next to the data. */
-  #syncBase: unknown = null;
+  /** The base where there is no database. */
+  #syncRow: SyncRow | null = null;
+  /** The data was cleared here, so a base still saved (that write failed) does not count. */
+  #cleared = false;
 
   /**
    * Calls `listener` with the key each time this tab changes a value (not when another tab or
@@ -224,7 +234,7 @@ class LocalStore {
   async #open(): Promise<void> {
     const storage = webStorage();
     const db = await openLocalDb();
-    let rows: LocalRow[] = [];
+    let rows: StoredRow[] = [];
     if (db) {
       try {
         rows = await readRows(db);
@@ -247,7 +257,7 @@ class LocalStore {
     const next = emptyLocalData();
     for (const row of rows) {
       const key = localDataKeys.find((name) => name === row.key);
-      if (!key) continue;
+      if (!key || row.key === SYNC_BASE_KEY) continue;
       (next as Record<string, unknown>)[key] = parseStored(key, row.value);
       if (Number.isFinite(row.updatedAt)) this.#stamps[key] = row.updatedAt;
     }
@@ -257,11 +267,48 @@ class LocalStore {
     for (const change of this.#early.splice(0)) change();
   }
 
+  /** The rows as saved, reopening a database that closed under us; null when it cannot be read. */
+  async #readSaved(): Promise<StoredRow[] | null> {
+    if (!this.#db) return null;
+    try {
+      return await readRows(this.#db);
+    } catch {
+      const db = await openLocalDb();
+      if (!db) return null;
+      this.#db = db;
+      return readRows(db).catch(() => null);
+    }
+  }
+
+  /**
+   * Takes what other tabs saved. Their messages do not reach a tab that is frozen, and a change
+   * made on top of old data would undo theirs.
+   */
+  async #refresh(): Promise<StoredRow[] | null> {
+    const rows = await this.#readSaved();
+    for (const row of rows ?? []) {
+      const key = localDataKeys.find((name) => name === row.key);
+      if (!key || row.key === SYNC_BASE_KEY || this.#unsaved.has(key)) continue;
+      if (row.updatedAt === this.#stamps[key]) continue;
+      this.set(key, parseStored(key, row.value), false);
+      this.#stamps[key] = row.updatedAt;
+    }
+    return rows;
+  }
+
   #listen(): void {
     const apply = (key: keyof LocalData, value: unknown, updatedAt?: unknown): void => {
       this.set(key, parseStored(key, value), false);
       if (typeof updatedAt === "number") this.#stamps[key] = updatedAt;
     };
+    if (this.#db) {
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") void this.#refresh();
+      });
+      window.addEventListener("pageshow", (event) => {
+        if (event.persisted) void this.#refresh();
+      });
+    }
     if (this.#db && typeof BroadcastChannel !== "undefined") {
       this.#channel = new BroadcastChannel(CHANNEL);
       this.#channel.onmessage = (
@@ -290,82 +337,92 @@ class LocalStore {
       this.#early.push(() => this.set(key, value));
       return;
     }
-    this.#persist(key, value, Date.now());
+    this.#persist(key, Date.now());
     for (const listener of this.#changeListeners) listener(key);
   }
 
-  /**
-   * The sync base as saved, after taking what other tabs saved along with it: a tab that missed
-   * their messages (it was frozen) would otherwise take their changes for removals.
-   */
-  async readSyncBase(): Promise<unknown> {
-    if (!this.#db) return this.#syncBase;
-    const rows = await readRows(this.#db);
-    for (const key of localDataKeys) {
-      const row = rows.find((item) => item.key === key);
-      if (!row || this.#unsaved.has(key) || row.updatedAt === this.#stamps[key]) continue;
-      this.set(key, parseStored(key, row.value), false);
-      this.#stamps[key] = row.updatedAt;
-    }
-    return rows.find((row) => row.key === SYNC_BASE_KEY)?.value ?? null;
+  /** The sync base as saved, once this tab holds everything saved along with it. */
+  async readSyncBase(): Promise<SavedBase> {
+    const rows = await this.#refresh();
+    const row = rows
+      ? rows.find((item): item is SyncRow => item.key === SYNC_BASE_KEY)
+      : this.#syncRow;
+    return { base: this.#cleared ? null : (row?.value ?? null), mark: row?.mark ?? null };
   }
 
   /**
    * Takes values from the account sync, keeping their stamps, and saves them together with the
-   * sync base that matches them. Change listeners are not told. False when they were not saved.
+   * base that matches them and every change of this tab not saved yet: a base ahead of the data
+   * would make what is missing look removed. Change listeners are not told.
    */
   async applySynced(
     values: Partial<Record<keyof LocalData, { value: unknown; updatedAt: number }>>,
-    base: unknown
-  ): Promise<boolean> {
-    const rows: LocalRow[] = [];
+    base: unknown,
+    mark: string | null
+  ): Promise<SyncSave> {
     for (const key of localDataKeys) {
       const entry = values[key];
       if (!entry) continue;
-      const value = parseStored(key, entry.value);
-      this.set(key, value, false);
+      this.set(key, parseStored(key, entry.value), false);
       this.#stamps[key] = entry.updatedAt;
-      rows.push({ key, value: $state.snapshot(value), updatedAt: entry.updatedAt });
     }
-    if (!browser || !this.loaded) return false;
-    if (!this.#db) this.#syncBase = base;
-    return this.#save([...rows, { key: SYNC_BASE_KEY, value: base, updatedAt: Date.now() }]);
+    if (!browser || !this.loaded) return { state: "failed", mark };
+    const rows = localDataKeys
+      .filter((key) => values[key] || this.#unsaved.has(key))
+      .map((key) => this.#rowOf(key));
+    const row: SyncRow = { key: SYNC_BASE_KEY, value: base, mark: crypto.randomUUID() };
+    const state = await this.#save(rows, async () => {
+      if (this.#db) return writeSynced(this.#db, rows, row, mark);
+      this.#syncRow = row;
+      this.#toStorage(rows);
+      return true;
+    });
+    if (state === "saved") this.#cleared = false;
+    if (state === "stale") {
+      for (const key of localDataKeys) if (values[key]) this.#unsaved.delete(key);
+      await this.#refresh();
+    }
+    return { state, mark: state === "saved" ? row.mark : mark };
   }
 
-  #persist<K extends keyof LocalData>(key: K, value: LocalData[K], updatedAt: number): void {
+  #rowOf(key: keyof LocalData): LocalRow {
+    return { key, value: $state.snapshot(this.data[key]), updatedAt: this.stampOf(key) };
+  }
+
+  #toStorage(rows: readonly LocalRow[]): void {
+    for (const { key, value } of rows) {
+      webStorage()?.setItem(legacyStorageKey(key), JSON.stringify(value));
+    }
+  }
+
+  #persist(key: keyof LocalData, updatedAt: number): void {
     this.#stamps[key] = updatedAt;
-    void this.#save([{ key, value: $state.snapshot(value), updatedAt }]);
+    const rows = [this.#rowOf(key)];
+    void this.#save(rows, async () => {
+      if (this.#db) await writeRows(this.#db, rows);
+      else this.#toStorage(rows);
+      return true;
+    });
   }
 
-  /** Saves rows together and tells the other tabs; false when that failed. */
-  async #save(rows: readonly LocalRow[]): Promise<boolean> {
-    const changed = rows.flatMap(({ key, value, updatedAt }) =>
-      key === SYNC_BASE_KEY ? [] : [{ key, value, updatedAt }]
-    );
-    if (!this.#db) {
-      try {
-        for (const row of changed) {
-          webStorage()?.setItem(legacyStorageKey(row.key), JSON.stringify(row.value));
-        }
-        return true;
-      } catch {
-        // Storage full or blocked: the change lasts this visit.
-        return false;
-      }
-    }
-    const write = Symbol("write");
-    for (const { key } of changed) this.#unsaved.set(key, write);
-    for (const row of changed) this.#channel?.postMessage(row);
+  /** Runs `write` for `rows`, noting them as unsaved until it is through; then tells other tabs. */
+  async #save(
+    rows: readonly LocalRow[],
+    write: () => Promise<boolean>
+  ): Promise<SyncSave["state"]> {
+    const token = Symbol("write");
+    for (const { key } of rows) this.#unsaved.set(key, token);
     try {
-      await writeRowsSafely(this.#db, rows);
+      if (!(await write())) return "stale";
     } catch {
-      // Storage full or a closed database: the change lasts this visit.
-      return false;
+      // Storage full or a closed database: the change lasts this visit, or until a later save.
+      return "failed";
     }
-    for (const { key } of changed) {
-      if (this.#unsaved.get(key) === write) this.#unsaved.delete(key);
+    for (const { key } of rows) {
+      if (this.#unsaved.get(key) === token) this.#unsaved.delete(key);
     }
-    return true;
+    for (const row of rows) this.#channel?.postMessage(row);
+    return "saved";
   }
 
   isOshi = (id: number): boolean => this.data.oshi.includes(id);
@@ -420,13 +477,31 @@ class LocalStore {
     for (const key of localDataKeys) this.set(key, merged[key]);
   };
 
-  /** Deletes everything kept here except the settings. */
-  clear = (): void => {
-    const empty = emptyLocalData();
-    for (const key of localDataKeys) this.set(key, empty[key]);
-    // What was cleared here is not removed from the account on the next sign-in.
-    this.whenLoaded(() => void this.applySynced({}, null));
-  };
+  /**
+   * Deletes everything kept here except the settings, and the sync base with it in one write:
+   * what is cleared here must never count as removed from the account.
+   */
+  clear = (): void =>
+    this.whenLoaded(() => {
+      const empty = emptyLocalData();
+      for (const key of localDataKeys) {
+        this.set(key, empty[key], false);
+        this.#stamps[key] = Date.now();
+      }
+      if (!browser) return;
+      const base: SyncRow = { key: SYNC_BASE_KEY, value: null, mark: crypto.randomUUID() };
+      this.#syncRow = base;
+      this.#cleared = true;
+      const rows = localDataKeys.map((key) => this.#rowOf(key));
+      void this.#save(rows, async () => {
+        if (this.#db) await writeRows(this.#db, [...rows, base]);
+        else this.#toStorage(rows);
+        return true;
+      });
+      for (const key of localDataKeys) {
+        for (const listener of this.#changeListeners) listener(key);
+      }
+    });
 }
 
 export const local = new LocalStore();

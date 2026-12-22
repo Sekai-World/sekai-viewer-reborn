@@ -10,6 +10,11 @@ import {
 import { mergeKey, mergeRecord, same } from "./sync-merge.js";
 
 export const SYNC_FORMAT = "sekai-viewer-neo-sync";
+/**
+ * Raise it with every new key, setting or accepted value: an older page still open would drop
+ * what it does not know and write the rest back, which reads as a removal elsewhere.
+ */
+export const SYNC_VERSION = 1;
 export const SETTINGS_KEY = "settings";
 
 export type SyncKey = keyof LocalData | typeof SETTINGS_KEY;
@@ -22,7 +27,7 @@ export type Entries = Partial<Record<SyncKey, Stamped>>;
 /** The document the account keeps (sekai-api `PUT /me/data`). */
 export type SyncDoc = {
   readonly format: typeof SYNC_FORMAT;
-  readonly version: 1;
+  readonly version: typeof SYNC_VERSION;
   /**
    * Names this copy of the data. One the account starts anew gets another ID, so a device that
    * synced with the old one joins it instead of taking what is missing for removals.
@@ -55,9 +60,13 @@ export const parseSettings = (raw: unknown, allowed: readonly string[]): Setting
 const cleanValue = (key: SyncKey, raw: unknown, settingKeys: readonly string[]): unknown =>
   key === SETTINGS_KEY ? parseSettings(raw, settingKeys) : parseStored(key, raw);
 
+/** A document of a later version of Neo, which this one must not read or write. */
+export class NewerDocument extends Error {}
+
 /** The account's document read defensively: unknown keys and bad stamps are dropped. */
 export const parseSyncDoc = (raw: unknown, settingKeys: readonly string[]): AccountCopy => {
   const doc = isRecord(raw) && raw.format === SYNC_FORMAT ? raw : {};
+  if (typeof doc.version === "number" && doc.version > SYNC_VERSION) throw new NewerDocument();
   const keys = isRecord(doc.keys) ? doc.keys : {};
   const entries: Entries = {};
   for (const key of syncKeys) {
@@ -71,7 +80,7 @@ export const parseSyncDoc = (raw: unknown, settingKeys: readonly string[]): Acco
 
 export const toSyncDoc = (id: string, entries: Entries): SyncDoc => ({
   format: SYNC_FORMAT,
-  version: 1,
+  version: SYNC_VERSION,
   id,
   keys: entries
 });
@@ -119,7 +128,8 @@ export const reconcile = (base: Entries, local: Entries, remote: Entries): Plan 
     const there = remote[key];
     // Never set on either side: nothing to keep.
     if (stampOf(here) === 0 && !there) continue;
-    const value = mergeSide(key, base[key]?.value, here, there);
+    // Every write holds every key, so one the account lacks was not removed: this side's stays.
+    const value = mergeSide(key, there ? base[key]?.value : undefined, here, there);
     const changed = !here || !same(value, here.value);
     const updatedAt = Math.max(stampOf(there), stampOf(here) + (changed ? 1 : 0));
     entries[key] = { value, updatedAt };

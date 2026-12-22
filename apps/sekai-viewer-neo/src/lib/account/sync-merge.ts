@@ -7,9 +7,12 @@ import {
   MAX_VIEWED,
   emptyAccount,
   emptyLocalData,
+  joinReading,
   type AccountData,
   type Accounts,
   type LocalData,
+  type LastFind,
+  type ReadingProgress,
   type Viewed
 } from "#lib/local/local-data.js";
 import { regions } from "@platform/sekai-domain";
@@ -68,28 +71,39 @@ const timeOf = (record: unknown): number | null => {
   return typeof time === "number" ? time : null;
 };
 
-/** An entry both sides changed: a change beats a removal, then the newer one stays. */
-const pickChanged = <T>(here: T | undefined, there: T | undefined, hereNewer: boolean) => {
-  if (here === undefined) return there;
-  if (there === undefined) return here;
+/** Joins an entry both sides changed. */
+type Join<T> = (here: T, there: T, hereNewer: boolean) => T;
+
+const newerOf = <T>(here: T, there: T, hereNewer: boolean): T => {
   const mine = timeOf(here);
   const theirs = timeOf(there);
   if (mine !== null && theirs !== null) return mine > theirs ? here : there;
   return hereNewer ? here : there;
 };
 
-const mergeEntry = <T>({ base, here, there, hereNewer }: Sides<T | undefined>): T | undefined => {
+/** One entry; undefined on a side that has none. A change beats a removal. */
+const mergeEntry = <T>(
+  { base, here, there, hereNewer }: Sides<T | undefined>,
+  join: Join<T> = newerOf
+): T | undefined => {
   if (same(here, base)) return there;
   if (same(there, base)) return here;
-  return pickChanged(here, there, hereNewer);
+  if (here === undefined || there === undefined) return here ?? there;
+  return join(here, there, hereNewer);
 };
 
 /** Maps, entry by entry. */
-export const mergeRecord = <T>(sides: Sides<Readonly<Record<string, T>>>): Record<string, T> => {
+export const mergeRecord = <T>(
+  sides: Sides<Readonly<Record<string, T>>>,
+  join?: Join<T>
+): Record<string, T> => {
   const { base, here, there, hereNewer } = sides;
   const merged: [string, T][] = [];
   for (const key of new Set([...Object.keys(there), ...Object.keys(here)])) {
-    const value = mergeEntry({ base: base[key], here: here[key], there: there[key], hereNewer });
+    const value = mergeEntry(
+      { base: base[key], here: here[key], there: there[key], hereNewer },
+      join
+    );
     if (value !== undefined) merged.push([key, value]);
   }
   return Object.fromEntries(merged);
@@ -149,10 +163,16 @@ const mergers: Mergers = {
   favoriteStories: mergeList,
   // Both sides may have filled it: the ones added last stay, as when a card is added by hand.
   compare: (sides) => mergeList(sides).slice(-MAX_COMPARE),
-  reading: mergeRecord,
+  reading: (sides) => mergeRecord<ReadingProgress>(sides, joinReading),
   viewed: mergeViewed,
-  lastFind: (sides) => mergeEntry(sides) ?? null,
-  planner: mergeRecord,
+  lastFind: ({ base, here, there, hereNewer }) =>
+    mergeEntry<LastFind>({
+      base: base ?? undefined,
+      here: here ?? undefined,
+      there: there ?? undefined,
+      hereNewer
+    }) ?? null,
+  planner: (sides) => mergeRecord(sides),
   reminders: mergeList,
   accounts: mergeAccounts
 };

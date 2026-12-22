@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { localDataKeys } from "#lib/local/local-data.js";
 import {
+  NewerDocument,
+  SYNC_VERSION,
   SETTINGS_KEY,
   SYNC_FORMAT,
   firstLink,
@@ -61,6 +63,11 @@ describe("parseSyncDoc", () => {
     ).toEqual({ id: null, entries: {} });
   });
 
+  it("refuses a document of a later version", () => {
+    const later = { ...toSyncDoc("copy", {}), version: SYNC_VERSION + 1 };
+    expect(() => parseSyncDoc(later, allowed)).toThrow(NewerDocument);
+  });
+
   it("round-trips what toSyncDoc writes", () => {
     const entries = { oshi: { value: [3], updatedAt: 9 } };
     expect(parseSyncDoc(toSyncDoc("copy", entries), allowed)).toEqual({ id: "copy", entries });
@@ -68,6 +75,14 @@ describe("parseSyncDoc", () => {
 });
 
 describe("reconcile", () => {
+  it("keeps a key the account's document lacks: an older version wrote it", () => {
+    const here = { planner: { value: { a: 1 }, updatedAt: 5 } };
+    const plan = reconcile(here, here, {});
+    expect(plan.apply).toEqual({});
+    expect(plan.entries).toEqual(here);
+    expect(plan.push).toBe(true);
+  });
+
   it("joins what each side changed and says what to take and whether to write", () => {
     const base = {
       oshi: { value: [1], updatedAt: 5 },

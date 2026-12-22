@@ -68,18 +68,41 @@ describe("lists", () => {
 });
 
 describe("records", () => {
-  const read = (line: number, at: number) => ({ line, total: 9, read: false, at });
-
   it("join entry by entry, the newer of one both changed", () => {
-    const base = { a: read(1, 1), b: read(1, 1), c: read(1, 1) };
-    const here = { a: read(5, 10), b: read(1, 1), c: read(2, 8), d: read(1, 3) };
-    const there = { a: read(4, 9), c: read(3, 9) };
-    // hereNewer does not decide: the entries carry their own time.
-    expect(merge("reading", base, here, there, false)).toEqual({
-      a: read(5, 10),
-      c: read(3, 9),
-      d: read(1, 3)
+    const base = jp({ cardDetails: { 1: detail(1, 1), 2: detail(1, 1), 3: detail(1, 1) } });
+    const here = jp({
+      cardDetails: { 1: detail(5, 10), 2: detail(1, 1), 3: detail(2, 8), 4: detail(1, 3) }
     });
+    const there = jp({ cardDetails: { 1: detail(4, 9), 3: detail(3, 9) } });
+    // hereNewer does not decide: the entries carry their own time.
+    expect(merge("accounts", base, here, there, false).jp?.cardDetails).toEqual({
+      1: detail(5, 10),
+      3: detail(3, 9),
+      4: detail(1, 3)
+    });
+  });
+
+  it("keep the furthest line and a finished story, whichever was opened last", () => {
+    const read = (line: number, done: boolean, at: number, total = 100) => ({
+      line,
+      total,
+      read: done,
+      at
+    });
+    const both = (here: unknown, there: unknown) =>
+      merge("reading", {}, { a: here }, { a: there }).a;
+    expect(both(read(2, false, 20), read(99, true, 10))).toEqual(read(99, true, 20));
+    expect(both(read(99, true, 10), read(2, false, 20))).toEqual(read(99, true, 20));
+    // Another length: the lines of the two do not compare, the later one stays.
+    expect(both(read(2, false, 20, 50), read(80, false, 10))).toEqual(read(2, false, 20, 50));
+    expect(both({ ...read(2, false, 20) }, { ...read(5, false, 10), title: "One" })).toEqual({
+      ...read(5, false, 20),
+      title: "One"
+    });
+    // Removed on one side, read on on the other.
+    const base = { a: read(1, false, 1) };
+    expect(merge("reading", base, {}, { a: read(3, false, 5) })).toEqual({ a: read(3, false, 5) });
+    expect(merge("reading", base, {}, base)).toEqual({});
   });
 
   it("without a time of their own go by the newer side", () => {
