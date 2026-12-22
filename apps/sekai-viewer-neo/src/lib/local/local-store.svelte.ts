@@ -183,7 +183,7 @@ class LocalStore {
   /** The sync base for this visit, where there is no database to keep it next to the data. */
   /** The base where there is no database. */
   #syncRow: SyncRow | null = null;
-  /** The data was cleared here, so a base still saved (that write failed) does not count. */
+  /** A clear not saved yet: the base still saved does not count, and must go with the next write. */
   #cleared = false;
 
   /**
@@ -322,6 +322,8 @@ class LocalStore {
     window.addEventListener("storage", (event) => {
       const key = localDataKeys.find((name) => legacyStorageKey(name) === event.key);
       if (!key) return;
+      // This tab's base does not match what another one wrote.
+      this.#syncRow = null;
       try {
         apply(key, event.newValue ? JSON.parse(event.newValue) : null);
       } catch {
@@ -373,8 +375,9 @@ class LocalStore {
     const row: SyncRow = { key: SYNC_BASE_KEY, value: base, mark: crypto.randomUUID() };
     const state = await this.#save(rows, async () => {
       if (this.#db) return writeSynced(this.#db, rows, row, mark);
-      this.#syncRow = row;
+      if ((this.#syncRow?.mark ?? null) !== mark) return false;
       this.#toStorage(rows);
+      this.#syncRow = row;
       return true;
     });
     if (state === "saved") this.#cleared = false;
@@ -397,12 +400,22 @@ class LocalStore {
 
   #persist(key: keyof LocalData, updatedAt: number): void {
     this.#stamps[key] = updatedAt;
-    const rows = [this.#rowOf(key)];
-    void this.#save(rows, async () => {
-      if (this.#db) await writeRows(this.#db, rows);
+    void this.#write([key]);
+  }
+
+  /** Saves `keys`; after a clear also the rest of it, or the old base would outlive the data. */
+  async #write(keys: readonly (keyof LocalData)[]): Promise<void> {
+    const cleared = this.#cleared;
+    const rows = localDataKeys
+      .filter((key) => keys.includes(key) || (cleared && this.#unsaved.has(key)))
+      .map((key) => this.#rowOf(key));
+    const base: SyncRow = { key: SYNC_BASE_KEY, value: null, mark: crypto.randomUUID() };
+    const state = await this.#save(rows, async () => {
+      if (this.#db) await writeRows(this.#db, cleared ? [...rows, base] : rows);
       else this.#toStorage(rows);
       return true;
     });
+    if (cleared && state === "saved") this.#cleared = false;
   }
 
   /** Runs `write` for `rows`, noting them as unsaved until it is through; then tells other tabs. */
@@ -489,15 +502,9 @@ class LocalStore {
         this.#stamps[key] = Date.now();
       }
       if (!browser) return;
-      const base: SyncRow = { key: SYNC_BASE_KEY, value: null, mark: crypto.randomUUID() };
-      this.#syncRow = base;
+      this.#syncRow = null;
       this.#cleared = true;
-      const rows = localDataKeys.map((key) => this.#rowOf(key));
-      void this.#save(rows, async () => {
-        if (this.#db) await writeRows(this.#db, [...rows, base]);
-        else this.#toStorage(rows);
-        return true;
-      });
+      void this.#write(localDataKeys);
       for (const key of localDataKeys) {
         for (const listener of this.#changeListeners) listener(key);
       }

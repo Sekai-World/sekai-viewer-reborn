@@ -190,6 +190,7 @@ describe("SyncEngine.run", () => {
     expect(local).toEqual({});
     expect(base).toBeNull();
     expect(api.put).not.toHaveBeenCalled();
+    expect(statuses.at(-1)).toEqual(["idle", null]);
   });
 
   it("leaves an account written by a later version alone", async () => {

@@ -118,6 +118,7 @@ export class SyncEngine {
         return;
       }
       await deps.exclusive(() => this.#sync(token, keepalive));
+      if (!deps.signedIn()) deps.onStatus("idle", null);
     } catch {
       deps.onStatus("failed", null);
     }

@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
 // The sync engine on the real store: what must never turn into a removal from the account.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { LocalRow, StoredRow, SyncRow } from "#lib/local/local-db.js";
+import {
+  legacyStorageKey,
+  type LocalRow,
+  type StoredRow,
+  type SyncRow
+} from "#lib/local/local-db.js";
 import { localDataKeys } from "#lib/local/local-data.js";
 import { SyncEngine, type Remote, type SyncApi } from "./sync.js";
 import type { Entries, SyncDoc } from "./sync-doc.js";
 
-const disk = vi.hoisted(() => ({ rows: new Map<string, unknown>(), failures: 0 }));
+const disk = vi.hoisted(() => ({ rows: new Map<string, unknown>(), failures: 0, there: true }));
 
 vi.mock("$app/env", () => ({ browser: true, dev: false }));
 vi.mock("#lib/local/local-db.js", async (importOriginal) => {
@@ -20,7 +25,7 @@ vi.mock("#lib/local/local-db.js", async (importOriginal) => {
   };
   return {
     ...original,
-    openLocalDb: async () => ({ close: () => {} }),
+    openLocalDb: async () => (disk.there ? { close: () => {} } : null),
     readRows: async () => structuredClone([...disk.rows.values()]),
     writeRows: async (_db: unknown, rows: readonly StoredRow[]) => put(rows),
     writeSynced: async (
@@ -92,6 +97,8 @@ const cards = (): unknown => (remote.doc as SyncDoc).keys.favoriteCards?.value;
 beforeEach(() => {
   disk.rows.clear();
   disk.failures = 0;
+  disk.there = true;
+  localStorage.clear();
   remote = { doc: null, revision: 0 };
   signedIn = true;
 });
@@ -161,5 +168,46 @@ describe("the account keeps", () => {
     });
     expect(cards()).toEqual([1]);
     expect((await tab()).data.favoriteCards).toEqual([]);
+  });
+
+  it("everything when a clear could not be saved and something is marked after it", async () => {
+    const store = await tab();
+    store.toggleFavoriteCard(1);
+    store.toggleFavoriteCard(2);
+    await settled();
+    await sync(store);
+    disk.failures = 1;
+    store.clear();
+    await settled();
+    store.toggleFavoriteCard(9);
+    await settled();
+    const later = await tab();
+    expect(later.data.favoriteCards).toEqual([9]);
+    await sync(later);
+    expect(new Set(cards() as number[])).toEqual(new Set([1, 2, 9]));
+  });
+
+  it("everything when a tab without a database is cleared from another one", async () => {
+    disk.there = false;
+    const store = await tab();
+    store.toggleFavoriteCard(1);
+    await sync(store);
+    const cleared = (): void =>
+      void window.dispatchEvent(
+        new StorageEvent("storage", { key: legacyStorageKey("favoriteCards"), newValue: "[]" })
+      );
+    cleared();
+    expect(store.data.favoriteCards).toEqual([]);
+    await sync(store);
+    expect(cards()).toEqual([1]);
+    // The same while this tab writes the account.
+    store.toggleFavoriteCard(2);
+    await sync(store, async (...args) => {
+      const written = await write(...args);
+      cleared();
+      return written;
+    });
+    await sync(store);
+    expect(cards()).toEqual([1, 2]);
   });
 });
