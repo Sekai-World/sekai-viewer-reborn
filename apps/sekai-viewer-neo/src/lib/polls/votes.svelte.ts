@@ -28,6 +28,7 @@ export class PollVotes {
   mineLevel = $state(0);
   /** Whose votes `mine` holds. */
   #sub: string | undefined;
+  #level = 0;
   /** Goes up whenever the visitor's votes are asked for: only the last answer counts. */
   #turn = 0;
   #loading = false;
@@ -70,7 +71,7 @@ export class PollVotes {
   }
 
   /** Reads the votes of who is signed in; signed out (no `sub`) there are none. */
-  async loadMine(sub: string | undefined, level = this.mineLevel): Promise<void> {
+  async loadMine(sub: string | undefined, level: number): Promise<void> {
     const turn = ++this.#turn;
     this.mineFailed = false;
     if (sub !== this.#sub) {
@@ -78,6 +79,7 @@ export class PollVotes {
       this.#lost = null;
     }
     this.#sub = sub;
+    this.#level = level;
     this.#loading = sub !== undefined;
     if (sub === undefined) return;
     try {
@@ -126,6 +128,6 @@ export class PollVotes {
     this.mine = new Map([...(this.mine ?? []), [id, mine]]);
     this.#recount(id, before, mine.votes);
     // Its answer can be from before these votes.
-    if (this.#loading) void this.loadMine(this.#sub);
+    if (this.#loading) void this.loadMine(this.#sub, this.#level);
   }
 }

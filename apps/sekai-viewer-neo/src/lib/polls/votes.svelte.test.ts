@@ -31,7 +31,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve));
 describe("PollVotes", () => {
   it("counts votes whose read came in before the answer to casting them", async () => {
     const votes = new PollVotes([poll]);
-    const loaded = votes.loadMine("u1");
+    const loaded = votes.loadMine("u1", 3);
     const cast = votes.cast("p1", { a: 3 });
     await settle();
     waiting[0]!.answer({ polls: [mine(3, { a: 3 })] });
@@ -43,7 +43,7 @@ describe("PollVotes", () => {
 
   it("reads own votes again when votes were cast meanwhile", async () => {
     const votes = new PollVotes([poll]);
-    void votes.loadMine("u1");
+    void votes.loadMine("u1", 3);
     const cast = votes.cast("p1", { a: 1 });
     await settle();
     waiting[1]!.answer(mine(1, { a: 1 }));

@@ -48,8 +48,8 @@
       supporting={level > 0 && votes.mineLevel === level}
       oncast={(cast) => votes.cast(poll.id, cast)}
       onstale={() => {
-        void votes.loadMine(sub);
-        void votes.refresh();
+        // In this order: votes that arrived all the same must not be counted twice.
+        void votes.loadMine(sub, level).then(() => votes.refresh());
       }}
     />
   {/key}
@@ -64,7 +64,7 @@
   {/if}
   {#each open as poll (poll.id)}{@render card(poll, true)}{/each}
   {#if votes.mineFailed}
-    <RowList as="div"><RetryRow onclick={() => votes.loadMine(sub)} /></RowList>
+    <RowList as="div"><RetryRow onclick={() => votes.loadMine(sub, level)} /></RowList>
   {/if}
   {#if !level}
     <RowList as="div">
