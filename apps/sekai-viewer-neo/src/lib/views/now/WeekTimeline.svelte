@@ -2,12 +2,13 @@
   import Section from "#lib/components/content/Section.svelte";
   // The week around today (desktop D1): lanes of events and gachas as long notes, virtual lives
   // and birthdays as short notes, and the accent NOW line as the judgment line (spec V).
-  import CharacterTag from "#lib/components/content/CharacterTag.svelte";
-  import { characterName } from "#lib/content-labels.js";
+  import CharAvatar from "#lib/components/content/CharAvatar.svelte";
+  import { characterName, characterShortName } from "#lib/content-labels.js";
   import { formatDateTime, formatMonthDay, formatTime } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import type { NowData } from "#lib/server/loaders/now.js";
   import LayerLink from "../LayerLink.svelte";
+  import { birthdayMarks, markRows } from "./week-timeline.js";
 
   let { data, now }: { data: NowData; now: number } = $props();
   const text = useText();
@@ -65,8 +66,20 @@
   );
   const lives = $derived(data.lives.filter((live) => live.showAt !== null));
   const birthdays = $derived(
-    data.birthdays.filter((birthday) => birthday.at >= from && birthday.at < to)
+    birthdayMarks(data.birthdays.filter((birthday) => birthday.at >= from && birthday.at < to))
   );
+  // A time is 52 px wide; a birthday has an avatar and a name for each character.
+  const liveRows = $derived(
+    markRows(lives.map((live) => ({ at: live.showAt ?? from, widthPx: 54 })))
+  );
+  const birthdayRows = $derived(
+    markRows(
+      birthdays.map(({ at, characterIds }) => ({ at, widthPx: 20 + characterIds.length * 70 }))
+    )
+  );
+  const ROW_PX = 36;
+  const rowTop = (row: number): string => `${6 + row * ROW_PX}px`;
+  const laneHeight = (rows: readonly number[]): string => `${44 + Math.max(0, ...rows) * ROW_PX}px`;
   const nowPct = $derived(now > from && now < to ? pct(now) : null);
 
   const lanes = $derived([
@@ -115,9 +128,13 @@
 
     <div class="grid grid-cols-[7.5rem_1fr] border-b border-line">
       <span class="px-3 py-2 text-xs font-bold text-muted">{text().t("now.timeline.lives")}</span>
-      <ul class="relative min-h-11">
-        {#each lives as live (live.id)}
-          <li class="absolute top-1.5 -translate-x-1/2" style:left="{pct(live.showAt ?? from)}%">
+      <ul class="relative" style:height={laneHeight(liveRows)}>
+        {#each lives as live, index (live.id)}
+          <li
+            class="absolute -translate-x-1/2"
+            style:left="{pct(live.showAt ?? from)}%"
+            style:top={rowTop(liveRows[index])}
+          >
             <LayerLink
               href={`/live/${data.region}/${live.id}`}
               title={`${live.name} · ${formatDateTime(live.showAt, text().locale)}`}
@@ -133,16 +150,24 @@
       <span class="px-3 py-2 text-xs font-bold text-muted"
         >{text().t("now.timeline.birthdays")}</span
       >
-      <ul class="relative min-h-11">
-        {#each birthdays as birthday (birthday.characterId)}
+      <ul class="relative" style:height={laneHeight(birthdayRows)}>
+        {#each birthdays as birthday, index (birthday.at)}
+          {@const names = birthday.characterIds.map((id) => characterName(text(), id))}
           <li
-            class="absolute top-1.5 flex h-8 -translate-x-1/2 items-center gap-1 border border-line bg-surf px-2 text-xs font-bold"
+            class="absolute flex h-8 w-max -translate-x-1/2 items-center gap-2 border border-line bg-surf px-2 text-xs font-bold"
             style:left="{pct(birthday.at)}%"
-            title={text().f("now.upcoming.birthday", {
-              name: characterName(text(), birthday.characterId)
-            })}
+            style:top={rowTop(birthdayRows[index])}
+            title={text().f("now.upcoming.birthday", { name: names.join(", ") })}
           >
-            <CharacterTag id={birthday.characterId} size={20} />
+            {#each birthday.characterIds as id, place (id)}
+              <span class="flex items-center gap-1.5">
+                <CharAvatar {id} size={20} alt={names.length > 1 ? names[place] : ""} />
+                <!-- Side by side the given names tell them apart (DESIGN.md › Characters). -->
+                <span aria-hidden={names.length > 1 ? "true" : undefined}
+                  >{names.length > 1 ? characterShortName(text(), id) : names[place]}</span
+                >
+              </span>
+            {/each}
           </li>
         {/each}
       </ul>
