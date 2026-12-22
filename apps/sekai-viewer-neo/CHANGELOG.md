@@ -1,5 +1,31 @@
 # @apps/sekai-viewer-neo
 
+## 0.11.0
+
+### Minor Changes
+
+- 7bfb598: Addresses of the old tools site and Media Lab (tracker, music recommender, stories, Live2D and chibi models) lead to the matching page.
+
+### Patch Changes
+
+- cf417f9: After an update, a page the edge kept from the previous version now recovers by itself: it reloads past the cache instead of getting the same page again.
+- d49969c: On Now's event card, the falling notes land on the progress bar as on the judgment line.
+
+## 0.10.0
+
+### Minor Changes
+
+- d2f4b97: Settings › Account can delete my synced data: it removes what the account keeps and signs out, on my other devices too when they next sync; every device keeps its own data.
+- 0b63bd3: Now feels live: while an event is on air its card sends a signal from ON AIR, lets faint notes fall behind it and runs a light along its progress to a playhead. Also running shows each item's banner or jacket, how far each gacha has run, and marks the ones in their last day. All of it follows Settings › Animations.
+- 1885cb0: Account: changes made on two devices now join item by item (a card, a song's clear mark, a favorite, a setting) instead of the newer list replacing the other one; removals still follow to the other devices.
+
+### Patch Changes
+
+- 1794c71: Songs: levels the game marks with a plus show it (29+), in the song layer, the library, Me › Clears and the event song picks.
+- e4dfc28: Account: signing in opens Keycloak's page in Neo's language.
+- Updated dependencies [1794c71]
+  - @platform/sekai-domain@0.1.2
+
 ## 0.9.0
 
 ### Minor Changes

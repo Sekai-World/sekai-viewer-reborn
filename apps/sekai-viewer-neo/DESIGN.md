@@ -196,6 +196,20 @@ visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`
 `src/lib/nav.ts` is the single list; the dock, the side navigation, the shortcuts and the page
 transitions read it. A path belongs to an entry when it is the entry's path or below it.
 
+### Addresses of the old sites
+
+The old content, tools and Media Lab sites send their visitors to the same path on Neo, so each
+of their paths leads somewhere (`pnpm neo:check-routes`):
+
+| Old path                                                   | Neo                                                                                                               |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| list pages (`/cards/jp`…)                                  | the Library tab (308)                                                                                             |
+| `/tracker/<region>?eventId=<id>`                           | that event's Ranking (308); without an event, the current one's (307)                                             |
+| `/music-recommender`                                       | the current event's song pick (307)                                                                               |
+| `/live2d/<model>`, `/chibi/<model>`                        | the character's model viewer with that costume (308); a side character's, Characters                              |
+| `/story-reader/<region>/<type>/<id>`, also below `/live2d` | the same story in the reader (307); area talks and special stories, which Neo does not have, Characters › Stories |
+| `/live2d`, `/chibi`, `/story-reader`                       | Characters (308)                                                                                                  |
+
 ### Library
 
 Find and the Library are one entry: the place to search and browse every kind of content
@@ -678,22 +692,23 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
   (no script) where the browser supports them, and stay still where it does not.
 - **Press feedback** (`press` utility): shrink to 0.96 while held, spring back on release.
 - **Choices**: the chosen mark of a segmented control slides to the new option.
-- **Live effects** (`live`): on a running event's ranking, the Live mark's dot pings, a bar
-  under the title fills toward the next check, moved places slide to their rows (`flip`, 600 ms),
-  scores roll (900 ms) and changed rows flash; the chart's lines draw in, each newest point
-  pulses and a light runs along the forecasts toward the end. The event header's and the Now
-  hero's countdown (`Countdown.svelte`) shows hh:mm:ss under a day left, its digits sliding as
-  they change, and presses harder as the end nears without ever pulsing in size (a beat each
-  second was dizzying at the hero's size): under 6 h ON AIR blinks faster; under 1 h a bar under
-  it drains over the last hour (in the Now hero it replaces the event's progress bar) and
-  slanted stripes slide behind the header or hero (`UrgencyStripes.svelte`); under 10 min the
-  stripes run faster; in the last minute the seconds are drawn large. While the event is on air
-  the Now hero looks like a broadcast: its ON AIR sends waves from the dot beside three level
-  bars, faint notes fall down the lanes behind the text (the `notes` switch, at most 4), and
-  a running thing's progress (`LiveBar.svelte`: the hero, each gacha of Also running) ends in a
-  diamond playhead in `now`; every 2.6 s a light runs along the part gone and the playhead pings
-  as it arrives, out of step from card to card. With the switch off the
-  numbers, the bars and the playhead still update, without motion.
+- **Live effects** (`live`): on a running event's ranking, the Live mark's dot pings, a bar under
+  the title fills toward the next check, moved places slide to their rows (`flip`, 600 ms), scores
+  roll (900 ms) and changed rows flash; the chart's lines draw in, each newest point pulses and a
+  light runs along the forecasts toward the end. The event header's and the Now hero's countdown
+  (`Countdown.svelte`) shows hh:mm:ss under a day left, its digits sliding as they change, and
+  presses harder as the end nears without ever pulsing in size (a beat each second was dizzying at
+  the hero's size): under 6 h ON AIR blinks faster; under 1 h a bar under it drains over the last
+  hour (in the Now hero it replaces the event's progress bar) and slanted stripes slide behind the
+  header or hero (`UrgencyStripes.svelte`); under 10 min the stripes run faster; in the last
+  minute the seconds are drawn large. While the event is on air the Now hero looks like a
+  broadcast: its ON AIR sends waves from the dot beside three level bars, faint notes fall down
+  the lanes behind the text and burst on the progress bar as on the judgment line, on its beat,
+  the `now` one on the playhead as it pings (the `notes` switch, 5 notes, `StrikeNotes.svelte`),
+  and a running thing's progress (`LiveBar.svelte`: the hero, each gacha of Also running) ends in
+  a diamond playhead in `now`; every 2.6 s a light runs along the part gone and the playhead pings
+  as it arrives, out of step from card to card. With the switch off the numbers, the bars and the
+  playhead still update, without motion.
 
 ### Cost rules
 
@@ -1138,5 +1153,7 @@ Neo runs on one origin in Europe behind Cloudflare, so the edge answers almost e
 - A route that starts reading either parameter joins `regionQueryRoutes` or `spoilerQueryRoutes`
   (and the copy in `src/app.html`; a test compares them); in development a route outside the
   lists fails when it reads one.
+- A deploy purges the host's pages by cache tag. A page of the previous build that is still handed
+  out reloads itself past the edge (`#neo-build-skew` in `src/app.html`).
 - Only complete answers are kept: a load or endpoint that renders a fallback for a failed request
   (`optional`, `skipEdgeCache`) or meets an error sends `private, no-store`.
