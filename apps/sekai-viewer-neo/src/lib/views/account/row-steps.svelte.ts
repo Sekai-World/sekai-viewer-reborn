@@ -7,10 +7,10 @@ import { problemKey, problemOf } from "#lib/account/supporter.svelte.js";
  * Whether the focus is nowhere, in `row` or on what holds it, such as the sheet (Safari does not
  * focus a pressed button): never take it from another control.
  */
-export const focusIsFree = (row?: HTMLElement): boolean => {
+export const focusIsFree = (row?: HTMLElement | null): boolean => {
   const focused = document.activeElement;
   if (!focused || focused === document.body) return true;
-  return row !== undefined && (row.contains(focused) || focused.contains(row));
+  return !!row && (row.contains(focused) || focused.contains(row));
 };
 
 export class RowSteps<Step extends string> {

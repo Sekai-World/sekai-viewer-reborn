@@ -19,6 +19,8 @@ vi.mock("#lib/i18n/context.js", () => ({
 const { default: TicketRow } = await import("./TicketRow.svelte");
 const { default: RedeemRow } = await import("./RedeemRow.svelte");
 
+const { focusIsFree } = await import("./row-steps.svelte.js");
+
 const ticket = {
   id: "t1",
   level: 2 as const,
@@ -84,6 +86,7 @@ describe("TicketRow", () => {
     await press("support.ticket.code");
     await screen.findByText("CODE-1");
     await press("support.ticket.use");
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("settings.data.cancel"));
     await press("settings.data.cancel");
     expect(screen.getByText("CODE-1")).toBeTruthy();
     await waitFor(() =>
@@ -91,6 +94,22 @@ describe("TicketRow", () => {
         screen.getByRole("button", { name: "support.ticket.use" })
       )
     );
+  });
+
+  it("bears its row closing before the answer", async () => {
+    let answer: () => void = () => {};
+    supporter.useTicket.mockReturnValue(new Promise<void>((resolve) => (answer = resolve)));
+    const other = document.body.appendChild(document.createElement("button"));
+    const onused = vi.fn();
+    const { unmount } = render(TicketRow, { ticket, onused });
+    await press("support.ticket.use");
+    await press("support.ticket.use");
+    unmount();
+    other.focus();
+    answer();
+    await waitFor(() => expect(onused).toHaveBeenCalled());
+    expect(focusIsFree(null)).toBe(false);
+    other.remove();
   });
 
   it("offers nothing more for a ticket that is gone", async () => {

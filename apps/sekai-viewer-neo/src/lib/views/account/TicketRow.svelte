@@ -63,6 +63,7 @@
       type="button"
       class="press min-h-11 px-4 text-sm font-bold hover:text-hi"
       disabled={busy}
+      data-cancel
       onclick={() => steps.cancel("none")}>{t("settings.data.cancel")}</button
     >
     <Button size="lg" variant="primary" {busy} disabled={busy} onclick={run}>{label}</Button>
@@ -104,7 +105,7 @@
           disabled={busy}
           data-step="code"
           aria-describedby={`${id}-ticket`}
-          onclick={() => (ticket.hasCode ? void steps.show("code") : take())}
+          onclick={() => (ticket.hasCode ? void steps.show("code", "[data-cancel]") : take())}
           >{t(ticket.hasCode ? "support.ticket.newCode" : "support.ticket.code")}</Button
         >
         <Button
@@ -113,7 +114,7 @@
           disabled={busy}
           data-step="use"
           aria-describedby={`${id}-ticket`}
-          onclick={() => steps.show("use")}>{t("support.ticket.use")}</Button
+          onclick={() => steps.show("use", "[data-cancel]")}>{t("support.ticket.use")}</Button
         >
       </div>
     {/if}
