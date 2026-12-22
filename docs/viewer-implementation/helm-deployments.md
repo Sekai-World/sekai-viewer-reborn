@@ -673,7 +673,7 @@ Cloudflare needs, for the Neo host:
    `CLOUDFLARE_API_TOKEN` (Zone › Cache Purge › Purge, for this zone only) and
    `CLOUDFLARE_ZONE_ID`. A failed purge leaves the new version running but fails the sync: Argo CD
    retries it (`syncPolicy.retry`, 5 times by default), then stops syncing and self-healing the
-   whole Application at that revision until a new revision or a manual sync. Create the Secret
+   whole Application as it is until the Application changes (a new image tag counts) or a manual sync. Create the Secret
    before turning the job on (without it each try waits 5 minutes) and keep `retry.limit` low.
    Pages cached by an image older than the host tag carry `neo-pages` only: purge that tag on the
    first deploy with the job.

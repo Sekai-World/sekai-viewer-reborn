@@ -108,10 +108,10 @@ describe("the build-skew script in app.html", () => {
     reload(chunkError);
     reload(chunkError);
     page.url = new URL("https://neo.test/event/jp/150");
-    timers[0].run();
-    expect(page.reloads).toHaveLength(1);
-    // The other page has its own tries.
+    // The other page has its own tries, and does not wait for the first one's.
     expect(reload(chunkError)).toBe(true);
+    expect(page.reloads).toHaveLength(2);
+    timers[0].run();
     expect(page.reloads).toHaveLength(2);
   });
 

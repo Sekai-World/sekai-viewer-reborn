@@ -29,11 +29,11 @@
         };
         // The parameter leaves the address bar before SvelteKit reads the URL.
         if (new RegExp("[?&]" + PARAM + "=").test(location.search)) setParam(null);
-        let waiting = false;
+        let waiting = null;
         window.neoReloadForNewBuild = (reason) => {
           if (!FAILED.test(String((reason && reason.message) || reason))) return false;
-          if (waiting) return true;
           const path = location.pathname;
+          if (waiting === path) return true;
           let tries = 0;
           try {
             const last = JSON.parse(sessionStorage.getItem(KEY) || "null");
@@ -43,7 +43,7 @@
           }
           if (!(tries < (window.neoStarted ? 1 : DELAYS.length))) return false;
           const reload = () => {
-            waiting = false;
+            if (waiting === path) waiting = null;
             if (location.pathname !== path) return;
             try {
               // Without storage nothing would stop the reloads.
@@ -57,7 +57,7 @@
             setParam(Date.now().toString(36));
             location.reload();
           };
-          waiting = true;
+          waiting = path;
           if (DELAYS[tries] === 0) reload();
           else setTimeout(reload, DELAYS[tries]);
           return true;
