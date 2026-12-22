@@ -113,7 +113,9 @@ export type PickRow = {
   readonly title: string;
   readonly assetBundleName: string | null;
   readonly unit: UnitCode | null;
-  readonly level: PickLevel | null;
+  readonly level: number | null;
+  /** The level carries the plus marker (29+). */
+  readonly plus: boolean;
   /** Song time in seconds. */
   readonly musicTime: number;
   readonly score: number;
@@ -161,7 +163,8 @@ export const loadPickRows = async (
       title: song.title,
       assetBundleName: song.assetBundleName,
       unit: song.unit,
-      level: song.levels[request.difficulty] ?? null,
+      level: song.levels[request.difficulty]?.level ?? null,
+      plus: song.levels[request.difficulty]?.plus ?? false,
       musicTime: meta.musicTime,
       score,
       points

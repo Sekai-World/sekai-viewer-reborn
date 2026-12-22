@@ -405,7 +405,9 @@
                           class="px-1 font-bold text-white"
                           style:background={musicDifficultyColors[shownDifficulty]}
                           >{shownDifficulty.slice(0, 2).toUpperCase()}
-                          {row.level === null ? "" : formatMusicLevel(row.level)}</span
+                          {row.level === null
+                            ? ""
+                            : formatMusicLevel({ level: row.level, plus: row.plus })}</span
                         >
                         {formatDuration(row.musicTime)}
                       </span>

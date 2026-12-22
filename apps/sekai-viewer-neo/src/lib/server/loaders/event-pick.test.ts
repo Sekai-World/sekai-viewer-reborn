@@ -125,7 +125,8 @@ describe("loadPickRows", () => {
           title: "Song 1",
           assetBundleName: "jacket_1",
           unit: "piapro",
-          level: { level: 31, plus: true },
+          level: 31,
+          plus: true,
           musicTime: 101,
           score: 40_000,
           points: 510
@@ -136,6 +137,7 @@ describe("loadPickRows", () => {
           assetBundleName: "jacket_4",
           unit: null,
           level: null,
+          plus: false,
           musicTime: 104,
           score: 40_000,
           points: 610
