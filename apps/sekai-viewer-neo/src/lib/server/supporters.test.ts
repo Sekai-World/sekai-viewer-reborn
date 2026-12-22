@@ -63,6 +63,19 @@ describe("loadTopSupporters", () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
+  it("waits for a new list when the last one is old, and keeps that when the read fails", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { loadTopSupporters } = await fresh();
+    const fetcher = respond(tops("Miku"), tops("Rin"), answer({}, 500));
+    await loadTopSupporters(fetcher);
+    vi.setSystemTime(Date.now() + 3_600_000);
+    expect((await loadTopSupporters(fetcher))[0]?.name).toBe("Rin");
+    vi.setSystemTime(Date.now() + 3_600_000);
+    expect((await loadTopSupporters(fetcher))[0]?.name).toBe("Rin");
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(skipEdgeCache).not.toHaveBeenCalled();
+  });
+
   it("asks a failing sekai-api again only after 30 s, and stays at the edge", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const { loadTopSupporters } = await fresh();

@@ -289,13 +289,16 @@ class SupporterState {
 
   /** Takes the visitor off the public supporters, or puts them back. */
   async setHidden(hidden: boolean): Promise<void> {
-    const now = await this.as((token) => api.setHidden(token, hidden)).catch((error: unknown) => {
-      // It may have been done with the answer lost.
-      if (problemOf(error) === "") void this.loadLinks();
-      throw error;
-    });
-    this.#marks += 1;
-    if (this.links) this.links = { ...this.links, hidden: now };
+    try {
+      const now = await this.as((token) => api.setHidden(token, hidden));
+      this.#marks += 1;
+      if (this.links) this.links = { ...this.links, hidden: now };
+    } catch (error) {
+      if (problemOf(error) !== "") throw error;
+      // It may have been done with the answer lost; asking again would then undo it.
+      await this.loadLinks();
+      if (this.linksFailed || this.links?.hidden !== hidden) throw error;
+    }
   }
 
   async unlink(provider: LinkProvider): Promise<void> {

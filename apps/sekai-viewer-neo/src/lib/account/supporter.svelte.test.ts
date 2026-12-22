@@ -201,14 +201,18 @@ describe("links", () => {
     expect(supporter.links?.hidden).toBe(false);
   });
 
-  it("are read again when the answer to a hide is lost", async () => {
+  it("say whether a hide was done when its answer is lost", async () => {
     answers["PUT /api/account/supporter-list"] = { status: 502 };
     const { supporter } = await fresh();
     supporter.follow(who());
     await supporter.loadLinks();
-    answers["GET /api/account/links"] = { body: { ...allLinks, hidden: true } };
     await expect(supporter.setHidden(true)).rejects.toThrow();
-    await vi.waitFor(() => expect(supporter.links?.hidden).toBe(true));
+    expect(supporter.links?.hidden).toBe(false);
+    answers["GET /api/account/links"] = { body: { ...allLinks, hidden: true } };
+    await supporter.setHidden(true);
+    expect(supporter.links?.hidden).toBe(true);
+    answers["GET /api/account/links"] = { status: 502 };
+    await expect(supporter.setHidden(true)).rejects.toThrow();
   });
 
   it("pass on why a code was refused", async () => {

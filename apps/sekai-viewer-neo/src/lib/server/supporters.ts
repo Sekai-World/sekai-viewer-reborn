@@ -12,7 +12,7 @@ import { payloadOf, sekaiApiBase } from "./sekai-api.js";
 const TTL_MS = 300_000;
 const RETRY_MS = 30_000;
 const TIMEOUT_MS = 5_000;
-/** How long Now waits for the first list, which comes with its HTML so that nothing moves. */
+/** How long Now, whose HTML carries the list, waits for the first one or one in an old one's place. */
 const PAGE_WAIT_MS = 300;
 
 /** The last list read, null before the first. */
@@ -64,9 +64,11 @@ export const loadSupporters = async (
  */
 export const loadTopSupporters = async (fetcher: typeof fetch = fetch): Promise<Supporter[]> => {
   if (!supportersEnabled()) return [];
-  if (Date.now() >= readAgainAt) {
+  const due = Date.now() - readAgainAt;
+  if (due >= 0) {
     const refreshed = refresh(fetcher);
-    if (last === null) {
+    // An old list, after a time without visitors, may still name someone who left it.
+    if (last === null || due > TTL_MS) {
       await Promise.race([refreshed, new Promise((done) => setTimeout(done, PAGE_WAIT_MS))]);
     }
   }

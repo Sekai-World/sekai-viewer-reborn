@@ -121,5 +121,11 @@ describe("MySupportLayer", () => {
     expect(toggle.getAttribute("aria-checked")).toBe("true");
     await screen.findByText("support.ticket.problem.other");
     await vi.waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
+
+    // Whether they are on it is not known when that cannot be read.
+    vi.mocked(fetch).mockImplementation(async () => new Response("{}", { status: 502 }));
+    await fireEvent.click(toggle);
+    await button("support.link.retry");
+    expect(screen.queryByRole("switch")).toBeNull();
   });
 });
