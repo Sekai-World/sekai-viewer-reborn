@@ -188,8 +188,9 @@ export class Session {
   async accessToken(): Promise<string | null> {
     const access = this.#access;
     // Another tab may have signed out, or in as someone else, since this token was fetched.
-    if (access && access.signInId === this.signInId()) {
-      if (access.expiresAt - EARLY_REFRESH_MS > this.#deps.now()) return access.token;
+    const usable = access?.signInId === this.signInId();
+    if (access && usable && access.expiresAt - EARLY_REFRESH_MS > this.#deps.now()) {
+      return access.token;
     }
     this.#refreshing ??= this.#refresh().finally(() => {
       this.#refreshing = null;
