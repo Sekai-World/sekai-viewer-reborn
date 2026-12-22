@@ -98,7 +98,7 @@
 {/snippet}
 
 <div bind:this={row}>
-  <Section level={2} title={pollText(poll.title, text().locale)} action={end}>
+  <Section wrap level={2} title={pollText(poll.title, text().locale)} action={end}>
     <RowList>
       {#each poll.options as option (option.id)}
         {@const given = shown[option.id] ?? 0}

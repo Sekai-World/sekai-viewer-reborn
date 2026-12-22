@@ -121,7 +121,8 @@ visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`
 - **Mono** (`font-mono`): JetBrains Mono for numbers, dates, IDs, server codes and meta lines.
 - Section headings carry the `tick-heading` mark (a 5 px `hi` bar): a titled block is always
   `Section` (`meta` for a figure, `action` for a link or hint on the right, `level={2}` above a
-  page's tabs). Settings' headings, which its jump menu focuses, are the one exception.
+  page's tabs, `wrap` for a title that is a sentence, such as a poll's question). Settings'
+  headings, which its jump menu focuses, are the one exception.
 - A text action under a block ("All cards", "Clear filters", "‹ the gacha") takes
   `textLinkClass` (`text-link.ts`); a list's result count closes its toolbar as `ListCount`.
 

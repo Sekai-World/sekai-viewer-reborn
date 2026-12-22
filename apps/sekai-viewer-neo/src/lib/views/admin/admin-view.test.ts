@@ -273,6 +273,7 @@ describe("the admin page", () => {
       fireEvent.input(screen.getByLabelText(label), { target: { value } });
 
     await press("admin.poll.new");
+    expect(document.activeElement).toBe(screen.getByLabelText("admin.poll.title"));
     await type("admin.poll.title", "Q");
     await fireEvent.click(screen.getByRole("radio", { name: "日本語" }));
     await type("admin.poll.title", "問");
@@ -281,13 +282,15 @@ describe("the admin page", () => {
     await fireEvent.input(first!, { target: { value: "One" } });
     expect((await button("admin.poll.save")).hasAttribute("disabled")).toBe(true);
     await fireEvent.input(second!, { target: { value: "Two" } });
-    answers["admin/polls"] = { body: poll };
+    // The list and the new poll come from the same path here.
+    answers["admin/polls"] = { body: { ...poll, polls: [poll] } };
     await press("admin.poll.save");
     await waitFor(() => expect(sent("polls").filter(Boolean)).toHaveLength(1));
     expect(sent("polls").find(Boolean)).toMatchObject({
       title: { en: "Q", ja: "問" },
       options: [{ text: { en: "One" } }, { text: { en: "Two" } }]
     });
+    await waitFor(() => expect(document.activeElement?.textContent).toContain("admin.poll.new"));
   });
 
   it("asks before it deletes a poll, and offers no delete once it has votes", async () => {

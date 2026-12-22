@@ -1,7 +1,7 @@
 <script lang="ts">
   // The form of a poll: one language's texts at a time (English is needed), its times and options.
   import closeIcon from "@iconify-icons/mdi/close";
-  import { untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { adminApi } from "#lib/admin/admin-api.js";
   import Icon from "#lib/components/Icon.svelte";
   import Segmented from "#lib/components/Segmented.svelte";
@@ -13,8 +13,11 @@
   import { fieldClass } from "./field.js";
   import { MAX_OPTIONS, MIN_OPTIONS, formOf, inputOf, newOption } from "./poll-form.js";
 
-  let { poll, ondone, oncancel }: { poll: Poll | null; ondone: () => void; oncancel: () => void } =
-    $props();
+  let {
+    poll,
+    ondone,
+    oncancel
+  }: { poll: Poll | null; ondone: () => unknown; oncancel: () => void } = $props();
   const text = useText();
   const t = (key: string): string => text().t(key);
   const id = $props.id();
@@ -35,6 +38,22 @@
   const steps = new RowSteps<"none" | "delete">("none", () => row);
   const { step, busy, problem } = $derived(steps);
   const other = "support.ticket.problem.other";
+
+  onMount(() => row?.querySelector<HTMLElement>("input[type=text]")?.focus());
+  const optionFields = (): HTMLElement[] => [
+    ...(row?.querySelectorAll<HTMLElement>("fieldset input") ?? [])
+  ];
+  const addOption = async (): Promise<void> => {
+    form.options.push(newOption());
+    await tick();
+    optionFields().at(-1)?.focus();
+  };
+  const removeOption = async (index: number): Promise<void> => {
+    form.options.splice(index, 1);
+    await tick();
+    const fields = optionFields();
+    (fields[index] ?? fields.at(-1))?.focus();
+  };
 
   const save = (event: SubmitEvent): void => {
     event.preventDefault();
@@ -101,14 +120,12 @@
           class="w-11 px-0!"
           aria-label={text().f("admin.poll.removeOption", { number: index + 1 })}
           disabled={busy || option.votes > 0 || form.options.length <= MIN_OPTIONS}
-          onclick={() => form.options.splice(index, 1)}><Icon icon={closeIcon} size={20} /></Button
+          onclick={() => removeOption(index)}><Icon icon={closeIcon} size={20} /></Button
         >
       </div>
     {/each}
     {#if form.options.length < MAX_OPTIONS}
-      <Button size="lg" disabled={busy} onclick={() => form.options.push(newOption())}
-        >{t("admin.poll.addOption")}</Button
-      >
+      <Button size="lg" disabled={busy} onclick={addOption}>{t("admin.poll.addOption")}</Button>
     {/if}
   </fieldset>
   {#if step === "delete"}
