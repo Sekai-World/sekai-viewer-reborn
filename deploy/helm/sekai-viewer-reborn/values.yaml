@@ -351,7 +351,7 @@ apps:
       PUBLIC_OIDC_CLIENT_ID: ""
     envFrom: []
     extraEnv: []
-    # After every sync, a hook job drops this host's pages from Cloudflare's
+    # After every full sync, a hook job drops this host's pages from Cloudflare's
     # cache: cached HTML names the previous build's files. `tag` is the cache
     # tag to purge, neo-pages-<host> for one host or neo-pages for every host
     # of the zone. `secretName` holds CLOUDFLARE_API_TOKEN (permission Zone >

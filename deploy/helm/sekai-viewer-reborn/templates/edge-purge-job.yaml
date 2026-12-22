@@ -4,8 +4,9 @@
 {{- if and $app.enabled $purge.enabled }}
 {{- $name := printf "%s-edge-purge" (include "sekai-viewer-reborn.appName" (list $root $appName) | trunc 52 | trimSuffix "-") }}
 ---
-# Runs after every sync (Argo CD maps these Helm hooks to PostSync), once the new pods are
-# healthy. A failure marks the sync failed and leaves the new version running.
+# Runs after every full sync (Argo CD maps these Helm hooks to PostSync), once the release's
+# pods are healthy. A failure marks the sync failed and leaves the new version running. The
+# script does its own retries (245 s at most).
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -21,7 +22,7 @@ metadata:
     app.kubernetes.io/part-of: {{ include "sekai-viewer-reborn.name" $root | quote }}
     app.kubernetes.io/managed-by: {{ $root.Release.Service | quote }}
 spec:
-  backoffLimit: 1
+  backoffLimit: 0
   activeDeadlineSeconds: 300
   template:
     metadata:

@@ -13,7 +13,8 @@
         // /_app/immutable/ files are gone: loading them fails and the page would stay broken.
         // Reload it, with a `fresh` parameter no cached page has, so the edge asks the origin
         // (src/lib/server/page-cache.ts keeps such an answer off the edge). While a rollout still
-        // mixes two builds that can fail again: try twice more, later, then leave the page.
+        // mixes two builds that can fail again: a page that never started tries twice more, later. One
+        // in use (`neoStarted`, set by the root layout) is never reloaded after a wait.
         // src/hooks.client.ts calls this for a failure SvelteKit catches itself.
         const KEY = "neo_build_reload";
         const PARAM = "fresh";
@@ -40,7 +41,7 @@
           } catch {
             return false;
           }
-          if (!(tries < DELAYS.length)) return false;
+          if (!(tries < (window.neoStarted ? 1 : DELAYS.length))) return false;
           const reload = () => {
             waiting = false;
             if (location.pathname !== path) return;

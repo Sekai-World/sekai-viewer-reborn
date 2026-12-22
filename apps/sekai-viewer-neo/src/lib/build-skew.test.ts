@@ -15,7 +15,8 @@ describe("the build-skew script in app.html", () => {
     const listeners: Record<string, (event: { reason: unknown }) => void> = {};
     const timers: { run: () => void; delay: number }[] = [];
     const page = { reloads: [] as string[], url: new URL(href), storage: true };
-    const window: { neoReloadForNewBuild?: (reason: unknown) => boolean } = {};
+    const window: { neoReloadForNewBuild?: (reason: unknown) => boolean; neoStarted?: boolean } =
+      {};
     runInNewContext(script, {
       window,
       URL,
@@ -50,7 +51,7 @@ describe("the build-skew script in app.html", () => {
       addEventListener: (type: string, listener: (event: { reason: unknown }) => void) =>
         (listeners[type] = listener)
     });
-    return { reload: window.neoReloadForNewBuild!, listeners, page, timers };
+    return { reload: window.neoReloadForNewBuild!, window, listeners, page, timers };
   };
 
   const chunkError = new TypeError(
@@ -88,6 +89,18 @@ describe("the build-skew script in app.html", () => {
     now.value += 61_000;
     expect(reload(chunkError)).toBe(true);
     expect(page.reloads).toHaveLength(4);
+  });
+
+  it("reloads a page in use once a minute, never after a wait", () => {
+    const now = { value: 1_000_000 };
+    const { reload, window, page, timers } = setup(now);
+    window.neoStarted = true;
+    expect(reload(chunkError)).toBe(true);
+    expect(reload(chunkError)).toBe(false);
+    now.value += 61_000;
+    expect(reload(chunkError)).toBe(true);
+    expect(page.reloads).toHaveLength(2);
+    expect(timers).toHaveLength(0);
   });
 
   it("does not reload another page the visitor opened meanwhile", () => {
