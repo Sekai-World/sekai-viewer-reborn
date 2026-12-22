@@ -68,8 +68,7 @@
               Date.parse(action.at),
               text().locale,
               displayTimeZone.current
-            )}{#if action.name}
-              · {action.name}{/if}</span
+            )}{action.name ? ` · ${action.name}` : ""}</span
           >
         </span>
         <span class="text-xs wrap-break-word text-muted">{factsOf(action.details)}</span>

@@ -20,7 +20,7 @@
 
 <div class="flex items-center gap-3">
   <span {id} class="min-w-0 flex-1 font-mono text-base font-bold break-all select-all">{code}</span>
-  <Button size="lg" aria-describedby={id} onclick={copy}
+  <Button size="lg" data-copy aria-describedby={id} onclick={copy}
     ><span aria-live="polite"
       >{text().t(
         copied === "yes" ? "share.copied" : copied === "no" ? "share.copy" : "share.copyFailed"

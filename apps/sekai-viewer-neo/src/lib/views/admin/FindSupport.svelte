@@ -8,8 +8,9 @@
   import MemberRow from "./MemberRow.svelte";
   import SupportTicketRow from "./SupportTicketRow.svelte";
   import { fieldClass } from "./field.js";
+  import type { TicketChanges } from "./ticket-changes.svelte.js";
 
-  let { onchanged }: { onchanged: () => void } = $props();
+  let { changes, onchanged }: { changes: TicketChanges; onchanged: () => void } = $props();
   const text = useText();
   const t = (key: string): string => text().t(key);
   const id = $props.id();
@@ -22,10 +23,14 @@
 
   const find = (event: SubmitEvent): void => {
     event.preventDefault();
+    // The rows do not name the payer: never leave them under another query.
+    found = null;
     const ask = async (): Promise<void> => {
       found = await adminApi.find(query.trim());
     };
-    void steps.run(ask, () => {}, { other: "support.ticket.problem.other" });
+    // The button was disabled meanwhile.
+    const done = (): Promise<void> => steps.show("none", "input:focus, [type=submit]");
+    void steps.run(ask, done, { other: "support.ticket.problem.other" });
   };
 </script>
 
@@ -70,6 +75,6 @@
     <MemberRow {member} {onchanged} />
   {/each}
   {#each found?.tickets ?? [] as ticket (ticket.id)}
-    <SupportTicketRow {ticket} {onchanged} />
+    <SupportTicketRow {ticket} {changes} {onchanged} />
   {/each}
 </RowList>

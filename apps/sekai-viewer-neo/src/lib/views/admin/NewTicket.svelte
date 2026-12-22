@@ -33,12 +33,19 @@
     event.preventDefault();
     if (days === null) return;
     const ticket = { level: Number(level) as SupporterLevel, days, note: note.trim() };
+    // The code of the ticket before must not pass for this one's.
+    code = "";
     const ask = async (): Promise<void> => {
-      code = await adminApi.issue(ticket);
+      try {
+        code = await adminApi.issue(ticket);
+      } finally {
+        // Also after a failure: only the answer may have been lost.
+        onchanged();
+      }
     };
-    const done = (): void => {
+    const done = (): Promise<void> => {
       note = "";
-      onchanged();
+      return steps.show("none", "[data-copy]");
     };
     void steps.run(ask, done, { other: "support.ticket.problem.other" });
   };
@@ -56,7 +63,9 @@
       />
       <div class="flex gap-3">
         <div class="flex w-24 shrink-0 flex-col gap-1">
-          <label for={`${id}-days`} class="text-xs font-bold">{t("admin.days")}</label>
+          <label for={`${id}-days`} class="text-xs font-bold"
+            >{text().f("admin.days", { max: MAX_DAYS })}</label
+          >
           <input
             id={`${id}-days`}
             class={[fieldClass, "font-mono"]}

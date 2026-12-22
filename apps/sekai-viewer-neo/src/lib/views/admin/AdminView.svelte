@@ -1,6 +1,7 @@
 <script lang="ts">
   // Admin (DESIGN.md › Admin): the codes that never arrived, finding and ending support, a ticket
   // made by hand and the record. sekai-api answers the first question only to an admin.
+  import { untrack } from "svelte";
   import { account } from "#lib/account/account.svelte.js";
   import { problemOf } from "#lib/account/supporter.svelte.js";
   import { adminApi, type AdminTicket } from "#lib/admin/admin-api.js";
@@ -14,6 +15,7 @@
   import Records from "./Records.svelte";
   import Retry from "./Retry.svelte";
   import SupportTicketRow from "./SupportTicketRow.svelte";
+  import { TicketChanges } from "./ticket-changes.svelte.js";
 
   const text = useText();
   const t = (key: string): string => text().t(key);
@@ -24,12 +26,14 @@
   /** Goes up with every change made here: the record is read again. */
   let changes = $state(0);
   const changed = (): void => void (changes += 1);
+  const ticketChanges = new TicketChanges();
 
   let asked = 0;
   const load = async (): Promise<void> => {
     const turn = ++asked;
     problem = null;
     undelivered = null;
+    ticketChanges.clear();
     try {
       const tickets = await adminApi.undelivered();
       if (turn === asked) undelivered = tickets;
@@ -39,7 +43,7 @@
   };
   const sub = $derived(account.profile?.sub);
   $effect(() => {
-    if (sub) void load();
+    if (sub) untrack(() => void load());
   });
 </script>
 
@@ -58,12 +62,14 @@
       <Section title={t("admin.undelivered")}>
         <RowList>
           {#each undelivered as ticket (ticket.id)}
-            <SupportTicketRow {ticket} onchanged={changed} />
+            <SupportTicketRow {ticket} changes={ticketChanges} onchanged={changed} />
           {/each}
         </RowList>
       </Section>
     {/if}
-    <Section title={t("admin.find")}><FindSupport onchanged={changed} /></Section>
+    <Section title={t("admin.find")}
+      ><FindSupport changes={ticketChanges} onchanged={changed} /></Section
+    >
     <Section title={t("admin.newTicket")}><NewTicket onchanged={changed} /></Section>
     <Section title={t("admin.records")}><Records {changes} /></Section>
   {/if}
