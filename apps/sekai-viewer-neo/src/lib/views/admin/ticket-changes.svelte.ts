@@ -18,6 +18,8 @@ export class TicketChanges {
   }
 
   setCode(id: string, code: string): void {
+    // The answer can come after the ticket was taken back in the other row.
+    if (this.of(id).revoked) return;
     this.#changes.set(id, { revoked: false, code });
   }
 

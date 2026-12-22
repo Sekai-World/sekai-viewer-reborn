@@ -210,6 +210,21 @@ describe("the admin page", () => {
     expect(document.activeElement?.textContent).toContain("state.revoked");
   });
 
+  it("drops a code once its ticket is found used", async () => {
+    answers["admin/support/find"] = { body: { tickets: [ticket("t1")], members: [] } };
+    answers["admin/tickets/t1/code"] = { body: { code: "CODE-1" } };
+    render(AdminView);
+    await find("a@b.test");
+    await press("support.ticket.newCode");
+    await screen.findByText("CODE-1");
+    answers["admin/support/find"] = {
+      body: { tickets: [ticket("t1", { state: "used" })], members: [] }
+    };
+    await find("a@b.test");
+    await screen.findByText(/state\.used/);
+    expect(screen.queryByText("CODE-1")).toBeNull();
+  });
+
   it("clears what it found when the next search fails", async () => {
     answers["admin/support/find"] = { body: { tickets: [ticket("t1")], members: [] } };
     render(AdminView);

@@ -24,13 +24,15 @@
     formatDate(Date.parse(time), text().locale, displayTimeZone.current);
 
   let row = $state<HTMLElement>();
-  const { code, revoked } = $derived(changes.of(ticket.id));
+  const { code: made, revoked } = $derived(changes.of(ticket.id));
   /** It was used or taken back elsewhere since it was read. */
   let gone = $state(false);
   const steps = new RowSteps<"none" | "code" | "revoke">("none", () => row);
   const { step, busy, problem } = $derived(steps);
 
   const current = $derived(revoked ? "revoked" : ticket.state);
+  /** The code made here, while the ticket can still be used. */
+  const code = $derived(current === "unused" && !gone ? made : "");
   const source = $derived(
     ticket.source === "manual"
       ? t("admin.ticket.manual")
