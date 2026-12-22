@@ -680,8 +680,13 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
   second was dizzying at the hero's size): under 6 h ON AIR blinks faster; under 1 h a bar under
   it drains over the last hour (in the Now hero it replaces the event's progress bar) and
   slanted stripes slide behind the header or hero (`UrgencyStripes.svelte`); under 10 min the
-  stripes run faster; in the last minute the seconds are drawn large. With the switch off the
-  numbers and the bar still update, without motion.
+  stripes run faster; in the last minute the seconds are drawn large. While the event is on air
+  the Now hero looks like a broadcast: its ON AIR sends waves from the dot beside three level
+  bars, faint notes fall down the lanes behind the text (the `notes` switch, at most 4), and
+  a running thing's progress (`LiveBar.svelte`: the hero, each gacha of Also running) ends in a
+  diamond playhead in `now`; every 2.6 s a light runs along the part gone and the playhead pings
+  as it arrives, out of step from card to card. With the switch off the
+  numbers, the bars and the playhead still update, without motion.
 
 ### Cost rules
 
@@ -988,6 +993,8 @@ follows the account (`src/lib/account`). Without them nothing of this shows.
   to register). Signed in: the name, one line for the sync (Syncing…, Synced at 12:34, or
   "Couldn't sync · Retry", which makes the block a retry button) and "Sign out". A sign-in that
   comes back without one says so on the row once. No header entry.
+- Keycloak's pages wear Sekai Viewer's look (the `sekai-viewer` theme in `sekai-k3s-infra`, which
+  copies the default palette above: change both). Sign-in passes Neo's language on (`ui_locales`).
 - Passkeys: Keycloak's sign-in page takes a passkey or the password. While signed in, Settings'
   Account group has a second row, "My passkeys" (`PasskeysRow.svelte`), to Keycloak's own page
   for adding and removing them, which links back to the page the visitor left. Not in Me.
