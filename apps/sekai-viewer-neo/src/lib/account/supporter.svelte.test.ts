@@ -235,6 +235,70 @@ describe("links", () => {
   });
 });
 
+describe("tickets", () => {
+  const ticket = (id: string) => ({ id, level: 2, days: 31, expiresAt: until, hasCode: false });
+  const ids = (tickets: readonly { id: string }[] | null) => tickets?.map((each) => each.id);
+  const signedIn = async () => {
+    answers["GET /api/account/tickets"] = { body: { tickets: [ticket("a"), ticket("b")] } };
+    const { supporter } = await fresh();
+    supporter.follow(who());
+    await supporter.loadTickets();
+    return supporter;
+  };
+
+  it("are read, used and dropped with the sign-in", async () => {
+    answers["POST /api/account/tickets/a/use"] = { body: { ...running, level: 3 } };
+    const supporter = await signedIn();
+    expect(ids(supporter.tickets)).toEqual(["a", "b"]);
+    await supporter.useTicket("a");
+    expect(ids(supporter.tickets)).toEqual(["b"]);
+    expect(supporter.level).toBe(3);
+    supporter.leave();
+    expect(supporter.tickets).toBeNull();
+  });
+
+  it("give a code to pass on", async () => {
+    answers["POST /api/account/tickets/b/code"] = { body: { code: "7K3M-9QXA-2B4C-HJ5T" } };
+    const supporter = await signedIn();
+    await expect(supporter.ticketCode("b")).resolves.toBe("7K3M-9QXA-2B4C-HJ5T");
+    expect(supporter.tickets?.map((each) => each.hasCode)).toEqual([false, true]);
+    answers["POST /api/account/tickets/b/code"] = { body: {} };
+    await expect(supporter.ticketCode("b")).rejects.toThrow();
+  });
+
+  it("are read again after a code was redeemed or an account linked", async () => {
+    answers["POST /api/account/tickets/redeem"] = { body: { ...running, level: 1 } };
+    answers["POST /api/account/links/kofi"] = { body: running };
+    const supporter = await signedIn();
+    answers["GET /api/account/tickets"] = { body: { tickets: [] } };
+    await supporter.redeem("x");
+    expect(supporter.level).toBe(1);
+    await vi.waitFor(() => expect(supporter.tickets).toEqual([]));
+    answers["GET /api/account/tickets"] = { body: { tickets: [ticket("c")] } };
+    await supporter.finishCode("kofi", "123456");
+    await vi.waitFor(() => expect(ids(supporter.tickets)).toEqual(["c"]));
+  });
+
+  it("drop an answer asked for before one was used", async () => {
+    answers["POST /api/account/tickets/a/use"] = { body: running };
+    const supporter = await signedIn();
+    const old = hold("GET /api/account/tickets");
+    const loading = supporter.loadTickets();
+    await supporter.useTicket("a");
+    old({ body: { tickets: [ticket("a"), ticket("b")] } });
+    await loading;
+    expect(ids(supporter.tickets)).toEqual(["b"]);
+  });
+
+  it("say when they cannot be read", async () => {
+    const supporter = await signedIn();
+    answers["GET /api/account/tickets"] = { status: 502 };
+    await supporter.loadTickets();
+    expect(supporter.ticketsFailed).toBe(true);
+    expect(ids(supporter.tickets)).toEqual(["a", "b"]);
+  });
+});
+
 describe("Patreon", () => {
   const redirectUri = `${window.location.origin}/link/patreon`;
 
