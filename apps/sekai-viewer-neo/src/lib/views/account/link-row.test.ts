@@ -41,13 +41,40 @@ describe("LinkRow", () => {
     const code = await screen.findByLabelText("support.link.code");
     expect(screen.getByText("support.link.sent.kofi")).toBeTruthy();
     supporter.finishCode.mockRejectedValueOnce(new Error("INVALID_LINK_CODE"));
-    await fireEvent.input(code, { target: { value: "123456" } });
+    const link6 = screen.getByRole<HTMLButtonElement>("button", { name: "support.link" });
+    await fireEvent.input(code, { target: { value: "12345" } });
+    expect(link6.disabled).toBe(true);
+    await fireEvent.input(code, { target: { value: " 123 ４５6" } });
+    link6.focus();
     await press("support.link");
     expect((await screen.findByRole("alert")).textContent).toBe("problem INVALID_LINK_CODE");
+    await waitFor(() => expect(document.activeElement).toBe(link6));
+    expect(code.getAttribute("aria-invalid")).toBe("true");
     await press("support.link");
     const link = await screen.findByRole("button", { name: "support.link Ko-fi" });
     await waitFor(() => expect(document.activeElement).toBe(link));
     expect(supporter.finishCode).toHaveBeenLastCalledWith("kofi", "123456");
+  });
+
+  it("asks for a new code from an empty field, one request at a time", async () => {
+    render(LinkRow, { provider: "afdian", linked: false });
+    await press("support.link support.afdian");
+    const order = screen.getByLabelText("support.link.order");
+    await fireEvent.input(order, { target: { value: "2026" } });
+    let sent: () => void = () => {};
+    supporter.sendCode.mockReturnValueOnce(new Promise<void>((resolve) => (sent = resolve)));
+    const form = order.closest("form") as HTMLFormElement;
+    await fireEvent.submit(form);
+    await fireEvent.submit(form);
+    expect(supporter.sendCode).toHaveBeenCalledTimes(1);
+    sent();
+    await fireEvent.input(await screen.findByLabelText("support.link.code"), {
+      target: { value: "123456" }
+    });
+    await press("support.link.again");
+    await press("support.link.send");
+    const code = await screen.findByLabelText<HTMLInputElement>("support.link.code");
+    expect(code.value).toBe("");
   });
 
   it("goes to Patreon from the page in view", async () => {

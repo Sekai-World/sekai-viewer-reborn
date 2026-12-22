@@ -99,7 +99,7 @@ export const levelOfTier = (
   tier: { readonly title: string | null; readonly amountCents: number; readonly tips?: boolean }
 ): SupporterLevel | null => {
   if (tier.tips || tier.title === null) return null;
-  if (site === "Ko-fi") return KOFI_TIERS.get(tier.title) ?? 1;
+  if (site === "Ko-fi") return KOFI_TIERS.get(tier.title.trim()) ?? 1;
   const from = site === "afdian" ? CNY_FEN_FROM : USD_CENTS_FROM;
   const level = tier.amountCents > 0 ? from.filter((each) => tier.amountCents >= each).length : 0;
   return isSupporterLevel(level) ? level : null;

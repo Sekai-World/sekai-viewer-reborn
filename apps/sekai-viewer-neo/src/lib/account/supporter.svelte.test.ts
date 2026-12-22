@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { jwt } from "#lib/test/jwt.js";
 
 vi.mock("$app/env", () => ({ browser: true, dev: false }));
 
@@ -39,6 +40,19 @@ beforeEach(() => {
   });
   vi.stubGlobal("fetch", fetch);
 });
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+/** Makes `call` wait for its answer; the result gives it. */
+const hold = (call: string): ((answer: Answer) => void) => {
+  let release: (answer: Answer) => void = () => {};
+  const held = new Promise<Answer>((resolve) => (release = resolve));
+  answers[call] = () => held;
+  return release;
+};
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 describe("entitlements", () => {
   it("are read on sign-in, saved for the head script and dropped on sign-out", async () => {
@@ -105,6 +119,19 @@ describe("entitlements", () => {
   });
 });
 
+describe("a token of someone else", () => {
+  it("is never used for the account followed", async () => {
+    const { supporter } = await fresh();
+    supporter.follow({ sub: "u2", token: async () => jwt({ sub: "u1" }) });
+    await expect(supporter.unlink("patreon")).rejects.toThrow();
+    await settle();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(saved()).toBeNull();
+    supporter.follow({ sub: "u1", token: async () => jwt({ sub: "u1" }) });
+    await vi.waitFor(() => expect(supporter.level).toBe(2));
+  });
+});
+
 describe("links", () => {
   it("are read, and say when they cannot be", async () => {
     const { supporter } = await fresh();
@@ -167,6 +194,38 @@ describe("links", () => {
     expect(adFree()).toBe(false);
   });
 
+  it("win over a read asked for while they were made", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { supporter } = await fresh();
+    supporter.follow(who());
+    await vi.waitFor(() => expect(supporter.level).toBe(2));
+    const linked = hold("POST /api/account/links/kofi");
+    const linking = supporter.finishCode("kofi", "123456");
+    vi.setSystemTime(Date.now() + 6 * 60_000);
+    answers["GET /api/account/entitlements"] = { body: none };
+    await supporter.refresh();
+    expect(supporter.level).toBeNull();
+    linked({ body: { ...running, level: 4 } });
+    await linking;
+    expect(supporter.level).toBe(4);
+    expect(adFree()).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it("are asked for again when one was removed meanwhile", async () => {
+    answers["DELETE /api/account/links/patreon"] = { status: 204 };
+    const { supporter } = await fresh();
+    supporter.follow(who());
+    const old = hold("GET /api/account/links");
+    const loading = supporter.loadLinks();
+    await vi.waitFor(() => expect(calls("GET /api/account/links")).toHaveLength(1));
+    await supporter.unlink("patreon");
+    answers["GET /api/account/links"] = { body: { ...allLinks, links: [] } };
+    old({ body: allLinks });
+    await loading;
+    expect(supporter.links?.linked).toEqual([]);
+  });
+
   it("ask nothing without a token", async () => {
     const { supporter } = await fresh();
     await expect(supporter.unlink("kofi")).rejects.toThrow();
@@ -184,7 +243,10 @@ describe("Patreon", () => {
     sessionStorage.setItem("neo_link_from", "/library?cat=cards");
     const { supporter } = await fresh();
     supporter.follow(who());
+    answers["GET /api/account/links"] = { body: { ...allLinks, links: [] } };
+    await supporter.loadLinks();
     const from = await supporter.finishPatreon(new URLSearchParams("code=c&state=s"));
+    expect(supporter.links?.linked).toEqual(["patreon"]);
     expect(from).toBe("/library?cat=cards");
     expect(sessionStorage.getItem("neo_link_from")).toBeNull();
     expect(supporter.patreonProblem).toBeNull();
@@ -207,6 +269,29 @@ describe("Patreon", () => {
     expect(supporter.patreonProblem).toBeNull();
     await supporter.finishPatreon(new URLSearchParams());
     expect(supporter.patreonProblem).toBe("");
+  });
+
+  it("takes a refusal of an answer that linked before a reload as linked", async () => {
+    answers["POST /api/account/links/patreon"] = { status: 400, body: { code: "LINK_REFUSED" } };
+    const { supporter } = await fresh();
+    supporter.follow(who());
+    await supporter.finishPatreon(new URLSearchParams("code=c&state=s"));
+    expect(supporter.patreonProblem).toBeNull();
+    answers["GET /api/account/links"] = { body: { ...allLinks, links: [] } };
+    await supporter.finishPatreon(new URLSearchParams("code=c&state=s"));
+    expect(supporter.patreonProblem).toBe("LINK_REFUSED");
+  });
+
+  it("is left for, with the way back kept", async () => {
+    const url = "https://www.patreon.com/oauth2/authorize?state=s";
+    answers["POST /api/account/links/patreon/start"] = { body: { url } };
+    const { supporter } = await fresh();
+    supporter.follow(who());
+    const assign = vi.fn();
+    vi.stubGlobal("window", { location: { origin: window.location.origin, assign } });
+    await supporter.startPatreon("/library?cat=cards");
+    expect(assign).toHaveBeenCalledWith(url);
+    expect(sessionStorage.getItem("neo_link_from")).toBe("/library?cat=cards");
   });
 
   it("refuses to leave for a page that is not Patreon's", async () => {

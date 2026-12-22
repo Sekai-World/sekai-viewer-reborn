@@ -36,13 +36,18 @@
     row?.querySelector<HTMLElement>("input, button")?.focus();
   };
 
-  /** Runs one request at a time, then shows `next`; a failure is said under the row. */
+  /** The code as digits, however it was pasted ("123 456", full-width). */
+  const digits = $derived(code.normalize("NFKC").replace(/\D/g, ""));
+
+  /** Runs one request at a time, then shows `next`; a failure is said under the row, with the
+   *  focus back on the control that asked (it was disabled meanwhile). */
   const run = async (
     ask: () => Promise<void>,
     next: typeof step,
     failed?: string
   ): Promise<void> => {
     if (busy) return;
+    const asked = document.activeElement;
     busy = true;
     problem = null;
     try {
@@ -51,7 +56,9 @@
       problem = failed ?? problemKey(problemOf(error));
     }
     busy = false;
-    if (problem === null) await show(next);
+    if (problem === null) return show(next);
+    await tick();
+    if (asked instanceof HTMLElement && row?.contains(asked)) asked.focus();
   };
 
   const start = (): void => {
@@ -73,7 +80,7 @@
     event.preventDefault();
     if (provider === "patreon") return;
     const site = provider;
-    void run(() => supporter.finishCode(site, code.trim()), "none");
+    void run(() => supporter.finishCode(site, digits), "none");
   };
 
   const unlink = (): void => {
@@ -115,6 +122,8 @@
         inputmode={provider === "kofi" ? "email" : "numeric"}
         autocomplete={provider === "kofi" ? "email" : "off"}
         maxlength={provider === "kofi" ? 254 : 64}
+        aria-invalid={problem !== null}
+        aria-describedby={problem ? `${id}-problem` : undefined}
         bind:value={input}
       />
       <div class="flex gap-2">
@@ -132,14 +141,15 @@
     </form>
   {:else if step === "code"}
     <form class="flex flex-col gap-2" onsubmit={finish} novalidate>
-      <p class="text-sm" role="status">{t(`support.link.sent.${provider}`)}</p>
+      <p id={`${id}-sent`} class="text-sm">{t(`support.link.sent.${provider}`)}</p>
       <label for={`${id}-code`} class="text-xs font-bold">{t("support.link.code")}</label>
       <input
         id={`${id}-code`}
         class={[field, "font-mono"]}
         inputmode="numeric"
         autocomplete="one-time-code"
-        maxlength="6"
+        aria-invalid={problem !== null}
+        aria-describedby={problem ? `${id}-problem` : `${id}-sent`}
         bind:value={code}
       />
       <div class="flex gap-2">
@@ -151,7 +161,7 @@
           variant="primary"
           size="lg"
           {busy}
-          disabled={busy || code.trim().length !== 6}>{t("support.link")}</Button
+          disabled={busy || digits.length !== 6}>{t("support.link")}</Button
         >
       </div>
     </form>
@@ -166,5 +176,7 @@
       >
     </div>
   {/if}
-  {#if problem}<p class="text-xs font-bold text-now" role="alert">{t(problem)}</p>{/if}
+  {#if problem}
+    <p id={`${id}-problem`} class="text-xs font-bold text-now" role="alert">{t(problem)}</p>
+  {/if}
 </li>

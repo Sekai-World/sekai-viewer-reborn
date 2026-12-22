@@ -14,6 +14,7 @@ import {
   type SupporterLevel,
   type SupporterLinks
 } from "#lib/support/entitlements.js";
+import { claimsOf } from "./oidc.js";
 import { SupporterError, supporterApi, type CodeSite } from "./supporter-api.js";
 
 /** The page Patreon sends the visitor back to; sekai-api and Patreon list its URL. */
@@ -37,9 +38,12 @@ class SupporterState {
   patreonProblem = $state<string | null>(null);
   #who: SignedIn | null = null;
   #readAt = -Infinity;
-  /** Answers are taken in the order they were asked for: a late older one is dropped. */
+  /** Reads count from when they were asked for, changes from their answer: a late older one is
+   *  dropped, and a read asked for during a change never undoes it. */
   #asked = 0;
   #taken = 0;
+  /** Goes up whenever a link was made or ended here. */
+  #marks = 0;
 
   /** The level still running, or null. */
   get level(): SupporterLevel | null {
@@ -85,15 +89,21 @@ class SupporterState {
   async #as<T>(ask: (token: string) => Promise<T>): Promise<T> {
     const who = this.#who;
     const token = await who?.token().catch(() => null);
-    if (!who || !token) throw new SupporterError(null);
+    // Another tab may have signed in as someone else since: never act for them here.
+    const sub = token ? claimsOf(token)?.sub : undefined;
+    if (!who || !token || (sub !== undefined && sub !== who.sub)) throw new SupporterError(null);
     const answer = await ask(token);
     if (this.#who !== who) throw new SupporterError(null);
     return answer;
   }
 
-  async #take(ask: (token: string) => Promise<Entitlements>): Promise<void> {
-    const turn = ++this.#asked;
+  async #take(
+    kind: "read" | "change",
+    ask: (token: string) => Promise<Entitlements>
+  ): Promise<void> {
+    const asked = ++this.#asked;
     const entitlements = await this.#as(ask);
+    const turn = kind === "change" ? ++this.#asked : asked;
     if (turn < this.#taken) return;
     this.#taken = turn;
     this.#readAt = Date.now();
@@ -103,21 +113,26 @@ class SupporterState {
   /** Reads the entitlements again unless they were just read; a failure keeps the last ones. */
   async refresh(): Promise<void> {
     if (!this.#who || Date.now() - this.#readAt < FRESH_MS) return;
-    await this.#take(api.entitlements).catch(() => {});
+    await this.#take("read", api.entitlements).catch(() => {});
   }
 
   /** Reads which supporter accounts are linked. */
   async loadLinks(): Promise<void> {
     this.linksFailed = false;
     const who = this.#who;
+    const marks = this.#marks;
     try {
-      this.links = await this.#as(api.links);
+      const links = await this.#as(api.links);
+      // Asked for before a link was made or ended here: ask again.
+      if (marks !== this.#marks) return await this.loadLinks();
+      this.links = links;
     } catch {
       if (this.#who === who) this.linksFailed = true;
     }
   }
 
   #mark(provider: LinkProvider, linked: boolean): void {
+    this.#marks += 1;
     if (!this.links) return;
     const others = this.links.linked.filter((each) => each !== provider);
     this.links = { ...this.links, linked: linked ? [...others, provider] : others };
@@ -146,10 +161,17 @@ class SupporterState {
     if (code && state) {
       const redirectUri = window.location.origin + PATREON_RETURN_PATH;
       try {
-        await this.#take((token) => api.finishPatreon(token, { code, state, redirectUri }));
+        await this.#take("change", (token) =>
+          api.finishPatreon(token, { code, state, redirectUri })
+        );
         this.#mark("patreon", true);
       } catch (error) {
-        this.patreonProblem = problemOf(error);
+        const problem = problemOf(error);
+        // A reload sends the same answer twice, which Patreon refuses though the first linked.
+        if (problem === "LINK_REFUSED") await this.loadLinks();
+        const linked = problem === "LINK_REFUSED" && this.links?.linked.includes("patreon");
+        if (linked) await this.refresh();
+        else this.patreonProblem = problem;
       }
     } else if (query.get("error") !== "access_denied") {
       this.patreonProblem = "";
@@ -172,7 +194,7 @@ class SupporterState {
 
   /** Links the account the code was sent to. */
   async finishCode(provider: CodeSite, code: string): Promise<void> {
-    await this.#take((token) => api.finishCode(token, provider, code));
+    await this.#take("change", (token) => api.finishCode(token, provider, code));
     this.#mark(provider, true);
   }
 

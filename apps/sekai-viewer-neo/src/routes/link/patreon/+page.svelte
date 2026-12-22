@@ -1,7 +1,7 @@
 <script lang="ts">
   // Where Patreon sends a visitor back after they agreed (or not) to link it (DESIGN.md › My
   // support): finishes the link, then returns to the page they left, with My support open.
-  import { onMount, tick } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import { account } from "#lib/account/account.svelte.js";
   import { supporter } from "#lib/account/supporter.svelte.js";
   import { useText } from "#lib/i18n/context.js";
@@ -10,16 +10,25 @@
 
   const text = useText();
 
-  onMount(async () => {
+  let left = false;
+  onDestroy(() => {
+    left = true;
+  });
+
+  const finish = async (): Promise<void> => {
     const query = new URLSearchParams(window.location.search);
     // The layout, mounted after its page, starts the account.
     await tick();
-    await account.start();
+    // Without the account the link fails, which My support says.
+    await account.start().catch(() => {});
     const from = await supporter.finishPatreon(query);
+    // The visitor may have gone elsewhere meanwhile: leave them there.
+    if (left) return;
     // Replaces this entry, so neither Back nor the history leads to Patreon's answer.
-    await goToView(from, { replaceState: true });
+    await goToView(from, { replace: true });
     openLayer("supporter");
-  });
+  };
+  onMount(() => void finish());
 </script>
 
 <svelte:head

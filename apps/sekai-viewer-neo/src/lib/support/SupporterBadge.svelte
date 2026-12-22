@@ -3,7 +3,11 @@
   import { useText } from "#lib/i18n/context.js";
   import type { SupporterLevel } from "./entitlements.js";
 
-  let { level, size = 18 }: { level: SupporterLevel; size?: number } = $props();
+  let {
+    level,
+    size = 18,
+    decorative = false
+  }: { level: SupporterLevel; size?: number; decorative?: boolean } = $props();
   const text = useText();
 </script>
 
@@ -13,8 +17,9 @@
   height={size}
   class="shrink-0"
   style:color={`var(--supporter-${level})`}
-  role="img"
-  aria-label={text().f("support.badge", { level })}
+  role={decorative ? undefined : "img"}
+  aria-hidden={decorative}
+  aria-label={decorative ? undefined : text().f("support.badge", { level })}
 >
   <path fill="currentColor" d="M12 0 22 6v12l-10 6L2 18V6z" />
   <path class="fill-surf" opacity=".22" d="M12 0 22 6l-10 6L2 6z" />
