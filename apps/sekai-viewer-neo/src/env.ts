@@ -15,12 +15,9 @@ const envFlag = (input: string | undefined): string => {
 // are built in the browser too, so their base is required when the server starts.
 export const variables = defineEnvVars({
   SEKAI_MASTER_API_BASE_URL: { schema: envUrl() },
-  // sekai-api (ranking borders of events); unset shows the ranking as unavailable
+  // sekai-api (ranking borders of events, Patreon and Ko-fi supporters); unset shows the ranking
+  // as unavailable and leaves those supporters out
   SEKAI_API_BASE_URL: { schema: envUrl() },
-  // Patreon API v2 creator access token and campaign id for the supporters on /support; unset
-  // leaves the list out. Server-only: the token can read members' emails.
-  PATREON_ACCESS_TOKEN: { schema: (input) => input ?? "" },
-  PATREON_CAMPAIGN_ID: { schema: (input) => input ?? "" },
   // 爱发电 (afdian) creator user id and API token (afdian.com/dashboard/dev) for its supporters on
   // /support; unset leaves them out. Server-only: the token can read orders with addresses.
   AFDIAN_USER_ID: { schema: (input) => input ?? "" },

@@ -554,14 +554,14 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   (`PUBLIC_PATREON_URL`, `PUBLIC_KOFI_URL`, `PUBLIC_AFDIAN_URL`: only the provider's own https link, otherwise the
   section is left out), then the supporters, then following on X and contributing on GitHub;
   every link opens a new window. Me ends with a row to `/support`.
-- The supporters come from the Patreon API v2 (`campaigns/{id}/members`, read by the server with
-  the creator token, `src/lib/server/patreon.ts`): paying members with a shown name, grouped by
-  their highest tier (highest first, names sorted), a member outside any tier last without a
-  heading. Read at most once an hour per server; a failed read keeps the last list. Ko-fi
-  supporters follow when Ko-fi is linked: Ko-fi only sends a webhook per payment, so sekai-api
+- The supporters of Patreon come from sekai-api, which reads its member list each hour
+  (`GET /supporters/patreon`, `src/lib/server/patreon.ts`): paying members with a shown name,
+  grouped by their highest tier (highest first, names sorted), a member outside any tier last
+  without a heading. Read when Patreon is linked, at most every five minutes per server; a failed
+  read keeps the last list. Ko-fi supporters follow when Ko-fi is linked: Ko-fi only sends a webhook per payment, so sekai-api
   stores them and serves `GET /supporters/kofi` (`src/lib/server/kofi.ts`): members whose last
   payment is under 35 days old by tier, then "One-off support" (the last 90 days), public ones
-  only; read at most every five minutes. 爱发电 supporters come last, when its API is set up
+  only; read in the same way. 爱发电 supporters come last, when its API is set up
   (`query-sponsor` with the creator's token, `src/lib/server/afdian.ts`): people on a tier now, by
   tier, then "One-off support" (anyone else who paid in the last 90 days; 爱发电 never renews by
   itself); read at most once an hour. Each site's tiers sit under its name. They stream in

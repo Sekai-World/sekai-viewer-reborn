@@ -96,16 +96,13 @@ mode and preferred region cookies as on the other apps; keep it empty on a
 staging host so it never writes the cookies the production sites share. Neo
 declares `ROBOTS_NOINDEX` (below) and `PAGE_CACHE` (see "Neo edge caching"). Neo's `/support` page reads
 the optional public `PUBLIC_PATREON_URL`, `PUBLIC_KOFI_URL` and `PUBLIC_AFDIAN_URL` (only an HTTPS link to
-the provider's own site shows; anything else hides that button), and lists supporters
-from the Patreon API v2 when both private `PATREON_ACCESS_TOKEN` (the creator access
-token from Patreon's Clients & API Keys page) and `PATREON_CAMPAIGN_ID` are set;
-either unset leaves the list out. The token can read members' emails, so pass it
-from a Secret through `envFrom`, never as a plain value. Ko-fi supporters are read
-from sekai-api's `GET /supporters/kofi` (under `SEKAI_API_BASE_URL`) whenever
-`PUBLIC_KOFI_URL` shows; sekai-api receives Ko-fi's webhook and stores the payments.
+the provider's own site shows; anything else hides that button), and lists supporters. Those of Patreon and Ko-fi are read
+from sekai-api's `GET /supporters/patreon` and `GET /supporters/kofi` (under
+`SEKAI_API_BASE_URL`) whenever `PUBLIC_PATREON_URL` or `PUBLIC_KOFI_URL` shows; sekai-api reads
+Patreon's member list each hour and receives Ko-fi's webhook.
 爱发电 supporters come from its open API when both private `AFDIAN_USER_ID` and
 `AFDIAN_API_TOKEN` (afdian.com/dashboard/dev) are set; the token can also read orders with
-postal addresses, so it goes through `envFrom` from a Secret too.
+postal addresses, so pass it from a Secret through `envFrom`, never as a plain value.
 Neo offers Keycloak sign-in and the account sync when both public
 `PUBLIC_OIDC_ISSUER_URL` (the realm, e.g. `https://auth.sekai.best/realms/sekai-viewer`) and
 `PUBLIC_OIDC_CLIENT_ID` (its public PKCE client, `sekai-viewer-neo`) are set; either empty hides
