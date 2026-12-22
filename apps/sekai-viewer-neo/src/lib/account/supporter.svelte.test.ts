@@ -215,6 +215,21 @@ describe("links", () => {
     await expect(supporter.setHidden(true)).rejects.toThrow();
   });
 
+  it("keep a hide whose answer was lost when an older read comes late", async () => {
+    answers["PUT /api/account/supporter-list"] = { status: 502 };
+    const { supporter } = await fresh();
+    supporter.follow(who());
+    await supporter.loadLinks();
+    const old = hold("GET /api/account/links");
+    const reading = supporter.loadLinks();
+    await vi.waitFor(() => expect(calls("GET /api/account/links")).toHaveLength(2));
+    answers["GET /api/account/links"] = { body: { ...allLinks, hidden: true } };
+    await supporter.setHidden(true);
+    old({ body: { ...allLinks, hidden: false } });
+    await reading;
+    expect(supporter.links?.hidden).toBe(true);
+  });
+
   it("pass on why a code was refused", async () => {
     answers["POST /api/account/links/kofi"] = {
       status: 400,

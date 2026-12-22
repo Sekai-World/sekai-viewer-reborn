@@ -76,6 +76,19 @@ describe("loadTopSupporters", () => {
     expect(skipEdgeCache).not.toHaveBeenCalled();
   });
 
+  it("goes on with an old list when the new one is late", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { loadTopSupporters } = await fresh();
+    const fetcher = vi
+      .fn<() => Promise<Response>>()
+      .mockResolvedValueOnce(tops("Miku"))
+      .mockImplementationOnce(() => new Promise(() => {}));
+    await loadTopSupporters(fetcher);
+    vi.setSystemTime(Date.now() + 3_600_000);
+    expect(await loadTopSupporters(fetcher)).toEqual([top]);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
   it("asks a failing sekai-api again only after 30 s, and stays at the edge", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const { loadTopSupporters } = await fresh();

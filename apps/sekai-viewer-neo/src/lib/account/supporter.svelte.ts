@@ -148,7 +148,7 @@ class SupporterState {
     const marks = this.#marks;
     try {
       const links = await this.as(api.links);
-      // Asked for before a link was made or ended here: ask again.
+      // Asked for before a link or the hiding changed here: ask again.
       if (marks !== this.#marks) return await this.loadLinks();
       this.links = links;
     } catch {
@@ -296,6 +296,7 @@ class SupporterState {
     } catch (error) {
       if (problemOf(error) !== "") throw error;
       // It may have been done with the answer lost; asking again would then undo it.
+      this.#marks += 1;
       await this.loadLinks();
       if (this.linksFailed || this.links?.hidden !== hidden) throw error;
     }
