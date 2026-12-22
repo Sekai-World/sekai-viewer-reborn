@@ -285,9 +285,63 @@ describe("tickets", () => {
     const old = hold("GET /api/account/tickets");
     const loading = supporter.loadTickets();
     await supporter.useTicket("a");
+    answers["GET /api/account/tickets"] = { body: { tickets: [ticket("b")] } };
     old({ body: { tickets: [ticket("a"), ticket("b")] } });
     await loading;
     expect(ids(supporter.tickets)).toEqual(["b"]);
+  });
+
+  it("are asked for again when an account was linked while they were read", async () => {
+    answers["POST /api/account/links/kofi"] = { body: running };
+    const { supporter } = await fresh();
+    supporter.follow(who());
+    const old = hold("GET /api/account/tickets");
+    const loading = supporter.loadTickets();
+    await supporter.finishCode("kofi", "123456");
+    answers["GET /api/account/tickets"] = { body: { tickets: [ticket("c")] } };
+    old({ body: { tickets: [] } });
+    await loading;
+    expect(ids(supporter.tickets)).toEqual(["c"]);
+  });
+
+  it("show what the visitor has when the answer to a use is lost", async () => {
+    answers["GET /api/account/entitlements"] = { body: none };
+    for (const [path, run] of [
+      ["a/use", (each) => each.useTicket("a")],
+      ["redeem", (each) => each.redeem("x")]
+    ] as [string, (each: Awaited<ReturnType<typeof signedIn>>) => Promise<void>][]) {
+      const supporter = await signedIn();
+      await vi.waitFor(() => expect(saved()?.level).toBe(0));
+      answers[`POST /api/account/tickets/${path}`] = { status: 502 };
+      answers["GET /api/account/entitlements"] = { body: running };
+      answers["GET /api/account/tickets"] = { body: { tickets: [ticket("b")] } };
+      await expect(run(supporter)).rejects.toThrow();
+      await vi.waitFor(() => expect(supporter.level).toBe(2));
+      await vi.waitFor(() => expect(ids(supporter.tickets)).toEqual(["b"]));
+      answers["GET /api/account/entitlements"] = { body: none };
+      supporter.leave();
+    }
+  });
+
+  it("leave the entitlements alone when a code was refused for another reason", async () => {
+    const supporter = await signedIn();
+    answers["POST /api/account/tickets/redeem"] = { status: 429, body: { code: "TOO_MANY_TRIES" } };
+    await expect(supporter.redeem("x")).rejects.toThrow();
+    await settle();
+    expect(calls("GET /api/account/entitlements")).toHaveLength(1);
+  });
+
+  it("end on the newest entitlements when two were used at once", async () => {
+    const supporter = await signedIn();
+    const first = hold("POST /api/account/tickets/a/use");
+    const second = hold("POST /api/account/tickets/b/use");
+    const uses = [supporter.useTicket("a"), supporter.useTicket("b")];
+    await vi.waitFor(() => expect(calls("POST /api/account/tickets/b/use")).toHaveLength(1));
+    answers["GET /api/account/entitlements"] = { body: { ...running, level: 4 } };
+    second({ body: { ...running, level: 4 } });
+    first({ body: running });
+    await Promise.all(uses);
+    await vi.waitFor(() => expect(supporter.level).toBe(4));
   });
 
   it("say when they cannot be read", async () => {

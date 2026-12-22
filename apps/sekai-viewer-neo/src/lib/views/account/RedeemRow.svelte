@@ -5,7 +5,7 @@
   import { useText } from "#lib/i18n/context.js";
   import { RowSteps } from "./row-steps.svelte.js";
 
-  let { onused }: { onused: () => void } = $props();
+  let { onused }: { onused: (row?: HTMLElement) => void } = $props();
   const text = useText();
   const t = (key: string): string => text().t(key);
   const id = $props.id();
@@ -19,7 +19,7 @@
     event.preventDefault();
     const done = (): void => {
       code = "";
-      onused();
+      onused(row);
     };
     void steps.run(() => supporter.redeem(code.normalize("NFKC").trim()), done, {
       other: "support.ticket.problem.other"

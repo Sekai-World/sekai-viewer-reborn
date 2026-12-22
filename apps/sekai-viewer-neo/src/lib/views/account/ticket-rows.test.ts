@@ -40,9 +40,9 @@ describe("TicketRow", () => {
     render(TicketRow, { ticket, onused });
     await press("support.ticket.use");
     expect(supporter.useTicket).not.toHaveBeenCalled();
-    supporter.useTicket.mockRejectedValueOnce(new Error("UNKNOWN_TICKET"));
+    supporter.useTicket.mockRejectedValueOnce(new Error(""));
     await press("support.ticket.use");
-    expect((await screen.findByRole("alert")).textContent).toBe("problem UNKNOWN_TICKET");
+    expect((await screen.findByRole("alert")).textContent).toBe("problem ");
     expect(onused).not.toHaveBeenCalled();
     await press("support.ticket.use");
     expect(supporter.useTicket).toHaveBeenLastCalledWith("t1");
@@ -63,9 +63,43 @@ describe("TicketRow", () => {
     vi.unstubAllGlobals();
   });
 
-  it("offers a new code once one was taken out", () => {
-    render(TicketRow, { ticket: { ...ticket, hasCode: true }, onused: vi.fn() });
-    expect(screen.getByRole("button", { name: "support.ticket.newCode" })).toBeTruthy();
+  it("asks before it replaces a code, and never shows one that may be dead", async () => {
+    const row = { onused: vi.fn(), ticket };
+    supporter.ticketCode.mockResolvedValueOnce("CODE-1").mockRejectedValueOnce(new Error(""));
+    const { rerender } = render(TicketRow, row);
+    await press("support.ticket.code");
+    expect(await screen.findByText("CODE-1")).toBeTruthy();
+    await rerender({ ...row, ticket: { ...ticket, hasCode: true } });
+    await press("support.ticket.newCode");
+    expect(supporter.ticketCode).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("CODE-1")).toBeTruthy();
+    await press("support.ticket.newCode");
+    await screen.findByRole("alert");
+    expect(screen.queryByText("CODE-1")).toBeNull();
+  });
+
+  it("keeps the code, and the focus on the button that asked, after Cancel", async () => {
+    supporter.ticketCode.mockResolvedValue("CODE-1");
+    render(TicketRow, { ticket, onused: vi.fn() });
+    await press("support.ticket.code");
+    await screen.findByText("CODE-1");
+    await press("support.ticket.use");
+    await press("settings.data.cancel");
+    expect(screen.getByText("CODE-1")).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "support.ticket.use" })
+      )
+    );
+  });
+
+  it("offers nothing more for a ticket that is gone", async () => {
+    supporter.useTicket.mockRejectedValue(new Error("UNKNOWN_TICKET"));
+    render(TicketRow, { ticket, onused: vi.fn() });
+    await press("support.ticket.use");
+    await press("support.ticket.use");
+    expect((await screen.findByRole("alert")).textContent).toBe("problem UNKNOWN_TICKET");
+    expect(screen.queryAllByRole("button")).toEqual([]);
   });
 });
 

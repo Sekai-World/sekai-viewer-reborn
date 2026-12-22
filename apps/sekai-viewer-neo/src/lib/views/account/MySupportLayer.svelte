@@ -17,6 +17,7 @@
   import AccountRow from "./AccountRow.svelte";
   import LinkRow from "./LinkRow.svelte";
   import RedeemRow from "./RedeemRow.svelte";
+  import { focusIsFree } from "./row-steps.svelte.js";
   import SupportEnd from "./SupportEnd.svelte";
   import TicketRow from "./TicketRow.svelte";
 
@@ -37,9 +38,9 @@
 
   /** The level's row, focused once a ticket was used: it then says what the visitor has. */
   let levelRow = $state<HTMLElement>();
-  const showLevel = async (): Promise<void> => {
+  const showLevel = async (row?: HTMLElement): Promise<void> => {
     await tick();
-    levelRow?.focus();
+    if (focusIsFree(row)) levelRow?.focus();
   };
 
   /** The sites to link, and any linked one this deployment cannot link any more. */
@@ -65,7 +66,7 @@
     </p>
   {/if}
   {#if !account.profile}
-    <RowList as="div"><AccountRow /></RowList>
+    <RowList as="div"><AccountRow returnTo="/redeem" /></RowList>
   {:else}
     <RowList as="div">
       {#if supporter.level}
@@ -95,8 +96,10 @@
         {/each}
         {#if supporter.ticketsFailed}
           <li>{@render retry(() => supporter.loadTickets())}</li>
+        {:else if !supporter.tickets}
+          <li class="lanes h-14 bg-surf" aria-busy="true"></li>
         {/if}
-        <RedeemRow onused={showLevel} />
+        {#key sub}<RedeemRow onused={showLevel} />{/key}
       </RowList>
     </Section>
     <Section title={t("support.link.accounts")}>

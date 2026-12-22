@@ -3,6 +3,12 @@
 import { tick } from "svelte";
 import { problemKey, problemOf } from "#lib/account/supporter.svelte.js";
 
+/** Whether the focus is nowhere or in `row`: never take it from another control. */
+export const focusIsFree = (row?: HTMLElement): boolean => {
+  const focused = document.activeElement;
+  return !focused || focused === document.body || row?.contains(focused) === true;
+};
+
 export class RowSteps<Step extends string> {
   /** What the row shows under its name. */
   step = $state() as Step;
@@ -16,19 +22,18 @@ export class RowSteps<Step extends string> {
     this.#row = row;
   }
 
-  /** Whether the focus is nowhere or in this row: never take it from another control. */
-  #focusIsFree(): boolean {
-    const focused = document.activeElement;
-    return !focused || focused === document.body || this.#row()?.contains(focused) === true;
-  }
-
-  /** Shows a step with the focus on its first control (the row's button when it closes). */
-  async show(next: Step): Promise<void> {
-    const free = this.#focusIsFree();
+  /** Shows a step with the focus on its first control, or on the one `focus` selects. */
+  async show(next: Step, focus = "input, button"): Promise<void> {
+    const free = focusIsFree(this.#row());
     this.step = next;
     this.problem = null;
     await tick();
-    if (free) this.#row()?.querySelector<HTMLElement>("input, button")?.focus();
+    if (free) this.#row()?.querySelector<HTMLElement>(focus)?.focus();
+  }
+
+  /** Closes a step without doing it, with the focus on the control that opened it (`data-step`). */
+  cancel(first: Step): Promise<void> {
+    return this.show(first, `[data-step="${this.step}"]`);
   }
 
   /**
@@ -56,7 +61,7 @@ export class RowSteps<Step extends string> {
       return;
     }
     await tick();
-    if (this.#focusIsFree() && asked instanceof HTMLElement && this.#row()?.contains(asked)) {
+    if (focusIsFree(this.#row()) && asked instanceof HTMLElement && this.#row()?.contains(asked)) {
       asked.focus();
     }
   }

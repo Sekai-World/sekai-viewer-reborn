@@ -1,6 +1,6 @@
 <script lang="ts">
   // Where the message with a supporter code sends its reader (DESIGN.md › My support): Me, with
-  // My support and its code field open.
+  // My support and its code field open. Signing in there comes back here.
   import { onMount } from "svelte";
   import { useText } from "#lib/i18n/context.js";
   import { openLayer } from "#lib/layers/controller.js";
@@ -8,7 +8,10 @@
 
   const text = useText();
   onMount(() => {
-    void goToView("/me", { replace: true }).then(() => openLayer("supporter"));
+    void goToView("/me", { replace: true }).then(() => {
+      // Not when the visitor went elsewhere meanwhile.
+      if (window.location.pathname === "/me") openLayer("supporter");
+    });
   });
 </script>
 

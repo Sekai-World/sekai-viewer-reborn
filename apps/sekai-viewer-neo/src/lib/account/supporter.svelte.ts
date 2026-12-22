@@ -48,8 +48,10 @@ class SupporterState {
   #taken = 0;
   /** Goes up whenever a link was made or ended here. */
   #marks = 0;
-  /** Goes up whenever the tickets are asked for or change here: only the last answer counts. */
-  #ticketTurn = 0;
+  /** Goes up whenever the tickets change here. */
+  #ticketMarks = 0;
+  /** How many changes of the entitlements were answered. */
+  #changes = 0;
 
   /** The level still running, or null. */
   get level(): SupporterLevel | null {
@@ -80,7 +82,6 @@ class SupporterState {
     this.#readAt = -Infinity;
     this.links = null;
     this.linksFailed = false;
-    this.#ticketTurn += 1;
     this.tickets = null;
     this.ticketsFailed = false;
     this.patreonProblem = null;
@@ -111,7 +112,13 @@ class SupporterState {
     ask: (token: string) => Promise<Entitlements>
   ): Promise<void> {
     const asked = ++this.#asked;
+    const changes = this.#changes;
     const entitlements = await this.#as(ask);
+    if (kind === "change") {
+      // Another change was answered meanwhile, so either answer can be the older one.
+      if (changes !== this.#changes) queueMicrotask(() => void this.#readAgain());
+      this.#changes += 1;
+    }
     const turn = kind === "change" ? ++this.#asked : asked;
     if (turn < this.#taken) return;
     this.#taken = turn;
@@ -149,6 +156,7 @@ class SupporterState {
   #mark(provider: LinkProvider, linked: boolean): void {
     this.#marks += 1;
     // The tickets are those of the linked accounts.
+    this.#ticketMarks += 1;
     if (this.tickets) void this.loadTickets();
     if (!this.links) return;
     const others = this.links.linked.filter((each) => each !== provider);
@@ -158,23 +166,42 @@ class SupporterState {
   /** Reads the visitor's unused tickets. */
   async loadTickets(): Promise<void> {
     this.ticketsFailed = false;
-    const turn = ++this.#ticketTurn;
+    const who = this.#who;
+    const marks = this.#ticketMarks;
     try {
       const tickets = await this.#as(api.tickets);
-      if (turn === this.#ticketTurn) this.tickets = tickets;
+      // Asked for before they changed here: ask again.
+      if (marks !== this.#ticketMarks) return await this.loadTickets();
+      this.tickets = tickets;
     } catch {
-      if (turn === this.#ticketTurn) this.ticketsFailed = true;
+      if (this.#who === who) this.ticketsFailed = true;
     }
   }
 
   #changeTickets(change: (tickets: readonly SupporterTicket[]) => SupporterTicket[]): void {
-    this.#ticketTurn += 1;
+    this.#ticketMarks += 1;
     if (this.tickets) this.tickets = change(this.tickets);
+  }
+
+  /**
+   * Uses a ticket one way or another. When it fails without a reason, or because there is no such
+   * ticket (any more), it may have been used here with the answer lost: what the visitor has now
+   * is read again.
+   */
+  async #useUp(ask: (token: string) => Promise<Entitlements>): Promise<void> {
+    try {
+      await this.#take("change", ask);
+    } catch (error) {
+      const problem = problemOf(error);
+      if (problem === "") void this.loadTickets();
+      if (["", "UNKNOWN_TICKET", "INVALID_TICKET_CODE"].includes(problem)) void this.#readAgain();
+      throw error;
+    }
   }
 
   /** Uses a ticket for the visitor. */
   async useTicket(id: string): Promise<void> {
-    await this.#take("change", (token) => api.useTicket(token, id));
+    await this.#useUp((token) => api.useTicket(token, id));
     this.#changeTickets((tickets) => tickets.filter((each) => each.id !== id));
   }
 
@@ -189,7 +216,7 @@ class SupporterState {
 
   /** Uses the ticket a code stands for, which can be one of the visitor's own. */
   async redeem(code: string): Promise<void> {
-    await this.#take("change", (token) => api.redeem(token, code));
+    await this.#useUp((token) => api.redeem(token, code));
     void this.loadTickets();
   }
 
