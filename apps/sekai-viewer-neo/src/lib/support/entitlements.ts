@@ -108,24 +108,3 @@ export const savedEntitlements = (raw: string | null, sub: string): Entitlements
     return null;
   }
 };
-
-const USD_CENTS_FROM = [0, 500, 1000, 3500];
-const CNY_FEN_FROM = [0, 3000, 6800, 24800];
-/** Ko-fi's list names the tier only (sekai-api's `KOFI_TIER_LEVELS`). */
-const KOFI_TIERS: ReadonlyMap<string, SupporterLevel> = new Map([
-  ["冒険者", 2],
-  ["勇者", 3],
-  ["支配者", 4]
-]);
-
-/** The level a tier on /support stands for; null for one-off support or an unknown price. */
-export const levelOfTier = (
-  site: DonationSite,
-  tier: { readonly title: string | null; readonly amountCents: number; readonly tips?: boolean }
-): SupporterLevel | null => {
-  if (tier.tips || tier.title === null) return null;
-  if (site === "Ko-fi") return KOFI_TIERS.get(tier.title.trim()) ?? 1;
-  const from = site === "afdian" ? CNY_FEN_FROM : USD_CENTS_FROM;
-  const level = tier.amountCents > 0 ? from.filter((each) => tier.amountCents >= each).length : 0;
-  return isSupporterLevel(level) ? level : null;
-};

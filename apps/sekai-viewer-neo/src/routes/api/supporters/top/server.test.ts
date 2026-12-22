@@ -23,8 +23,8 @@ describe("GET /api/supporters/top", () => {
 
   it("answers the top Patreon tier's names, shareable", async () => {
     loadSupporters.mockResolvedValue([
-      { title: "Happy", amountCents: 300, names: ["C"] },
-      { title: "Yay", amountCents: 2000, names: ["A"] }
+      { title: "Yay", level: 3, names: ["A"] },
+      { title: "Happy", level: 1, names: ["C"] }
     ]);
     loadKofiSupporters.mockResolvedValue(null);
     const { body, headers } = await call();

@@ -23,24 +23,29 @@ describe("kofiTiers", () => {
     expect(
       kofiTiers({
         members: [
-          { name: "Mina", tier: "Gold" },
-          { name: "Aoi", tier: "Gold" },
-          { name: "Ren", tier: null },
-          { name: " ", tier: "Gold" }
+          { name: "Low", tier: "Basic", level: 1 },
+          { name: "Aoi", tier: "Basic", level: 1 },
+          { name: "Aoi", tier: "Gold", level: 3 },
+          { name: "Mina", tier: "Gold", level: 3 },
+          { name: "Aoi", tier: "Gold", level: 3 },
+          { name: "Ren", tier: null, level: 1 },
+          { name: " ", tier: "Gold", level: 3 }
         ],
         tips: [{ name: "Sora" }, { name: "Sora" }, { name: "Haru" }]
       })
     ).toEqual([
-      { title: "Gold", amountCents: 0, names: ["Aoi", "Mina"] },
-      { title: null, amountCents: 0, names: ["Ren"] },
-      { title: null, amountCents: 0, names: ["Haru", "Sora"], tips: true }
+      { title: "Gold", level: 3, names: ["Aoi", "Mina"] },
+      { title: "Basic", level: 1, names: ["Aoi", "Low"] },
+      { title: null, level: null, names: ["Ren"] },
+      { title: null, level: null, names: ["Haru", "Sora"], tips: true }
     ]);
   });
 
-  it("is empty for an empty or odd body", async () => {
+  it("is empty for an empty list and refuses an odd body", async () => {
     const { kofiTiers } = await load();
     expect(kofiTiers({ members: [], tips: [] })).toEqual([]);
-    expect(kofiTiers(null)).toEqual([]);
+    expect(() => kofiTiers(null)).toThrow("no list");
+    expect(() => kofiTiers({ members: [] })).toThrow("no list");
   });
 });
 

@@ -7,6 +7,7 @@
 import { createHash } from "node:crypto";
 import { AFDIAN_API_TOKEN, AFDIAN_USER_ID } from "$app/env/private";
 import { num, obj, objs, str } from "@platform/sekai-domain";
+import { isSupporterLevel, type SupporterLevel } from "#lib/support/entitlements.js";
 import type { SupporterTier } from "#lib/supporters.js";
 import { skipEdgeCache } from "./page-cache.js";
 
@@ -20,6 +21,13 @@ const TIP_WINDOW_S = 90 * 24 * 60 * 60;
 
 /** A price such as "30.00" (yuan) in fen; 0 when it is not one. */
 const fen = (price: unknown): number => Math.round((num(price) ?? 0) * 100);
+
+/** The price from which a plan stands for each level (sekai-api's `levels.js`), in fen. */
+const LEVELS_FROM = [1, 3000, 6800, 24800];
+const levelOf = (price: number): SupporterLevel | null => {
+  const level = LEVELS_FROM.filter((from) => price >= from).length;
+  return isSupporterLevel(level) ? level : null;
+};
 
 const byName = (a: string, b: string): number => a.localeCompare(b);
 
@@ -53,10 +61,14 @@ export const afdianTiers = (pages: readonly unknown[], now: number): SupporterTi
     }
   }
   const groups: SupporterTier[] = [...tiers.values()]
-    .map((tier) => ({ ...tier, names: tier.names.sort(byName) }))
-    .sort((a, b) => b.amountCents - a.amountCents);
+    .sort((a, b) => b.amountCents - a.amountCents)
+    .map(({ title, amountCents, names }) => ({
+      title,
+      level: levelOf(amountCents),
+      names: names.sort(byName)
+    }));
   return tips.length > 0
-    ? [...groups, { title: null, amountCents: 0, names: tips.sort(byName), tips: true }]
+    ? [...groups, { title: null, level: null, names: tips.sort(byName), tips: true }]
     : groups;
 };
 

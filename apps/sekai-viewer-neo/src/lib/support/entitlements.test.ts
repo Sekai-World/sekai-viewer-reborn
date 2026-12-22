@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   entitlementsOf,
-  levelOfTier,
   linksOf,
   runningLevel,
   savedEntitlements,
@@ -80,30 +79,5 @@ describe("savedEntitlements", () => {
     expect(savedEntitlements(raw, "u2")).toBeNull();
     expect(savedEntitlements("{", "u1")).toBeNull();
     expect(savedEntitlements(null, "u1")).toBeNull();
-  });
-});
-
-describe("levelOfTier", () => {
-  const tier = (amountCents: number, title: string | null = "Tier") => ({ title, amountCents });
-
-  it("goes by the monthly price on Patreon and 爱发电", () => {
-    expect([100, 499, 500, 1000, 3500].map((cents) => levelOfTier("Patreon", tier(cents)))).toEqual(
-      [1, 1, 2, 3, 4]
-    );
-    expect([500, 3000, 6800, 24800].map((fen) => levelOfTier("afdian", tier(fen)))).toEqual([
-      1, 2, 3, 4
-    ]);
-    expect(levelOfTier("Patreon", tier(0))).toBeNull();
-  });
-
-  it("goes by the tier's name on Ko-fi", () => {
-    expect(
-      ["冒険者", "勇者", "支配者", "Other"].map((name) => levelOfTier("Ko-fi", tier(0, name)))
-    ).toEqual([2, 3, 4, 1]);
-  });
-
-  it("has none for one-off support or outside a tier", () => {
-    expect(levelOfTier("Ko-fi", { ...tier(0), tips: true })).toBeNull();
-    expect(levelOfTier("Patreon", tier(700, null))).toBeNull();
   });
 });

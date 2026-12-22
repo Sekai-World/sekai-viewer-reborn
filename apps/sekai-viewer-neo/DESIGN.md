@@ -535,7 +535,7 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   none. `/support` adds "What you get" after the donation links: no ads while signed in from
   $5 / ¥30 a month (only while ads run), the badge, the name on `/support`, and for the top tier
   the name on Now and in Settings. A tier's heading there carries the badge of its level
-  (`levelOfTier()`: by price on Patreon and 爱发电, by name on Ko-fi); names carry none.
+  (sekai-api gives Patreon's and Ko-fi's, `afdian.ts` goes by the price); names carry none.
 - Ads (`src/lib/ads/`): manual AdSense units, never Auto ads, in three places only: Now, under
   what runs at the same time; a Library list, after its 8th row on phones and under the table on
   desktops; and the end of a card, event, song or gacha (page or layer). Each is a small "Ad"
@@ -555,12 +555,13 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   section is left out), then the supporters, then following on X and contributing on GitHub;
   every link opens a new window. Me ends with a row to `/support`.
 - The supporters of Patreon come from sekai-api, which reads its member list each hour
-  (`GET /supporters/patreon`, `src/lib/server/patreon.ts`): paying members with a shown name,
-  grouped by their highest tier (highest first, names sorted), a member outside any tier last
-  without a heading. Read when Patreon is linked, at most every five minutes per server; a failed
-  read keeps the last list. Ko-fi supporters follow when Ko-fi is linked: Ko-fi only sends a webhook per payment, so sekai-api
-  stores them and serves `GET /supporters/kofi` (`src/lib/server/kofi.ts`): members whose last
-  payment is under 35 days old by tier, then "One-off support" (the last 90 days), public ones
+  (`GET /supporters/patreon`, `src/lib/server/patreon.ts`): paying members with a shown name, by
+  their highest tier (highest level first, names sorted), members outside any tier last without
+  a heading. Read when `PUBLIC_PATREON_URL` is set, at most every five minutes per server; a
+  failed read keeps the last list. Ko-fi supporters follow when `PUBLIC_KOFI_URL` is set: Ko-fi
+  only sends a webhook per payment, so sekai-api stores them and serves `GET /supporters/kofi`
+  (`src/lib/server/kofi.ts`): members whose last payment is under 35 days old by tier, then
+  "One-off support" (the last 90 days), public ones
   only; read in the same way. 爱发电 supporters come last, when its API is set up
   (`query-sponsor` with the creator's token, `src/lib/server/afdian.ts`): people on a tier now, by
   tier, then "One-off support" (anyone else who paid in the last 90 days; 爱发电 never renews by

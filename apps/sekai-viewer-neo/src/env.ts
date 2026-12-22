@@ -52,7 +52,8 @@ export const variables = defineEnvVars({
   // either unset, sign-in and the account sync are hidden.
   PUBLIC_OIDC_ISSUER_URL: { public: true, schema: envUrl() },
   PUBLIC_OIDC_CLIENT_ID: { public: true, schema: (input) => input?.trim() ?? "" },
-  // donation links on /support; unset (or not the provider's own https link) hides them
+  // donation links on /support; unset (or not the provider's own https link) hides them, and the
+  // supporters of Patreon and Ko-fi with theirs
   PUBLIC_PATREON_URL: { public: true, schema: (input) => input ?? "" },
   PUBLIC_KOFI_URL: { public: true, schema: (input) => input ?? "" },
   // 爱发电 (afdian), offered first to visitors from mainland China; same rule as the two above

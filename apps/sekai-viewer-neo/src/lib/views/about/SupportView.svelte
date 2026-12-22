@@ -31,7 +31,6 @@
   import { rowClass } from "#lib/components/content/row.js";
   import { useText } from "#lib/i18n/context.js";
   import { donationLinks, type DonationSite } from "#lib/support-links.js";
-  import { levelOfTier } from "#lib/support/entitlements.js";
   import { siteIcons } from "#lib/support/site-icons.js";
   import SupporterBadge from "#lib/support/SupporterBadge.svelte";
   import type { SupporterSite } from "#lib/supporters.js";
@@ -149,8 +148,7 @@
               <h4 class="bg-bg px-3 py-1.5 text-[11px] font-black tracking-wider text-muted">
                 {siteName(entry.site)}
               </h4>
-              {#each entry.tiers as tier (`${tier.tips}:${tier.amountCents}:${tier.title}`)}
-                {@const level = levelOfTier(entry.site, tier)}
+              {#each entry.tiers as tier (`${tier.tips}:${tier.title}`)}
                 <div class="flex flex-col gap-2 bg-surf p-3">
                   {#if tier.tips}<h5 class="text-xs font-bold text-hi">
                       {text().t("support.tips")}
@@ -158,7 +156,7 @@
                   {:else if tier.title}<h5
                       class="flex items-center gap-1.5 text-xs font-bold text-hi"
                     >
-                      {#if level}<SupporterBadge {level} />{/if}{tier.title}
+                      {#if tier.level}<SupporterBadge level={tier.level} />{/if}{tier.title}
                     </h5>{/if}
                   <ul class="flex flex-wrap gap-x-4 gap-y-1.5 text-sm font-bold">
                     {#each tier.names as name, index (index)}<li>{name}</li>{/each}

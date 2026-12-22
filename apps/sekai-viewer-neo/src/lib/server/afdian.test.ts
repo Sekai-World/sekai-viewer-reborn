@@ -70,10 +70,22 @@ describe("afdianTiers", () => {
         NOW
       )
     ).toEqual([
-      { title: "Big", amountCents: 3000, names: ["ann", "Bob", "Early"] },
-      { title: "Small", amountCents: 500, names: ["Forever", "Yuki"] },
-      { title: null, amountCents: 0, names: ["Ran out", "Tip"], tips: true }
+      { title: "Big", level: 2, names: ["ann", "Bob", "Early"] },
+      { title: "Small", level: 1, names: ["Forever", "Yuki"] },
+      { title: null, level: null, names: ["Ran out", "Tip"], tips: true }
     ]);
+  });
+
+  it.each([
+    ["67.99", 2],
+    ["68.00", 3],
+    ["248.00", 4],
+    ["free", null]
+  ])("gives a plan of ¥%s level %s", async (price, level) => {
+    const { afdianTiers } = await import("./afdian.js");
+    expect(afdianTiers([page([sponsor("1", "Yuki", { ...big, price })])], NOW)[0]?.level).toBe(
+      level
+    );
   });
 
   it("is empty for a body without sponsors", async () => {

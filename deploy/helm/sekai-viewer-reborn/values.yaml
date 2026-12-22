@@ -315,7 +315,8 @@ apps:
     # PUBLIC_REMOTE_ASSET_BASE_URL is required (Neo refuses to start without
     # it). SEKAI_MASTER_API_BASE_URL is needed for every content page; unset,
     # pages answer with an error. SEKAI_API_BASE_URL is optional: it serves
-    # the event ranking borders, which show as unavailable when it is unset.
+    # the event ranking borders, which show as unavailable when it is unset,
+    # and the Patreon and Ko-fi supporters, which are then left out.
     # PUBLIC_SEKAI_I18N_BASE_URL is usable as-is. PUBLIC_SHARED_COOKIE_DOMAIN
     # shares the interface language, theme mode and preferred region cookies
     # with the other sites on that parent domain; keep it empty on a staging
