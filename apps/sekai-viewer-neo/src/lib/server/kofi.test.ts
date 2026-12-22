@@ -23,6 +23,7 @@ describe("kofiTiers", () => {
     expect(
       kofiTiers({
         members: [
+          { name: "Abe", tier: "Other", level: 1 },
           { name: "Low", tier: "Basic", level: 1 },
           { name: "Aoi", tier: "Basic", level: 1 },
           { name: "Aoi", tier: "Gold", level: 3 },
@@ -36,6 +37,7 @@ describe("kofiTiers", () => {
     ).toEqual([
       { title: "Gold", level: 3, names: ["Aoi", "Mina"] },
       { title: "Basic", level: 1, names: ["Aoi", "Low"] },
+      { title: "Other", level: 1, names: ["Abe"] },
       { title: null, level: null, names: ["Ren"] },
       { title: null, level: null, names: ["Haru", "Sora"], tips: true }
     ]);
