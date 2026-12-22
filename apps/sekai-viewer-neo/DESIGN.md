@@ -1077,13 +1077,29 @@ levels, sources and rules are in the workspace `docs/cross-repository/supporter-
 - The browser asks through `/api/account/entitlements`, `/api/account/links…` and
   `/api/account/tickets…`, which forward its token to sekai-api and are never cached.
 
+### Vote
+
+- `/vote` shows the latest 20 polls that opened (`src/lib/views/vote`): open ones with the time left,
+  then, for a visitor without support, the ways to sign in and to `/support`, then closed ones. Each
+  option has its count and share, drawn as a `brand` bar behind it (transform only).
+- Everyone sees the counts. The page and `/api/polls` are the same for everyone (`ranking` tier); an
+  open page asks again every minute while visible. Votes just cast are added here, and older
+  counts from the edge are left out until they can hold them.
+- A supporter has 1, 2, 3 or 5 votes in each poll by level and gives them out with − and + (with one
+  vote, by pressing an option), then sends them together. They can be changed until the poll closes
+  and stay when the support ends. Own votes go through `/api/account/votes…`, never cached;
+  sekai-api checks them.
+- `/support` (What you get) and My support link here.
+
 ### Admin
 
 - `/admin` is for users with the Keycloak realm role `neo-admin`. The page is the same for everyone;
   sekai-api checks the role on every request, and anyone else reads that the page is for admins.
   Settings' Account group links to it when the access token names the role (`AdminRow.svelte`).
-- In order (`src/lib/views/admin`): codes that were not delivered (only when there are any), a
-  search by anything a payer can name, a ticket made by hand, and the record of every change.
+- Three tabs (`src/lib/views/admin`). Tickets: codes that were not delivered (only when there are
+  any), a search by anything a payer can name, a ticket made by hand. Polls: a form that opens in
+  place (`PollEditor.svelte`), one language's texts at a time over the English as placeholders; an
+  option with votes stays. Record: every change.
 - A row (`SupportTicketRow.svelte`, `MemberRow.svelte`) works in place like those of My support:
   "New code" on an unused ticket shows the code once, "Take back" and "End" ask first.
 - The browser asks through `/api/account/admin/…`, which forwards only the listed requests to
