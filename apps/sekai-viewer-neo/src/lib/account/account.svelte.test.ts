@@ -4,7 +4,7 @@ import { jwt } from "#lib/test/jwt.js";
 import { emptyLocalData, type LocalData } from "#lib/local/local-data.js";
 import { SETTINGS_STAMP_STORAGE_KEY } from "#lib/prefs/prefs.js";
 import { ANSWER_STORAGE_KEY, AUTH_STORAGE_KEY, PENDING_STORAGE_KEY } from "./session.js";
-import { SETTINGS_KEY, SYNC_FORMAT } from "./sync-doc.js";
+import { SETTINGS_KEY, SYNC_FORMAT, toSyncDoc } from "./sync-doc.js";
 
 const env = vi.hoisted(() => ({
   issuer: "https://auth.test/realms/r",
@@ -16,10 +16,18 @@ const fake = vi.hoisted(() => {
     data: {} as LocalData,
     stamps: {} as Record<string, number>,
     stampOf: (key: string) => store.stamps[key] ?? 0,
-    applySynced: vi.fn((key: string, value: unknown, at: number) => {
-      (store.data as Record<string, unknown>)[key] = value;
-      store.stamps[key] = at;
-    }),
+    base: null as unknown,
+    readSyncBase: vi.fn(async () => store.base),
+    applySynced: vi.fn(
+      async (values: Record<string, { value: unknown; updatedAt: number }>, base: unknown) => {
+        for (const [key, { value, updatedAt }] of Object.entries(values)) {
+          (store.data as Record<string, unknown>)[key] = value;
+          store.stamps[key] = updatedAt;
+        }
+        store.base = base;
+        return true;
+      }
+    ),
     onChange: (listener: () => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -78,6 +86,7 @@ beforeEach(() => {
   sessionStorage.clear();
   fake.store.data = emptyLocalData();
   fake.store.stamps = {};
+  fake.store.base = null;
   fake.store.applySynced.mockClear();
   fake.prefsLoad.mockClear();
   fake.prefsListeners.clear();
@@ -120,16 +129,25 @@ describe("deviceSide", () => {
   it("takes the account's values and settings, then reloads the settings", async () => {
     const { deviceSide } = await fresh();
     localStorage.setItem("neo_date_format", "iso");
-    deviceSide.apply({
-      favoriteSongs: { value: [9], updatedAt: 70 },
-      [SETTINGS_KEY]: { value: { neo_clock: "12h" }, updatedAt: 71 }
-    });
-    expect(fake.store.applySynced).toHaveBeenCalledWith("favoriteSongs", [9], 70);
+    const base = { sub: "u1", doc: toSyncDoc("copy", {}) };
+    const saved = await deviceSide.apply(
+      {
+        favoriteSongs: { value: [9], updatedAt: 70 },
+        [SETTINGS_KEY]: { value: { neo_clock: "12h" }, updatedAt: 71 }
+      },
+      base
+    );
+    expect(saved).toBe(true);
+    expect(fake.store.applySynced).toHaveBeenCalledWith(
+      { favoriteSongs: { value: [9], updatedAt: 70 } },
+      base
+    );
+    expect(await deviceSide.readBase()).toBe(base);
     expect(localStorage.getItem("neo_clock")).toBe("12h");
     expect(localStorage.getItem("neo_date_format")).toBeNull();
     expect(localStorage.getItem(SETTINGS_STAMP_STORAGE_KEY)).toBe("71");
     expect(fake.prefsLoad).toHaveBeenCalledTimes(1);
-    deviceSide.apply({});
+    await deviceSide.apply({}, null);
     expect(fake.prefsLoad).toHaveBeenCalledTimes(1);
   });
 });
@@ -159,6 +177,16 @@ describe("account", () => {
     expect(accountDoc.revision).toBe(1);
     expect((accountDoc.data as { format: string }).format).toBe(SYNC_FORMAT);
     expect(localStorage.getItem("neo_sync")).toBe("u1");
+  });
+
+  it("waits for a sync in another tab", async () => {
+    signedIn();
+    const request = vi.fn((_name: string, run: () => Promise<void>) => run());
+    vi.stubGlobal("navigator", { locks: { request } });
+    const { account } = await fresh();
+    await account.start();
+    await vi.waitFor(() => expect(account.status).toBe("synced"));
+    expect(request).toHaveBeenCalledWith("neo_sync", expect.any(Function));
   });
 
   it("writes this tab's changes after a pause", async () => {

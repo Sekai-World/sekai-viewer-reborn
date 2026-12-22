@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { legacyStorageKey, type LocalRow } from "./local-db.js";
+import { SYNC_BASE_KEY, legacyStorageKey, type LocalRow } from "./local-db.js";
 
 const env = vi.hoisted(() => ({ browser: true }));
 const db = vi.hoisted(() => ({
@@ -185,22 +185,26 @@ describe("stamps for the account sync", () => {
       data: { key: "oshi", value: [7], updatedAt: 70 }
     });
     expect(store.stampOf("oshi")).toBe(70);
-    store.applySynced("compare", [9], 80);
+    await store.applySynced({ compare: { value: [9], updatedAt: 80 } }, null);
     expect(listener).toHaveBeenCalledTimes(1);
     stop();
     store.toggleFavoriteSong(5);
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it("takes a synced value checked, saved and announced with its own stamp", async () => {
+  it("takes synced values checked, saved with their base and announced with their stamps", async () => {
     const store = await loadedWith();
-    store.applySynced("favoriteCards", [1, "x", 2], 321);
+    const take = (value: unknown, updatedAt: number, base: unknown) =>
+      store.applySynced({ favoriteCards: { value, updatedAt } }, base);
+    expect(await take([1, "x", 2], 321, null)).toBe(true);
     expect(store.data.favoriteCards).toEqual([]);
-    store.applySynced("favoriteCards", [1, 2], 322);
+    vi.spyOn(Date, "now").mockReturnValue(900);
+    await take([1, 2], 322, { sub: "u1" });
     expect(store.data.favoriteCards).toEqual([1, 2]);
     expect(store.stampOf("favoriteCards")).toBe(322);
     expect(db.write).toHaveBeenLastCalledWith(fakeDb, [
-      { key: "favoriteCards", value: [1, 2], updatedAt: 322 }
+      { key: "favoriteCards", value: [1, 2], updatedAt: 322 },
+      { key: SYNC_BASE_KEY, value: { sub: "u1" }, updatedAt: 900 }
     ]);
     expect(FakeChannel.instances[0]?.postMessage).toHaveBeenLastCalledWith({
       key: "favoriteCards",
@@ -213,9 +217,54 @@ describe("stamps for the account sync", () => {
     db.open.mockReturnValue(new Promise(() => {}));
     const store = await fresh();
     store.load();
-    store.applySynced("oshi", [4], 10);
+    expect(await store.applySynced({ oshi: { value: [4], updatedAt: 10 } }, null)).toBe(false);
     expect(store.data.oshi).toEqual([4]);
     expect(db.write).not.toHaveBeenCalled();
+  });
+
+  it("says when synced values could not be saved", async () => {
+    const store = await loadedWith();
+    db.write.mockRejectedValueOnce(new Error("quota"));
+    expect(await store.applySynced({}, { sub: "u1" })).toBe(false);
+  });
+
+  it("reads the base with what other tabs saved, keeping changes not saved yet", async () => {
+    const store = await loadedWith([row("oshi", [1], 5), row("compare", [2], 5)]);
+    const compare = store.data.compare;
+    // Another tab's change this tab was not told about, and one of its own still being saved.
+    db.read.mockResolvedValue([
+      row("oshi", [1, 9], 8),
+      row("compare", [2], 5),
+      row("favoriteSongs", [3], 6),
+      row(SYNC_BASE_KEY, { sub: "u1" }, 8)
+    ]);
+    let saved = (): void => {};
+    db.write.mockReturnValueOnce(new Promise<void>((resolve) => (saved = resolve)));
+    store.toggleFavoriteSong(4);
+    expect(await store.readSyncBase()).toEqual({ sub: "u1" });
+    expect(store.data.oshi).toEqual([1, 9]);
+    expect(store.stampOf("oshi")).toBe(8);
+    expect(store.data.compare).toBe(compare);
+    expect(store.data.favoriteSongs).toEqual([4]);
+    saved();
+    await Promise.resolve();
+    await vi.waitFor(async () => {
+      await store.readSyncBase();
+      expect(store.data.favoriteSongs).toEqual([3]);
+    });
+    db.read.mockResolvedValue([]);
+    expect(await store.readSyncBase()).toBeNull();
+  });
+
+  it("keeps the base for the visit where there is no database", async () => {
+    const store = await loadedWithoutDb();
+    expect(await store.readSyncBase()).toBeNull();
+    expect(await store.applySynced({ oshi: { value: [4], updatedAt: 10 } }, { sub: "u1" })).toBe(
+      true
+    );
+    expect(await store.readSyncBase()).toEqual({ sub: "u1" });
+    expect(localStorage.getItem(legacyStorageKey("oshi"))).toBe("[4]");
+    expect(localStorage.getItem(legacyStorageKey(SYNC_BASE_KEY))).toBeNull();
   });
 });
 
@@ -556,6 +605,9 @@ describe("history, counts, merge and clear", () => {
       (call) => (call[1] as LocalRow[])[0]?.key === "oshi"
     )?.[1] as LocalRow[];
     expect(cleared[0]?.value).toEqual([]);
+    expect(db.write).toHaveBeenLastCalledWith(fakeDb, [
+      expect.objectContaining({ key: SYNC_BASE_KEY, value: null })
+    ]);
   });
 });
 

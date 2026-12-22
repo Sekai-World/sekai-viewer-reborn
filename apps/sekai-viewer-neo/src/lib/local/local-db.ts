@@ -9,13 +9,16 @@ export const LOCAL_DB_NAME = "neo_local";
 export const LOCAL_DB_VERSION = 1;
 const STORE = "data";
 
+/** The row that holds what the account sync last agreed on, next to the data it describes. */
+export const SYNC_BASE_KEY = "syncBase";
+
 export type LocalRow = {
-  readonly key: keyof LocalData;
+  readonly key: keyof LocalData | typeof SYNC_BASE_KEY;
   readonly value: unknown;
   readonly updatedAt: number;
 };
 
-export const legacyStorageKey = (key: keyof LocalData): string => `neo_local_${key}`;
+export const legacyStorageKey = (key: LocalRow["key"]): string => `neo_local_${key}`;
 
 /**
  * The rows localStorage held before IndexedDB, read raw (`parseStored` checks them later). A

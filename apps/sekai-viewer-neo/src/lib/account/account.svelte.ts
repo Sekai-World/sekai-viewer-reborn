@@ -34,6 +34,12 @@ const readStored = (key: string): string | null => {
   }
 };
 
+/** One sync at a time across tabs; without Web Locks (no secure context) each tab runs its own. */
+const exclusive = async (run: () => Promise<void>): Promise<void> => {
+  if (navigator.locks) await navigator.locks.request(LINKED_STORAGE_KEY, run);
+  else await run();
+};
+
 /** This device's side of the sync: the local data store and the synced settings. */
 export const deviceSide: SyncSide = {
   settingKeys: syncedSettingStorageKeys,
@@ -54,17 +60,16 @@ export const deviceSide: SyncSide = {
     };
     return entries;
   },
-  apply(entries: Entries): void {
-    for (const key of localDataKeys) {
-      const entry = entries[key];
-      if (entry) local.applySynced(key, entry.value, entry.updatedAt);
+  readBase: () => local.readSyncBase(),
+  apply(entries, base): Promise<boolean> {
+    const { [SETTINGS_KEY]: settings, ...values } = entries;
+    if (settings) {
+      const stored = settings.value as Settings;
+      for (const key of syncedSettingStorageKeys) writeStorage(key, stored[key] ?? null);
+      writeStorage(SETTINGS_STAMP_STORAGE_KEY, String(settings.updatedAt));
+      prefs.load();
     }
-    const settings = entries[SETTINGS_KEY];
-    if (!settings) return;
-    const values = settings.value as Settings;
-    for (const key of syncedSettingStorageKeys) writeStorage(key, values[key] ?? null);
-    writeStorage(SETTINGS_STAMP_STORAGE_KEY, String(settings.updatedAt));
-    prefs.load();
+    return local.applySynced(values, base);
   }
 };
 
@@ -145,6 +150,8 @@ class AccountState {
         return token;
       },
       now: () => Date.now(),
+      newId: () => crypto.randomUUID(),
+      exclusive,
       onStatus: (status, syncedAt) => {
         if (this.#engine !== engine) return;
         this.status = status;
