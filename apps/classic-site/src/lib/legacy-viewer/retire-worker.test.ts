@@ -40,7 +40,7 @@ describe("/service-worker.js", () => {
   });
 
   it("is a script no cache keeps", async () => {
-    const response = await GET({} as Parameters<typeof GET>[0]);
+    const response = GET();
     expect(await response.text()).toBe(source);
     expect(response.headers.get("content-type")).toContain("text/javascript");
     expect(response.headers.get("cache-control")).toBe("no-cache");
