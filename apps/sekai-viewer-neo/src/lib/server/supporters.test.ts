@@ -20,28 +20,63 @@ const respond = (...answers: Response[]) => {
 
 const top = { name: "Miku", level: 4, sites: [], avatar: null };
 
+beforeEach(() => {
+  vi.useRealTimers();
+  env.SEKAI_API_BASE_URL = "https://api.test/api/";
+  skipEdgeCache.mockClear();
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
+
 describe("loadTopSupporters", () => {
-  it("answers the top level, and goes on without a list that is late", async () => {
+  const tops = (name: string) =>
+    answer({
+      members: [
+        { ...top, name },
+        { ...top, level: 3 }
+      ],
+      tips: []
+    });
+
+  it("goes on without a first list that is late", async () => {
     const { loadTopSupporters } = await fresh();
     let late: (value: Response) => void = () => {};
     const fetcher = vi.fn(() => new Promise<Response>((resolve) => (late = resolve)));
-    skipEdgeCache.mockClear();
     expect(await loadTopSupporters(fetcher)).toEqual([]);
-    expect(skipEdgeCache).toHaveBeenCalled();
-    late(answer({ members: [top, { ...top, level: 3 }], tips: [] }));
+    late(tops("Miku"));
     expect(await loadTopSupporters(fetcher)).toEqual([top]);
     expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers the last list at once while a new one is read", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { loadTopSupporters } = await fresh();
+    let next: (value: Response) => void = () => {};
+    const fetcher = vi
+      .fn<() => Promise<Response>>()
+      .mockResolvedValueOnce(tops("Miku"))
+      .mockImplementationOnce(() => new Promise((resolve) => (next = resolve)));
+    await loadTopSupporters(fetcher);
+    vi.setSystemTime(Date.now() + 300_001);
+    expect(await loadTopSupporters(fetcher)).toEqual([top]);
+    next(tops("Rin"));
+    await vi.waitFor(async () => expect((await loadTopSupporters(fetcher))[0]?.name).toBe("Rin"));
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks a failing sekai-api again only after 30 s, and stays at the edge", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { loadTopSupporters } = await fresh();
+    const fetcher = respond(answer({}, 404), tops("Miku"));
+    expect(await loadTopSupporters(fetcher)).toEqual([]);
+    expect(await loadTopSupporters(fetcher)).toEqual([]);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(Date.now() + 30_001);
+    expect(await loadTopSupporters(fetcher)).toEqual([top]);
+    expect(skipEdgeCache).not.toHaveBeenCalled();
   });
 });
 
 describe("loadSupporters", () => {
-  beforeEach(() => {
-    vi.useRealTimers();
-    env.SEKAI_API_BASE_URL = "https://api.test/api/";
-    skipEdgeCache.mockClear();
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-  });
-
   it("reads sekai-api's list once for five minutes", async () => {
     const { loadSupporters } = await fresh();
     const fetcher = respond(list("Rin"));
@@ -54,24 +89,31 @@ describe("loadSupporters", () => {
     expect(skipEdgeCache).not.toHaveBeenCalled();
   });
 
-  it("keeps the last list when a read fails or answers none, never at the edge", async () => {
+  it("keeps the last list when a read fails or answers none", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const { loadSupporters } = await fresh();
     const fetcher = respond(list("Rin"), answer({}, 500), answer({ data: null }), list("Len"));
     const first = await loadSupporters(fetcher);
     vi.setSystemTime(Date.now() + 300_001);
-    expect(await Promise.all([loadSupporters(fetcher), loadSupporters(fetcher)])).toEqual([
-      first,
-      first
-    ]);
-    expect(skipEdgeCache).toHaveBeenCalledTimes(2);
     expect(await loadSupporters(fetcher)).toBe(first);
+    expect(await loadSupporters(fetcher)).toBe(first);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    vi.setSystemTime(Date.now() + 30_001);
+    expect(await loadSupporters(fetcher)).toBe(first);
+    vi.setSystemTime(Date.now() + 30_001);
     expect((await loadSupporters(fetcher))?.tips[0]?.name).toBe("Len");
+    expect(skipEdgeCache).not.toHaveBeenCalled();
   });
 
-  it("is null before any read, and without a sekai-api", async () => {
+  it("is null before any read, which no edge keeps, and without a sekai-api", async () => {
     const { loadSupporters, supportersEnabled } = await fresh();
-    expect(await loadSupporters(respond(answer({}, 404)))).toBeNull();
+    const failing = respond(answer({}, 404));
+    expect(await Promise.all([loadSupporters(failing), loadSupporters(failing)])).toEqual([
+      null,
+      null
+    ]);
+    expect(await loadSupporters(failing)).toBeNull();
+    expect(skipEdgeCache).toHaveBeenCalledTimes(3);
     env.SEKAI_API_BASE_URL = "";
     const fetcher = respond();
     expect(supportersEnabled()).toBe(false);

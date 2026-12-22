@@ -163,7 +163,8 @@ class SupporterState {
     if (this.tickets) void this.loadTickets();
     if (!this.links) return;
     const others = this.links.linked.filter((each) => each !== provider);
-    this.links = { ...this.links, linked: linked ? [...others, provider] : others };
+    const now = linked ? [...others, provider] : others;
+    this.links = { ...this.links, linked: now, hidden: now.length > 0 && this.links.hidden };
   }
 
   /** Reads the visitor's unused tickets. */
@@ -288,7 +289,11 @@ class SupporterState {
 
   /** Takes the visitor off the public supporters, or puts them back. */
   async setHidden(hidden: boolean): Promise<void> {
-    const now = await this.as((token) => api.setHidden(token, hidden));
+    const now = await this.as((token) => api.setHidden(token, hidden)).catch((error: unknown) => {
+      // It may have been done with the answer lost.
+      if (problemOf(error) === "") void this.loadLinks();
+      throw error;
+    });
     this.#marks += 1;
     if (this.links) this.links = { ...this.links, hidden: now };
   }

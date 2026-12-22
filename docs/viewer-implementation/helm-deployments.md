@@ -631,11 +631,11 @@ DESIGN.md, Edge caching. Every URL renders the same for every visitor: the serve
 spoiler switch travel as `?region=` and `?spoiler=1` where a route reads them, never as
 cookies.
 
-| Tier        | What                                                                                        | `Cloudflare-CDN-Cache-Control`               |
-| ----------- | ------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `live`      | Now, Library, event, gacha and virtual live pages; schedule, wanted, Now and pick endpoints | `max-age=60, stale-while-revalidate=3600`    |
-| `catalogue` | every other page, the old site's 301/308 redirects, the other GET endpoints                 | `max-age=300, stale-while-revalidate=604800` |
-| `ranking`   | `/api/ranking/…` (graph, forecast, latest), `/vote`, `/api/polls`                           | `max-age=30, stale-while-revalidate=60`      |
+| Tier        | What                                                                                                    | `Cloudflare-CDN-Cache-Control`               |
+| ----------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `live`      | Now, Library, `/support`, event, gacha and virtual live pages; schedule, wanted, Now and pick endpoints | `max-age=60, stale-while-revalidate=3600`    |
+| `catalogue` | every other page, the old site's 301/308 redirects, the other GET endpoints                             | `max-age=300, stale-while-revalidate=604800` |
+| `ranking`   | `/api/ranking/…` (graph, forecast, latest), `/vote`, `/api/polls`                                       | `max-age=30, stale-while-revalidate=60`      |
 
 Pages and the `__data.json` of layers and client navigations are read to their end before the
 headers go out (at most 3 s from the request's start and 4 MB): an answer that completes,
@@ -644,7 +644,8 @@ tier's headers with `Cache-Control: public, max-age=0` and `Cache-Tag: neo-pages
 larger one streams on as `private, no-store`. Endpoints mark a shareable answer with their own
 `public` header. Composed pictures (`/img/`) keep their year-long browser lifetime and get
 `max-age=2592000, stale-while-revalidate=31536000` at the edge (five minutes for a picture drawn
-without an optional layer), untagged. Every other answer without a header of its own is
+without an optional layer), untagged. Supporters' pictures get a day in all, in the browser and at
+the edge, untagged too. Every other answer without a header of its own is
 `private, no-store`. Neo renders the same for crawlers, so it needs no crawler bypass.
 
 Cloudflare needs, for the Neo host:

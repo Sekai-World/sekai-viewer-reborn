@@ -415,6 +415,7 @@ describe("the admin page", () => {
     answers["admin/supporters"] = listed("owner");
     await fireEvent.click(hide);
     await screen.findByText("admin.supporters.hidden");
+    answers["admin/supporters"] = listed(null);
     await press("admin.supporters.show");
     await waitFor(() =>
       expect(sent("supporters/hidden")).toEqual([
@@ -422,5 +423,20 @@ describe("the admin page", () => {
         { key: "k1", hidden: false }
       ])
     );
+
+    // The change stays on screen when the list cannot be read after it.
+    const again = await button("admin.supporters.hide");
+    await waitFor(() => expect(again.hasAttribute("disabled")).toBe(false));
+    delete answers["admin/supporters"];
+    await fireEvent.click(again);
+    await button("support.link.retry");
+    screen.getByText("admin.supporters.hidden");
+
+    // Changed elsewhere since: the list says how.
+    answers["admin/supporters"] = listed(null);
+    answers["admin/supporters/hidden"] = { status: 404, body: { code: "NOTHING_TO_CHANGE" } };
+    await press("admin.supporters.show");
+    await button("admin.supporters.hide");
+    expect(screen.queryByRole("button", { name: "support.link.retry" })).toBeNull();
   });
 });

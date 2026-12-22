@@ -532,10 +532,10 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
 - Special thanks (`SpecialThanks.svelte`): the people of level 4 at any site, with their pictures.
   On `/support` and Now it is a block with a 2 px `--supporter-4` border over `lanes`: on
   `/support` 72 px pictures, 3 in a row on phones and 5 on desktops; on Now, under what runs at the
-  same time, 48 px (56 px on desktops) in a row that scrolls sideways on phones, the whole block
-  leading to `/support`. One person alone stands beside their name, larger. Settings' Support card
+  same time, 48 px (56 px on desktops) in a row that scrolls sideways on phones. Its title is the
+  link to `/support`, and a tap anywhere on the block follows it. One person alone stands beside their name, larger. Settings' Support card
   has a `surf` panel with 28 px pictures. Without anyone it is left out. Now's comes with the page's
-  HTML, so nothing moves (`loadTopSupporters`, at most 300 ms); Settings asks `/api/supporters/top`.
+  HTML, so nothing moves (`loadTopSupporters`: the last list at once, the first within 300 ms); Settings asks `/api/supporters/top`.
 - A supporter's picture (`SupporterAvatar.svelte`) is round, with a ring in their level's color in
   the block; without one, or when it does not load, their level's badge takes its place. The icons of
   the sites they support at follow the name (`SupporterName.svelte`), or sit at the picture's lower
@@ -567,7 +567,8 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   several sites and linked them here. After Special thanks come the levels under it as rows, highest
   first, each headed by its badge and name (`src/lib/support/tiers.ts`), then "One-off support" of
   the last 90 days, without pictures. Read at most every five minutes per server; a failed read keeps
-  the last list, and that answer stays out of the edge cache. It streams in after the page (a
+  the last list and is tried again after 30 s. An answer from before any list stays out of the edge
+  cache, except Now's. It streams in after the page (a
   placeholder keeps its place); without a sekai-api, or with nobody to show, the section is left out.
 - From lg the layer has three columns: the section list (the section in view is marked; a
   click scrolls to it) with the count of changed settings and "Restore defaults" (confirms,

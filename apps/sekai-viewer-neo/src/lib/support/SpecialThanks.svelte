@@ -1,6 +1,6 @@
 <script lang="ts">
   // Special thanks (DESIGN.md › Support): the top level's people, framed on /support and Now (there
-  // the whole block leads to /support), a panel in Settings' Support card. Without any, nothing.
+  // a tap anywhere on the block leads to /support), a panel in Settings' Support card. Without any, nothing.
   import Icon from "#lib/components/Icon.svelte";
   import { useText } from "#lib/i18n/context.js";
   import { TOP_LEVEL, type Supporter } from "#lib/supporters.js";
@@ -13,6 +13,7 @@
   let { place, people }: { place: "support" | "now" | "settings"; people: readonly Supporter[] } =
     $props();
   const text = useText();
+  let link = $state<HTMLAnchorElement>();
 
   const frame = "lanes flex flex-col border-2 border-(--supporter-4) bg-surf text-fg";
   const looks = {
@@ -28,11 +29,11 @@
       mark: { disc: "size-6", icon: 15 }
     },
     now: {
-      block: [frame, "gap-3 px-3.5 pt-3 pb-3.5 hover:text-hi lg:px-5 lg:pt-3.5 lg:pb-4"],
+      block: [frame, "relative gap-3 px-3.5 pt-3 pb-3.5 hover:text-hi lg:px-5 lg:pt-3.5 lg:pb-4"],
       title: "text-[15px]",
       badge: 21,
       one: { avatar: "size-13", name: "gap-4 text-[17px]", icon: 16 },
-      list: "no-scrollbar -mr-3.5 flex gap-2.5 overflow-x-auto pt-1 pr-3.5 pb-1 pl-0.5 lg:mr-0 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(84px,1fr))] lg:gap-y-4 lg:overflow-visible lg:pr-0",
+      list: "no-scrollbar -mr-3.5 flex max-lg:relative max-lg:z-20 gap-2.5 overflow-x-auto pt-1 pr-3.5 pb-1 pl-0.5 lg:mr-0 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(84px,1fr))] lg:gap-y-4 lg:overflow-visible lg:pr-0",
       tile: "w-19 shrink-0 lg:w-auto",
       avatar: "size-12 lg:size-14",
       name: "text-xs",
@@ -42,14 +43,24 @@
 </script>
 
 {#snippet heading(size: string, badge: number)}
-  <span class="flex items-center gap-2">
+  <div class="flex items-center gap-2">
     <SupporterBadge level={TOP_LEVEL} size={badge} decorative />
     <svelte:element
       this={place === "support" ? "h4" : "h3"}
-      class={["min-w-0 flex-1 font-black", size]}>{text().t("support.thanks")}</svelte:element
+      class={["min-w-0 flex-1 font-black", size]}
     >
+      {#if place === "now"}
+        <!-- Stretched over the block, except the row that scrolls sideways on phones. -->
+        <a
+          bind:this={link}
+          href="/support"
+          class="after:absolute after:inset-0 after:z-10 after:content-['']"
+          >{text().t("support.thanks")}</a
+        >
+      {:else}{text().t("support.thanks")}{/if}
+    </svelte:element>
     {#if place === "now"}<span class="text-muted" aria-hidden="true">›</span>{/if}
-  </span>
+  </div>
 {/snippet}
 
 {#if people.length > 0}
@@ -67,11 +78,7 @@
     </div>
   {:else}
     {@const look = looks[place]}
-    <svelte:element
-      this={place === "now" ? "a" : "div"}
-      href={place === "now" ? "/support" : undefined}
-      class={look.block}
-    >
+    <div class={look.block}>
       {@render heading(look.title, look.badge)}
       {#if people.length === 1}
         <ul class="p-1">
@@ -86,7 +93,9 @@
           </li>
         </ul>
       {:else}
-        <ul class={look.list}>
+        <!-- A tap on the row follows the link too; the keyboard has the link itself. -->
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+        <ul class={look.list} onclick={() => link?.click()}>
           {#each people as person, index (index)}
             <li
               class={["relative flex min-w-0 flex-col items-center gap-2.5 text-center", look.tile]}
@@ -118,6 +127,6 @@
           {/each}
         </ul>
       {/if}
-    </svelte:element>
+    </div>
   {/if}
 {/if}

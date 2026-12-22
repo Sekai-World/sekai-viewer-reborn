@@ -23,8 +23,23 @@ describe("SpecialThanks", () => {
     const [first, second] = screen.getAllByRole("listitem");
     expect(first?.textContent).toMatch(/Miku.*Patreon.*support\.afdian/s);
     expect(second?.textContent).toMatch(/Rin.*Ko-fi/s);
-    expect(screen.queryAllByRole("link")).toHaveLength(place === "now" ? 1 : 0);
+    const links = screen.queryAllByRole("link").map((link) => link.textContent?.trim());
+    expect(links).toEqual(place === "now" ? ["support.thanks"] : []);
   });
+
+  it.each([1, 2])(
+    "leads to /support from Now with %i, also with a tap on the row",
+    async (count) => {
+      render(SpecialThanks, { place: "now", people: [miku, rin].slice(0, count) });
+      const link = screen.getByRole("link", { name: "support.thanks" });
+      expect(link.getAttribute("href")).toBe("/support");
+      if (count === 1) return;
+      const followed = vi.fn((event: Event) => event.preventDefault());
+      link.addEventListener("click", followed);
+      await fireEvent.click(screen.getByText("Rin"));
+      expect(followed).toHaveBeenCalledTimes(1);
+    }
+  );
 
   it("shows nothing without anyone", () => {
     const { container } = render(SpecialThanks, { place: "support", people: [] });

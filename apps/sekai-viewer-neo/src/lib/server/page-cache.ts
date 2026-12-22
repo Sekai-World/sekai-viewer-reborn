@@ -71,7 +71,7 @@ export const pageTiers: Readonly<Record<string, EdgeTier>> = {
   "/player": "catalogue",
   "/redeem": "catalogue",
   "/story/[region]/[kind]/[key]": "catalogue",
-  "/support": "catalogue",
+  "/support": "live",
   "/unit/[region]/[unit]": "catalogue",
   "/updates": "catalogue",
   "/vote": "ranking"
@@ -113,7 +113,7 @@ export const redirectPageRoutes: readonly string[] = [
 
 /**
  * The edge policy of every `+server.ts` route: a tier, `image` (the answer sets its own headers,
- * `composedImageCacheHeaders`), or `never` with the reason. An endpoint marks a successful answer
+ * such as `composedImageCacheHeaders`), or `never` with the reason. An endpoint marks a successful answer
  * as shareable with `cache-control: public, …`; only such an answer gets its tier. A route
  * missing here is never cached; `page-cache.test.ts` fails when one is left out.
  */
@@ -154,7 +154,7 @@ export const endpointPolicies: Readonly<Record<string, EndpointPolicy>> = {
   "/api/ranking/[region]/[id]/latest": { tier: "ranking" },
   "/api/ranking/[region]/events": { tier: "live" },
   "/api/schedule/[region]": { tier: "live" },
-  "/api/supporters/avatars/[id]": { tier: "catalogue" },
+  "/api/supporters/avatars/[id]": { image: true },
   "/api/supporters/top": { tier: "live" },
   "/api/visitor/country": { never: "visitor country: one visitor's location" },
   "/event/[region]/[id]/pick": { tier: "live" },

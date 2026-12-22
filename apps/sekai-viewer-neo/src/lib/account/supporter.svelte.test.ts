@@ -187,6 +187,28 @@ describe("links", () => {
     answers["GET /api/account/links"] = { body: { ...allLinks, hidden: true } };
     await supporter.finishCode("kofi", "123456");
     await vi.waitFor(() => expect(supporter.links?.hidden).toBe(true));
+
+    // Without that answer it is not known.
+    answers["GET /api/account/links"] = { status: 502 };
+    await supporter.finishCode("kofi", "123456");
+    await vi.waitFor(() => expect(supporter.linksFailed).toBe(true));
+
+    answers["DELETE /api/account/links/patreon"] = { status: 204 };
+    answers["DELETE /api/account/links/kofi"] = { status: 204 };
+    await supporter.unlink("patreon");
+    expect(supporter.links?.hidden).toBe(true);
+    await supporter.unlink("kofi");
+    expect(supporter.links?.hidden).toBe(false);
+  });
+
+  it("are read again when the answer to a hide is lost", async () => {
+    answers["PUT /api/account/supporter-list"] = { status: 502 };
+    const { supporter } = await fresh();
+    supporter.follow(who());
+    await supporter.loadLinks();
+    answers["GET /api/account/links"] = { body: { ...allLinks, hidden: true } };
+    await expect(supporter.setHidden(true)).rejects.toThrow();
+    await vi.waitFor(() => expect(supporter.links?.hidden).toBe(true));
   });
 
   it("pass on why a code was refused", async () => {

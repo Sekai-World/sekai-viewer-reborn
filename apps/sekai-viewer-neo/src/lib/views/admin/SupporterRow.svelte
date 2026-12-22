@@ -10,7 +10,16 @@
   import { tiers } from "#lib/support/tiers.js";
   import { RowSteps } from "#lib/views/account/row-steps.svelte.js";
 
-  let { person, onchanged }: { person: AdminSupporter; onchanged: () => Promise<void> } = $props();
+  let {
+    person,
+    onchanged,
+    onstale
+  }: {
+    person: AdminSupporter;
+    onchanged: (hidden: boolean) => void;
+    /** Changed elsewhere since: the list has to be read again. */
+    onstale: () => Promise<void>;
+  } = $props();
   const text = useText();
   const t = (key: string): string => text().t(key);
   const id = $props.id();
@@ -29,13 +38,14 @@
 
   const change = (): void => {
     const ask = async (): Promise<void> => {
+      const hidden = person.hidden === null;
       try {
-        await adminApi.hideSupporter(person.key, person.hidden === null);
+        await adminApi.hideSupporter(person.key, hidden);
       } catch (error) {
-        // Changed elsewhere since: the list read next says how.
         if (problemOf(error) !== "NOTHING_TO_CHANGE") throw error;
+        return onstale();
       }
-      await onchanged();
+      onchanged(hidden);
     };
     void steps.run(ask, () => steps.show("none"), { other: "support.ticket.problem.other" });
   };
@@ -43,7 +53,9 @@
 
 <li bind:this={row} class="bg-surf">
   <div class={rowClass()}>
-    <SupporterAvatar avatar={person.avatar} level={person.level || 1} class="size-8" />
+    {#if person.level !== 0}
+      <SupporterAvatar avatar={person.avatar} level={person.level} class="size-8" />
+    {/if}
     <span id={`${id}-person`} class="flex min-w-0 flex-1 flex-col gap-0.5">
       <span class={["text-sm font-bold", person.hidden && "text-muted"]}
         ><SupporterName {person} /></span

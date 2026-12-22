@@ -108,7 +108,11 @@
           {#each providers as provider (provider)}
             <LinkRow {provider} linked={supporter.links.linked.includes(provider)} />
           {/each}
-          {#if supporter.links.linked.length > 0}<HideRow hidden={supporter.links.hidden} />{/if}
+          {#if supporter.linksFailed}
+            <li><RetryRow onclick={() => supporter.loadLinks()} /></li>
+          {:else if supporter.links.linked.length > 0}
+            <HideRow hidden={supporter.links.hidden} />
+          {/if}
         </RowList>
       {:else if supporter.linksFailed}
         <RowList as="div">

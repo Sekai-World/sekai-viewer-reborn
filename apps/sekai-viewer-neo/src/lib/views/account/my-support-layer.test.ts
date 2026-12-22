@@ -118,7 +118,8 @@ describe("MySupportLayer", () => {
     render(MySupportLayer);
     const toggle = await screen.findByRole("switch", { name: "support.hideMe" });
     await fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
     await screen.findByText("support.ticket.problem.other");
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    await vi.waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
   });
 });

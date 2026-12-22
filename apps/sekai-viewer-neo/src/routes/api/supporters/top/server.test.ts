@@ -22,8 +22,8 @@ describe("GET /api/supporters/top", () => {
     expect(headers["cache-control"]).toBe("public, max-age=600");
   });
 
-  it("answers nobody without a list", async () => {
+  it("answers nobody without a list, for nobody to keep", async () => {
     loadSupporters.mockResolvedValue(null);
-    expect((await call()).body).toEqual({ people: [] });
+    expect(await call()).toEqual({ body: { people: [] }, headers: {} });
   });
 });

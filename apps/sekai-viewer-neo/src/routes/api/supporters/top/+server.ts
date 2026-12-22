@@ -5,7 +5,7 @@ import type { RequestHandler } from "./$types";
 
 /** The top level's people, for Special thanks in Settings. */
 export const GET: RequestHandler = async ({ setHeaders }) => {
-  const people = topSupporters(await loadSupporters());
-  setHeaders({ "cache-control": "public, max-age=600" });
-  return json({ people });
+  const list = await loadSupporters();
+  if (list) setHeaders({ "cache-control": "public, max-age=600" });
+  return json({ people: topSupporters(list) });
 };
