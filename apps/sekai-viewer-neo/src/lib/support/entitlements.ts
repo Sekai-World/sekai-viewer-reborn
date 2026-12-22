@@ -36,6 +36,8 @@ export type SupporterLinks = {
   /** The sites this deployment can link. */
   readonly available: readonly LinkProvider[];
   readonly linked: readonly LinkProvider[];
+  /** The visitor took themselves off the public supporters. */
+  readonly hidden: boolean;
 };
 
 /** What one-off support gave and nobody used yet (`GET /me/tickets`). */
@@ -73,7 +75,8 @@ export const linksOf = (value: unknown): SupporterLinks | null => {
     available: root.available.filter(isLinkProvider),
     linked: objs(root.links)
       .map((link) => link.provider)
-      .filter(isLinkProvider)
+      .filter(isLinkProvider),
+    hidden: root.hidden === true
   };
 };
 

@@ -282,6 +282,15 @@ class SupporterState {
   async finishCode(provider: CodeSite, code: string): Promise<void> {
     await this.#take("change", (token) => api.finishCode(token, provider, code));
     this.#mark(provider, true);
+    // Whether that account is off the public supporters came with it.
+    void this.loadLinks();
+  }
+
+  /** Takes the visitor off the public supporters, or puts them back. */
+  async setHidden(hidden: boolean): Promise<void> {
+    const now = await this.as((token) => api.setHidden(token, hidden));
+    this.#marks += 1;
+    if (this.links) this.links = { ...this.links, hidden: now };
   }
 
   async unlink(provider: LinkProvider): Promise<void> {

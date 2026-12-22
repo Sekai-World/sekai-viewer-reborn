@@ -1,9 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const loadSupporters = vi.fn();
-const loadKofiSupporters = vi.fn();
-vi.mock("#lib/server/patreon.js", () => ({ loadSupporters }));
-vi.mock("#lib/server/kofi.js", () => ({ loadKofiSupporters }));
+vi.mock("#lib/server/supporters.js", () => ({ loadSupporters }));
 
 const { GET } = await import("./+server.js");
 
@@ -16,25 +14,16 @@ const call = async () => {
 };
 
 describe("GET /api/supporters/top", () => {
-  beforeEach(() => {
-    loadSupporters.mockReset();
-    loadKofiSupporters.mockReset();
-  });
-
-  it("answers the top Patreon tier's names, shareable", async () => {
-    loadSupporters.mockResolvedValue([
-      { title: "Yay", level: 3, names: ["A"] },
-      { title: "Happy", level: 1, names: ["C"] }
-    ]);
-    loadKofiSupporters.mockResolvedValue(null);
+  it("answers the top level's people, shareable", async () => {
+    const miku = { name: "Miku", level: 4, sites: ["Patreon"], avatar: null };
+    loadSupporters.mockResolvedValue({ members: [miku, { ...miku, level: 3 }], tips: [] });
     const { body, headers } = await call();
-    expect(body).toEqual({ title: "Yay", names: ["A"] });
+    expect(body).toEqual({ people: [miku] });
     expect(headers["cache-control"]).toBe("public, max-age=600");
   });
 
-  it("answers null when no one is set up", async () => {
+  it("answers nobody without a list", async () => {
     loadSupporters.mockResolvedValue(null);
-    loadKofiSupporters.mockResolvedValue(null);
-    expect((await call()).body).toBeNull();
+    expect((await call()).body).toEqual({ people: [] });
   });
 });

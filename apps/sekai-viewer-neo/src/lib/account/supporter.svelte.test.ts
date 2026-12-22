@@ -139,7 +139,8 @@ describe("links", () => {
     await supporter.loadLinks();
     expect(supporter.links).toEqual({
       available: ["patreon", "kofi", "afdian"],
-      linked: ["patreon"]
+      linked: ["patreon"],
+      hidden: false
     });
     answers["GET /api/account/links"] = { status: 502, body: { code: null } };
     supporter.follow(who("u2"));
@@ -167,6 +168,25 @@ describe("links", () => {
     await supporter.finishCode("kofi", "123456");
     expect(supporter.level).toBe(3);
     expect(supporter.links?.linked).toEqual(["patreon", "kofi"]);
+  });
+
+  it("take the visitor off the public supporters, and say so after a link", async () => {
+    answers["PUT /api/account/supporter-list"] = { body: { hidden: true } };
+    answers["POST /api/account/links/kofi"] = { body: running };
+    const { supporter } = await fresh();
+    supporter.follow(who());
+    await supporter.loadLinks();
+    await supporter.setHidden(true);
+    expect(supporter.links?.hidden).toBe(true);
+    const [, init] = calls("PUT /api/account/supporter-list")[0] ?? [];
+    expect(JSON.parse(init.body)).toEqual({ hidden: true });
+
+    // sekai-api knows whether the account just linked was hidden before.
+    supporter.follow(who("u2"));
+    await supporter.loadLinks();
+    answers["GET /api/account/links"] = { body: { ...allLinks, hidden: true } };
+    await supporter.finishCode("kofi", "123456");
+    await vi.waitFor(() => expect(supporter.links?.hidden).toBe(true));
   });
 
   it("pass on why a code was refused", async () => {

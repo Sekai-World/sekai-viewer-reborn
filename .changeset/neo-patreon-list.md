@@ -2,4 +2,4 @@
 "@apps/sekai-viewer-neo": patch
 ---
 
-Read the Patreon supporters from sekai-api, so the list no longer ends when a token runs out. Free trials are left out, and Ko-fi tiers go by level.
+List the supporters of Patreon, Ko-fi and 爱发电 as one, with their pictures, and thank the top tier on the home page. Supporters can take themselves off the list, and admins can hide anyone.

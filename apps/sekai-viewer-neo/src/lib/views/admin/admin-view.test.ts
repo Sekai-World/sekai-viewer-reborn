@@ -391,4 +391,36 @@ describe("the admin page", () => {
       expect((await button("admin.poll.new")).hasAttribute("disabled")).toBe(false)
     );
   });
+
+  it("hides a supporter and shows them again, but not one who hid themselves", async () => {
+    const row = (key: string, name: string, hidden: string | null) => ({
+      key,
+      name,
+      level: 4,
+      sites: ["patreon"],
+      avatar: null,
+      hidden
+    });
+    const listed = (hidden: string | null) => ({
+      body: { supporters: [row("k1", "Miku", hidden), row("k2", "Rin", "self")] }
+    });
+    answers["admin/supporters"] = listed(null);
+    answers["admin/supporters/hidden"] = { body: {} };
+    render(AdminView);
+    await fireEvent.click(await screen.findByRole("tab", { name: "admin.supporters" }));
+    const hide = await button("admin.supporters.hide");
+    expect(screen.queryByRole("button", { name: "admin.supporters.show" })).toBeNull();
+    screen.getByText("admin.supporters.hiddenSelf");
+
+    answers["admin/supporters"] = listed("owner");
+    await fireEvent.click(hide);
+    await screen.findByText("admin.supporters.hidden");
+    await press("admin.supporters.show");
+    await waitFor(() =>
+      expect(sent("supporters/hidden")).toEqual([
+        { key: "k1", hidden: true },
+        { key: "k1", hidden: false }
+      ])
+    );
+  });
 });

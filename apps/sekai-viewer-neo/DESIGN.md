@@ -529,13 +529,21 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   (`neo_support_hidden_until`, read before first paint by `src/app.html`, which sets
   `data-support-hidden` on <html>, so it never flashes). It tops Settings too, first in the
   section list, its title leading to `/support`, with Special thanks under the buttons.
-- Special thanks (`SpecialThanks.svelte`): the top tier's names, Patreon's best-paying tier with
-  members (`/api/supporters/top`, edge-cached like the live pages), as one line at the very end
-  of Now and inside Settings' Support card; nothing shows while they load or when there are
-  none. `/support` adds "What you get" after the donation links: no ads while signed in from
+- Special thanks (`SpecialThanks.svelte`): the people of level 4 at any site, with their pictures.
+  On `/support` and Now it is a block with a 2 px `--supporter-4` border over `lanes`: on
+  `/support` 72 px pictures, 3 in a row on phones and 5 on desktops; on Now, under what runs at the
+  same time, 48 px (56 px on desktops) in a row that scrolls sideways on phones, the whole block
+  leading to `/support`. One person alone stands beside their name, larger. Settings' Support card
+  has a `surf` panel with 28 px pictures. Without anyone it is left out. Now's comes with the page's
+  HTML, so nothing moves (`loadTopSupporters`, at most 300 ms); Settings asks `/api/supporters/top`.
+- A supporter's picture (`SupporterAvatar.svelte`) is round, with a ring in their level's color in
+  the block; without one, or when it does not load, their level's badge takes its place. The icons of
+  the sites they support at follow the name (`SupporterName.svelte`), or sit at the picture's lower
+  right corner in the block. Pictures come from `/api/supporters/avatars/<id>`, never from the
+  sites, whose addresses name the account.
+- `/support` adds "What you get" after the donation links: no ads while signed in from
   $5 / ¥30 a month (only while ads run), the badge, the name on `/support`, and for the top tier
-  the name on Now and in Settings. A tier's heading there carries the badge of its level
-  (sekai-api gives Patreon's and Ko-fi's, `afdian.ts` goes by the price); names carry none.
+  the name and picture on Now and in Settings.
 - Ads (`src/lib/ads/`): manual AdSense units, never Auto ads, in three places only: Now, under
   what runs at the same time; a Library list, after its 8th row on phones and under the table on
   desktops; and the end of a card, event, song or gacha (page or layer). Each is a small "Ad"
@@ -554,20 +562,13 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   (`PUBLIC_PATREON_URL`, `PUBLIC_KOFI_URL`, `PUBLIC_AFDIAN_URL`: only the provider's own https link, otherwise the
   section is left out), then the supporters, then following on X and contributing on GitHub;
   every link opens a new window. Me ends with a row to `/support`.
-- The supporters of Patreon come from sekai-api, which reads its member list each hour
-  (`GET /supporters/patreon`, `src/lib/server/patreon.ts`): paying members with a shown name, by
-  their highest tier (highest level first, names sorted), members outside any tier last without
-  a heading. Read when `PUBLIC_PATREON_URL` is set, at most every five minutes per server; a
-  failed read keeps the last list. Ko-fi supporters follow when `PUBLIC_KOFI_URL` is set: Ko-fi
-  only sends a webhook per payment, so sekai-api stores them and serves `GET /supporters/kofi`
-  (`src/lib/server/kofi.ts`): members whose last payment is under 35 days old by tier, then
-  "One-off support" (the last 90 days), public ones
-  only; read in the same way. 爱发电 supporters come last, when its API is set up
-  (`query-sponsor` with the creator's token, `src/lib/server/afdian.ts`): people on a tier now, by
-  tier, then "One-off support" (anyone else who paid in the last 90 days; 爱发电 never renews by
-  itself); read at most once an hour. Each site's tiers sit under its name. They stream in
-  after the page (a placeholder keeps their place); with none set up, or nobody to show, the
-  section is left out.
+- The supporters are one list for Patreon, Ko-fi and 爱发电, which sekai-api makes
+  (`GET /supporters`, `src/lib/server/supporters.ts`): one entry a person, also when they support at
+  several sites and linked them here. After Special thanks come the levels under it as rows, highest
+  first, each headed by its badge and name (`src/lib/support/tiers.ts`), then "One-off support" of
+  the last 90 days, without pictures. Read at most every five minutes per server; a failed read keeps
+  the last list, and that answer stays out of the edge cache. It streams in after the page (a
+  placeholder keeps its place); without a sekai-api, or with nobody to show, the section is left out.
 - From lg the layer has three columns: the section list (the section in view is marked; a
   click scrolls to it) with the count of changed settings and "Restore defaults" (confirms,
   then resets every setting, the server included; the interface language, My servers and
@@ -1059,7 +1060,8 @@ levels, sources and rules are in the workspace `docs/cross-repository/supporter-
 - Settings' Account group has a "My support" row after the name (`MySupportRow.svelte`), with the
   end date while support runs. It opens the `supporter` sheet (`MySupportLayer.svelte`): the badge,
   level and end date (without support, the way to `/support`), then "My tickets", then "My supporter
-  accounts", a row for each site the deployment can link.
+  accounts", a row for each site the deployment can link, and, once one is linked, a switch that
+  keeps the visitor off the public supporters (`HideRow.svelte`).
 - One-off support gives a ticket (`TicketRow.svelte`): its days and the date to use it by. "Use"
   asks once in place; "Get code" shows a code to copy and give away until the sheet closes, and
   "New code" asks before it replaces one.
@@ -1076,8 +1078,8 @@ levels, sources and rules are in the workspace `docs/cross-repository/supporter-
   on sign-in and on every load, with a finished sync once it is five minutes old, and after a
   link, an unlink or a used ticket. It goes on sign-out and with Clear local data, and is only shown to the account
   it was saved for. It decides what this browser shows; sekai-api checks every perk itself.
-- The browser asks through `/api/account/entitlements`, `/api/account/links…` and
-  `/api/account/tickets…`, which forward its token to sekai-api and are never cached.
+- The browser asks through `/api/account/entitlements`, `/api/account/links…`,
+  `/api/account/tickets…` and `/api/account/supporter-list`, which forward its token to sekai-api and are never cached.
 
 ### Vote
 
@@ -1098,11 +1100,12 @@ levels, sources and rules are in the workspace `docs/cross-repository/supporter-
 - `/admin` is for users with the Keycloak realm role `neo-admin`. The page is the same for everyone;
   sekai-api checks the role on every request, and anyone else reads that the page is for admins.
   Settings' Account group links to it when the access token names the role (`AdminRow.svelte`).
-- Three tabs (`src/lib/views/admin`). Tickets: codes that were not delivered (only when there are
+- Four tabs (`src/lib/views/admin`). Tickets: codes that were not delivered (only when there are
   any), a search by anything a payer can name, a ticket made by hand. Polls: a form that opens in
   place (`PollEditor.svelte`), one language's texts at a time over the English as placeholders; an
   option with votes stays, and times are in the zone of Settings › Time. A form stays open while
-  another tab is. Record: every change.
+  another tab is. Supporters: everyone on the public list, with "Hide" and "Show"; someone who hid
+  themselves has no button. Record: every change.
 - A row (`SupportTicketRow.svelte`, `MemberRow.svelte`) works in place like those of My support:
   "New code" on an unused ticket shows the code once, "Take back" and "End" ask first.
 - The browser asks through `/api/account/admin/…`, which forwards only the listed requests to

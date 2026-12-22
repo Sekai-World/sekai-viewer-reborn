@@ -15,13 +15,9 @@ const envFlag = (input: string | undefined): string => {
 // are built in the browser too, so their base is required when the server starts.
 export const variables = defineEnvVars({
   SEKAI_MASTER_API_BASE_URL: { schema: envUrl() },
-  // sekai-api (ranking borders of events, Patreon and Ko-fi supporters); unset shows the ranking
-  // as unavailable and leaves those supporters out
+  // sekai-api (ranking borders of events, supporters); unset shows the ranking as unavailable and
+  // leaves the supporters out
   SEKAI_API_BASE_URL: { schema: envUrl() },
-  // 爱发电 (afdian) creator user id and API token (afdian.com/dashboard/dev) for its supporters on
-  // /support; unset leaves them out. Server-only: the token can read orders with addresses.
-  AFDIAN_USER_ID: { schema: (input) => input ?? "" },
-  AFDIAN_API_TOKEN: { schema: (input) => input ?? "" },
   // The key Neo's push routes send sekai-api (`X-Push-Key`) to keep a browser's reminder
   // subscription; unset answers them 503. Not the ranking-write key.
   PUSH_API_KEY: { schema: (input) => input ?? "" },

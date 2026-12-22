@@ -56,7 +56,8 @@ describe("linksOf", () => {
         available: ["patreon", "kofi", "other"],
         links: [{ provider: "kofi", linkedAt: until }, { provider: "other" }, null]
       })
-    ).toEqual({ available: ["patreon", "kofi"], linked: ["kofi"] });
+    ).toEqual({ available: ["patreon", "kofi"], linked: ["kofi"], hidden: false });
+    expect(linksOf({ available: [], links: [], hidden: true })?.hidden).toBe(true);
     expect(linksOf({ available: ["patreon"] })).toBeNull();
     expect(linksOf(null)).toBeNull();
   });

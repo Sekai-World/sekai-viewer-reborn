@@ -328,7 +328,7 @@ apps:
     # ROBOTS_NOINDEX "true" keeps a public non-production host (staging) out
     # of search indexes; leave it empty in production.
     # PUBLIC_COMPOSED_CARD_THUMBNAILS and COMPOSED_IMAGE_ALLOWED_REFERERS work
-    # as on content-site. AFDIAN_USER_ID and AFDIAN_API_TOKEN (the supporters on /support) are secrets: pass them through envFrom.
+    # as on content-site.
     enabled: false
     image:
       repository: zot.dna.moe/sekai-viewer-reborn/sekai-viewer-neo

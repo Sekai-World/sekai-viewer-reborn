@@ -25,6 +25,7 @@
   import { siteIcons } from "#lib/support/site-icons.js";
   import { pickSlogan, slogansFor } from "#lib/support/slogans.js";
   import SpecialThanks from "#lib/support/SpecialThanks.svelte";
+  import { topSupportersStore } from "#lib/support/top-supporters.svelte.js";
   import {
     donationLinks,
     SUPPORT_HIDDEN_KEY,
@@ -55,6 +56,7 @@
   let slogan = $state<string | null>(null);
   onMount(() => {
     visitorCountry.load();
+    if (variant === "settings") topSupportersStore.load();
     slogan = pickSlogan(choices, Math.random()).key;
   });
 
@@ -123,6 +125,6 @@
     {/if}
   </div>
   {#if variant === "settings"}
-    <SpecialThanks class="basis-full" />
+    <SpecialThanks place="settings" people={topSupportersStore.people} />
   {/if}
 </aside>
