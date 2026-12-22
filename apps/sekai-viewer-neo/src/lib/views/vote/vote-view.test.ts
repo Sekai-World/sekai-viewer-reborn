@@ -3,12 +3,22 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/sv
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Poll } from "#lib/polls/polls.js";
 
-const account = vi.hoisted(() => ({
-  enabled: true,
-  profile: null as { sub: string } | null,
-  signIn: vi.fn()
-}));
-vi.mock("#lib/account/account.svelte.js", () => ({ account }));
+vi.mock("#lib/account/account.svelte.js", async () => {
+  const { SvelteMap } = await import("svelte/reactivity");
+  const state = new SvelteMap<string, { sub: string } | null>();
+  return {
+    account: {
+      enabled: true,
+      signIn: vi.fn(),
+      get profile() {
+        return state.get("profile") ?? null;
+      },
+      set profile(profile) {
+        state.set("profile", profile);
+      }
+    }
+  };
+});
 vi.mock("#lib/i18n/context.js", () => ({
   useText: () => () => ({
     locale: "en",
@@ -24,6 +34,9 @@ vi.stubGlobal(
   }
 );
 window.matchMedia = vi.fn(() => ({ matches: false, addEventListener: vi.fn() })) as never;
+const account = (await import("#lib/account/account.svelte.js")).account as unknown as {
+  profile: { sub: string } | null;
+};
 const { supporter } = await import("#lib/account/supporter.svelte.js");
 const { default: VoteView } = await import("./VoteView.svelte");
 const { COUNTS_CHECK_MS } = await import("#lib/polls/votes.svelte.js");
@@ -81,6 +94,7 @@ beforeEach(() => {
   fetch.mockClear();
   vi.stubGlobal("fetch", fetch);
   account.profile = null;
+  sessionStorage.clear();
 });
 afterEach(() => {
   cleanup();
@@ -130,13 +144,27 @@ describe("/vote", () => {
     await waitFor(() => expect(counts()).toEqual(["5/5", "2/2"]));
     expect(sent()).toEqual([{ votes }]);
     expect(button("vote.change").disabled).toBe(true);
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("vote.mine 3/3"));
+
+    // Another visit starts from a page of the edge that lacks these votes.
+    cleanup();
+    answers["GET /api/account/votes"] = { body: { polls: [{ id: "p1", allowance: 3, votes }] } };
+    show();
+    await screen.findByText("vote.mine 3/3");
+    expect(counts()).toEqual(["5/5", "2/2"]);
+    await press("vote.less", 0);
+    answers["PUT /api/account/votes/p1"] = {
+      body: { id: "p1", allowance: 3, votes: { "p1-0": 1, "p1-1": 1 } }
+    };
+    await press("vote.change");
+    await waitFor(() => expect(counts()).toEqual(["4/4", "2/2"]));
   });
 
   it("moves a single vote by pressing another option", async () => {
     signIn(1, 1, { "p1-0": 1 });
     show();
     const option = (index: number) =>
-      screen.findByRole("button", { name: `vote.title: Option ${index}` });
+      screen.findByRole("button", { name: new RegExp(`^vote.*: Option ${index}$`) });
     expect((await option(0)).getAttribute("aria-pressed")).toBe("true");
     await fireEvent.click(await option(1));
     expect((await option(0)).getAttribute("aria-pressed")).toBe("false");
@@ -190,5 +218,47 @@ describe("/vote", () => {
     answers["GET /api/polls"] = { body: { polls: [poll("p1", at(5), [6, 2])] } };
     await vi.advanceTimersByTimeAsync(COUNTS_CHECK_MS);
     await waitFor(() => expect(counts()).toEqual(["6/6", "2/2"]));
+  });
+
+  it("does not read own votes again while the level stays", async () => {
+    signIn(3, 3);
+    show();
+    await screen.findByText("vote.mine 0/3");
+    const reads = () => fetch.mock.calls.filter(([url]) => url === "/api/account/votes").length;
+    const before = reads();
+    await supporter.refresh();
+    expect(reads()).toBe(before);
+  });
+
+  it("takes votes back one by one when the support gives fewer now", async () => {
+    signIn(1, 1, { "p1-0": 2, "p1-1": 1 });
+    show();
+    await screen.findByText("vote.mine 3/1");
+    await press("vote.less", 0);
+    expect(screen.getByText("vote.mine 2/1")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("vote.problem.notEnough");
+    expect(button("vote.change").disabled).toBe(true);
+    await press("vote.less", 0);
+    expect(button("vote.change").disabled).toBe(false);
+  });
+
+  it("says when the support already votes for another account", async () => {
+    signIn(3, 0);
+    show();
+    expect(await screen.findByText("vote.usedElsewhere")).toBeTruthy();
+  });
+
+  it("drops one account's votes when it changes", async () => {
+    signIn(3, 3, { "p1-0": 2 });
+    show();
+    await screen.findByText("vote.mine 2/3");
+    answers["GET /api/account/votes"] = { status: 502, body: {} };
+    account.profile = { sub: "u2" };
+    await waitFor(() => expect(screen.queryByText("vote.mine 2/3")).toBeNull());
+    expect(await screen.findByRole("button", { name: "support.link.retry" })).toBeTruthy();
+    account.profile = null;
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "support.link.retry" })).toBeNull()
+    );
   });
 });

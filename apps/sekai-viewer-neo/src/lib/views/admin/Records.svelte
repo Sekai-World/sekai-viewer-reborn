@@ -2,6 +2,7 @@
   // The latest changes admins made.
   import { obj } from "@platform/sekai-domain";
   import { adminApi, type AdminAction } from "#lib/admin/admin-api.js";
+  import { record } from "#lib/admin/record.svelte.js";
   import Empty from "#lib/components/content/Empty.svelte";
   import RowList from "#lib/components/content/RowList.svelte";
   import { formatDateTime } from "#lib/format.js";
@@ -24,7 +25,10 @@
       if (turn === asked) failed = true;
     }
   };
-  $effect(() => void load());
+  $effect(() => {
+    void record.changes;
+    void load();
+  });
 
   const labels: Readonly<Record<string, { labelKey: string }>> = {
     "ticket.issue": { labelKey: "admin.newTicket" },

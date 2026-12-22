@@ -317,4 +317,57 @@ describe("the admin page", () => {
       expect(screen.queryByRole("button", { name: "admin.poll.save" })).toBeNull()
     );
   });
+
+  it("sends a new poll once, and looks for it when the answer was lost", async () => {
+    answers["admin/polls"] = { body: { polls: [] } };
+    render(AdminView);
+    await fireEvent.click(await screen.findByRole("tab", { name: "admin.polls" }));
+    await press("admin.poll.new");
+    const type = (field: HTMLElement, value: string) =>
+      fireEvent.input(field, { target: { value } });
+    await type(screen.getByLabelText("admin.poll.title"), "Q");
+    for (const field of screen.getAllByLabelText("admin.poll.option")) await type(field, "O");
+
+    // The form stays as it is while another tab is open.
+    await fireEvent.click(screen.getByRole("tab", { name: "admin.records" }));
+    await fireEvent.click(screen.getByRole("tab", { name: "admin.polls" }));
+    expect(screen.getByLabelText<HTMLInputElement>("admin.poll.title").value).toBe("Q");
+
+    answers["admin/polls"] = { status: 502, body: {} };
+    const reads = () => sent("polls").filter((body) => body === null).length;
+    const before = reads();
+    await press("admin.poll.save");
+    await waitFor(() => expect(reads()).toBe(before + 1));
+
+    const poll = {
+      id: "p1",
+      title: { en: "Q" },
+      opensAt: at,
+      closesAt: "2027-01-01T00:00:00.000Z",
+      options: ["a", "b"].map((id) => ({ id, text: { en: "O" }, votes: 0 }))
+    };
+    answers["admin/polls"] = { body: poll };
+    await press("admin.poll.save");
+    // Closed with the answer, not after the list was read again.
+    await screen.findByRole("button", { name: "admin.poll.edit" });
+    expect(screen.queryByRole("button", { name: "admin.poll.save" })).toBeNull();
+  });
+
+  it("reads the record again after a change that was still under way", async () => {
+    let answer = (): void => {};
+    fetch.mockImplementationOnce(async () => Response.json({ tickets: [] }));
+    render(AdminView);
+    await button("admin.issue");
+    fetch.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve(Response.json({ id: "t9", code: "CODE-9" }));
+        })
+    );
+    await press("admin.issue");
+    await fireEvent.click(screen.getByRole("tab", { name: "admin.records" }));
+    await waitFor(() => expect(sent("actions")).toHaveLength(1));
+    answer();
+    await waitFor(() => expect(sent("actions")).toHaveLength(2));
+  });
 });

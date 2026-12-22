@@ -1084,8 +1084,8 @@ levels, sources and rules are in the workspace `docs/cross-repository/supporter-
   then, for a visitor without support, the ways to sign in and to `/support`, then closed ones. Each
   option has its count and share, drawn as a `brand` bar behind it (transform only).
 - Everyone sees the counts. The page and `/api/polls` are the same for everyone (`ranking` tier); an
-  open page asks again every minute while visible. Votes just cast are added here, and older
-  counts from the edge are left out until they can hold them.
+  open page asks again every minute while visible. Votes just cast are added here, and that
+  poll's counts are kept in the tab (`kept-counts.ts`) until the edge's can hold them.
 - A supporter has 1, 2, 3 or 5 votes in each poll by level and gives them out with − and + (with one
   vote, by pressing an option), then sends them together. They can be changed until the poll closes
   and stay when the support ends. Own votes go through `/api/account/votes…`, never cached;
@@ -1100,7 +1100,8 @@ levels, sources and rules are in the workspace `docs/cross-repository/supporter-
 - Three tabs (`src/lib/views/admin`). Tickets: codes that were not delivered (only when there are
   any), a search by anything a payer can name, a ticket made by hand. Polls: a form that opens in
   place (`PollEditor.svelte`), one language's texts at a time over the English as placeholders; an
-  option with votes stays. Record: every change.
+  option with votes stays, and times are in the zone of Settings › Time. A form stays open while
+  another tab is. Record: every change.
 - A row (`SupportTicketRow.svelte`, `MemberRow.svelte`) works in place like those of My support:
   "New code" on an unused ticket shows the code once, "Take back" and "End" ask first.
 - The browser asks through `/api/account/admin/…`, which forwards only the listed requests to

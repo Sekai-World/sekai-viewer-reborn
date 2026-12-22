@@ -31,6 +31,7 @@
     { value: "records", labelKey: "admin.records" }
   ] as const;
   let tab = $state<(typeof tabs)[number]["value"]>("tickets");
+  let pollsOpened = $state(false);
   const changes = new TicketChanges();
 
   let asked = 0;
@@ -68,7 +69,10 @@
       idPrefix="admin-tab"
       tabs={tabs.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))}
       value={tab}
-      onchange={(value) => (tab = value)}
+      onchange={(value) => {
+        tab = value;
+        if (value === "polls") pollsOpened = true;
+      }}
     />
     <!-- Stays while another tab is open: a code just made cannot be read again. -->
     <div
@@ -88,10 +92,18 @@
       <Section title={t("admin.find")}><FindSupport {changes} /></Section>
       <Section title={t("admin.newTicket")}><NewTicket /></Section>
     </div>
-    {#if tab !== "tickets"}
-      <div role="tabpanel" aria-labelledby="admin-tab-{tab}" class="flex min-w-0 flex-col gap-6">
-        {#if tab === "polls"}<AdminPolls />{:else}<Records />{/if}
+    <!-- Stays once opened: a poll may be half written. -->
+    {#if pollsOpened}
+      <div
+        role="tabpanel"
+        aria-labelledby="admin-tab-polls"
+        class={["min-w-0", tab !== "polls" && "hidden"]}
+      >
+        <AdminPolls />
       </div>
+    {/if}
+    {#if tab === "records"}
+      <div role="tabpanel" aria-labelledby="admin-tab-records" class="min-w-0"><Records /></div>
     {/if}
   {/if}
 </div>

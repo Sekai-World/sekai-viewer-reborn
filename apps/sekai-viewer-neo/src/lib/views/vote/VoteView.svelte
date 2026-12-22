@@ -26,9 +26,10 @@
   onMount(() => votes.start());
   // Asked for whenever someone is signed in here, and again when their level changes.
   const sub = $derived(account.profile?.sub);
+  const level = $derived(supporter.level ?? 0);
   $effect(() => {
-    void supporter.level;
-    void votes.loadMine(sub !== undefined);
+    void level;
+    void votes.loadMine(sub);
   });
 
   const clock = useClock(() => loadedAt);
@@ -45,9 +46,10 @@
       open={opened}
       now={clock.current}
       mine={votes.mine?.get(poll.id) ?? null}
+      supporting={level > 0}
       oncast={(cast) => votes.cast(poll.id, cast)}
       onstale={() => {
-        void votes.loadMine();
+        void votes.loadMine(sub);
         void votes.refresh();
       }}
     />
@@ -63,9 +65,9 @@
   {/if}
   {#each open as poll (poll.id)}{@render card(poll, true)}{/each}
   {#if votes.mineFailed}
-    <RowList as="div"><RetryRow onclick={() => votes.loadMine()} /></RowList>
+    <RowList as="div"><RetryRow onclick={() => votes.loadMine(sub)} /></RowList>
   {/if}
-  {#if !supporter.level}
+  {#if !level}
     <RowList as="div">
       {#if account.enabled && !account.profile}<AccountRow />{/if}
       <a href="/support" class={rowClass("lg", true)}>

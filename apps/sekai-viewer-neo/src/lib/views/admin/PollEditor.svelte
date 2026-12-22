@@ -8,6 +8,7 @@
   import Button from "#lib/components/content/Button.svelte";
   import { useText } from "#lib/i18n/context.js";
   import type { Poll, PollLanguage } from "#lib/polls/polls.js";
+  import { displayTimeZone } from "#lib/prefs/display-time-zone.svelte.js";
   import AskRow from "#lib/views/account/AskRow.svelte";
   import { RowSteps } from "#lib/views/account/row-steps.svelte.js";
   import { fieldClass } from "./field.js";
@@ -16,8 +17,16 @@
   let {
     poll,
     ondone,
-    oncancel
-  }: { poll: Poll | null; ondone: () => unknown; oncancel: () => void } = $props();
+    oncancel,
+    onfailed
+  }: {
+    poll: Poll | null;
+    /** With the poll as it is now, or null once deleted. */
+    ondone: (id: string, poll: Poll | null) => unknown;
+    oncancel: () => void;
+    /** The change may have been made all the same. */
+    onfailed: () => void;
+  } = $props();
   const text = useText();
   const t = (key: string): string => text().t(key);
   const id = $props.id();
@@ -30,8 +39,10 @@
     { value: "zh-TW", label: "繁體" }
   ];
   let language = $state<PollLanguage>("en");
-  const form = $state(untrack(() => formOf(poll, Date.now())));
-  const input = $derived(inputOf(form, poll));
+  // The zone the page shows times in (Settings › Time), as it was when the form opened.
+  const zone = untrack(() => displayTimeZone.current);
+  const form = $state(untrack(() => formOf(poll, Date.now(), zone)));
+  const input = $derived(inputOf(form, poll, zone));
   const hasVotes = $derived(form.options.some((option) => option.votes > 0));
 
   let row = $state<HTMLElement>();
@@ -55,16 +66,36 @@
     (fields[index] ?? fields.at(-1))?.focus();
   };
 
+  const run = (change: () => Promise<void>, done: () => unknown): void => {
+    const ask = async (): Promise<void> => {
+      try {
+        await change();
+      } catch (error) {
+        onfailed();
+        throw error;
+      }
+    };
+    void steps.run(ask, done, { other });
+  };
   const save = (event: SubmitEvent): void => {
     event.preventDefault();
     const sent = input;
     if (!sent) return;
-    void steps.run(async () => void (await adminApi.savePoll(poll?.id ?? null, sent)), ondone, {
-      other
-    });
+    let saved: Poll | null = null;
+    run(
+      async () => {
+        saved = await adminApi.savePoll(poll?.id ?? null, sent);
+      },
+      () => saved && ondone(saved.id, saved)
+    );
   };
   const remove = (): void => {
-    if (poll) void steps.run(() => adminApi.deletePoll(poll.id), ondone, { other });
+    if (!poll) return;
+    const { id } = poll;
+    run(
+      () => adminApi.deletePoll(id),
+      () => ondone(id, null)
+    );
   };
 </script>
 

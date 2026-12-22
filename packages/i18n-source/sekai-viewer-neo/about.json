@@ -130,5 +130,6 @@
   "vote.problem.notEnough": "These are more votes than your support gives",
   "vote.send": "Send my votes",
   "vote.support": "Support Sekai Viewer to vote",
-  "vote.title": "Vote"
+  "vote.title": "Vote",
+  "vote.usedElsewhere": "My support already votes here for another account"
 }

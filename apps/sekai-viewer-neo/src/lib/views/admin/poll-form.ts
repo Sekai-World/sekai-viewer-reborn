@@ -12,7 +12,7 @@ export type FormOption = {
 };
 export type PollForm = {
   title: FormTexts;
-  /** The local date and time of `datetime-local`. */
+  /** Date and time as `datetime-local` holds them. */
   opensAt: string;
   closesAt: string;
   options: FormOption[];
@@ -22,12 +22,29 @@ export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 20;
 
 const DAY_MS = 86_400_000;
-const pad = (value: number): string => String(value).padStart(2, "0");
 
-/** A time as `datetime-local` holds it, in the browser's time zone. */
-export const toLocalInput = (time: number): string => {
-  const date = new Date(time);
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+/** A time as `datetime-local` holds it, in a time zone (undefined is the browser's own). */
+export const toLocalInput = (time: number, timeZone: string | undefined): string => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).formatToParts(time);
+  const part = (type: string): string => parts.find((each) => each.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
+};
+
+/** The time a `datetime-local` value means in a time zone, NaN without one. */
+export const fromLocalInput = (value: string, timeZone: string | undefined): number => {
+  const wall = Date.parse(`${value}Z`);
+  if (Number.isNaN(wall)) return NaN;
+  const offsetAt = (time: number): number => Date.parse(`${toLocalInput(time, timeZone)}Z`) - time;
+  // The second look is for a clock change between the two.
+  return wall - offsetAt(wall - offsetAt(wall));
 };
 
 const formTexts = (texts?: PollTexts): FormTexts =>
@@ -42,10 +59,10 @@ export const newOption = (): FormOption => ({
 });
 
 /** The form of a poll, or of a new one that opens now for a week. */
-export const formOf = (poll: Poll | null, now: number): PollForm => ({
+export const formOf = (poll: Poll | null, now: number, timeZone: string | undefined): PollForm => ({
   title: formTexts(poll?.title),
-  opensAt: toLocalInput(poll ? Date.parse(poll.opensAt) : now),
-  closesAt: toLocalInput(poll ? Date.parse(poll.closesAt) : now + 7 * DAY_MS),
+  opensAt: toLocalInput(poll ? Date.parse(poll.opensAt) : now, timeZone),
+  closesAt: toLocalInput(poll ? Date.parse(poll.closesAt) : now + 7 * DAY_MS, timeZone),
   options: poll
     ? poll.options.map(({ id, votes, text }) => ({ key: id, id, votes, text: formTexts(text) }))
     : [newOption(), newOption()]
@@ -59,11 +76,15 @@ const textsOf = (texts: FormTexts): PollTexts | null => {
 };
 
 /** What the form sends, or null while something is missing. A time left as it was stays exact. */
-export const inputOf = (form: PollForm, poll: Poll | null): PollInput | null => {
+export const inputOf = (
+  form: PollForm,
+  poll: Poll | null,
+  timeZone: string | undefined
+): PollInput | null => {
   const timeOf = (value: string, before?: string): number =>
-    before !== undefined && toLocalInput(Date.parse(before)) === value
+    before !== undefined && toLocalInput(Date.parse(before), timeZone) === value
       ? Date.parse(before)
-      : Date.parse(value);
+      : fromLocalInput(value, timeZone);
   const title = textsOf(form.title);
   const opensAt = timeOf(form.opensAt, poll?.opensAt);
   const closesAt = timeOf(form.closesAt, poll?.closesAt);

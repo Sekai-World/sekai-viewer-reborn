@@ -44,9 +44,14 @@
     const buttons = [...(list?.querySelectorAll<HTMLElement>("[data-edit]") ?? [])];
     (buttons.find((each) => each.dataset.edit === opener) ?? buttons[0])?.focus();
   };
-  const done = async (): Promise<void> => {
-    await load();
+  /** Shows the change at once and closes the form, then reads the list again. */
+  const done = async (id: string, saved: Poll | null): Promise<void> => {
+    const known = polls?.some((poll) => poll.id === id) ?? false;
+    if (!saved) polls = polls?.filter((poll) => poll.id !== id) ?? null;
+    else if (known) polls = polls?.map((poll) => (poll.id === id ? saved : poll)) ?? null;
+    else polls = [saved, ...(polls ?? [])];
     await close();
+    await load();
   };
   const time = (value: string): string =>
     formatDateTime(Date.parse(value), text().locale, displayTimeZone.current);
@@ -57,9 +62,11 @@
   <RowList>
     <li class="flex flex-col gap-3 bg-surf p-3">
       {#if editing === ""}
-        <PollEditor poll={null} ondone={done} oncancel={close} />
+        <PollEditor poll={null} ondone={done} oncancel={close} onfailed={load} />
       {:else}
-        <Button size="lg" data-edit="" onclick={() => (editing = "")}>{t("admin.poll.new")}</Button>
+        <Button size="lg" data-edit="" disabled={editing !== null} onclick={() => (editing = "")}
+          >{t("admin.poll.new")}</Button
+        >
       {/if}
     </li>
     {#if failed}
@@ -85,13 +92,14 @@
             <Button
               size="lg"
               data-edit={poll.id}
+              disabled={editing !== null}
               aria-describedby="poll-{poll.id}"
               onclick={() => (editing = poll.id)}>{t("admin.poll.edit")}</Button
             >
           {/if}
         </div>
         {#if editing === poll.id}
-          <PollEditor {poll} ondone={done} oncancel={close} />
+          <PollEditor {poll} ondone={done} oncancel={close} onfailed={load} />
         {/if}
       </li>
     {/each}

@@ -3,7 +3,7 @@
   // then sends them together; with one vote an option is pressed, with more each has − and +.
   import minusIcon from "@iconify-icons/mdi/minus";
   import plusIcon from "@iconify-icons/mdi/plus";
-  import { problemOf } from "#lib/account/supporter.svelte.js";
+  import { tick } from "svelte";
   import Icon from "#lib/components/Icon.svelte";
   import Button from "#lib/components/content/Button.svelte";
   import Countdown from "#lib/components/content/Countdown.svelte";
@@ -28,6 +28,7 @@
     open,
     now,
     mine,
+    supporting,
     oncast,
     onstale
   }: {
@@ -36,6 +37,7 @@
     now: number;
     /** The visitor's votes here, or null signed out. */
     mine: MyVotes | null;
+    supporting: boolean;
     oncast: (votes: Votes) => Promise<void>;
     /** What the page shows of this poll is out of date. */
     onstale: () => void;
@@ -59,6 +61,11 @@
   const allowance = $derived(mine?.allowance ?? 0);
   const left = $derived(allowance - totalOf(shown));
   const voting = $derived(open && mine !== null && (allowance > 0 || totalOf(cast) > 0));
+  /** One vote is given by pressing an option, more with − and +. */
+  const picking = $derived(allowance === 1 && totalOf(cast) <= 1);
+  /** The support behind these votes already votes here for another account. */
+  const usedElsewhere = $derived(open && supporting && mine !== null && !voting);
+  const tooMany = $derived(left < 0 && totalOf(shown) > 0);
   const changed = $derived(!sameVotes(shown, cast));
 
   let row = $state<HTMLElement>();
@@ -67,7 +74,16 @@
 
   const give = (id: string, count: number): void => {
     steps.problem = null;
-    draft = allowance === 1 && count > 0 ? { [id]: 1 } : withVotes(shown, id, count);
+    draft = picking && count > 0 ? { [id]: 1 } : withVotes(shown, id, count);
+  };
+  /** Gives with − or +, with the focus on the other one when the pressed one cannot go on. */
+  const step = async (event: MouseEvent, id: string, count: number): Promise<void> => {
+    const pressed = event.currentTarget as HTMLButtonElement;
+    give(id, count);
+    await tick();
+    if (pressed.disabled) {
+      pressed.parentElement?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+    }
   };
   const send = (): void => {
     const votes = shown;
@@ -75,11 +91,16 @@
       try {
         await oncast(votes);
       } catch (error) {
-        if (problemOf(error) !== "") onstale();
+        // Also without a code: the votes may have arrived all the same.
+        onstale();
         throw error;
       }
     };
-    void steps.run(ask, () => (draft = null), { other: "support.ticket.problem.other" });
+    const done = (): Promise<void> => {
+      draft = null;
+      return steps.show("none", "[data-mine]");
+    };
+    void steps.run(ask, done, { other: "support.ticket.problem.other" });
   };
 </script>
 
@@ -119,13 +140,13 @@
                 · {text().f("vote.mineHere", { count: given })}{/if}</span
             >
           </span>
-          {#if voting && allowance === 1 && totalOf(cast) <= 1}
+          {#if voting && picking}
             <Button
               size="lg"
               variant={given > 0 ? "primary" : "secondary"}
               class="relative"
               aria-pressed={given > 0}
-              aria-label={`${t("vote.title")}: ${say(option)}`}
+              aria-label={`${t(given > 0 ? "vote.picked" : "vote.title")}: ${say(option)}`}
               disabled={busy}
               onclick={() => give(option.id, given > 0 ? 0 : 1)}
               >{t(given > 0 ? "vote.picked" : "vote.title")}</Button
@@ -141,18 +162,17 @@
                 class="w-11 px-0!"
                 aria-label={t("vote.less")}
                 disabled={busy || given === 0}
-                onclick={() => give(option.id, given - 1)}
+                onclick={(event: MouseEvent) => step(event, option.id, given - 1)}
                 ><Icon icon={minusIcon} size={20} /></Button
               >
-              <output class="w-7 text-center font-mono text-base font-bold tabular-nums"
-                >{given}</output
+              <span class="w-7 text-center font-mono text-base font-bold tabular-nums">{given}</span
               >
               <Button
                 size="lg"
                 class="w-11 px-0!"
                 aria-label={t("vote.more")}
                 disabled={busy || left <= 0}
-                onclick={() => give(option.id, given + 1)}
+                onclick={(event: MouseEvent) => step(event, option.id, given + 1)}
                 ><Icon icon={plusIcon} size={20} /></Button
               >
             </span>
@@ -161,19 +181,28 @@
       {/each}
       {#if voting}
         <li class="flex min-h-14 flex-wrap items-center gap-3 bg-surf px-3 py-2">
-          <span class="min-w-0 flex-1 text-sm font-bold" role="status"
-            >{text().f("vote.mine", { used: totalOf(shown), all: allowance })}</span
+          <span
+            class="min-w-0 flex-1 text-sm font-bold outline-none"
+            role="status"
+            tabindex="-1"
+            data-mine>{text().f("vote.mine", { used: totalOf(shown), all: allowance })}</span
           >
           <Button
             size="lg"
             variant="primary"
             {busy}
-            disabled={busy || !changed || (left < 0 && totalOf(shown) > 0)}
+            disabled={busy || !changed || tooMany}
             onclick={send}>{t(totalOf(cast) > 0 ? "vote.change" : "vote.send")}</Button
           >
-          {#if problem}
-            <p class="w-full text-xs font-bold text-now" role="alert">{t(problem)}</p>
+          {#if problem || tooMany}
+            <p class="w-full text-xs font-bold text-now" role="alert">
+              {t(problem ?? "vote.problem.notEnough")}
+            </p>
           {/if}
+        </li>
+      {:else if usedElsewhere}
+        <li class="flex min-h-14 items-center bg-surf px-3 py-2 text-sm font-bold">
+          {t("vote.usedElsewhere")}
         </li>
       {/if}
     </RowList>

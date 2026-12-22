@@ -3,6 +3,7 @@
 // token (`/api/account/votes`).
 import { accountRequest, readAnswer } from "#lib/account/supporter-api.js";
 import { supporter } from "#lib/account/supporter.svelte.js";
+import { keepCounts, withKeptCounts } from "./kept-counts.js";
 import {
   allMyVotesOf,
   myVotesOf,
@@ -15,8 +16,6 @@ import {
 
 /** How often the page asks for newer counts. */
 export const COUNTS_CHECK_MS = 60_000;
-/** The edge may answer with counts this old: until then they can lack votes just cast. */
-const COUNTS_AGE_MS = 100_000;
 
 const send = accountRequest((...args) => globalThis.fetch(...args));
 
@@ -24,9 +23,11 @@ export class PollVotes {
   polls = $state.raw<readonly Poll[] | null>(null);
   mine = $state.raw<ReadonlyMap<string, MyVotes> | null>(null);
   mineFailed = $state(false);
-  /** Goes up whenever the visitor's votes are asked for or change: only the last answer counts. */
+  /** Whose votes `mine` holds. */
+  #sub: string | undefined;
+  /** Goes up whenever the visitor's votes are asked for: only the last answer counts. */
   #turn = 0;
-  #castAt = -Infinity;
+  #loading = false;
 
   constructor(polls: readonly Poll[] | null) {
     this.polls = polls;
@@ -41,14 +42,17 @@ export class PollVotes {
     } catch {
       return;
     }
-    if (polls && Date.now() - this.#castAt >= COUNTS_AGE_MS) this.polls = polls;
+    if (polls) this.polls = withKeptCounts(polls);
   }
 
   /** Keeps the counts fresh while the tab is visible. Returns the stop function. */
   start(): () => void {
+    // Not before: the first render shows what the server rendered.
+    if (this.polls) this.polls = withKeptCounts(this.polls);
     let checkedAt = Date.now();
     const check = (): void => {
-      if (document.hidden || Date.now() - checkedAt < COUNTS_CHECK_MS) return;
+      // A timer can fire a little early.
+      if (document.hidden || Date.now() - checkedAt < COUNTS_CHECK_MS - 1_000) return;
       checkedAt = Date.now();
       void this.refresh();
     };
@@ -60,14 +64,14 @@ export class PollVotes {
     };
   }
 
-  /** Reads the visitor's votes; signed out there are none. */
-  async loadMine(signedIn = true): Promise<void> {
+  /** Reads the votes of who is signed in; signed out (no `sub`) there are none. */
+  async loadMine(sub: string | undefined): Promise<void> {
     const turn = ++this.#turn;
     this.mineFailed = false;
-    if (!signedIn) {
-      this.mine = null;
-      return;
-    }
+    if (sub !== this.#sub) this.mine = null;
+    this.#sub = sub;
+    this.#loading = sub !== undefined;
+    if (sub === undefined) return;
     try {
       const mine = await supporter.as(async (token) =>
         readAnswer(await send(token, "votes"), allMyVotesOf)
@@ -76,20 +80,25 @@ export class PollVotes {
     } catch {
       if (turn === this.#turn) this.mineFailed = true;
     }
+    if (turn === this.#turn) this.#loading = false;
   }
 
   /** Replaces the visitor's votes in a poll. */
   async cast(id: string, votes: Votes): Promise<void> {
+    const before = this.mine?.get(id)?.votes ?? {};
     const mine = await supporter.as(async (token) =>
       readAnswer(await send(token, `votes/${id}`, "PUT", { votes }), myVotesOf)
     );
-    const before = this.mine?.get(id)?.votes ?? {};
-    this.#turn += 1;
-    this.#castAt = Date.now();
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- replaced as a whole
     this.mine = new Map([...(this.mine ?? []), [id, mine]]);
     this.polls =
-      this.polls?.map((poll) => (poll.id === id ? recounted(poll, before, mine.votes) : poll)) ??
-      null;
+      this.polls?.map((poll) => {
+        if (poll.id !== id) return poll;
+        const counted = recounted(poll, before, mine.votes);
+        keepCounts(counted);
+        return counted;
+      }) ?? null;
+    // Its answer can be from before these votes.
+    if (this.#loading) void this.loadMine(this.#sub);
   }
 }
