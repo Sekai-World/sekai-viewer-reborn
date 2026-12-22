@@ -1,12 +1,11 @@
-import { runInNewContext } from "node:vm";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET } from "../../routes/service-worker.js/+server.js";
+import source from "./retire-worker.js?raw";
 
 type Handler = (event: { waitUntil: (work: Promise<unknown>) => void }) => void;
 
-/** Runs the served script as a browser would, and fires its events. */
+/** Runs the script with a worker's globals, and fires its events. */
 const startWorker = async (cacheNames: () => Promise<string[]>) => {
-  const response = await GET({} as Parameters<typeof GET>[0]);
   const calls: string[] = [];
   const handlers = new Map<string, Handler>();
   const page = {
@@ -23,18 +22,26 @@ const startWorker = async (cacheNames: () => Promise<string[]>) => {
     keys: cacheNames,
     delete: async (name: string) => void calls.push(`delete ${name}`)
   };
-  runInNewContext(await response.text(), { self, caches });
+  vi.stubGlobal("self", self);
+  vi.stubGlobal("caches", caches);
+  vi.resetModules();
+  await import("./retire-worker.js");
   const fire = async (type: string) => {
     const work: Promise<unknown>[] = [];
     handlers.get(type)?.({ waitUntil: (promise) => work.push(promise) });
     await Promise.all(work);
   };
-  return { response, calls, handlers, fire };
+  return { calls, handlers, fire };
 };
 
 describe("/service-worker.js", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("is a script no cache keeps", async () => {
-    const { response } = await startWorker(async () => []);
+    const response = await GET({} as Parameters<typeof GET>[0]);
+    expect(await response.text()).toBe(source);
     expect(response.headers.get("content-type")).toContain("text/javascript");
     expect(response.headers.get("cache-control")).toBe("no-cache");
   });
