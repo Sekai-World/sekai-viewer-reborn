@@ -48,6 +48,8 @@ class SupporterState {
   #taken = 0;
   /** Goes up whenever a link was made or ended here. */
   #marks = 0;
+  /** Goes up whenever the tickets are asked for: only the last answer counts. */
+  #ticketTurn = 0;
   /** Goes up whenever the tickets change here. */
   #ticketMarks = 0;
   /** How many changes of the entitlements were answered. */
@@ -82,6 +84,7 @@ class SupporterState {
     this.#readAt = -Infinity;
     this.links = null;
     this.linksFailed = false;
+    this.#ticketTurn += 1;
     this.tickets = null;
     this.ticketsFailed = false;
     this.patreonProblem = null;
@@ -166,15 +169,16 @@ class SupporterState {
   /** Reads the visitor's unused tickets. */
   async loadTickets(): Promise<void> {
     this.ticketsFailed = false;
-    const who = this.#who;
+    const turn = ++this.#ticketTurn;
     const marks = this.#ticketMarks;
     try {
       const tickets = await this.#as(api.tickets);
+      if (turn !== this.#ticketTurn) return;
       // Asked for before they changed here: ask again.
       if (marks !== this.#ticketMarks) return await this.loadTickets();
       this.tickets = tickets;
     } catch {
-      if (this.#who === who) this.ticketsFailed = true;
+      if (turn === this.#ticketTurn) this.ticketsFailed = true;
     }
   }
 

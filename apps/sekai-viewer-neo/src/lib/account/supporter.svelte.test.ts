@@ -304,6 +304,25 @@ describe("tickets", () => {
     expect(ids(supporter.tickets)).toEqual(["c"]);
   });
 
+  it("keep the newest list when an older answer or failure comes late", async () => {
+    answers["POST /api/account/tickets/redeem"] = { body: running };
+    for (const late of [{ body: { tickets: [ticket("a")] } }, { status: 502 }]) {
+      const supporter = await signedIn();
+      const old = hold("GET /api/account/tickets");
+      const loading = supporter.loadTickets();
+      await vi.waitFor(() => expect(calls("GET /api/account/tickets").length).toBeGreaterThan(1));
+      answers["GET /api/account/tickets"] = { body: { tickets: [ticket("b")] } };
+      await supporter.redeem("x");
+      await vi.waitFor(() => expect(ids(supporter.tickets)).toEqual(["b"]));
+      old(late);
+      await loading;
+      expect(ids(supporter.tickets)).toEqual(["b"]);
+      expect(supporter.ticketsFailed).toBe(false);
+      fetch.mockClear();
+      answers["GET /api/account/tickets"] = { body: { tickets: [ticket("a"), ticket("b")] } };
+    }
+  });
+
   it("show what the visitor has when the answer to a use is lost", async () => {
     answers["GET /api/account/entitlements"] = { body: none };
     for (const [path, run] of [

@@ -68,6 +68,23 @@ describe("MySupportLayer", () => {
     expect(screen.queryByText("support.ticket.days")).toBeNull();
   });
 
+  it("also where a pressed button does not take the focus (Safari)", async () => {
+    const sheet = document.createElement("div");
+    sheet.tabIndex = -1;
+    document.body.append(sheet);
+    render(MySupportLayer, { target: sheet });
+    sheet.focus();
+    await fireEvent.click(await button("support.ticket.use"));
+    await vi.waitFor(() => expect(document.activeElement).not.toBe(sheet));
+    sheet.focus();
+    await fireEvent.click(await button("support.ticket.use"));
+    use(running);
+    const row = (await level()).parentElement;
+    await vi.waitFor(() => expect(document.activeElement).toBe(row));
+    cleanup();
+    sheet.remove();
+  });
+
   it("leaves the focus with a visitor who went on typing", async () => {
     render(MySupportLayer);
     await confirmUse();

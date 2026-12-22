@@ -40,7 +40,7 @@
   let levelRow = $state<HTMLElement>();
   const showLevel = async (row?: HTMLElement): Promise<void> => {
     await tick();
-    if (focusIsFree(row)) levelRow?.focus();
+    if (focusIsFree(row) || focusIsFree(levelRow)) levelRow?.focus();
   };
 
   /** The sites to link, and any linked one this deployment cannot link any more. */
