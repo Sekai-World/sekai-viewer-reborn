@@ -14,6 +14,7 @@ const pointer = (type: string, x: number, at = 0, fields: Record<string, unknown
   for (const [key, value] of Object.entries({
     pointerType: "mouse",
     pointerId: 1,
+    buttons: 1,
     timeStamp: at,
     ...fields
   })) {
@@ -22,8 +23,8 @@ const pointer = (type: string, x: number, at = 0, fields: Record<string, unknown
   link.dispatchEvent(event);
   return event;
 };
-const click = (): MouseEvent => {
-  const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+const click = (detail = 1): MouseEvent => {
+  const event = new MouseEvent("click", { bubbles: true, cancelable: true, detail });
   link.dispatchEvent(event);
   return event;
 };
@@ -66,6 +67,21 @@ describe("dragScroll", () => {
     pointer("pointerup", 197, 20);
     expect(node.scrollLeft).toBe(100);
     expect(scrollTo).not.toHaveBeenCalled();
+    expect(click().defaultPrevented).toBe(false);
+  });
+
+  it("forgets a press that was let go outside", () => {
+    pointer("pointerdown", 200);
+    pointer("pointermove", 120, 10, { buttons: 0 });
+    pointer("pointermove", 100, 20);
+    expect(node.scrollLeft).toBe(100);
+  });
+
+  it("lets Enter open a note after a drag that sent no click", () => {
+    pointer("pointerdown", 200);
+    pointer("pointermove", 170, 10);
+    pointer("pointerup", 170, 500);
+    expect(click(0).defaultPrevented).toBe(false);
     expect(click().defaultPrevented).toBe(false);
   });
 

@@ -292,6 +292,16 @@ describe("loadNow", () => {
     expect(data.nextLive).toBeNull();
   });
 
+  it("has no next live while the soonest show is more than six days ahead", async () => {
+    const { api } = fakeApi({
+      ...full,
+      "virtualLives/jp/20/schedules": { items: [{ startAt: NOW + 7 * DAY }] }
+    });
+    const data = await loadNow(api, "jp", NOW);
+    expect(data.lives[0]?.showAt).toBe(NOW + 7 * DAY);
+    expect(data.nextLive).toBeNull();
+  });
+
   it("looks at eight lives at most", async () => {
     const items = Array.from({ length: 10 }, (_, index) => ({
       id: 40 + index,

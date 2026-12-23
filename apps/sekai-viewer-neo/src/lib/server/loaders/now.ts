@@ -34,6 +34,8 @@ const DAY_MS = 86_400_000;
 const WINDOW_BEFORE = 14 * DAY_MS;
 const WINDOW_AFTER = 14 * DAY_MS;
 const MAX_LIVES = 8;
+/** A show further ahead than this is not "next" yet. */
+const NEXT_LIVE = 6 * DAY_MS;
 /** Gachas that run longer than this are permanent ones, not "happening now". */
 const SHORT_GACHA_MS = 60 * DAY_MS;
 const UPCOMING_BIRTHDAY_DAYS = 45;
@@ -219,7 +221,7 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
   const [bonusBody, lives] = await Promise.all([bonusRequest, livesRequest]);
   const nextLive =
     lives
-      .filter((live) => live.showAt !== null && live.showAt >= now)
+      .filter((live) => live.showAt !== null && live.showAt >= now && live.showAt < now + NEXT_LIVE)
       .sort((left, right) => (left.showAt ?? 0) - (right.showAt ?? 0))[0] ?? null;
 
   // ---- songs: the newest already out, and the ones announced ahead ----

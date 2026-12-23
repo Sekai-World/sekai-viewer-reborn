@@ -24,6 +24,8 @@ export const dragScroll = (node: HTMLElement): (() => void) => {
     speed = 0;
   };
   const move = (event: PointerEvent): void => {
+    // Let go outside the scroller before it had the pointer: no release came.
+    if ((event.buttons & 1) === 0) start = null;
     if (!start) return;
     const by = event.clientX - start.x;
     if (!dragging) {
@@ -45,8 +47,10 @@ export const dragScroll = (node: HTMLElement): (() => void) => {
     delete node.dataset.dragging;
   };
   const click = (event: MouseEvent): void => {
-    if (!dragging) return;
+    // A drag let go outside may send no click; one from the keyboard (detail 0) is never its end.
+    const ends = dragging && event.detail > 0;
     dragging = false;
+    if (!ends) return;
     event.preventDefault();
     event.stopPropagation();
   };

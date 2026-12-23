@@ -28,6 +28,9 @@
   const text = useText();
 
   const GACHA_ROWS = 4;
+  const GLIDE_MS = 500;
+  /** Browsers may stop a pixel short of the end; a pixel is up to 22 minutes. */
+  const EDGE_MS = 30 * 60_000;
   const from = $derived(data.window.from);
   const to = $derived(data.window.to);
   const span = $derived(to - from);
@@ -102,10 +105,14 @@
   const away = $derived(Math.abs(view - home) > DAY_MS / 2);
   const viewWidth = (node: HTMLElement): number =>
     node.clientWidth - (node.querySelector<HTMLElement>("[data-lane-name]")?.offsetWidth ?? 0);
+  // Where the last move leads: another one during its glide goes on from there.
+  let aim = { at: 0, until: 0 };
+  const step = (by: number): void => show((performance.now() < aim.until ? aim.at : view) + by);
   const show = (at: number, glide = true): void => {
     if (!scroller) return;
+    aim = { at: clampView(at, data.window), until: performance.now() + GLIDE_MS };
     scroller.scrollTo({
-      left: ((clampView(at, data.window) - from) / VIEW_MS) * viewWidth(scroller),
+      left: ((aim.at - from) / VIEW_MS) * viewWidth(scroller),
       behavior: glide && motionOn() ? "smooth" : "instant"
     });
   };
@@ -124,8 +131,8 @@
   };
   const onkeydown = (event: KeyboardEvent): void => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (event.key === "ArrowLeft") show(view - DAY_MS);
-    else if (event.key === "ArrowRight") show(view + DAY_MS);
+    if (event.key === "ArrowLeft") step(-DAY_MS);
+    else if (event.key === "ArrowRight") step(DAY_MS);
     else if (event.key === "Home") show(home);
     else return;
     event.preventDefault();
@@ -155,7 +162,11 @@
     <button
       type="button"
       class="press -my-1.5 h-11 px-3 font-mono text-xs font-black hover:text-hi"
-      onclick={() => show(home)}>{text().t("now.timeline.now")}</button
+      onclick={() => {
+        // The button leaves once the timeline is back; the focus stays here.
+        scroller?.focus({ preventScroll: true });
+        show(home);
+      }}>{text().t("now.timeline.now")}</button
     >
   {/if}
   <span class="font-mono text-xs text-muted"
@@ -164,17 +175,17 @@
   <span class="-my-1.5 -mr-3 flex">
     <button
       type="button"
-      class="press grid size-11 place-items-center text-lg hover:text-hi disabled:opacity-40"
+      class="press grid size-11 place-items-center text-lg not-aria-disabled:hover:text-hi aria-disabled:opacity-40"
       aria-label={text().t("now.timeline.earlier")}
-      disabled={view <= from + 60_000}
-      onclick={() => show(view - VIEW_MS / 2)}>‹</button
+      aria-disabled={view <= from + EDGE_MS}
+      onclick={() => step(-VIEW_MS / 2)}>‹</button
     >
     <button
       type="button"
-      class="press grid size-11 place-items-center text-lg hover:text-hi disabled:opacity-40"
+      class="press grid size-11 place-items-center text-lg not-aria-disabled:hover:text-hi aria-disabled:opacity-40"
       aria-label={text().t("now.timeline.later")}
-      disabled={view >= to - VIEW_MS - 60_000}
-      onclick={() => show(view + VIEW_MS / 2)}>›</button
+      aria-disabled={view >= to - VIEW_MS - EDGE_MS}
+      onclick={() => step(VIEW_MS / 2)}>›</button
     >
   </span>
 {/snippet}
@@ -191,7 +202,7 @@
     role="group"
     aria-label={text().t("now.timeline.title")}
     tabindex="0"
-    class="no-scrollbar cursor-grab overflow-x-auto overscroll-x-contain border border-line bg-surf data-dragging:cursor-grabbing data-dragging:select-none"
+    class="no-scrollbar cursor-grab scroll-pl-30 overflow-x-auto overscroll-x-contain border border-line bg-surf data-dragging:cursor-grabbing data-dragging:select-none"
   >
     <div class="relative" style:width="calc(7.5rem + (100% - 7.5rem) * {span / VIEW_MS})">
       <div class="grid grid-cols-[7.5rem_1fr] border-b border-line">
