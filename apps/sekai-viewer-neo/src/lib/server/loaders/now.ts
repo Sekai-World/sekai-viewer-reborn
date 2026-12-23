@@ -24,15 +24,18 @@ import { fetchCardPage } from "./cards.js";
 import { findHeroEvent } from "./hero-event.js";
 
 // Now (spec II.1): the current event (or the latest and the next), what runs beside it, the
-// characters' birthdays, the week around today for the desktop timeline, and what is announced
+// characters' birthdays, the weeks around today for the desktop timeline, and what is announced
 // ahead. Gachas and virtual lives are announced ahead in the game and always come; events, cards
 // and songs not out yet come only when the visitor chose to see them (settings › Spoilers,
 // `listSpoiler`). A few small list pages side by side; no full-list scans.
 
 const DAY_MS = 86_400_000;
-/** The desktop timeline: from four days ago to six days ahead. */
-const WINDOW_BEFORE = 4 * DAY_MS;
-const WINDOW_AFTER = 6 * DAY_MS;
+/** The desktop timeline: two weeks back and two weeks ahead. */
+const WINDOW_BEFORE = 14 * DAY_MS;
+const WINDOW_AFTER = 14 * DAY_MS;
+const MAX_LIVES = 8;
+/** A show further ahead than this is not "next" yet. */
+const NEXT_LIVE = 6 * DAY_MS;
 /** Gachas that run longer than this are permanent ones, not "happening now". */
 const SHORT_GACHA_MS = 60 * DAY_MS;
 const UPCOMING_BIRTHDAY_DAYS = 45;
@@ -107,7 +110,7 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
     optional(() =>
       api.get(`events/${region}/list`, {
         page: 1,
-        page_size: 8,
+        page_size: 12,
         spoiler: listSpoiler(),
         sort_by: "startAt",
         sort_order: "desc"
@@ -116,7 +119,7 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
     optional(() =>
       api.get(`gachas/${region}/list`, {
         page: 1,
-        page_size: 30,
+        page_size: 60,
         spoiler: true,
         sort_by: "startAt",
         sort_order: "desc"
@@ -125,7 +128,7 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
     optional(() =>
       api.get(`virtualLives/${region}/list`, {
         page: 1,
-        page_size: 10,
+        page_size: 20,
         spoiler: true,
         sort_by: "startAt",
         sort_order: "desc"
@@ -196,7 +199,7 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
       (live): live is Omit<NowLive, "showAt"> =>
         live.id !== null && overlaps(live.startAt, live.endAt, from, to)
     )
-    .slice(0, 4);
+    .slice(0, MAX_LIVES);
   // The second round: the hero event's bonus and the shows of the lives, side by side.
   const bonusRequest = hero
     ? optional(() => api.get(`events/${region}/${hero.id}/bonuses`))
@@ -218,7 +221,7 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
   const [bonusBody, lives] = await Promise.all([bonusRequest, livesRequest]);
   const nextLive =
     lives
-      .filter((live) => live.showAt !== null && live.showAt >= now)
+      .filter((live) => live.showAt !== null && live.showAt >= now && live.showAt < now + NEXT_LIVE)
       .sort((left, right) => (left.showAt ?? 0) - (right.showAt ?? 0))[0] ?? null;
 
   // ---- songs: the newest already out, and the ones announced ahead ----

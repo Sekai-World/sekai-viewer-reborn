@@ -110,6 +110,7 @@
 <svelte:head><title>{text().f("page.title", { page: text().t("nav.now") })}</title></svelte:head>
 
 <div class="flex flex-col gap-6 px-4 pt-4 pb-8 lg:px-8 lg:pt-8">
+  <SpecialThanks place="now" people={data.thanks} />
   <SupportCard variant="band" />
   {#if account.data.wanted.length > 0}
     <WantedAlert {region} {now} />
@@ -209,8 +210,6 @@
       </ul>
     </Section>
   {/if}
-
-  <SpecialThanks place="now" people={data.thanks} />
 
   <AdSlot place="now" />
 

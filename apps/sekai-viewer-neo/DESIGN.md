@@ -537,17 +537,18 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   brand-fg text, chamfered): a heart, then the donation buttons (Patreon, Ko-fi and 爱发电 from
   `PUBLIC_AFDIAN_URL`, each opening a new window; one button to `/support` when none is set).
   爱发电 comes first for visitors from mainland China: `/api/visitor/country` (never cached)
-  passes Cloudflare's `cf-ipcountry` on, asked once per browser session. It tops Now as a band
+  passes Cloudflare's `cf-ipcountry` on, asked once per browser session. On Now it is a band under Special thanks
   whose line is one slogan picked at random each page load (`src/lib/support/slogans.ts`; the
   ad-free ones only while ads run), and whose × hides it on this device for 30 days
   (`neo_support_hidden_until`, read before first paint by `src/app.html`, which sets
   `data-support-hidden` on <html>, so it never flashes). It tops Settings too, first in the
   section list, its title leading to `/support`, with Special thanks under the buttons.
 - Special thanks (`SpecialThanks.svelte`): the people of level 4 at any site, with their pictures.
-  On `/support` and Now it is a block with a 2 px `--supporter-4` border over `lanes`: on
-  `/support` 72 px pictures, 3 in a row on phones and 5 on desktops; on Now, under what runs at the
-  same time, 48 px (56 px on desktops) in a row that scrolls sideways on phones. Its title is the
-  link to `/support`, and a tap anywhere on the block follows it. One person alone stands beside their name, larger. Settings' Support card
+  On `/support` it is a block with a 2 px `--supporter-4` border over `lanes`: 72 px pictures, 3 in
+  a row on phones and 5 on desktops; one person alone stands beside their name, larger. On Now it
+  is the first thing on the page, above the support band: a strip of one line in the same border,
+  the title, then 40 px pictures with their names in a row that scrolls sideways. Its title is the
+  link to `/support`, and a tap anywhere on the strip follows it. Settings' Support card
   has a `surf` panel with 28 px pictures. Without anyone it is left out. Now's comes with the page's
   HTML, so nothing moves (`loadTopSupporters`: the last list at once; the first, or one for an old list, within 300 ms); Settings asks `/api/supporters/top`.
 - A supporter's picture (`SupporterAvatar.svelte`) is round, with a ring in their level's color in
@@ -661,7 +662,9 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
   sweeps back and forth. Once the new page is in place, the panel sweeps off (42 %) and the
   new page's blocks (`data-reveal`), held while it covered them, rise one after another
   (`--stagger`, at most 8). Another choice while it covers retargets it (new name, no new
-  sweep). It gives up after 15 s. The content area reports `aria-busy` while covered. With
+  sweep). It gives up after 15 s. In dark mode on desktops, where a whole area in the theme color
+  would flash on the dark page, the panel is dark (16 % theme color in `bg`) and its edges,
+  stripes and name carry the theme color; a layer's loading panel does the same. The content area reports `aria-busy` while covered. With
   slide or fade, for a change that only alters the query, and while the page's data reloads
   for a new server, a new language or reset settings (`trackLoad`), a thin bar runs along
   the top of the content area from the moment it starts, for 0.35 s at least (a still bar
@@ -890,6 +893,14 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   it collapses.
 - A gacha's Cost is one row per kind of pull at every width: its name on the left, each way to
   pay on a line of its own on the right (the item's icon, then the amount), with no "or" in view.
+- Now › Schedule (from `lg`; `WeekTimeline.svelte`): lanes of events and gachas as long notes,
+  Virtual Live shows and birthdays as short notes, NOW as the judgment line. It holds two weeks
+  before now and two after; ten days are in view, opening four days before now. Dragging with the
+  mouse (letting go in motion glides on; a drag never opens a note), scrolling sideways, `←` `→`
+  (a day) and ‹ › (half a view) move through it; NOW, shown once it has moved, and `Home` lead
+  back. The dates in view stand in the header; the lanes' names and the notes' names stay in view.
+  Notes that do not overlap share a row; gachas take four rows at most, the running ones first,
+  then the soonest. Characters born the same day share one note.
 - Now › Upcoming lists what has not started yet, soonest first and at most 8 rows (what runs now
   and when it ends is in the hero and "Also running"): event starts, gacha starts, Virtual Live shows, card releases, song releases and birthdays (45 days, opening the character); items of
   one kind at the same time share a row (the names, then "+N"). Events, cards and songs not out
