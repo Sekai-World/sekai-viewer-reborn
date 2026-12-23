@@ -4,8 +4,9 @@
   import { hit } from "#lib/motion/hit.js";
   import { findNavEntry, navEntries } from "#lib/nav.js";
 
+  let { pendingPath }: { pendingPath?: string } = $props();
   const text = useText();
-  const current = $derived(findNavEntry(pageUrl().pathname));
+  const current = $derived(findNavEntry(pendingPath ?? pageUrl().pathname));
 </script>
 
 <nav

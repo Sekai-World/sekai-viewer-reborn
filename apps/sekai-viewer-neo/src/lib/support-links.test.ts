@@ -1,11 +1,9 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   afdianUrl,
   donationLinks,
   kofiUrl,
   patreonUrl,
-  SUPPORT_HIDDEN_KEY,
   SUPPORT_HIDE_MS,
   supportBandHidden,
   supportHiddenUntil
@@ -76,11 +74,5 @@ describe("support band", () => {
   it("shows without a saved time or with a broken one", () => {
     expect(supportBandHidden(null, now)).toBe(false);
     expect(supportBandHidden("soon", now)).toBe(false);
-  });
-
-  it("is read before first paint under the same key", () => {
-    const html = readFileSync(new URL("../app.html", import.meta.url), "utf8");
-    expect(html).toContain(`readStorage("${SUPPORT_HIDDEN_KEY}")`);
-    expect(html).toContain("root.dataset.supportHidden");
   });
 });

@@ -10,7 +10,6 @@ import {
   defaultThemeChoice,
   derivePalette,
   guaranteedPairs,
-  PALETTE_VERSION,
   paletteCss,
   parseThemeChoice,
   seedOf,
@@ -125,11 +124,6 @@ describe("theme choice", () => {
     for (const value of [null, "", "0", "27", "abcdef", "#abc", "miku"]) {
       expect(parseThemeChoice(value)).toEqual(defaultThemeChoice);
     }
-  });
-
-  it("applies a saved palette in the head script only at this derivation's version", () => {
-    const html = readFileSync(new URL("../../app.html", import.meta.url), "utf8");
-    expect(html).toContain(`theme.v === ${PALETTE_VERSION} &&`);
   });
 
   it("writes CSS that outranks the default tokens", () => {

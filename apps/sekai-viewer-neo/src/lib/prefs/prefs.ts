@@ -116,7 +116,7 @@ export type Prefs = {
   reminders: ReminderPrefs;
   /**
    * The servers the visitor plays (My servers: Me's server chips, the servers reminders
-   * cover); null until the first visit has asked (the welcome sheet).
+   * cover); null until the first visit initializes them from the preferred server.
    */
   playedRegions: readonly Region[] | null;
   /** Servers the visitor answered "Not now" to adding to My servers: never asked again. */

@@ -54,8 +54,7 @@
   const text = useText();
   const t = (key: string): string => text().t(key);
   const motionHints = $derived<Partial<Record<string, string>>>({
-    subtle: t("settings.motion.hint.subtle"),
-    standard: t("settings.motion.hint.standard")
+    subtle: t("settings.motion.hint.subtle")
   });
   const fxHints = $derived<Partial<Record<string, string>>>({
     hits: t("settings.fx.hits.hint"),

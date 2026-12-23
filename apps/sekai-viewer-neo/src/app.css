@@ -62,6 +62,7 @@
 
   /* Shell metrics: the desktop header height and navigation width; layers align to them. */
   --shell-top: 72px;
+  --phone-header-height: calc(3.5rem + env(safe-area-inset-top));
   --shell-left: 200px;
   /* Room the phone dock takes at the bottom (border, the entries row and the safe area). */
   --dock-height: calc(53px + max(env(safe-area-inset-bottom), 12px));
@@ -331,6 +332,9 @@
   animation-name: slide-in-back;
 }
 /* Fade: a short cross-fade. */
+:root[data-nav-dir][data-desktop-standard]::view-transition-group(page) {
+  animation: none;
+}
 :root[data-nav-dir][data-page="fade"]::view-transition-old(page) {
   animation: var(--dur-quick) var(--m-ease-in) both fade-out;
 }
@@ -409,7 +413,7 @@
 }
 /* A whole desktop content area in the theme color flashes on a dark page: there the panel is
    dark, and its edges, stripes and name carry the color. */
-@media (width >= 1024px) {
+@media (width >= 64rem) {
   :root.dark .wipe {
     --wipe-edge: var(--brand);
     --wipe-bg: color-mix(in oklab, var(--brand) 16%, var(--bg));
@@ -550,11 +554,20 @@
 
 /* Results under a page's filters (`data-results`) dim while the next ones load, so a tap on a
    filter changes the page at once. */
-[data-results] {
+main:not([data-standard]) [data-results] {
   transition: opacity var(--dur-quick) var(--m-ease-out);
 }
-main[aria-busy="true"] [data-results] {
+main:not([data-standard])[aria-busy="true"] [data-results]:not([data-results] [data-results]) {
   opacity: 0.5;
+}
+/* Only the outermost replacement dims. Removing the pending selector cancels the delay
+   for quick loads and restores full contrast immediately on completion or cancellation. */
+[data-local-pending]:not(main[data-page-pending] *),
+main[data-page-pending],
+main[data-standard][aria-busy="true"]:not([data-page-pending])
+  [data-results]:not([data-results] [data-results]) {
+  opacity: 0.65;
+  transition: opacity var(--dur-quick) var(--m-ease-out) var(--stagger);
 }
 
 /* A character page loading (CharacterPicker): a ring runs around the avatar tapped; still with
@@ -571,8 +584,43 @@ main[aria-busy="true"] [data-results] {
   }
 }
 
-/* A navigation without the wipe, or a reload of the page's data: a thin running bar over the
-   content, from the moment it starts. */
+/* The bar gets a live snapshot above the page so completion stays visible at swap. */
+[data-page-bar] {
+  view-transition-name: page-progress;
+}
+::view-transition-group(page-progress),
+::view-transition-new(page-progress) {
+  animation: none;
+}
+::view-transition-old(page-progress) {
+  display: none;
+}
+[data-transition-bar] {
+  height: 6px;
+  border-block: 1px solid var(--surf);
+  background: var(--line2);
+}
+[data-transition-bar]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--fg);
+  transform-origin: left;
+  transform: scaleX(0.9);
+  transition: transform calc(8s * var(--motion-scale)) cubic-bezier(0.05, 0.65, 0.18, 1);
+}
+@starting-style {
+  [data-transition-bar]::after {
+    transform: scaleX(0.08);
+  }
+}
+[data-transition-bar="finishing"]::after {
+  transform: scaleX(1);
+  transition: transform var(--dur-press) var(--m-ease-out);
+}
+[data-transition-bar="finishing"] {
+  animation: var(--dur-press) var(--m-ease-in) var(--dur-press) both fade-out;
+}
 .nav-progress {
   overflow: hidden;
   background: color-mix(in oklab, var(--brand) 25%, transparent);
@@ -920,23 +968,18 @@ main[aria-busy="true"] [data-results] {
   }
 }
 
+@media (width < 64rem) {
+  html {
+    scroll-padding-top: var(--phone-header-height);
+  }
+}
+
 /* Scroll-driven effects: no script; still where unsupported. */
 @supports (animation-timeline: scroll()) {
-  :root[data-fx~="scroll"] .scroll-drift {
-    animation: brand-drift linear both;
-    animation-timeline: scroll(root);
-    animation-range: 0 64px;
-  }
   :root[data-fx~="scroll"] [data-scroll-reveal] {
     animation: rise linear both;
     animation-timeline: view();
     animation-range: entry 0% entry 60%;
-  }
-}
-@keyframes brand-drift {
-  to {
-    transform: translateY(18px);
-    opacity: 0.35;
   }
 }
 

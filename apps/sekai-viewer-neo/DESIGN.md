@@ -9,8 +9,8 @@ non-visual helpers: `env-url`, `shared-settings`, `character-colors`, `i18n-pend
 ## Principles
 
 - **One site.** Everything the viewer offers lives under four entries: Now, Characters,
-  Library, Me. Search is part of the Library, not an entry of its own. Tools and readers open
-  as layers over the page you came from, not as other sites.
+  Library, Me. Search is part of the Library, not an entry of its own. Details and readers
+  open within the site: as pages on desktop and layers on phones.
 - **The game's language, drawn by us.** Project Sekai motifs (the lanes of the playfield, the
   judgment line as "now", notes as timeline items, framed cards) are drawn with CSS and SVG.
   Never ship game UI assets as decoration.
@@ -171,9 +171,10 @@ visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`
 
 | Width          | Shell                                                                                                |
 | -------------- | ---------------------------------------------------------------------------------------------------- |
-| < 1024 px      | Brand bar (56 px) that scrolls away; fixed **dock** at the bottom                                    |
+| < 1024 px      | Sticky brand bar (56 px plus the top safe area); fixed **dock** at the bottom                        |
 | ≥ 1024 px (lg) | Sticky header (`--shell-top`, 72 px) with the search field; left navigation (`--shell-left`, 200 px) |
 
+- The header's server control has a touch target of at least 44 × 44 px on both layouts.
 - The **dock** holds the four entries, in thumb reach, at a fixed height. It has no search row:
   the Library opens with the search field at the top.
 - Content pads by `--dock-space` on phones so the dock never covers it; everything respects
@@ -241,8 +242,13 @@ is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` wit
   tab's session (`sessionStorage` `neo_library_tabs`), read after the first render.
 - **Tabs**: All, then the categories in four groups, Content (Cards, Songs, Events, Gacha,
   Virtual Lives), Collection (Costumes, Titles, Stamps, Comics), MySekai (Fixtures, Materials,
-  Photo frames, Secret shop, Sound tracks) and Game (Missions, News): chips on phones, a list
-  in the left column from `lg`. The phone's chip strip is a `Tabs` row of links.
+  Photo frames, Secret shop, Sound tracks) and Game (Missions, News). Phones keep a horizontal
+  `Tabs` row of links. From `lg`, these groups sit under Library in the single 200 px sidebar.
+  Entering Library expands them and leaving collapses them. A separate disclosure button toggles
+  the list without navigating; the main link and `3` still go to Library. Normally only the
+  categories scroll. If the available height cannot fit the four entries and two category rows,
+  keep every entry reachable by scrolling within the sidebar. The active category follows the
+  pending address. Both layouts share tab order, labels and remembered conditions.
 - **All** (formerly Find): characters (several, by unit, `CharacterPicker`, with "My oshi"
   choosing every oshi at once once local data is in), attribute, and the text. Characters and
   an attribute the text names show chosen in their pickers; units, a rarity, a kind All cannot
@@ -298,11 +304,14 @@ is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` wit
 
 ## Layers
 
-Details (a card, an event, a song, settings…) open as **layers** over the page instead of
-navigating away (`src/lib/layers`).
+On phones, details and tools open as layers (`src/lib/layers`). From `64rem`, tools without
+their own URL replace the main content in place. The header and side navigation stay usable.
+Only the current view shows, with no drawer, scrim or visible stack. Widening the window
+shows an existing phone entry the same way, keeping its state and history.
 
 - **`sheet`**: a bottom sheet on phones (each deeper sheet starts 32 px lower: 40, 72,
-  104 px…), a 440 px side panel on desktops. The page stays in view under a scrim.
+  104 px…). The page stays in view under a scrim on phones. Desktop centers the content,
+  allowing more width for notices and details carried over from a phone.
   A small sheet of a few blocks (Welcome, Add server, Owned, Oshi) puts them in `SheetBody`.
 - **`full`**: the whole screen on phones (brand bar header); on desktops it covers the content
   area only, and the header and navigation stay usable (going to another entry leaves the
@@ -316,24 +325,24 @@ navigating away (`src/lib/layers`).
 - Every layer header shows the way back (the page, then each layer below) as buttons that
   close to that level, and a close button. Esc closes the top layer; clicking the scrim does
   too.
-- Layers are dialogs: focus moves into the layer when it opens and returns to the element that
-  opened it; everything under the top layer is `inert`; the page under layers does not scroll.
-- On touch screens, dragging a layer's header down closes it (≥ 120 px, or a quick flick
+- Phone layers and the gallery are modal dialogs. Other desktop views become the active main
+  content. Focus moves into the view on open and back to the opener on close. Covered content
+  stays mounted, `inert` and at its scroll position.
+- On phones, dragging a layer's header down closes it (≥ 120 px, or a quick flick
   released while still moving); a shorter pull springs back. A sheet's body does the same
   once it is scrolled to the top: pulling further down, also in the touch that scrolled it
   back up, moves the sheet instead of the content (not from inside something scrolled down,
-  a sideways swipe, or a slider or text field). From lg a sheet stands at the right edge
-  instead: a finger (a tablet in landscape) swipes its header right to close it; a mouse does
-  not drag it. The close button is always there too.
-- Covered layers step back (phones: scale 0.94 and up 8 px; desktop panels: 24 px left).
-- For 400 ms after a layer closes, a click outside the layers is dropped, so a tap that closed
+  a sideways swipe, or a slider or text field). The close button is always available.
+- Covered phone layers step back (scale 0.94 and up 8 px).
+- On phones, for 400 ms after a layer closes, a click outside the layers is dropped, so a tap that closed
   a layer never lands on what was under it (touch browsers send the click after the touch).
 
 ### Content layers
 
-Game content opens as a layer with **its own URL**, which shows in the address bar while the
-layer is on top. The same URL visited directly renders the same view as a full page, so every
-link can be shared. Share opens the share sheet (a `share` layer): the item's picture and
+Game content has **its own URL**. From `64rem`, links and reminders navigate to that page
+normally, with browser Back and Forward. On phones, links open a layer with the same URL
+in the address bar. Visiting a URL directly renders the full page at either width. Changing
+width alone never adds a history entry or reopens a detail. Share opens the share view: the item's picture and
 name, the link with Copy, X, LINE, Facebook, Reddit, Bluesky and Weibo (each opens that site's
 own share page in a new tab; nothing from them loads here; the order follows the server: JP X
 and LINE first, TW LINE and Facebook, KR X, CN Weibo), Email, More (the system share sheet,
@@ -358,8 +367,8 @@ where the device has one) and a QR code of the link, drawn here dark on white.
   it (`src/lib/news/`). Only the game's web view hosts load in the frame; a notice linking to
   another site (X, YouTube, the official site) opens in a new tab
   (row mark ↗, › for the layer). A click with a modifier is left to the browser.
-- Links to content use `LayerLink` (`src/lib/views`): a plain click opens the layer, a
-  modified click (new tab) follows the URL. Its data is the page's own load, fetched with
+- Links to content use `LayerLink` (`src/lib/views`): only a plain click on phones opens a
+  layer. Desktop and modified clicks follow the URL. The data is the page's own load, fetched with
   `preloadData` (also on hover or focus, ahead of the click).
 - The unit layer shows the unit's profile and members, then its newest events (4), cards (4,
   one row of framed thumbnails) and songs (6), each with its count and an "All …" link to the
@@ -397,7 +406,8 @@ where the device has one) and a QR code of the link, drawn here dark on white.
   layer's name fills the body, its stripes running and the bar under the name sweeping, and
   sweeps off once the content is in (0.4 s at least, so it never just flashes; the content's
   blocks rise as it leaves); otherwise the thin running bar along the top of the body over a
-  placeholder, for as long at least.
+  placeholder, for as long at least. Standard uses the delayed bar described below
+  and finishes it as soon as the content arrives.
 - A view's own choices (a tab, a difficulty, the trained art) live in its URL query and change
   it in place, without a new history entry.
 - The page under the layers keeps its own URL in the history entry: everything about the page
@@ -420,6 +430,8 @@ exception to framed thumbnails).
 
 ### Reader and model viewer
 
+- On a standalone page, the reader's sticky chapter title and mode controls sit below the
+  site header, including the phone's top safe area. Inside a layer they stick to its own top.
 - Reader modes: Text, Stage and, from 64rem, Side by side (the reader header's segmented
   control; saved in `localStorage` `neo_reader`; Side by side becomes Stage on narrow screens).
   Stage plays the chapter with `@platform/live2d-story-player` in a 16:9 box as large as the
@@ -516,8 +528,10 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   deployment offers sign-in, an Account group follows Support (see Account).
 - Server and language also has My servers: the servers the visitor plays (chips, several at
   once, at least one stays; `neo_played_regions`). It is the visitor's own answer, never the
-  server in view: the first visit saves the server in use and opens the welcome sheet, once
-  (`WelcomeLayer.svelte`): one line on what the site is, a progress bar with a segment per step,
+  server in view. The first visit quietly saves the preferred server. Never open setup on
+  arrival or defer it to the next navigation: shared links must keep their content, focus
+  and browser history. The optional Welcome guide (`WelcomeLayer.svelte`) shows one line
+  on what the site is, a progress bar with a segment per step,
   then the questions, one at a time, each saved at once: "Which language?" (first, so the rest
   reads in it), "Which servers do you play?" (with Settings' per-server note), "Who is your
   oshi?" ("Now shows their newest cards and birthdays"; a tick on each chosen face, their names
@@ -528,7 +542,7 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   Skip; the last step's button is Start. Leaving the servers step makes the
   server in use one of them. Restore defaults leaves My servers alone.
 - Server and language ends with a Welcome guide row (icon, label, ›) that opens the welcome
-  sheet again over Settings, at any time.
+  guide on request, at any time.
 - Picking a server puts it in the address bar at once, then loads the page's data, so a reload
   during the load keeps it. Open content layers (a card, an event…) move to the same item on
   the new server in place (the address bar follows); the page under them follows once they
@@ -621,8 +635,9 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
 
 ## Motion
 
-Neo moves like the game: expressive, rhythmic, a little showy. The rule is cost, not taste:
-every effect must stay cheap (below), and every effect follows settings › Animations (see Levels).
+Motion gives feedback without delaying access to content. Standard opens directly into the
+page and uses short fades on phones and desktops. Launch animations and wipes are opt-in.
+Every effect must stay cheap (below) and follow settings › Animations (see Levels).
 Tokens are in `src/app.css`; effects live in `src/lib/motion`.
 
 | Token             | Value                              | Use                                              |
@@ -640,8 +655,25 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
 
 ### Effects
 
-- **Launch** (`src/app.html`, inline so it plays before anything else loads): on every load
-  (Standard), or once per browser session (`sessionStorage` `neo_intro_seen`) when the
+- **Standard navigation** (including Auto when it resolves to Standard):
+  when navigation starts, the phone dock or desktop sidebar immediately marks the
+  destination entry, following redirects and falling back to the current page on cancellation.
+  Hover and preloading leave it alone. After `--stagger` (40 ms at normal speed), the old main
+  content begins fading to 65% opacity, retaining its colors on phones and desktops. The header, sidebar
+  and dock keep their full contrast. The page cross-fades to the new content over `--dur-quick`.
+  Tabs and filters follow the same timing within the area being replaced. A Library category
+  replaces filters and results together; a character tab replaces only its panel. Never dim
+  nested results twice. Local and shallow tabs switch immediately without a forced wait or a
+  second entrance animation. A panel fetching its own data shows the same delayed line locally.
+  Only loads still pending `--dur-quick` (180 ms at normal speed) after navigation started
+  show a 4 px `line2` track across the safe top of the phone viewport, the
+  desktop content area or the layer body, separated
+  from the header and content by 1 px of `surf` on each side. A high-contrast `fg` line grows
+  from the left, quickly at first, slowing to a stop near 90% while waiting. This is a sign of
+  activity, with no percentage label. On completion the line fills and fades without holding
+  up the next page. Custom keeps the visitor's choices at every width.
+- **Animated launch** (`src/app.html`, Custom only): on every load
+  or once per browser session (`sessionStorage` `neo_intro_seen`) when the
   visitor's own effects say so (see Levels). A panel in the theme color with
   slanted stripes fills the screen; four lanes rise and the judgment line draws; a note falls
   onto it and bursts; SEKAI and VIEWER slam in from either side; at ≈ 1 s the panel leaves to
@@ -649,9 +681,9 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
   letters), held until then, plays as it is uncovered. The page loads underneath the whole
   time, and the panel doubles as the loading screen: if the page is not ready at ≈ 1 s
   (the layout sends `neo:ready` once it has started and shown its language), the stripes run
-  and notes keep falling onto the line until it is, for 10 s at most. Without scripts it leaves
-  at ≈ 1.6 s. Any key or tap skips it (≈ 0.2 s). It is decoration only: `aria-hidden`, no focus.
-- **Page changes** (`PageSweep.svelte`, timed by `src/lib/motion/page-sweep.svelte.ts`): a
+  and notes keep falling onto the line until it is, for 10 s at most. Without scripts it stays
+  hidden. Any key or tap skips it (≈ 0.2 s). It is decoration only: `aria-hidden`, no focus.
+- **Page wipe** (Custom only; `PageSweep.svelte`, timed by `src/lib/motion/page-sweep.svelte.ts`): a
   chamfered panel in the theme color, with slanted stripes, bright edges and the
   destination's name sweeps across the content area toward the entry chosen (later entry:
   from the left; earlier entry or Back: from the right). It starts the moment the visitor
@@ -668,13 +700,16 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
   slide or fade, for a change that only alters the query, and while the page's data reloads
   for a new server, a new language or reset settings (`trackLoad`), a thin bar runs along
   the top of the content area from the moment it starts, for 0.35 s at least (a still bar
-  with reduced motion). The header, navigation and dock stay; the current-entry mark glides
-  to its new place and its label pops with a spring. Opening or closing a layer is not a page
+  with reduced motion; Standard uses the delayed line above). The header, navigation and dock stay;
+  the current-entry mark glides at the swap except for Standard's immediate selection.
+  Opening or closing a layer is not a page
   change: no wipe and no bar (a content layer shows its own loading, see Content layers).
-- **New results on the same page** (Library, Characters): the filter, chip, tab or
+- **New results on the same page** (Library, Characters, Me): the filter, chip, tab or
   character tapped shows as chosen at once (the controls read the address being loaded,
-  `pendingUrl`), so a second tap builds on the first; the results under them
-  (`data-results`) dim until the new ones are in. Choosing another character on Characters
+  `pendingUrl`), so a second tap builds on the first. In Standard, only the outermost area
+  being replaced (`data-results`) starts fading to 65% after `--stagger`; the progress line
+  appears after `--dur-quick` if still waiting. Both delays start at selection. Completion or
+  cancellation restores full opacity immediately. Choosing another character on Characters
   also dims the banner and the tabs, and a ring runs around the avatar tapped (still with
   reduced motion) until their page is in.
 - **Tap hits** (`hit` action): pressing a navigation entry, a choice or a primary button
@@ -685,14 +720,14 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
 - **Theme changes** spread the new theme in a circle from the control that changed it.
 - **Wordmark**: its letters slide in from a slant on the first load; hovering or focusing it
   sweeps a glint across "VIEWER".
-- **Layers** rise from the bottom on phones (360 ms) and slide in from the right on desktops
-  (320 ms); exits are quicker (≈ 220 ms) and ease in. A dragged layer leaves from where the
-  finger let go. On entry, the top line draws from the left and the layer's blocks rise one
-  after another; the close button turns on hover.
+- **Layers** rise from the bottom on phones (360 ms) and ease out of view from the drag
+  position on dismissal (240 ms). The sheet's top line draws from the left. Desktop views
+  replace one another immediately. Content blocks can rise in sequence at either width;
+  the close button turns on hover.
 - **Search focus**: a judgment line sweeps under the field and the `/` key hint pops away.
-- **Scroll**: the phone brand bar drifts and fades as it scrolls away, and blocks marked
-  `data-scroll-reveal` rise as they enter the view. Both use scroll-driven CSS animations
-  (no script) where the browser supports them, and stay still where it does not.
+- **Scroll**: the header stays at the top at full opacity in both scroll directions. Blocks
+  marked `data-scroll-reveal` rise as they enter the view using scroll-driven CSS animations
+  (no script) where supported, and stay still elsewhere.
 - **Press feedback** (`press` utility): shrink to 0.96 while held, spring back on release.
 - **Choices**: the chosen mark of a segmented control slides to the new option.
 - **Live effects** (`live`): on a running event's ranking, the Live mark's dot pings, a bar under
@@ -717,7 +752,7 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
 
 - Animate `transform` and `opacity` only. The exception is the theme spread (a one-off
   `clip-path` on the View Transition snapshot).
-- No blur, no large shadows, no filters, no animated layout properties.
+- No blur, large shadows or animated layout properties.
 - Infinite animations run only while visible: they pause off screen
   (IntersectionObserver) and when the tab is hidden.
 - Effects that add elements remove them when they end and cap how many run at once.
@@ -732,7 +767,7 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Off      | None: every duration drops to ~0 (`data-motion="reduce"`), layers appear in place                                                                                                                                                                                   |
 | Subtle   | Layer movement, press feedback, sliding marks and a short fade between pages; no launch                                                                                                                                                                             |
-| Standard | Every effect; the launch animation on every load, as the loading screen (the default)                                                                                                                                                                               |
+| Standard | The default: no launch animation and a quick fade between pages on phones and desktops. Other effects are shared.                                                                                                                                                   |
 | Custom   | The visitor's own: launch (off / once per visit / every load), page changes (panel / slide / fade / none) and a switch for each of tap hits, falling notes, color spread, rising content, wordmark, scroll effects, layer movement, press feedback and live effects |
 
 - Until the visitor chooses a level, it follows `prefers-reduced-motion` (Off, else
@@ -784,8 +819,10 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
 - Every tap shows while it is held, at every animation level: a held link or control fades a
   little (`:active`, app.css), on top of the press shrink and tap hits when those are on. No
   tap highlight flash.
-- Anything a tap starts that waits on the network shows it from the moment of the tap: the
-  wipe, the running bar, a layer's loading panel, or the control's own busy state ("Show
+- In Standard, pages and tabs mark the choice immediately, start fading the outgoing content
+  after `--stagger` and show progress after `--dur-quick` if still pending. Never delay a ready
+  result to play feedback. Other network actions use a wipe, a running bar, a layer's loading
+  panel, or the control's own busy state ("Show
   more", Save as image, a song preview or a story line's voice while it buffers).
 - What a control shows changes at once; what depends on the network keeps describing the data
   it shows until the new data arrives (dimmed meanwhile): the song pick's rows keep their
@@ -835,7 +872,7 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
 - A character's track (Characters › profile, from `lg`; `CharacterTrack.svelte`): the last year and the
   next month as two lanes, new cards as short notes (cards out the same day share one) and the
   events with the character on their banner as long notes, NOW as the judgment line. Each note
-  is a link that opens its card (the first of the day) or event as a layer; hover or focus shows
+  links to its card (the first of the day) or event; hover or focus shows
   a tooltip (rarity and name of each card and the day; the event's name and period), opening
   inward near either end.
 - The attribute filter narrows events by their deck bonus attribute (an event whose bonus
@@ -916,10 +953,14 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   list: the unit's logo and a Virtual Singer's support units' logos (each a row of its own,
   linking to the unit), character color (a dot and its hex), and the profile's facts (empty ones left out; the game's text-box line breaks joined). It ends
   with the self-introduction story. Body measurements are not shown.
-- The character page's Cards tab is a grid of framed thumbnails, each with the card's marks
-  (`CardMarks`, `fill`) under it: Owned, Compare and Favorite, as in the card list. Phones keep
-  four across and leave the card's name out (the thumbnail names it for screen readers); from
-  sm the tiles widen to 7.5–8rem for the marks and from lg the name shows under the art.
+- The character page's Cards tab is a grid of framed thumbnails, with no row of actions
+  beneath each one. The art opens the card. Select at the top starts a temporary selection:
+  check one or more cards first, then choose an action. Show the selected count. Checking a
+  card never writes to the collection. Cancel or Escape discards the selection.
+  Adding cards skips existing marks; a single owned card can be edited without losing its
+  saved details. Never silently evict another card from Compare to fit a selection.
+  Phones keep four across and leave the card's name out (the thumbnail names it for screen
+  readers); from sm the tiles widen to 7.5–8rem and from lg the name shows under the art.
 - Event › Ranking: "Top 100" (place, the player's leader card, name, score and, while live, the
   gap to the place above; 10 rows at a time) or "Borders" (every border the server's data has,
   with points per hour while live), then "Over time": a chart of up to 5 chosen ranks (T10,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TabProgress from "#lib/components/content/TabProgress.svelte";
   import Empty from "#lib/components/content/Empty.svelte";
   // Me › Compare: up to three cards side by side; ▲ marks the highest value of a row.
   import CharacterTag from "#lib/components/content/CharacterTag.svelte";
@@ -118,7 +119,7 @@
   const columns = $derived(`5.5rem repeat(${Math.max(1, cards.length)}, minmax(0, 1fr))`);
 </script>
 
-<div class="flex flex-col gap-3">
+<div class="relative flex flex-col gap-3">
   {#if local.data.compare.length === 0}
     <Empty dashed>
       {text().t("me.compare.empty")}
@@ -134,6 +135,7 @@
       </Chip>
       <Chip onclick={() => local.clearCompare()}>{text().t("me.compare.clear")}</Chip>
     </div>
+    <TabProgress loading={loading && cards.length === 0} />
     {#if loading && cards.length === 0}
       <div class="h-64 animate-pulse border border-line bg-line" aria-hidden="true"></div>
     {:else}

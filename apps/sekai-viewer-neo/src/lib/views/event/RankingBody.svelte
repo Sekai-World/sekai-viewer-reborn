@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TabProgress from "#lib/components/content/TabProgress.svelte";
   import RowList from "#lib/components/content/RowList.svelte";
   // Event › Ranking once the snapshot is in: the top 100 with their leader cards, or every border
   // with its speed per hour; and a chart of the ranks the visitor picks, with the NOW line and,
@@ -353,9 +354,7 @@
 {#if event.startAt !== null && end !== null && options.length > 0}
   <Section title={text().t("event.rank.chartTitle")}>
     <div class="relative border border-line bg-surf p-2" aria-busy={chartLoading}>
-      {#if chartLoading}
-        <span class="nav-progress absolute inset-x-0 top-0 h-0.75" aria-hidden="true"></span>
-      {/if}
+      <TabProgress loading={chartLoading} fallback />
       {#if series.length > 0}
         <RankingChart
           {series}

@@ -9,7 +9,6 @@
   import { isUnreleased } from "#lib/spoilers.js";
   import cakeIcon from "@iconify-icons/mdi/cake-variant";
   import Icon from "#lib/components/Icon.svelte";
-  import { MARKED_THUMB_GRID } from "#lib/components/content/thumb-grid.js";
   // Characters (spec II.3): pick one of the 26, see who they are and their cards, songs,
   // stories and events. `/characters?c=<id>&tab=cards|songs|story|events` (no tab: profile).
   import {
@@ -22,7 +21,7 @@
   import { untrack } from "svelte";
   import { derivePalette, scopedPaletteStyle } from "#lib/theme/palette.js";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
-  import CardMarks from "../library/CardMarks.svelte";
+  import CharacterCards from "./CharacterCards.svelte";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
   import Hero from "#lib/components/content/Hero.svelte";
@@ -41,7 +40,6 @@
   import LayerLink from "../LayerLink.svelte";
   import ContentRow from "../library/ContentRow.svelte";
   import EventRowView from "../library/EventRowView.svelte";
-  import ShowMore from "../library/ShowMore.svelte";
   import SongRowView from "../library/SongRowView.svelte";
   import { moreHref, parseLibraryQuery } from "../library/library-query.js";
   import { MoreList } from "../library/more-list.svelte.js";
@@ -239,9 +237,10 @@
     />
   </div>
 
-  <div data-results class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+  <div data-results={switching || undefined} class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
     <div
       role="tabpanel"
+      data-results={data.tab !== "cards" || shownTab !== data.tab || undefined}
       aria-labelledby={`character-tab-${data.tab}`}
       class="flex min-w-0 flex-col gap-3"
     >
@@ -272,32 +271,10 @@
                 })}>{rarityName(text(), rarity)}</Chip
             >
           {/each}
-          <span class="ml-auto font-mono text-xs text-muted"
-            >{text().f("characters.cardsMeta", { count: cards.total })}</span
-          >
         </div>
-        {#if cards.items.length > 0}
-          <ul class={[MARKED_THUMB_GRID, "gap-3"]}>
-            {#each cards.items as card (card.id)}
-              <li class="flex flex-col gap-1">
-                <LayerLink
-                  href={`/card/${region}/${card.id}`}
-                  class="flex flex-col gap-1 hover:text-hi"
-                >
-                  <CardThumb {card} {region} alt={card.prefix} />
-                  {#if isUnreleased(card)}<NotOut class="self-start" />{/if}
-                  <span class="line-clamp-2 text-xs font-bold max-lg:hidden">{card.prefix}</span>
-                </LayerLink>
-                <CardMarks id={card.id} name={card.prefix} {region} fill />
-              </li>
-            {/each}
-          </ul>
-          <ShowMore list={cards} />
-        {:else}
-          <Empty>
-            {text().t("content.empty")}
-          </Empty>
-        {/if}
+        {#key `${id}:${region}:${data.rarity}`}
+          <CharacterCards {cards} {region} />
+        {/key}
       {:else if data.tab === "songs"}
         {#if data.songs && data.songs.length > 0}
           <p class="font-mono text-xs text-muted">

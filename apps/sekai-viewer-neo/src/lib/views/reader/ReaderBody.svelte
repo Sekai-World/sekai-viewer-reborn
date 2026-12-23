@@ -474,7 +474,7 @@
   <header
     class={[
       "sticky z-10 flex flex-col gap-0.5 border-b border-line bg-bg px-4 pt-3",
-      view.mode === "page" ? "top-0 lg:top-(--shell-top)" : "top-0"
+      view.mode === "page" ? "top-(--phone-header-height) lg:top-(--shell-top)" : "top-0"
     ]}
   >
     <div class="flex items-center gap-3">

@@ -99,18 +99,20 @@
       <div
         role="tabpanel"
         aria-labelledby="admin-tab-polls"
-        class={["min-w-0", tab !== "polls" && "hidden"]}
+        class={["relative min-w-0", tab !== "polls" && "hidden"]}
       >
         <AdminPolls />
       </div>
     {/if}
     {#if tab === "supporters"}
-      <div role="tabpanel" aria-labelledby="admin-tab-supporters" class="min-w-0">
+      <div role="tabpanel" aria-labelledby="admin-tab-supporters" class="relative min-w-0">
         <AdminSupporters />
       </div>
     {/if}
     {#if tab === "records"}
-      <div role="tabpanel" aria-labelledby="admin-tab-records" class="min-w-0"><Records /></div>
+      <div role="tabpanel" aria-labelledby="admin-tab-records" class="relative min-w-0">
+        <Records />
+      </div>
     {/if}
   {/if}
 </div>

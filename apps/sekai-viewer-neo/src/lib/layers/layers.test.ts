@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   contentLayerFor,
   hrefOnRegion,
+  layersAreModal,
   layerTitleKey,
   readLayerStack,
   stackAfterLoad,
@@ -13,6 +14,28 @@ import {
 
 const settings: LayerEntry = { id: "settings", key: "a" };
 const shortcuts: LayerEntry = { id: "shortcuts", key: "b" };
+
+describe("layersAreModal", () => {
+  it("keeps the desktop shell usable when widening a phone stack", () => {
+    const stack: LayerEntry[] = [
+      { id: "card", key: "card", href: "/card/jp/1" },
+      settings,
+      shortcuts
+    ];
+    expect(layersAreModal([], false)).toBe(false);
+    expect(layersAreModal([], true)).toBe(false);
+    for (let depth = 1; depth <= stack.length; depth++) {
+      expect(layersAreModal(stack.slice(0, depth), false)).toBe(true);
+      expect(layersAreModal(stack.slice(0, depth), true)).toBe(false);
+    }
+  });
+
+  it("keeps the gallery modal at either width", () => {
+    const stack: LayerEntry[] = [settings, { id: "gallery", key: "image" }];
+    expect(layersAreModal(stack, true)).toBe(true);
+    expect(layersAreModal(stack, false)).toBe(true);
+  });
+});
 
 describe("stackWithLayer", () => {
   it("puts a new layer on top", () => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TabProgress from "#lib/components/content/TabProgress.svelte";
   import RowList from "#lib/components/content/RowList.svelte";
   import { rowClass } from "#lib/components/content/row.js";
   // Now › Your oshi (spec II.1): one oshi at a time (tabs when there are several): their newest
@@ -115,7 +116,8 @@
       />
     {/if}
     <RowList>
-      <li>
+      <li class="relative">
+        <TabProgress {loading} />
         {#if card}
           {@const [before, after] = text()
             .f("now.oshi.latestCard", {

@@ -70,7 +70,7 @@ export const contentLayerFor = (pathname: string): LayerId | null =>
   contentPaths.find(([pattern]) => pattern.test(pathname))?.[1] ?? null;
 
 /**
- * `sheet`: a bottom sheet on phones, a side panel on desktops; the page stays in view.
+ * `sheet`: a bottom sheet on phones, centered content in the desktop main area.
  * `full`: the whole screen on phones, the content area on desktops.
  * `viewer`: the whole window on every screen, over a dark scrim (the gallery's image viewer).
  */
@@ -96,6 +96,10 @@ export type LayerEntry = {
   /** What the visitor just marked on that server (the `addServer` layer only). */
   readonly addKind?: AccountAddKind;
 };
+
+/** Only the gallery takes over the desktop shell. Width changes keep the same stack. */
+export const layersAreModal = (stack: readonly LayerEntry[], desktop: boolean): boolean =>
+  stack.length > 0 && (!desktop || stack.at(-1)?.id === "gallery");
 
 export const isLayerId = (value: unknown): value is LayerId =>
   typeof value === "string" && Object.hasOwn(layerRegistry, value);

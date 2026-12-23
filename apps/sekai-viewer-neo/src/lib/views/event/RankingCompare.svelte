@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TabProgress from "#lib/components/content/TabProgress.svelte";
   import RowList from "#lib/components/content/RowList.svelte";
   import { rowClass } from "#lib/components/content/row.js";
   // Event › Ranking › Compare: one rank's cutoff in this event and up to four others on a shared
@@ -249,9 +250,7 @@
     meta={text().t(live ? "event.compare.atPoint" : "event.compare.final")}
   >
     <div class="relative border border-line bg-surf p-2" aria-busy={loading}>
-      {#if loading}
-        <span class="nav-progress absolute inset-x-0 top-0 h-0.75" aria-hidden="true"></span>
-      {/if}
+      <TabProgress {loading} fallback />
       {#if baseLine && baseLine.length > 0}
         <CompareChart {lines} from={domain.from} to={domain.to} {mode} {nowAt} />
       {:else if loading}

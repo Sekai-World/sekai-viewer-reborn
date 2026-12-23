@@ -1,6 +1,5 @@
 <script lang="ts">
-  // A link to a card, an event or other content: a plain click opens it as a layer over the
-  // current page; a modified click, a middle click or no script opens its page.
+  // Only a plain tap on narrow screens opens a layer. All other clicks follow the link.
   import type { Snippet } from "svelte";
   import type { HTMLAnchorAttributes } from "svelte/elements";
   import { preloadData } from "$app/navigation";
@@ -23,7 +22,7 @@
     if (openHref(href)) event.preventDefault();
   };
 
-  // Loads the layer's data while the pointer rests on the link, so it opens at once.
+  // The page and the phone layer use the same preload.
   const warm = (): void => {
     void preloadData(viewHref(href)).catch(() => {});
   };

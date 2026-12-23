@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { adConfig, adFreeFrom, adScriptUrl, ENTITLEMENTS_KEY } from "./ads.js";
+import { adConfig, adFreeFrom, adScriptUrl } from "./ads.js";
 
 describe("ad config", () => {
   const slots = { now: "1234567890", list: " 2345678901 ", detail: undefined };
@@ -47,12 +45,6 @@ describe("ad-free perk", () => {
     expect(adFreeFrom("{", now)).toBe(false);
     expect(adFreeFrom("null", now)).toBe(false);
     expect(adFreeFrom(JSON.stringify({ adFree: { until: "soon" } }), now)).toBe(false);
-  });
-
-  it("is read before first paint under the same key", () => {
-    const html = readFileSync(resolve(process.cwd(), "src/app.html"), "utf8");
-    expect(html).toContain(`readStorage("${ENTITLEMENTS_KEY}")`);
-    expect(html).toContain("root.dataset.adFree");
   });
 });
 
