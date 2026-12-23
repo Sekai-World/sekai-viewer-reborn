@@ -84,6 +84,17 @@ const noWrites = () => {
   expect(actions.addOwned).not.toHaveBeenCalled();
   expect(actions.openOwnCard).not.toHaveBeenCalled();
 };
+const emptyActions = () => {
+  const group = screen.getByRole("group", { name: "characters.cardsActions" });
+  const controls = within(group).getAllByRole("button");
+  expect(controls).toEqual([
+    button("characters.cardsAddOwned"),
+    button("characters.cardsAddCompare"),
+    button("characters.cardsAddFavorite")
+  ]);
+  expect(controls.every((control) => control.hasAttribute("disabled"))).toBe(true);
+  return group;
+};
 afterEach(() => {
   cleanup();
   owned.clear();
@@ -101,11 +112,11 @@ it("keeps browsing tiles as links, stages changes without writing and discards o
   expect(actions.openHref).toHaveBeenCalledWith("/card/tw/7");
   await select();
   expect(grid.queryAllByRole("link")).toHaveLength(0);
-  expect(screen.queryByRole("group")).toBeNull();
+  const group = emptyActions();
   await fireEvent.click(button("Card 7", false));
   expect(screen.getByText("characters.cardsSelected 1")).toBeTruthy();
   await fireEvent.click(button("Card 7", true));
-  expect(screen.queryByRole("group")).toBeNull();
+  expect(emptyActions()).toBe(group);
   await fireEvent.click(button("Card 8", false));
   await fireEvent.click(button("card.own.cancel"));
   expect(grid.getAllByRole("link")).toHaveLength(2);
@@ -149,7 +160,7 @@ it.each([
       `characters.cardsApplied characters.${label} 1`
     );
     await select();
-    expect(screen.queryByRole("group")).toBeNull();
+    emptyActions();
   }
 );
 

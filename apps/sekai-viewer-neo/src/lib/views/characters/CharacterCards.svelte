@@ -28,31 +28,34 @@
   const ids = $derived(selection ?? []);
   const unowned = $derived(ids.filter((id) => !account.isOwned(id)));
   const edit = $derived(ids.length === 1 && !unowned.length);
-  const ownedLabel = $derived(
-    text().t(edit ? "characters.cardsEditOwned" : "characters.cardsAddOwned")
-  );
+  const addOwned = $derived(text().t("characters.cardsAddOwned"));
+  const editOwned = $derived(text().t("characters.cardsEditOwned"));
 
   // Mixed selections add only missing cards. Removal is a separate, explicit action.
   function listAction(key: "compare" | "favoriteCards") {
     const current = local.data[key];
     const missing = ids.filter((id) => !current.includes(id));
-    const remove = missing.length === 0;
+    const remove = ids.length > 0 && missing.length === 0;
     const limited = key === "compare" && current.length + missing.length > MAX_COMPARE;
-    const label =
-      key === "compare"
-        ? text().t(remove ? "characters.cardsRemoveCompare" : "characters.cardsAddCompare")
-        : text().t(remove ? "characters.cardsRemoveFavorite" : "characters.cardsAddFavorite");
+    const addLabel = text().t(
+      key === "compare" ? "characters.cardsAddCompare" : "characters.cardsAddFavorite"
+    );
+    const removeLabel = text().t(
+      key === "compare" ? "characters.cardsRemoveCompare" : "characters.cardsRemoveFavorite"
+    );
     return {
       key,
-      label,
+      addLabel,
+      removeLabel,
+      remove,
       limited,
       apply: () => {
-        if (limited) return;
+        if (!ids.length || limited) return;
         local.set(
           key,
           remove ? current.filter((id) => !ids.includes(id)) : [...current, ...missing]
         );
-        finish(label, remove ? ids.length : missing.length);
+        finish(remove ? removeLabel : addLabel, remove ? ids.length : missing.length);
       }
     };
   }
@@ -70,10 +73,9 @@
       const id = ids[0]!;
       finish();
       openOwnCard(region, id);
-    } else {
-      const label = ownedLabel;
+    } else if (unowned.length) {
       const count = account.addOwned(unowned);
-      if (count) finish(label, count);
+      if (count) finish(addOwned, count);
     }
   }
 
@@ -100,11 +102,25 @@
 
 <svelte:window {onkeydown} />
 
+<!-- Both translations size the same grid cell, even when only one wraps. -->
+{#snippet actionLabel(add: string, other: string, alternate: boolean)}
+  <span class="grid min-w-0 items-center wrap-anywhere">
+    <span class="col-start-1 row-start-1" class:invisible={alternate} aria-hidden={alternate}
+      >{add}</span
+    >
+    <span class="col-start-1 row-start-1" class:invisible={!alternate} aria-hidden={!alternate}
+      >{other}</span
+    >
+  </span>
+{/snippet}
+
 <div
   bind:this={toolbar}
   bind:offsetHeight={toolbarHeight}
   class={[
-    "flex flex-wrap items-center gap-1.5",
+    selection
+      ? "selection-bar grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 sm:grid-cols-[auto_minmax(0,1fr)_min(60%,27rem)]"
+      : "flex flex-wrap items-center gap-1.5",
     (selection || result) &&
       "sticky top-(--phone-header-height) z-10 bg-bg py-1 lg:top-(--shell-top)"
   ]}
@@ -122,31 +138,42 @@
     {text().t(selection ? "card.own.cancel" : "characters.cardsSelect")}
   </Button>
   {#if selection}
-    <span role="status" class="text-sm font-bold"
-      >{text().f("characters.cardsSelected", { count: ids.length })}</span
-    >
-    {#if ids.length}
-      <div
-        role="group"
-        aria-label={text().t("characters.cardsActions")}
-        class="ml-auto grid w-full grid-cols-3 gap-1 sm:flex sm:w-auto [&>button]:min-w-0 [&>button]:px-1.5 [&>button]:leading-tight sm:[&>button]:px-2"
-      >
-        <Button size="sm" disabled={!edit && !unowned.length} onclick={own}>{ownedLabel}</Button>
-        {#each [compare, favorite] as action (action.key)}
-          <Button
-            size="sm"
-            disabled={action.limited}
-            aria-describedby={action.limited ? limitId : undefined}
-            onclick={action.apply}>{action.label}</Button
-          >
-        {/each}
-      </div>
-      {#if compare.limited}
-        <span id={limitId} class="w-full text-right text-xs text-muted" role="status"
-          >{text().f("characters.cardsCompareLimit", { count: MAX_COMPARE })}</span
+    <div class="grid items-center">
+      <!-- Reserve the limit explanation before a selection can trigger it. -->
+      <span
+        class="invisible col-start-1 row-start-1 pt-5 text-xs after:content-[attr(data-limit)]"
+        data-limit={text().f("characters.cardsCompareLimit", { count: MAX_COMPARE })}
+        aria-hidden="true"
+      ></span>
+      <div class="col-start-1 row-start-1" role="status">
+        <span class="block text-sm font-bold tabular-nums"
+          >{text().f("characters.cardsSelected", { count: ids.length })}</span
         >
-      {/if}
-    {/if}
+        {#if compare.limited}
+          <span id={limitId} class="block text-xs text-muted"
+            >{text().f("characters.cardsCompareLimit", { count: MAX_COMPARE })}</span
+          >
+        {/if}
+      </div>
+    </div>
+    <div
+      role="group"
+      aria-label={text().t("characters.cardsActions")}
+      class="col-span-full grid grid-cols-[1fr_1.2fr_1fr] gap-1 sm:col-span-1 [&>button]:min-w-0 [&>button]:px-1.5 [&>button]:leading-tight sm:[&>button]:px-2"
+    >
+      <Button size="sm" disabled={!edit && !unowned.length} onclick={own}
+        >{@render actionLabel(addOwned, editOwned, edit)}</Button
+      >
+      {#each [compare, favorite] as action (action.key)}
+        <Button
+          size="sm"
+          disabled={!ids.length || action.limited}
+          aria-describedby={action.limited ? limitId : undefined}
+          onclick={action.apply}
+          >{@render actionLabel(action.addLabel, action.removeLabel, action.remove)}</Button
+        >
+      {/each}
+    </div>
   {:else if result}
     <span role="status" class="flex-1 text-sm font-bold text-hi"
       >{text().f("characters.cardsApplied", { action: result.action, count: result.count })}</span
@@ -175,7 +202,7 @@
             <button
               type="button"
               style:--toolbar-height={`${toolbarHeight}px`}
-              class="relative flex w-full scroll-mt-(--toolbar-height) scroll-mb-[calc(var(--dock-space)+var(--compare-space))] flex-col gap-1 text-left hover:text-hi lg:scroll-mt-[calc(var(--shell-top)+var(--toolbar-height))] lg:scroll-mb-(--compare-space)"
+              class="selection-tile relative flex w-full scroll-mt-(--toolbar-height) scroll-mb-[calc(var(--dock-space)+var(--compare-space))] flex-col gap-1 text-left hover:text-hi lg:scroll-mt-[calc(var(--shell-top)+var(--toolbar-height))] lg:scroll-mb-(--compare-space)"
               aria-label={card.prefix}
               aria-pressed={selected}
               onclick={() => (selection = toggle(ids, card.id))}
@@ -207,3 +234,15 @@
     <Empty>{text().t("content.empty")}</Empty>
   {/if}
 </div>
+
+<style>
+  /* With little room between header and dock, let the toolbar scroll away. */
+  @media (orientation: landscape) and (height <= 25rem) {
+    .selection-bar {
+      position: static;
+    }
+    .selection-tile {
+      scroll-margin-top: 0;
+    }
+  }
+</style>
