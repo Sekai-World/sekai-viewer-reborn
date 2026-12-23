@@ -125,6 +125,32 @@ it("keeps browsing tiles as links, stages changes without writing and discards o
   noWrites();
 });
 
+it("keeps all controls and the first tile mounted across repeated taps and a compare limit", async () => {
+  data.compare = [1, 2, 8];
+  owned.add(7);
+  setup();
+  await select();
+  const group = emptyActions();
+  const controls = within(group).getAllByRole("button");
+  for (const control of controls) await fireEvent.click(control);
+  const tile = button("Card 7", false);
+  await fireEvent.click(tile);
+  expect(button("Card 7", true)).toBe(tile);
+  expect(button("characters.cardsEditOwned")).toBe(controls[0]);
+  expect(button("characters.cardsAddCompare").getAttribute("aria-describedby")).toBe(
+    screen.getByText("characters.cardsCompareLimit 3").id
+  );
+  expect(button("characters.cardsRemoveFavorite")).toBe(controls[2]);
+  await fireEvent.click(tile);
+  expect(button("Card 7", false)).toBe(tile);
+  expect(emptyActions()).toBe(group);
+  expect(screen.queryByText("characters.cardsCompareLimit 3")).toBeNull();
+  expect(controls[1]?.hasAttribute("aria-describedby")).toBe(false);
+  await fireEvent.click(button("Card 8", false));
+  expect(button("characters.cardsRemoveCompare")).toBe(controls[1]);
+  noWrites();
+});
+
 it("adds only missing copies and reports the number added before returning to browsing", async () => {
   owned.add(7);
   setup();
