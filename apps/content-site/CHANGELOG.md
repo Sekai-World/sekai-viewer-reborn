@@ -1,5 +1,16 @@
 # @apps/content-site
 
+## 0.13.4
+
+### Patch Changes
+
+- 7a50738: Keep rail layout when collapsing and fade labels instead
+- 227d928: Add the 0.13.4 entry to the update log.
+- Updated dependencies [7a50738]
+- Updated dependencies [227d928]
+  - @platform/ui-shell@0.16.4
+  - @platform/i18n-source@0.5.12
+
 ## 0.13.3
 
 ### Patch Changes

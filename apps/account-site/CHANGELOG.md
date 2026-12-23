@@ -1,5 +1,13 @@
 # @apps/account-site
 
+## 0.4.6
+
+### Patch Changes
+
+- 7a50738: Keep rail layout when collapsing and fade labels instead
+- Updated dependencies [7a50738]
+  - @platform/ui-shell@0.16.4
+
 ## 0.4.5
 
 ### Patch Changes

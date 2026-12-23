@@ -1,5 +1,16 @@
 # @apps/classic-site
 
+## 0.3.1
+
+### Patch Changes
+
+- 4b9a295: The Music Recommender, the event calculator and the tracker's final-score prediction load their data again on the deployed site.
+- 7a50738: Keep rail layout when collapsing and fade labels instead
+- Updated dependencies [7a50738]
+- Updated dependencies [227d928]
+  - @platform/ui-shell@0.16.4
+  - @platform/i18n-source@0.5.12
+
 ## 0.3.0
 
 ### Minor Changes

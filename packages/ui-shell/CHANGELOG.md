@@ -1,5 +1,11 @@
 # @platform/ui-shell
 
+## 0.16.4
+
+### Patch Changes
+
+- 7a50738: Keep rail layout when collapsing and fade labels instead
+
 ## 0.16.3
 
 ### Patch Changes

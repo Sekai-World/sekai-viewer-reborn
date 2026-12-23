@@ -1,5 +1,21 @@
 # @apps/sekai-viewer-neo
 
+## 0.13.0
+
+### Minor Changes
+
+- d6b2437: Now's timeline, now called Schedule, moves two weeks back and ahead (drag, scroll sideways, ← → or the buttons, NOW to return); Special thanks tops Now as a one-line strip; page changes in dark mode on desktops use a dark panel with edges, stripes and name in the theme color instead of a bright flash
+
+### Patch Changes
+
+- 070b8c3: Fix the event song pick, which said the song data was unavailable.
+- 724c685: Now › This week shows everyone born on the same day (Rin and Len) and virtual lives at the same time side by side, instead of one covering the other
+- 7a50738: Keep rail layout when collapsing and fade labels instead
+- Updated dependencies [7a50738]
+- Updated dependencies [227d928]
+  - @platform/ui-shell@0.16.4
+  - @platform/i18n-source@0.5.12
+
 ## 0.12.0
 
 ### Minor Changes
