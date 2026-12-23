@@ -43,6 +43,7 @@ const event = (
 const full: Record<string, Json> = {
   "events/jp/list": {
     items: [
+      event(8, NOW - 40 * DAY, NOW - 30 * DAY, NOW - 30 * DAY + HOUR),
       event(9, NOW - 20 * DAY, NOW - 10 * DAY, NOW - 10 * DAY + HOUR),
       event(10, NOW - 2 * DAY, NOW + 3 * DAY, NOW + 3 * DAY + HOUR),
       event(11, NOW + 10 * DAY, NOW + 15 * DAY, NOW + 16 * DAY),
@@ -124,20 +125,20 @@ describe("loadNow", () => {
 
     expect(callTo(calls, "events/jp/list")?.params).toEqual({
       page: 1,
-      page_size: 8,
+      page_size: 12,
       spoiler: undefined,
       sort_by: "startAt",
       sort_order: "desc"
     });
     expect(callTo(calls, "gachas/jp/list")?.params).toEqual({
       page: 1,
-      page_size: 30,
+      page_size: 60,
       spoiler: true,
       sort_by: "startAt",
       sort_order: "desc"
     });
     expect(callTo(calls, "virtualLives/jp/list")?.params).toMatchObject({
-      page_size: 10,
+      page_size: 20,
       spoiler: true
     });
     expect(callTo(calls, "musics/jp/list")?.params).toEqual({
@@ -171,7 +172,7 @@ describe("loadNow", () => {
 
     expect(data.region).toBe("jp");
     expect(data.now).toBe(NOW);
-    expect(data.window).toEqual({ from: NOW - 4 * DAY, to: NOW + 6 * DAY });
+    expect(data.window).toEqual({ from: NOW - 14 * DAY, to: NOW + 14 * DAY });
     expect(data.current?.id).toBe(10);
     expect(data.latest).toBeNull();
     expect(data.next?.id).toBe(12);
@@ -181,8 +182,8 @@ describe("loadNow", () => {
     expect(data.bonus.attr).toBe("cute");
     expect(data.bonus.deck).toHaveLength(2);
     expect(data.bonus.rarity).toEqual([{ rarity: "rarity_4", masterRank: 0, rate: 25 }]);
-    // only events that overlap the week around today
-    expect(data.timelineEvents.map((item) => item.id)).toEqual([10]);
+    // only events that overlap the four weeks around today
+    expect(data.timelineEvents.map((item) => item.id)).toEqual([9, 10, 11, 12]);
   });
 
   it("falls back to the latest event that started when none is running", async () => {
@@ -233,7 +234,7 @@ describe("loadNow", () => {
     expect(calls.some((call) => call.path.endsWith("/bonuses"))).toBe(false);
   });
 
-  it("keeps the short gachas, split into running now, ahead and in the week", async () => {
+  it("keeps the short gachas, split into running now, ahead and in the timeline", async () => {
     const { api } = fakeApi(full);
     const data = await loadNow(api, "jp", NOW);
 
@@ -259,7 +260,7 @@ describe("loadNow", () => {
     expect(data.windowGachas.map((gacha) => gacha.id)).toEqual([1, 2, 6]);
   });
 
-  it("finds the next show of each live in the week and the soonest one overall", async () => {
+  it("finds the next show of each live in the timeline and the soonest one overall", async () => {
     const { api, calls } = fakeApi(full);
     const data = await loadNow(api, "jp", NOW);
 
@@ -291,8 +292,8 @@ describe("loadNow", () => {
     expect(data.nextLive).toBeNull();
   });
 
-  it("looks at four lives at most", async () => {
-    const items = Array.from({ length: 6 }, (_, index) => ({
+  it("looks at eight lives at most", async () => {
+    const items = Array.from({ length: 10 }, (_, index) => ({
       id: 40 + index,
       startAt: NOW,
       endAt: NOW + DAY
@@ -300,8 +301,8 @@ describe("loadNow", () => {
     const { api, calls } = fakeApi({ ...full, "virtualLives/jp/list": { items } });
     const data = await loadNow(api, "jp", NOW);
 
-    expect(data.lives.map((live) => live.id)).toEqual([40, 41, 42, 43]);
-    expect(calls.filter((call) => call.path.endsWith("/schedules"))).toHaveLength(4);
+    expect(data.lives.map((live) => live.id)).toEqual([40, 41, 42, 43, 44, 45, 46, 47]);
+    expect(calls.filter((call) => call.path.endsWith("/schedules"))).toHaveLength(8);
   });
 
   it("separates the newest song out from the ones announced ahead", async () => {

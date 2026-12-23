@@ -33,10 +33,10 @@ describe("SpecialThanks", () => {
       render(SpecialThanks, { place: "now", people: [miku, rin].slice(0, count) });
       const link = screen.getByRole("link", { name: "support.thanks" });
       expect(link.getAttribute("href")).toBe("/support");
-      if (count === 1) return;
+
       const followed = vi.fn((event: Event) => event.preventDefault());
       link.addEventListener("click", followed);
-      await fireEvent.click(screen.getByText("Rin"));
+      await fireEvent.click(screen.getAllByRole("listitem")[count - 1]);
       expect(followed).toHaveBeenCalledTimes(1);
     }
   );

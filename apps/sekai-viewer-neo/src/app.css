@@ -400,8 +400,22 @@
 }
 /* ---- Page wipe panel (src/lib/components/PageSweep.svelte) ---- */
 .wipe {
+  --wipe-edge: var(--brand-tint);
+  --wipe-bg: var(--brand);
+  --wipe-fg: var(--brand-fg);
+  --wipe-stripe: 6%;
   view-transition-name: wipe;
   container-type: size;
+}
+/* A whole desktop content area in the theme color flashes on a dark page: there the panel is
+   dark, and its edges, stripes and name carry the color. */
+@media (width >= 1024px) {
+  :root.dark .wipe {
+    --wipe-edge: var(--brand);
+    --wipe-bg: color-mix(in oklab, var(--brand) 16%, var(--bg));
+    --wipe-fg: var(--brand);
+    --wipe-stripe: 13%;
+  }
 }
 .wipe-panel {
   /* The slant of the panel's edges, from the content area's height. The panel is wider than
@@ -412,7 +426,7 @@
   width: calc(100% + var(--slant) * 2);
   display: grid;
   place-items: center;
-  background: var(--brand-tint);
+  background: var(--wipe-edge);
   clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
   transform: translateX(calc(var(--slant) * -1));
 }
@@ -440,9 +454,9 @@
     repeating-linear-gradient(
       104deg,
       transparent 0 26px,
-      color-mix(in srgb, var(--brand-fg) 6%, transparent) 26px 30px
+      color-mix(in srgb, var(--wipe-fg) var(--wipe-stripe), transparent) 26px 30px
     ),
-    var(--brand);
+    var(--wipe-bg);
   clip-path: polygon(
     calc(var(--slant) + 6px) 0,
     calc(100% - 6px) 0,
@@ -458,7 +472,7 @@
   gap: 18px;
 }
 .wipe-label {
-  color: var(--brand-fg);
+  color: var(--wipe-fg);
   font-family: var(--font-display);
   font-size: clamp(40px, 9cqw, 96px);
   font-weight: 900;
@@ -475,7 +489,7 @@
   width: min(48cqw, 280px);
   height: 4px;
   overflow: hidden;
-  background: color-mix(in srgb, var(--brand-fg) 22%, transparent);
+  background: color-mix(in srgb, var(--wipe-fg) 22%, transparent);
   transform: skewX(-12deg);
   opacity: 0;
   transition: opacity var(--dur-quick) var(--m-ease-out);
@@ -485,7 +499,7 @@
   position: absolute;
   inset: 0 auto 0 0;
   width: 30%;
-  background: var(--brand-tint);
+  background: var(--wipe-edge);
   animation: calc(900ms * var(--motion-scale)) ease-in-out infinite wipe-wait;
 }
 /* Inside a layer that is loading (src/lib/layers/LayerLoading.svelte) the panel is already in

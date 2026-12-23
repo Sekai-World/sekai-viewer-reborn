@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { birthdayMarks, markRows } from "./week-timeline.js";
+import {
+  barRows,
+  birthdayMarks,
+  byNearness,
+  clampView,
+  homeView,
+  markRows,
+  VIEW_MS
+} from "./week-timeline.js";
 
 const DAY = 86_400_000;
+const range = { from: 0, to: 28 * DAY };
 const birthday = (characterId: number, at: number) => ({
   characterId,
   month: 1,
@@ -10,12 +19,44 @@ const birthday = (characterId: number, at: number) => ({
   daysLeft: 0
 });
 
+describe("the part in view", () => {
+  it("stays inside the timeline", () => {
+    expect(clampView(-DAY, range)).toBe(0);
+    expect(clampView(5 * DAY, range)).toBe(5 * DAY);
+    expect(clampView(27 * DAY, range)).toBe(28 * DAY - VIEW_MS);
+  });
+
+  it("starts at the beginning of a timeline shorter than the view", () => {
+    expect(clampView(3 * DAY, { from: DAY, to: 4 * DAY })).toBe(DAY);
+  });
+
+  it("opens four days before now", () => {
+    expect(homeView(14 * DAY, range)).toBe(10 * DAY);
+    expect(homeView(2 * DAY, range)).toBe(0);
+  });
+});
+
 describe("birthdayMarks", () => {
   it("puts characters born on the same day on one mark", () => {
-    expect(birthdayMarks([birthday(5, 3 * DAY), birthday(22, DAY), birthday(23, DAY)])).toEqual([
+    expect(
+      birthdayMarks([birthday(5, 3 * DAY), birthday(22, DAY), birthday(23, DAY)], range)
+    ).toEqual([
       { at: DAY, characterIds: [22, 23] },
       { at: 3 * DAY, characterIds: [5] }
     ]);
+  });
+
+  it("keeps a birthday that has just passed, whose next one is a year away", () => {
+    const from = Date.UTC(2026, 11, 20, 15);
+    const marks = birthdayMarks([birthday(22, Date.UTC(2027, 11, 26, 15))], {
+      from,
+      to: from + 28 * DAY
+    });
+    expect(marks).toEqual([{ at: Date.UTC(2026, 11, 26, 15), characterIds: [22] }]);
+  });
+
+  it("leaves out birthdays outside the range", () => {
+    expect(birthdayMarks([birthday(5, 28 * DAY), birthday(6, 90 * DAY)], range)).toEqual([]);
   });
 });
 
@@ -36,5 +77,53 @@ describe("markRows", () => {
 
   it("takes wider marks into account", () => {
     expect(markRows([mark(0, 150), mark(DAY, 150)])).toEqual([0, 1]);
+  });
+});
+
+const bar = (id: string, start: number, end: number) => ({
+  id,
+  start: start * DAY,
+  end: end * DAY
+});
+
+describe("byNearness", () => {
+  it("puts running bars first, then the next ones, then the past", () => {
+    const bars = [
+      bar("past", 1, 5),
+      bar("later", 20, 25),
+      bar("older", 8, 16),
+      bar("just over", 6, 14),
+      bar("next", 15, 18),
+      bar("newer", 12, 16)
+    ];
+    expect(bars.sort(byNearness(14 * DAY)).map(({ id }) => id)).toEqual([
+      "newer",
+      "older",
+      "next",
+      "later",
+      "just over",
+      "past"
+    ]);
+  });
+});
+
+describe("barRows", () => {
+  const rows = (bars: ReturnType<typeof bar>[], limit?: number) =>
+    barRows(bars, limit).map(({ id, row }) => [id, row]);
+
+  it("puts bars one after another on one row, and overlapping ones on their own", () => {
+    expect(rows([bar("a", 5, 8), bar("b", 0, 5), bar("c", 4, 6), bar("d", 8, 9)])).toEqual([
+      ["a", 0],
+      ["b", 0],
+      ["c", 1],
+      ["d", 0]
+    ]);
+  });
+
+  it("leaves out what does not fit the rows, and still fills the room that is left", () => {
+    expect(rows([bar("a", 0, 5), bar("b", 1, 6), bar("c", 5, 9)], 1)).toEqual([
+      ["a", 0],
+      ["c", 0]
+    ]);
   });
 });
