@@ -1,5 +1,17 @@
 # @apps/classic-site
 
+## 0.4.0
+
+### Minor Changes
+
+- 0450231: Add optional Classic sign-in, supporter links, tickets and voting. Share Neo's account and entitlement logic so eligible supporters browse Classic without ads.
+
+### Patch Changes
+
+- Updated dependencies [0450231]
+  - @platform/sekai-domain@0.2.0
+  - @platform/supporter-state@0.1.1
+
 ## 0.3.1
 
 ### Patch Changes
