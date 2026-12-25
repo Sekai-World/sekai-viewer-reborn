@@ -37,6 +37,12 @@ export default defineConfig({
     exclude: ["**/node_modules/**", "**/.svelte-kit/**", "**/dist/**", "**/build/**"],
     include: ["src/**/*.test.ts"],
     coverage: {
+      allowExternal: true,
+      include: [
+        "src/**/*.{js,ts,svelte}",
+        "../../packages/supporter-state/src/**/*.ts",
+        "../../packages/sekai-domain/src/account/**/*.ts"
+      ],
       reporter: ["lcov"],
       reportsDirectory: "coverage"
     }

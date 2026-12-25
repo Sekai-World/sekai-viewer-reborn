@@ -5,7 +5,6 @@ import { adsAllowedFor, type Entitlements } from "./entitlements.js";
 import { getActivatedClassicLocale } from "#classic/i18n/runtime.js";
 import { toRebornLocale } from "#classic/i18n/locales.js";
 import { resolveVisitorClassicLocale } from "#classic/i18n/visitor.js";
-import { base, withBase } from "#classic/paths.js";
 import { ENTITLEMENTS_STORAGE_KEY, supporter } from "./supporter.svelte.js";
 import { oidcConfig, passkeysUrl, returnUri, type Profile } from "./oidc.js";
 import { Session, type SessionStorageKeys } from "@platform/sekai-domain/account/session";
@@ -94,7 +93,7 @@ class ClassicAccountState {
     }
   }
 
-  #onStorage = (event: StorageEvent): void => {
+  readonly #onStorage = (event: StorageEvent): void => {
     if (event.key === ENTITLEMENTS_STORAGE_KEY) {
       void supporter.refresh(true, true);
       return;
@@ -102,7 +101,7 @@ class ClassicAccountState {
     if (event.key === CLASSIC_AUTH_STORAGE_KEY || event.key === null) this.#refresh();
   };
 
-  #onVisibility = (): void => {
+  readonly #onVisibility = (): void => {
     if (document.visibilityState === "visible") this.#refresh();
   };
 
@@ -159,41 +158,26 @@ class ClassicAccountState {
     );
   }
 
-  #returnHref(path?: string): string {
-    const current = window.location.href;
-    if (!path) return current;
-    try {
-      const target = new URL(path, window.location.origin);
-      if (target.origin !== window.location.origin) return current;
-      const insideBase =
-        !base || target.pathname === base || target.pathname.startsWith(`${base}/`);
-      const pathname = insideBase ? target.pathname : withBase(target.pathname);
-      return new URL(`${pathname}${target.search}${target.hash}`, target.origin).href;
-    } catch {
-      return current;
-    }
-  }
-
-  signIn = (path?: string): void => {
+  readonly signIn = (): void => {
     const session = this.#sessionOf();
     if (!session) return;
     this.signInFailed = false;
     const locale = toRebornLocale(getActivatedClassicLocale() ?? resolveVisitorClassicLocale());
-    void session.signIn(this.#returnHref(path), repoLocaleByUiLocale[locale]);
+    void session.signIn(window.location.href, repoLocaleByUiLocale[locale]);
   };
 
-  openPasskeys = (): void => {
+  readonly openPasskeys = (): void => {
     if (!this.config) return;
     window.location.assign(passkeysUrl(this.config, returnUri(window.location.href)));
   };
 
-  signOut = (): void => {
+  readonly signOut = (): void => {
     if (!this.#session) return;
     this.#session.signOut(window.location.href);
     this.#refresh();
   };
 
-  forget = (): void => {
+  readonly forget = (): void => {
     if (!this.#session) return;
     this.#session.forget();
     this.#refresh();

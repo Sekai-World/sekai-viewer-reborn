@@ -300,6 +300,8 @@ disabled by default, with its variables described in `values.yaml`. To serve it:
 Classic uses the same Keycloak identities and sekai-api supporter records as Neo. The two
 origins do not share browser storage. Classic does not sync Neo data or expose its admin tools.
 The framework-independent account helpers live in `packages/sekai-domain/src/account/`.
+`@platform/supporter-state` shares the Svelte supporter, vote and form state across both apps;
+each site supplies its own paths, locale and storage keys.
 
 1. Set `PUBLIC_OIDC_ISSUER_URL` and `PUBLIC_OIDC_CLIENT_ID`. Register Classic's web origin,
    login and logout return URLs and passkey return links in Keycloak. Set `PUBLIC_PATREON_URL`,

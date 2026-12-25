@@ -80,6 +80,23 @@ afterEach(() => {
 });
 
 describe("Classic account startup", () => {
+  it("returns to the current Classic URL after sign-in and clears a local session", async () => {
+    signIn();
+    const { account } = await fresh();
+    const { Session } = await import("@platform/sekai-domain/account/session");
+    const login = vi.spyOn(Session.prototype, "signIn").mockResolvedValue(undefined);
+    await account.start();
+    expect(account.profile?.sub).toBe("user-1");
+    account.forget();
+    expect(localStorage.getItem("classic_auth")).toBeNull();
+    expect(account.profile).toBeNull();
+    expect(account.adsAllowed).toBe(true);
+    account.signIn();
+    expect(login).toHaveBeenCalledWith(window.location.href, expect.any(String));
+    account.signOut();
+    expect(account.profile).toBeNull();
+  });
+
   it("keeps ads disabled until startup, then allows a guest", async () => {
     const { account } = await fresh();
     expect(account.adsAllowed).toBe(false);
@@ -306,6 +323,10 @@ describe("Classic account startup", () => {
     const { account } = await fresh();
     await account.start();
     expect(account.enabled).toBe(false);
+    account.signIn();
+    account.openPasskeys();
+    account.forget();
+    account.signOut();
     expect(account.adsAllowed).toBe(true);
     expect(fetch).not.toHaveBeenCalled();
   });

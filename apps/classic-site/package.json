@@ -22,6 +22,7 @@
     "@platform/sekai-api-sdk": "workspace:*",
     "@platform/sekai-domain": "workspace:*",
     "@platform/sekai-master-api-sdk": "workspace:*",
+    "@platform/supporter-state": "workspace:*",
     "@platform/ui-classic": "workspace:*",
     "@platform/ui-shell": "workspace:*",
     "@platform/ui-tokens": "workspace:*",

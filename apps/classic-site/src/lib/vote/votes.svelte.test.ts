@@ -50,7 +50,19 @@ describe("PollVotes", () => {
     waiting[1]!.answer(mine(1, { a: 1 }));
     await cast;
     expect(votes.mine).toBeNull();
+    expect(sessionStorage.getItem("classic_vote_counts")).toBeNull();
   });
+
+  it("keeps replacement counts in the Classic cache only", async () => {
+    const votes = new PollVotes([poll]);
+    const cast = votes.cast("p1", { a: 2 });
+    expect(waiting[0]?.url).toBe("/classic/api/account/votes/p1");
+    waiting[0]!.answer(mine(2, { a: 2 }));
+    await cast;
+    expect(sessionStorage.getItem("classic_vote_counts")).toBeTruthy();
+    expect(sessionStorage.getItem("neo_vote_counts")).toBeNull();
+  });
+
   it("counts votes whose read came in before the answer to casting them", async () => {
     const votes = new PollVotes([poll]);
     const loaded = votes.loadMine("u1", 3);

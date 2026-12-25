@@ -12,6 +12,7 @@ COPY apps/tools-site/package.json apps/tools-site/package.json
 COPY apps/media-lab-site/package.json apps/media-lab-site/package.json
 COPY packages/sekai-api-sdk/package.json packages/sekai-api-sdk/package.json
 COPY packages/sekai-domain/package.json packages/sekai-domain/package.json
+COPY packages/supporter-state/package.json packages/supporter-state/package.json
 COPY packages/sekai-master-api-sdk/package.json packages/sekai-master-api-sdk/package.json
 COPY packages/auth-client/package.json packages/auth-client/package.json
 COPY packages/i18n-runtime/package.json packages/i18n-runtime/package.json

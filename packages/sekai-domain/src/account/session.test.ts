@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { jwt } from "#lib/test/jwt.js";
+import { jwt } from "./test-jwt.js";
 import {
   ANSWER_STORAGE_KEY,
   AUTH_STORAGE_KEY,
@@ -69,6 +69,11 @@ beforeEach(() => {
 });
 
 describe("signing in", () => {
+  it("does nothing when this tab has no saved sign-in answer", async () => {
+    expect(await make().completeSignIn()).toBe("none");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("goes to Keycloak with PKCE, remembering the attempt for this tab", async () => {
     await make().signIn(`${PAGE}#old`, "ja-JP");
     const url = new URL(go.mock.calls[0]?.[0] as string);
@@ -242,6 +247,10 @@ describe("tokens", () => {
     store({ refreshExpiresAt: now - 1 });
     expect(target.profile()).toBeNull();
     expect(await target.accessToken()).toBeNull();
+    store({});
+    fetch.mockResolvedValue(new Response(null, { status: 401 }));
+    expect(await target.accessToken()).toBeNull();
+    expect(local.getItem(AUTH_STORAGE_KEY)).toBeNull();
   });
 
   it("keeps the sign-in through a server error or an incomplete answer", async () => {

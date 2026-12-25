@@ -48,7 +48,8 @@ export function observeAd(unit: HTMLModElement): () => void {
       if (!eligible()) return;
       status.observe(unit, { attributeFilter: ["data-ad-status"] });
       const ads: Window & { adsbygoogle?: object[] } = window;
-      (ads.adsbygoogle ??= []).push({});
+      ads.adsbygoogle ??= [];
+      ads.adsbygoogle.push({});
     } catch {
       hide();
     }

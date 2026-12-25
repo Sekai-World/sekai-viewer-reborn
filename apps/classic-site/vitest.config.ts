@@ -61,7 +61,13 @@ export default defineConfig({
     // SonarCloud reads this report (`pnpm test:coverage`); `.svelte` files are outside its
     // coverage, so only modules are measured.
     coverage: {
-      include: ["src/**/*.ts", "src/lib/legacy-viewer/retire-worker.js"],
+      allowExternal: true,
+      include: [
+        "src/**/*.ts",
+        "src/lib/legacy-viewer/retire-worker.js",
+        "../../packages/supporter-state/src/**/*.ts",
+        "../../packages/sekai-domain/src/account/**/*.ts"
+      ],
       exclude: ["src/**/*.test.ts", "src/lib/test/**", "src/**/*.d.ts"],
       reporter: ["lcov", "json-summary"]
     },

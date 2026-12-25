@@ -77,6 +77,30 @@ describe("Classic supporter account paths", () => {
     ).toBe(true);
   });
 
+  it("keeps saved entitlements guarded until the current read succeeds", async () => {
+    localStorage.setItem(
+      "classic_entitlements",
+      JSON.stringify({ sub: "user-1", ...entitlements })
+    );
+    let finishRead: ((response: Response) => void) | undefined;
+    fetch.mockImplementation(
+      async () =>
+        new Promise<Response>((resolve) => {
+          finishRead = resolve;
+        })
+    );
+    const { supporter } = await fresh();
+    supporter.follow(who());
+
+    expect(supporter.level).toBe(2);
+    expect(supporter.entitlementsResolved).toBe(false);
+    expect(supporter.entitlementsFailed).toBe(false);
+    await vi.waitFor(() => expect(finishRead).toBeTypeOf("function"));
+    finishRead?.(new Response(null, { status: 503 }));
+    await vi.waitFor(() => expect(supporter.entitlementsFailed).toBe(true));
+    expect(supporter.entitlementsResolved).toBe(false);
+  });
+
   it("uses base-aware Patreon callback URLs and returns to a safe saved path", async () => {
     sessionStorage.setItem("classic_link_from", "/classic/settings");
     const { supporter } = await fresh();
@@ -93,6 +117,14 @@ describe("Classic supporter account paths", () => {
       redirectUri: `${window.location.origin}/classic/link/patreon`
     });
     expect(sessionStorage.getItem("classic_link_from")).toBeNull();
+  });
+
+  it("falls back to My support for a return URL outside Classic", async () => {
+    sessionStorage.setItem("classic_link_from", "//other.example");
+    const { supporter } = await fresh();
+    await expect(supporter.finishPatreon(new URLSearchParams("error=access_denied"))).resolves.toBe(
+      "/classic/settings#my-support"
+    );
   });
 
   it("sends the active Classic locale with authenticated supporter codes", async () => {
