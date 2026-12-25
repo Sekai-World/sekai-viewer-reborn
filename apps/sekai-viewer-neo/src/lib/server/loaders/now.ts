@@ -104,15 +104,60 @@ const tzOffsetMs = (timeZone: string, at: number): number => {
 const overlaps = (start: number | null, end: number | null, from: number, to: number): boolean =>
   (start ?? -Infinity) < to && (end ?? Infinity) > from;
 
+async function loadSongs(api: MasterApi, region: Region, spoiler?: true): Promise<NowSong[]> {
+  const page = await api.get(`musics/${region}/list`, {
+    page: 1,
+    page_size: 10,
+    spoiler,
+    sort_by: "publishedAt",
+    sort_order: "desc"
+  });
+  return objs(page.items)
+    .map((song) => {
+      const vocalCharacterIds: readonly number[] | undefined = Array.isArray(song.vocalCharacterIds)
+        ? [...new Set(song.vocalCharacterIds.map(num).filter((id): id is number => id !== null))]
+        : undefined;
+      return {
+        id: num(song.id),
+        title: str(song.title) ?? "",
+        assetBundleName: str(song.assetbundleName),
+        assetServer: musicAssetServer(region, toRegions(song.availableRegions)),
+        publishedAt: time(song.publishedAt),
+        ...(vocalCharacterIds === undefined ? {} : { vocalCharacterIds })
+      };
+    })
+    .filter((song): song is NowSong => song.id !== null);
+}
+
+// Announcements can fill an entire newest-first page. Refill only a short list, once,
+// from the released-only endpoint and preserve the original rows if that request fails.
+async function recentReleases<T>(
+  items: T[],
+  releasedAt: (item: T) => number | null,
+  now: number,
+  limit: number,
+  refill?: () => Promise<T[]>
+): Promise<T[]> {
+  const recent = (rows: T[]) =>
+    rows.filter((item) => (releasedAt(item) ?? Infinity) <= now).slice(0, limit);
+  const found = recent(items);
+  if (!refill || found.length === limit) return found;
+  const extra = recent((await optional(refill)) ?? []);
+  return extra.length > found.length ? extra : found;
+}
+
 export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) => {
   const from = now - WINDOW_BEFORE;
   const to = now + WINDOW_AFTER;
+  const spoiler = listSpoiler();
+  const loadCards = async (includeFuture: boolean) =>
+    (await fetchCardPage(api, region, { pageSize: CARD_PAGE_SIZE, spoiler: includeFuture })).items;
   const [eventList, gachaList, liveList, songList, profiles, cardPage] = await Promise.all([
     optional(() =>
       api.get(`events/${region}/list`, {
         page: 1,
         page_size: 12,
-        spoiler: listSpoiler(),
+        spoiler,
         sort_by: "startAt",
         sort_order: "desc"
       })
@@ -135,23 +180,9 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
         sort_order: "desc"
       })
     ),
-    optional(() =>
-      api.get(`musics/${region}/list`, {
-        page: 1,
-        page_size: 10,
-        spoiler: listSpoiler(),
-        sort_by: "publishedAt",
-        sort_order: "desc"
-      })
-    ),
+    optional(() => loadSongs(api, region, spoiler)),
     optional(() => api.get(`characterProfiles/${region}/list`, { page: 1, page_size: 30 })),
-    optional(() =>
-      fetchCardPage(api, region, {
-        pageSize: CARD_PAGE_SIZE,
-        sortBy: "releaseAt",
-        sortOrder: "desc"
-      })
-    )
+    optional(() => loadCards(!!spoiler))
   ]);
 
   // ---- events: the current one, else the latest that started, and the next known ----
@@ -201,7 +232,7 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
         live.id !== null && overlaps(live.startAt, live.endAt, from, to)
     )
     .slice(0, MAX_LIVES);
-  // The second round: the hero event's bonus and the shows of the lives, side by side.
+  // Fetch any missing releases alongside the hero bonus and the virtual live schedules.
   const bonusRequest = hero
     ? optional(() => api.get(`events/${region}/${hero.id}/bonuses`))
     : Promise.resolve(null);
@@ -219,38 +250,27 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
       return { ...live, showAt: upcoming ?? inWindow ?? null };
     })
   );
-  const [bonusBody, lives] = await Promise.all([bonusRequest, livesRequest]);
+  const songs = songList ?? [];
+  const cards = cardPage ?? [];
+  const [bonusBody, lives, recentSongs, recentCards] = await Promise.all([
+    bonusRequest,
+    livesRequest,
+    recentReleases(
+      songs,
+      (song) => song.publishedAt,
+      now,
+      3,
+      spoiler && (() => loadSongs(api, region))
+    ),
+    recentReleases(cards, (card) => card.releaseAt, now, 5, spoiler && (() => loadCards(false)))
+  ]);
   const nextLive =
     lives
       .filter((live) => live.showAt !== null && live.showAt >= now && live.showAt < now + NEXT_LIVE)
       .sort((left, right) => (left.showAt ?? 0) - (right.showAt ?? 0))
       .at(0) ?? null;
 
-  // The lists already come newest first. Even with spoilers on, keep future releases in Upcoming.
-  const songs = objs(songList?.items)
-    .map((song) => {
-      const vocalCharacterIds: readonly number[] | undefined = Array.isArray(song.vocalCharacterIds)
-        ? [...new Set(song.vocalCharacterIds.map(num).filter((id): id is number => id !== null))]
-        : undefined;
-      return {
-        id: num(song.id),
-        title: str(song.title) ?? "",
-        assetBundleName: str(song.assetbundleName),
-        assetServer: musicAssetServer(region, toRegions(song.availableRegions)),
-        publishedAt: time(song.publishedAt),
-        ...(vocalCharacterIds === undefined ? {} : { vocalCharacterIds })
-      };
-    })
-    .filter((song): song is NowSong => song.id !== null);
-  const recentSongs = songs
-    .filter((song) => song.publishedAt !== null && song.publishedAt <= now)
-    .slice(0, 3);
   const upcomingSongs = songs.filter((song) => (song.publishedAt ?? 0) > now);
-
-  const cards = cardPage?.items ?? [];
-  const recentCards = cards
-    .filter((card) => card.releaseAt !== null && card.releaseAt <= now)
-    .slice(0, 5);
   const upcomingCards = cards.filter((card) => (card.releaseAt ?? 0) > now);
 
   // ---- birthdays ----

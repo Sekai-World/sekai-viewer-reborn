@@ -99,6 +99,27 @@ it("ignores hidden, scrolled-away and disconnected images", async () => {
   expect(job.image.src).toBe("");
 });
 
+it("keeps a queued thumbnail off a covered page until the page becomes active again", async () => {
+  const watch = await setup();
+  const page = document.createElement("main");
+  document.body.append(page);
+  const first = watch(1);
+  const second = watch(2);
+  page.append(first.image, second.image);
+  await vi.advanceTimersByTimeAsync(10);
+  expect(first.image.src).toContain("image-1");
+  page.setAttribute("inert", "");
+  await vi.advanceTimersByTimeAsync(200);
+  expect(second.image.src).toBe("");
+  expect(first.image.src).toContain("image-1");
+  page.removeAttribute("inert");
+  await vi.advanceTimersByTimeAsync(10);
+  expect(second.image.src).toContain("image-2");
+  first.cancel();
+  second.cancel();
+  page.remove();
+});
+
 it("stops the next scheduled start on an observable 429 without retrying the failed URL", async () => {
   vi.stubGlobal(
     "PerformanceObserver",

@@ -18,7 +18,9 @@ Show composed card thumbnails, framed card details and Library titles by default
 
 Show a loading indicator instead of flashing alt text while artwork and previews load.
 
-Load images only as they approach the viewport and skip hidden layouts and background tabs.
+Load images only as they approach the viewport. Pause pending images on covered pages and background tabs until they become visible again.
+
+Keep recent cards and songs on Home when upcoming releases fill the first page with spoilers enabled.
 
 Start Home with your oshi’s latest cards, shared highlights and collection progress. Follow several characters together or tap an avatar to focus on one. Choose favorites at your own pace, browse recent cards and songs, and open a short introduction to Project SEKAI whenever you want. Virtual Singers use the same portrait scale as other characters in the directory and My oshi.
 

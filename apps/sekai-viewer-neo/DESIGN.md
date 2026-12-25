@@ -909,7 +909,8 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
 - `Thumb` and `CardThumb` reserve their space and show a small loading ring until the image
   decodes. Keep the ring still with reduced motion and clear it on final failure. Assign image
   sources only within 120 px above or below the viewport, never in a hidden layout or background
-  tab. Drop waiting thumbnails that scroll away. The full-screen viewer loads its selected
+  tab. Pause pending images inside inert pages or layers and recheck their positions when
+  uncovered. Drop waiting thumbnails that scroll away. The full-screen viewer loads its selected
   original directly. Within a browser tab, start at most 20
   thumbnail requests per second, spaced at least 50 ms apart, with at most 20 in flight.
   Pause new starts for three seconds on an observable HTTP 429.
@@ -1011,7 +1012,8 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   section. Never pick a character for the visitor. The introduction explains how to start with a unit story, a card or
   a song, not how to set up the site. Show releases from this server, not duplicate song tiles in Also
   running. Only dated releases already out belong here, even with spoilers on. Reuse Home's
-  existing requests and omit an unavailable list without hiding the other ways to explore.
+  existing requests. If previews leave fewer than five cards or three songs, fetch one
+  released-only page for each short list. Keep any available rows if that request fails.
 - Home › Schedule (from `lg`; `WeekTimeline.svelte`): lanes of events and gachas as long notes,
   Virtual Live shows and birthdays as short notes, NOW as the judgment line. It holds two weeks
   before now and two after; ten days are in view, opening four days before now. Dragging with the

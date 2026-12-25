@@ -13,12 +13,12 @@ afterEach(resetRequest);
 type Call = { path: string; params: Json | undefined };
 
 /** A fake API: answers by exact path; a path without an answer fails like an API error. */
-const fakeApi = (answers: Record<string, Json | Error>) => {
+const fakeApi = (answers: Record<string, Json | Error>, previews: Record<string, Json> = {}) => {
   const calls: Call[] = [];
   const api: MasterApi = {
     get: (path, params) => {
       calls.push({ path, params: params as Json | undefined });
-      const answer = answers[path];
+      const answer = (params?.spoiler && previews[path]) || answers[path];
       if (answer instanceof Error) return Promise.reject(answer);
       return answer ? Promise.resolve(answer) : Promise.reject(new MasterApiError(path, 404, "x"));
     }
@@ -164,6 +164,52 @@ describe("loadNow", () => {
     expect(callTo(calls, "events/jp/list")?.params?.spoiler).toBe(true);
     expect(callTo(calls, "musics/jp/list")?.params?.spoiler).toBe(true);
     expect(callTo(calls, "cards/jp/list")?.params?.spoiler).toBe(true);
+  });
+
+  it("keeps released cards and songs when previews fill both first pages", async () => {
+    request.url = new URL("http://localhost/?region=tw&spoiler=1");
+    const items = Array.from({ length: 16 }, (_, i) => ({
+      id: 100 - i,
+      releaseAt: NOW + (16 - i) * DAY,
+      publishedAt: NOW + (16 - i) * DAY
+    }));
+    const released = items.map((_, i) => ({
+      id: 30 - i,
+      releaseAt: NOW - i * DAY,
+      publishedAt: NOW - i * DAY,
+      vocalCharacterIds: [1, 2]
+    }));
+    const { api, calls } = fakeApi(
+      { "cards/tw/list": { items: released }, "musics/tw/list": { items: released.slice(0, 10) } },
+      { "cards/tw/list": { items }, "musics/tw/list": { items: items.slice(0, 10) } }
+    );
+    const data = await loadNow(api, "tw", NOW);
+    expect(data.recentCards.map((card) => card.id)).toEqual([30, 29, 28, 27, 26]);
+    expect(data.recentSongs.map((song) => song.id)).toEqual([30, 29, 28]);
+    expect(data.recentSongs[0].vocalCharacterIds).toEqual([1, 2]);
+    expect(data.upcomingCards).toHaveLength(16);
+    expect(data.upcomingSongs).toHaveLength(10);
+    for (const path of ["cards/tw/list", "musics/tw/list"]) {
+      expect(
+        calls.filter((call) => call.path === path).map((call) => call.params?.spoiler)
+      ).toEqual([true, undefined]);
+    }
+  });
+
+  it("retains partial results on a failed refill and skips refilling a complete list", async () => {
+    request.url = new URL("http://localhost/?spoiler=1");
+    const { api, calls } = fakeApi(
+      { "cards/jp/list": new MasterApiError("cards/jp/list", 503, "offline") },
+      {
+        "cards/jp/list": full["cards/jp/list"],
+        "musics/jp/list": { items: [1, 2, 3].map((id) => ({ id, publishedAt: NOW - id })) }
+      }
+    );
+    const data = await loadNow(api, "jp", NOW);
+    expect(data.recentCards.map((card) => card.id)).toEqual([301]);
+    expect(data.upcomingCards.map((card) => card.id)).toEqual([300]);
+    expect(calls.filter(({ path }) => path === "cards/jp/list")).toHaveLength(2);
+    expect(calls.filter(({ path }) => path === "musics/jp/list")).toHaveLength(1);
   });
 
   it("shows the running event as the hero, its bonus, and the next event ahead", async () => {

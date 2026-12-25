@@ -3,41 +3,51 @@
 type Notify = (near: boolean) => void;
 const pending = new Map<Element, Notify>();
 let observer: IntersectionObserver | undefined;
+let layers: MutationObserver | undefined;
+
+const covered = (image: Element) => document.hidden || image.closest("[inert]") !== null;
+
+function checkVisibility(image: Element, notify: Notify) {
+  if (covered(image)) {
+    observer?.unobserve(image);
+    notify(false);
+  } else if (observer) {
+    // Re-observing an uncovered image gets a fresh position before it can rejoin the queue.
+    observer.observe(image);
+  } else notify(true);
+}
 
 function visibilityChanged() {
-  if (document.hidden) {
-    observer?.disconnect();
-    for (const notify of pending.values()) notify(false);
-  } else {
-    // Positions may have changed while the tab was in the background.
-    for (const image of pending.keys()) observer?.observe(image);
-  }
+  for (const [image, notify] of pending) checkVisibility(image, notify);
 }
 
 export function observeNearImage(image: HTMLImageElement, notify: Notify): () => void {
-  if (typeof IntersectionObserver === "undefined") {
-    notify(true);
-    return () => {};
-  }
-  if (!observer) {
-    observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          pending.get(entry.target)?.(entry.isIntersecting && !document.hidden);
-        }
-      },
-      { rootMargin: "120px 0px" }
-    );
+  if (!pending.size) {
+    if (typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            pending.get(entry.target)?.(entry.isIntersecting && !covered(entry.target));
+          }
+        },
+        { rootMargin: "120px 0px" }
+      );
+    }
+    // Opening a layer makes its background inert without changing its intersection rectangle.
+    layers = new MutationObserver(visibilityChanged);
+    layers.observe(document.documentElement, { subtree: true, attributeFilter: ["inert"] });
     document.addEventListener("visibilitychange", visibilityChanged);
   }
   pending.set(image, notify);
-  if (!document.hidden) observer.observe(image);
+  checkVisibility(image, notify);
   return () => {
     if (pending.get(image) !== notify) return;
     pending.delete(image);
     observer?.unobserve(image);
     if (!pending.size) {
       document.removeEventListener("visibilitychange", visibilityChanged);
+      layers?.disconnect();
+      layers = undefined;
       observer?.disconnect();
       observer = undefined;
     }
@@ -56,6 +66,8 @@ export function nearImage(image: HTMLImageElement, src: string | null | undefine
       stop?.();
       image.src = url;
     });
+    // Without IntersectionObserver the callback can run before observeNearImage returns.
+    if (image.hasAttribute("src")) stop();
   }
   update(src);
   return { update, destroy: () => stop?.() };
