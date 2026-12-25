@@ -11,6 +11,7 @@ COPY packages/i18n-source/package.json packages/i18n-source/package.json
 COPY packages/image-composer/package.json packages/image-composer/package.json
 COPY packages/live2d-story-player/package.json packages/live2d-story-player/package.json
 COPY packages/sekai-domain/package.json packages/sekai-domain/package.json
+COPY packages/supporter-state/package.json packages/supporter-state/package.json
 COPY packages/ui-shell/package.json packages/ui-shell/package.json
 
 RUN pnpm install --frozen-lockfile --ignore-scripts

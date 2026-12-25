@@ -2,18 +2,44 @@
      when configured. Only approved donation hosts are shown. -->
 <script lang="ts">
   import "#classic/icons/routes/support.js";
-  import { PUBLIC_KOFI_URL, PUBLIC_PATREON_URL } from "$app/env/public";
+  import {
+    PUBLIC_AFDIAN_URL,
+    PUBLIC_KOFI_URL,
+    PUBLIC_PATREON_URL,
+    PUBLIC_ADSENSE_CLIENT,
+    PUBLIC_ADSENSE_SLOT_HOME,
+    PUBLIC_ADSENSE_SLOT_DETAIL
+  } from "$app/env/public";
+  import { resolve } from "$app/paths";
+  import { onMount } from "svelte";
+  import { donationLinks, patreonUrl } from "@platform/sekai-domain/account/support-links";
+  import { account } from "#classic/account/account.svelte.js";
+  import SpecialThanks from "#classic/components/support/SpecialThanks.svelte";
+  import { withBase } from "#classic/paths.js";
   import Icon from "@iconify/svelte";
   import { createPageTitle } from "#content/lib/page-title.js";
-  import { getKofiSupportUrl, getPatreonSupportUrl } from "#content/lib/support-provider-url.js";
   import { getClassicText } from "#classic/i18n/text.svelte.js";
 
   const text = getClassicText();
   const t = $derived(text.t);
 
-  const patreonUrl =
-    getPatreonSupportUrl(PUBLIC_PATREON_URL) ?? "https://www.patreon.com/bePatron?u=6503151";
-  const kofiUrl = getKofiSupportUrl(PUBLIC_KOFI_URL);
+  const patreon = patreonUrl(PUBLIC_PATREON_URL) ?? "https://www.patreon.com/bePatron?u=6503151";
+  let chinaFirst = $state(false);
+  const links = $derived(donationLinks(patreon, PUBLIC_KOFI_URL, PUBLIC_AFDIAN_URL, chinaFirst));
+  const ads =
+    PUBLIC_ADSENSE_CLIENT?.trim() &&
+    (PUBLIC_ADSENSE_SLOT_HOME?.trim() || PUBLIC_ADSENSE_SLOT_DETAIL?.trim());
+  onMount(() => {
+    if (!links.some((link) => link.site === "afdian")) return;
+    const controller = new AbortController();
+    void fetch(withBase("/api/visitor/country"), { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: { country?: unknown } | null) => {
+        chinaFirst = body?.country === "CN";
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  });
 </script>
 
 <svelte:head>
@@ -45,21 +71,58 @@
 <p class="cv-body1">{t("supportPage.description")}</p>
 <br />
 
-<section aria-labelledby="support-patreon">
-  {@render sectionHeading("support-patreon", "Patreon", "mdi:patreon")}
-  <p class="cv-body1">{t("supportPage.patreonDescription")}</p>
-  {@render externalLink(patreonUrl, t("supportPage.becomePatron"))}
-</section>
-<br />
-
-{#if kofiUrl}
-  <section aria-labelledby="support-kofi">
-    {@render sectionHeading("support-kofi", "Ko-fi", "mdi:coffee")}
-    <p class="cv-body1">{t("supportPage.kofiDescription")}</p>
-    {@render externalLink(kofiUrl, t("supportPage.kofiLink"))}
+{#each links as { site, href } (site)}
+  <section aria-labelledby={`support-${site}`}>
+    {#if site === "Patreon"}
+      {@render sectionHeading(`support-${site}`, site, "mdi:patreon")}
+      <p class="cv-body1">{t("supportPage.patreonDescription")}</p>
+      {@render externalLink(href, t("supportPage.becomePatron"))}
+    {:else if site === "Ko-fi"}
+      {@render sectionHeading(`support-${site}`, site, "mdi:coffee")}
+      <p class="cv-body1">{t("supportPage.kofiDescription")}</p>
+      {@render externalLink(href, t("supportPage.kofiLink"))}
+    {:else}
+      <h2 id="support-afdian" class="cv-page-header cv-subtitle1 cv-bold">{t("support.afdian")}</h2>
+      {@render externalLink(href, t("support.afdianLink"))}
+    {/if}
   </section>
   <br />
+{/each}
+
+<section class="mb-4">
+  <h2 class="cv-page-header cv-subtitle1 cv-bold">{t("support.perks")}</h2>
+  <ul class="cv-body1 list-disc ps-6">
+    {#if ads}<li>{t("support.perk.adFreeFrom")}</li>{/if}
+    <li>{t("support.perk.badge")}</li>
+    <li>
+      <a class="cv-link cv-link--primary" href={resolve("/(classic)/vote")}
+        >{t("support.perk.vote")}</a
+      >
+    </li>
+    <li>{t("support.perk.name")}</li>
+    <li>{t("support.perk.top")}</li>
+  </ul>
+  {#if account.enabled}
+    <a
+      class="cv-button cv-button--contained cv-button--primary mt-3 min-h-11"
+      href={`${resolve("/(classic)/settings")}#my-support`}>{t("support.mine")}</a
+    >
+  {/if}
+</section>
+{#if account.enabled || ads}
+  <details class="cv-body2 mb-4">
+    <summary class="cv-bold cursor-pointer py-2">{t("support.privacy")}</summary>
+    {#if account.enabled}<p>{t("support.privacy.account")}</p>{/if}
+    {#if ads}
+      <p>{t("support.privacy.ads")}</p>
+      {@render externalLink(
+        "https://policies.google.com/technologies/ads",
+        t("support.privacy.google")
+      )}
+    {/if}
+  </details>
 {/if}
+<SpecialThanks full />
 
 <section aria-labelledby="support-translation">
   {@render sectionHeading(

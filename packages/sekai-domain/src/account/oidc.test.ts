@@ -5,6 +5,7 @@ import {
   callbackOf,
   claimsOf,
   codeGrant,
+  isAdminToken,
   logoutUrl,
   oidcConfig,
   passkeysUrl,
@@ -16,7 +17,7 @@ import {
   tokenEndpoint,
   tokensOf
 } from "./oidc.js";
-import { jwt } from "#lib/test/jwt.js";
+import { jwt } from "./test-jwt.js";
 
 const config = { issuer: "https://auth.test/realms/r", clientId: "neo" };
 
@@ -191,7 +192,17 @@ describe("claims and profile", () => {
       name: "miku"
     });
     expect(profileOf(jwt({ sub: "u", preferred_username: " ", email: "m@x" }))?.name).toBe("m@x");
+    expect(profileOf(jwt({ sub: "u", name: "Miku" }))?.name).toBe("Miku");
     expect(profileOf(jwt({ sub: "u" }))?.name).toBe("u");
     expect(profileOf(jwt({ name: "no subject" }))).toBeNull();
+  });
+});
+
+describe("isAdminToken", () => {
+  it("recognizes the admin realm role and rejects other token shapes", () => {
+    expect(isAdminToken(jwt({ realm_access: { roles: ["neo-admin"] } }))).toBe(true);
+    expect(isAdminToken(jwt({ realm_access: { roles: ["viewer"] } }))).toBe(false);
+    expect(isAdminToken(jwt({ realm_access: { roles: "neo-admin" } }))).toBe(false);
+    expect(isAdminToken("not-a-jwt")).toBe(false);
   });
 });

@@ -295,6 +295,28 @@ disabled by default, with its variables described in `values.yaml`. To serve it:
 4. Set `PUBLIC_CLASSIC_SITE_BASE_URL` (the classic host) on each Reborn site. Until then Reborn
    shows no switch.
 
+### Accounts, support and ads
+
+Classic uses the same Keycloak identities and sekai-api supporter records as Neo. The two
+origins do not share browser storage. Classic does not sync Neo data or expose its admin tools.
+The framework-independent account helpers live in `packages/sekai-domain/src/account/`.
+`@platform/supporter-state` shares the Svelte supporter, vote and form state across both apps;
+each site supplies its own paths, locale and storage keys.
+
+1. Set `PUBLIC_OIDC_ISSUER_URL` and `PUBLIC_OIDC_CLIENT_ID`. Register Classic's web origin,
+   login and logout return URLs and passkey return links in Keycloak. Set `PUBLIC_PATREON_URL`,
+   `PUBLIC_KOFI_URL` and `PUBLIC_AFDIAN_URL` for the donation links. Register the exact Patreon
+   callback with both Patreon and sekai-api (see the workspace `supporter-ad-free.md`).
+2. Check Settings → My support, `/support` and `/vote` with a test account. `/redeem` sends
+   visitors with a ticket to the code field in My support. The browser sends
+   its bearer token to same-origin `/api/account/*` handlers; keep them and `/link/patreon`
+   outside edge caches. Never put personalized account data into cached page loads.
+3. Only after verifying an eligible account sees no ad script, set `PUBLIC_ADSENSE_CLIENT`,
+   `PUBLIC_ADSENSE_SLOT_HOME` and `PUBLIC_ADSENSE_SLOT_DETAIL` (original IDs in `.env.example`).
+   Keep Auto ads off. Blank slots disable individual placements; a blank client disables all.
+   Home and card, event, gacha, music and virtual live details each have at most one banner.
+   News opens in a dialog and carries no ad. Test locally with intercepted requests, not live ads.
+
 ## Taking over the original viewer's address
 
 The site can be served on the host the original viewer had. `src/lib/legacy-viewer/` holds what
