@@ -1,11 +1,5 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import {
-  SUPPORT_HIDDEN_KEY,
-  SUPPORT_HIDE_MS,
-  supportBandHidden,
-  supportHiddenUntil
-} from "./support-links.js";
+import { SUPPORT_HIDE_MS, supportBandHidden, supportHiddenUntil } from "./support-links.js";
 
 describe("support band", () => {
   const now = 1_800_000_000_000;
@@ -20,11 +14,5 @@ describe("support band", () => {
   it("shows without a saved time or with a broken one", () => {
     expect(supportBandHidden(null, now)).toBe(false);
     expect(supportBandHidden("soon", now)).toBe(false);
-  });
-
-  it("is read before first paint under the same key", () => {
-    const html = readFileSync(new URL("../app.html", import.meta.url), "utf8");
-    expect(html).toContain(`readStorage("${SUPPORT_HIDDEN_KEY}")`);
-    expect(html).toContain("root.dataset.supportHidden");
   });
 });

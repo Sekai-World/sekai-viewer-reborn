@@ -3,6 +3,7 @@
   // in for the name where space is tight; with room, the name is written next to it
   // (DESIGN.md › Game content).
   import { attrIcon, attrName } from "#lib/content-labels.js";
+  import { nearImage } from "./near-image.js";
   import { useText } from "#lib/i18n/context.js";
 
   let {
@@ -24,7 +25,7 @@
 
 {#if src}
   <img
-    {src}
+    use:nearImage={src}
     alt={decorative ? "" : name}
     title={decorative ? undefined : name}
     width={size}

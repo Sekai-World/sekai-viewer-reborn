@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TabProgress from "#lib/components/content/TabProgress.svelte";
   // The latest changes admins made.
   import { obj } from "@platform/sekai-domain";
   import { adminApi, type AdminAction } from "#lib/admin/admin-api.js";
@@ -59,6 +60,8 @@
       .filter(Boolean)
       .join(" · ");
 </script>
+
+<TabProgress loading={!failed && actions === null} />
 
 {#if failed}
   <RowList as="div"><RetryRow onclick={load} /></RowList>

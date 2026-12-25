@@ -15,6 +15,7 @@
   import skipNext from "@iconify-icons/mdi/skip-next";
   import skipPrevious from "@iconify-icons/mdi/skip-previous";
   import Icon from "#lib/components/Icon.svelte";
+  import { nearImage } from "#lib/components/content/near-image.js";
   import Chip from "#lib/components/content/Chip.svelte";
   import Section from "#lib/components/content/Section.svelte";
   import { player } from "#lib/audio/player.svelte.js";
@@ -64,7 +65,7 @@
       >
         {#if art(track.artwork)}
           <img
-            src={track.artwork}
+            use:nearImage={track.artwork}
             alt=""
             class="size-full object-cover"
             onerror={() => artFailed(track.artwork)}
@@ -189,10 +190,9 @@
               <span class="lanes size-9 shrink-0 overflow-hidden border border-line bg-bg">
                 {#if art(item.artwork)}
                   <img
-                    src={item.artwork}
+                    use:nearImage={item.artwork}
                     alt=""
                     class="size-full object-cover"
-                    loading="lazy"
                     onerror={() => artFailed(item.artwork)}
                   />
                 {/if}

@@ -1,4 +1,4 @@
-import { cubicIn, cubicOut, quintOut } from "svelte/easing";
+import { cubicIn, quintOut } from "svelte/easing";
 import type { TransitionConfig } from "svelte/transition";
 import type { LayerPresentation } from "#lib/layers/layers.js";
 
@@ -12,26 +12,11 @@ export type LayerMotion = {
   readonly dragOffset?: () => number;
 };
 
-// Bottom sheets and phone full-screen layers rise from the bottom edge; desktop side panels
-// slide in from the right; desktop full layers settle in place. Exits are quicker and ease in.
-// With reduced motion (or layer animation off) nothing moves.
+// Desktop views replace the content in place. Phone sheets and full-screen layers rise from
+// the bottom edge and leave from the drag position. The gallery handles its own transitions.
 
 export const layerIn = (_node: Element, motion: LayerMotion): TransitionConfig => {
-  if (motion.reduced) return { duration: 0 };
-  if (motion.presentation === "sheet" && motion.desktop) {
-    return {
-      duration: 320 * (motion.scale ?? 1),
-      easing: quintOut,
-      css: (t) => `transform: translateX(${(1 - t) * 100}%)`
-    };
-  }
-  if (motion.presentation === "full" && motion.desktop) {
-    return {
-      duration: 260 * (motion.scale ?? 1),
-      easing: cubicOut,
-      css: (t) => `opacity: ${t}; transform: translateY(${(1 - t) * 16}px)`
-    };
-  }
+  if (motion.reduced || motion.desktop) return { duration: 0 };
   return {
     duration: 360 * (motion.scale ?? 1),
     easing: quintOut,
@@ -40,21 +25,7 @@ export const layerIn = (_node: Element, motion: LayerMotion): TransitionConfig =
 };
 
 export const layerOut = (_node: Element, motion: LayerMotion): TransitionConfig => {
-  if (motion.reduced) return { duration: 0 };
-  if (motion.presentation === "sheet" && motion.desktop) {
-    return {
-      duration: 220 * (motion.scale ?? 1),
-      easing: cubicIn,
-      css: (t) => `transform: translateX(${(1 - t) * 100}%)`
-    };
-  }
-  if (motion.presentation === "full" && motion.desktop) {
-    return {
-      duration: 180 * (motion.scale ?? 1),
-      easing: cubicIn,
-      css: (t) => `opacity: ${t}; transform: translateY(${(1 - t) * 12}px)`
-    };
-  }
+  if (motion.reduced || motion.desktop) return { duration: 0 };
   const from = motion.dragOffset?.() ?? 0;
   return {
     duration: 240 * (motion.scale ?? 1),

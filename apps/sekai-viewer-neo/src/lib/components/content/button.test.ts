@@ -1,29 +1,30 @@
-import { describe, expect, it } from "vitest";
-import { buttonClass } from "./button.js";
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/svelte";
+import { createRawSnippet } from "svelte";
+import { afterEach, expect, it, vi } from "vitest";
+import Button from "./Button.svelte";
 
-const classes = (value: unknown): string[] => (value as string[]).join(" ").split(" ");
+afterEach(cleanup);
+const children = createRawSnippet(() => ({ render: () => "<span>Open</span>" }));
 
-describe("buttonClass", () => {
-  it("is a 40 px secondary button by default", () => {
-    const c = classes(buttonClass());
-    expect(c).toEqual(
-      expect.arrayContaining(["chamfer", "press", "min-h-10", "px-4", "bg-surf", "ring-line2"])
-    );
-    expect(c).not.toContain("bg-brand");
-  });
+it("does not submit a form by default and respects disabled actions", async () => {
+  const onclick = vi.fn();
+  const { rerender } = render(Button, { children, onclick, disabled: true, busy: true });
+  const button = screen.getByRole("button", { name: "Open", busy: true });
+  expect(button.getAttribute("type")).toBe("button");
+  expect(button.classList).toContain("min-h-10");
+  button.click();
+  expect(onclick).not.toHaveBeenCalled();
+  await rerender({ disabled: false, busy: false, size: "lg" });
+  const enabled = screen.getByRole("button", { name: "Open", busy: false });
+  expect(enabled.classList).toContain("min-h-11");
+  enabled.click();
+  expect(onclick).toHaveBeenCalledOnce();
+});
 
-  it("fills a primary button with the brand color", () => {
-    const c = classes(buttonClass("primary"));
-    expect(c).toEqual(expect.arrayContaining(["bg-brand", "text-brand-fg"]));
-    expect(c).not.toContain("ring-line2");
-  });
-
-  it("sizes sm tight and lg at 44 px", () => {
-    expect(classes(buttonClass("secondary", "sm"))).toEqual(
-      expect.arrayContaining(["min-h-10", "px-3"])
-    );
-    expect(classes(buttonClass("primary", "lg"))).toEqual(
-      expect.arrayContaining(["min-h-11", "px-5"])
-    );
-  });
+it("keeps a primary action with an href a native link", () => {
+  render(Button, { children, href: "/library", variant: "primary", size: "sm", busy: true });
+  const link = screen.getByRole("link", { name: "Open", busy: true });
+  expect(link.getAttribute("href")).toBe("/library");
+  expect(link.classList).toContain("px-3");
 });

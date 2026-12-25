@@ -4,6 +4,7 @@
   // the layer's name fills the body, its stripes running, and sweeps off once the content is in;
   // otherwise the thin running bar sits along the top of the body.
   import { untrack } from "svelte";
+  import TransitionProgress from "#lib/components/TransitionProgress.svelte";
   import { prefs } from "#lib/prefs/prefs.svelte.js";
 
   let { loading, label }: { loading: boolean; label: string } = $props();
@@ -28,8 +29,13 @@
   $effect(() => {
     const done = !loading;
     const fade = wipe;
+    const delayed = prefs.level === "standard";
     untrack(() => {
       clearTimeout(timer);
+      if (delayed) {
+        phase = null;
+        return;
+      }
       if (!done) {
         if (phase !== "hold") heldSince = performance.now();
         phase = "hold";
@@ -49,7 +55,9 @@
 
 <span hidden bind:this={anchor}></span>
 
-{#if phase !== null && wipe}
+{#if prefs.level === "standard"}
+  <TransitionProgress {loading} scale={prefs.scale} layer />
+{:else if phase !== null && wipe}
   <div
     class={[
       "wipe wipe-layer absolute inset-0 z-2 overflow-hidden",

@@ -74,16 +74,22 @@
     void shortName;
     void fit();
     const around = tag?.parentElement;
-    if (!around || typeof ResizeObserver === "undefined") return;
-    // Only more room can bring the full name back, and only less can take it away: a parent
-    // that shrinks to the given name must not set off another try.
-    const observer = new ResizeObserver(() => {
-      const width = around.clientWidth;
-      if (short ? width <= decidedAt : width >= decidedAt) return;
-      void fit();
-    });
-    observer.observe(around);
-    return () => observer.disconnect();
+    let observer: ResizeObserver | undefined;
+    if (around && typeof ResizeObserver !== "undefined") {
+      // Only more room can bring the full name back, and only less can take it away: a parent
+      // that shrinks to the given name must not set off another try.
+      observer = new ResizeObserver(() => {
+        const width = around.clientWidth;
+        if (short ? width <= decidedAt : width >= decidedAt) return;
+        void fit();
+      });
+      observer.observe(around);
+    }
+    return () => {
+      // Invalidate any fit still waiting for tick(), even without a resize observer.
+      run += 1;
+      observer?.disconnect();
+    };
   });
 </script>
 

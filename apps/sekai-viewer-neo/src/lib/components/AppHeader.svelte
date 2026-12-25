@@ -105,7 +105,7 @@
   <div class="ml-auto flex items-center gap-2">
     <button
       type="button"
-      class="press min-h-9 border border-brand-fg/60 px-2.5 font-mono text-xs hover:bg-brand-fg/10"
+      class="press min-h-11 min-w-11 border border-brand-fg/60 px-2.5 font-mono text-xs hover:bg-brand-fg/10"
       aria-label={text().f("header.regionOpensSettings", {
         region: regionLabel
       })}
@@ -125,12 +125,13 @@
   </div>
 </header>
 
-<!-- Phones: the brand bar scrolls away with the page; the dock stays. -->
-<header class="flex h-14 items-center justify-between bg-brand px-4 text-brand-fg lg:hidden">
-  <a href="/" class="scroll-drift" aria-label={text().t("header.home")}><Wordmark /></a>
+<header
+  class="sticky top-0 z-30 flex h-(--phone-header-height) shrink-0 items-center justify-between bg-brand [view-transition-name:shell-header] px-4 pt-[env(safe-area-inset-top)] text-brand-fg lg:hidden"
+>
+  <a href="/" aria-label={text().t("header.home")}><Wordmark /></a>
   <button
     type="button"
-    class="press min-h-9 border border-brand-fg/60 px-2.5 font-mono text-xs active:bg-brand-fg/10"
+    class="press min-h-11 min-w-11 border border-brand-fg/60 px-2.5 font-mono text-xs active:bg-brand-fg/10"
     aria-label={text().f("header.regionOpensSettings", {
       region: regionLabel
     })}

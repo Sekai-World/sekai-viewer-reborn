@@ -11,26 +11,18 @@ const motion = (
 
 describe("layerIn", () => {
   it("does not move with reduced motion", () => {
-    expect(layerIn(node, motion("sheet", true, { reduced: true }))).toEqual({ duration: 0 });
+    expect(layerIn(node, motion("sheet", false, { reduced: true }))).toEqual({ duration: 0 });
   });
 
-  it("slides a desktop sheet in from the right", () => {
-    const config = layerIn(node, motion("sheet", true));
-    expect(config.duration).toBe(320);
-    expect(config.css?.(0, 1)).toBe("transform: translateX(100%)");
-    expect(config.css?.(1, 0)).toBe("transform: translateX(0%)");
+  it("replaces the desktop content in place", () => {
+    expect(layerIn(node, motion("sheet", true))).toEqual({ duration: 0 });
+    expect(layerIn(node, motion("full", true))).toEqual({ duration: 0 });
   });
 
-  it("settles a desktop full layer in place", () => {
-    const config = layerIn(node, motion("full", true));
-    expect(config.duration).toBe(260);
-    expect(config.css?.(0.5, 0.5)).toBe("opacity: 0.5; transform: translateY(8px)");
-  });
-
-  it("rises from the bottom everywhere else, scaled by the speed setting", () => {
+  it("rises from the bottom on phones, scaled by the speed setting", () => {
     for (const config of [
       layerIn(node, motion("sheet", false, { scale: 2 })),
-      layerIn(node, motion("viewer", true, { scale: 2 }))
+      layerIn(node, motion("full", false, { scale: 2 }))
     ]) {
       expect(config.duration).toBe(720);
       expect(config.css?.(0, 1)).toBe("transform: translateY(100%)");
@@ -43,16 +35,11 @@ describe("layerOut", () => {
     expect(layerOut(node, motion("full", false, { reduced: true }))).toEqual({ duration: 0 });
   });
 
-  it("slides a desktop sheet out to the right", () => {
-    const config = layerOut(node, motion("sheet", true, { scale: 0.5 }));
-    expect(config.duration).toBe(110);
-    expect(config.css?.(0, 1)).toBe("transform: translateX(100%)");
-  });
-
-  it("fades a desktop full layer out", () => {
-    const config = layerOut(node, motion("full", true));
-    expect(config.duration).toBe(180);
-    expect(config.css?.(0.5, 0.5)).toBe("opacity: 0.5; transform: translateY(6px)");
+  it("closes desktop views immediately, even after a phone drag", () => {
+    expect(layerOut(node, motion("sheet", true, { dragOffset: () => 40 }))).toEqual({
+      duration: 0
+    });
+    expect(layerOut(node, motion("full", true))).toEqual({ duration: 0 });
   });
 
   it("drops down from where a drag left the layer", () => {

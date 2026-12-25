@@ -5,6 +5,7 @@
   import { characterColor } from "@platform/sekai-domain";
   import { asset } from "$app/paths";
   import type { AssetPath } from "$app/types";
+  import { nearImage } from "#lib/components/content/near-image.js";
 
   let {
     id,
@@ -28,6 +29,6 @@
   style:background={characterColor(id)}
 >
   {#key src}
-    <img {src} {alt} width={size} height={size} loading="lazy" decoding="async" class="size-full" />
+    <img use:nearImage={src} {alt} width={size} height={size} decoding="async" class="size-full" />
   {/key}
 </span>

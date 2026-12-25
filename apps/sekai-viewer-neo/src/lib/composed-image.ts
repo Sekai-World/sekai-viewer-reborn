@@ -6,8 +6,8 @@ import { buildPictureUrl, isCardMasterRank, toCardThumbnailSpec } from "@platfor
 /** Where the composed pictures are served. */
 export const COMPOSED_IMAGE_BASE = "/img";
 
-/** Whether composed pictures are on (PUBLIC_COMPOSED_CARD_THUMBNAILS). */
-export const composedImagesOn = (): boolean => PUBLIC_COMPOSED_CARD_THUMBNAILS === "true";
+/** Use the same switch for card and title URLs and for the /img handler. */
+export const composedImagesOn = (): boolean => PUBLIC_COMPOSED_CARD_THUMBNAILS !== "false";
 
 type PictureCard = {
   readonly assetBundleName: string | null;
@@ -54,7 +54,7 @@ export const composedThumbnailUrl = (
   );
 };
 
-/** The composed landscape card (940×530, the in-game layout), for sharing and link previews. */
+/** The composed landscape card (940×530) for the detail, sharing and link previews. */
 export const composedLandscapeUrl = (
   card: PictureCard,
   region: string,

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The first visit's welcome sheet (DESIGN.md › Settings): a line on what the site is, then
+  // The optional Welcome guide (DESIGN.md › Settings): a line on what the site is, then
   // questions, one at a time, each saved at once: the interface language, the servers the
   // visitor plays (My servers), their oshi (and whether the theme takes the oshi's color) and
   // reminders (left out where notifications are blocked or unsupported). Skip or × leaves the

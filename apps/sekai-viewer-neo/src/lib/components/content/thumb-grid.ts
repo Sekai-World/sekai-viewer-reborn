@@ -20,9 +20,8 @@ export const FIXTURE_GRID =
   "grid grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(6rem,8rem))] lg:grid-cols-[repeat(auto-fill,minmax(6.5rem,8rem))]";
 
 /**
- * Card thumbnails with the card's marks under them (a character's cards): four across filling
- * the width on phones, like the card grid, then wide enough from sm for the three mark buttons
- * under each, capped at the 128 px art.
+ * Character cards: keep four across on phones and cap at the 128 px art from sm.
+ * Switching between browsing and managing marks keeps the same grid.
  */
 export const MARKED_THUMB_GRID =
   "grid grid-cols-4 sm:grid-cols-[repeat(auto-fill,minmax(7.5rem,8rem))]";

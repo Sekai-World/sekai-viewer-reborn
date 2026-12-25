@@ -6,6 +6,7 @@
   // left out.
   import { characterColor, storyPath, type Region, type UnitCode } from "@platform/sekai-domain";
   import type { Snippet } from "svelte";
+  import { nearImage } from "#lib/components/content/near-image.js";
   import { unitLogo, unitName } from "#lib/content-labels.js";
   import { assets } from "#lib/data/assets.js";
   import { useText } from "#lib/i18n/context.js";
@@ -92,7 +93,7 @@
     title={unitName(text(), code)}
   >
     {#if unitLogo(code)}<img
-        src={unitLogo(code)}
+        use:nearImage={unitLogo(code)}
         alt={unitName(text(), code)}
         class={["w-auto max-w-full object-contain", size === "lg" ? "h-12" : "h-9"]}
       />{:else}{unitName(text(), code)}{/if}
@@ -129,7 +130,7 @@
            until the next one has loaded. -->
       {#key id}
         <img
-          src={assets.characterTrim(id)}
+          use:nearImage={assets.characterTrim(id)}
           alt=""
           decoding="async"
           class="size-full object-contain"

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import TabProgress from "#lib/components/content/TabProgress.svelte";
+  import { prefs } from "#lib/prefs/prefs.svelte.js";
   import { textLinkClass } from "#lib/components/content/text-link.js";
   import Empty from "#lib/components/content/Empty.svelte";
   // Event › Song pick (spec III.2.e): event points per live and per hour of every song for the
@@ -254,7 +256,10 @@
 
 <div class="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
   <div class="flex flex-col gap-4">
-    <Section title={text().t("event.pick.title")}>
+    <Section class="relative" title={text().t("event.pick.title")}>
+      <TabProgress
+        loading={ready ? loading : ownedLoading || (team.length === 5 && members === null)}
+      />
       <div class="flex flex-wrap gap-2">
         <Segmented
           label={text().t("event.pick.mode")}
@@ -366,7 +371,11 @@
         <div class="h-40 animate-pulse bg-line" aria-busy="true"></div>
       {:else}
         <table
-          class={["w-full border-collapse text-sm transition-opacity", loading && "opacity-60"]}
+          class={[
+            "w-full border-collapse text-sm",
+            prefs.level === "standard" ? "" : ["transition-opacity", loading && "opacity-60"]
+          ]}
+          data-local-pending={prefs.level === "standard" && loading ? "" : undefined}
           aria-busy={loading}
         >
           <thead>

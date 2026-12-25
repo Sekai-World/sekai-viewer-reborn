@@ -11,7 +11,11 @@ vi.mock("#lib/account/account.svelte.js", () => ({ account }));
 vi.mock("#lib/i18n/context.js", () => ({
   useText: () => () => ({ locale: "en", t: (key: string) => key, f: (key: string) => key })
 }));
-window.matchMedia = vi.fn(() => ({ matches: false, addEventListener: vi.fn() })) as never;
+window.matchMedia = vi.fn(() => ({
+  matches: false,
+  addEventListener: vi.fn(),
+  removeEventListener: vi.fn()
+})) as never;
 const { supporter } = await import("#lib/account/supporter.svelte.js");
 const { default: AdminView } = await import("./AdminView.svelte");
 
@@ -69,6 +73,34 @@ const press = async (name: string): Promise<void> =>
   void (await fireEvent.click(await button(name)));
 
 describe("the admin page", () => {
+  it("selects a tab immediately, shows delayed progress and cancels it on keyboard return", async () => {
+    render(AdminView);
+    const tickets = await screen.findByRole("tab", { name: "admin.tickets" });
+    const records = screen.getByRole("tab", { name: "admin.records" });
+    const request = Promise.withResolvers<Response>();
+    fetch.mockReturnValueOnce(request.promise);
+    vi.useFakeTimers();
+    try {
+      await fireEvent.keyDown(tickets, { key: "End" });
+      expect(document.activeElement).toBe(records);
+      expect(records.getAttribute("aria-selected")).toBe("true");
+      const progress = () => document.querySelector('[role="tabpanel"] [data-transition-bar]');
+      await vi.advanceTimersByTimeAsync(179);
+      expect(progress()).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(progress()?.getAttribute("data-transition-bar")).toBe("running");
+      await fireEvent.keyDown(records, { key: "Home" });
+      expect(document.activeElement).toBe(tickets);
+      expect(progress()).toBeNull();
+      request.resolve(Response.json({ actions: [] }));
+      await vi.advanceTimersByTimeAsync(300);
+      expect(tickets.getAttribute("aria-selected")).toBe("true");
+      expect(progress()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("offers to sign in, and tells anyone without the role that it is for admins", async () => {
     account.profile = null;
     render(AdminView);

@@ -62,6 +62,7 @@
 
   /* Shell metrics: the desktop header height and navigation width; layers align to them. */
   --shell-top: 72px;
+  --phone-header-height: calc(3.5rem + env(safe-area-inset-top));
   --shell-left: 200px;
   /* Room the phone dock takes at the bottom (border, the entries row and the safe area). */
   --dock-height: calc(53px + max(env(safe-area-inset-bottom), 12px));
@@ -84,19 +85,19 @@
 }
 
 :root.dark {
-  --bg: #0b1413;
-  --surf: #12201e;
-  --line: #1e3431;
-  --line2: #2c4844;
-  --fg: #e8f4f2;
-  --muted: #8fa8a4;
-  --soft: #bcd0cc;
+  --bg: #141719;
+  --surf: #1d2225;
+  --line: #30373b;
+  --line2: #445055;
+  --fg: #e5eeec;
+  --muted: #a0afaf;
+  --soft: #c2cbce;
   --hi: #33ccbb;
-  --brand: #15bead;
-  --hero: #00ad9d;
-  --brand-fg: #0f2724;
-  --brand-tint: #00574f;
-  --lane: color-mix(in srgb, #33ccbb 8%, transparent);
+  --brand: #007a6f;
+  --hero: #00675d;
+  --brand-fg: #ffffff;
+  --brand-tint: #5decda;
+  --lane: color-mix(in srgb, #33ccbb 7%, transparent);
   --scrim: rgb(0 0 0 / 0.62);
   --news-information: #a3b3c4;
   --news-event: #fb923c;
@@ -331,6 +332,9 @@
   animation-name: slide-in-back;
 }
 /* Fade: a short cross-fade. */
+:root[data-nav-dir][data-desktop-standard]::view-transition-group(page) {
+  animation: none;
+}
 :root[data-nav-dir][data-page="fade"]::view-transition-old(page) {
   animation: var(--dur-quick) var(--m-ease-in) both fade-out;
 }
@@ -409,7 +413,7 @@
 }
 /* A whole desktop content area in the theme color flashes on a dark page: there the panel is
    dark, and its edges, stripes and name carry the color. */
-@media (width >= 1024px) {
+@media (width >= 64rem) {
   :root.dark .wipe {
     --wipe-edge: var(--brand);
     --wipe-bg: color-mix(in oklab, var(--brand) 16%, var(--bg));
@@ -550,17 +554,33 @@
 
 /* Results under a page's filters (`data-results`) dim while the next ones load, so a tap on a
    filter changes the page at once. */
-[data-results] {
+main:not([data-standard]) [data-results] {
   transition: opacity var(--dur-quick) var(--m-ease-out);
 }
-main[aria-busy="true"] [data-results] {
+main:not([data-standard])[aria-busy="true"] [data-results]:not([data-results] [data-results]) {
   opacity: 0.5;
 }
+/* Only the outermost replacement dims. Removing the pending selector cancels the delay
+   for quick loads and restores full contrast immediately on completion or cancellation. */
+[data-local-pending]:not(main[data-page-pending] *),
+main[data-page-pending],
+main[data-standard][aria-busy="true"]:not([data-page-pending])
+  [data-results]:not([data-results] [data-results]) {
+  opacity: 0.65;
+  transition: opacity var(--dur-quick) var(--m-ease-out) var(--stagger);
+}
 
-/* A character page loading (CharacterPicker): a ring runs around the avatar tapped; still with
-   reduced motion. */
+/* Reserve layout without painting alt text before viewport observation assigns a source. */
+img:not([src]) {
+  opacity: 0;
+}
+
+/* Character picker and thumbnail loading rings stay still with reduced motion. */
 .char-busy {
   animation: calc(800ms * var(--motion-scale)) linear infinite char-busy;
+}
+.char-busy[data-paused] {
+  animation-play-state: paused;
 }
 :root[data-motion="reduce"] .char-busy {
   animation: none;
@@ -571,8 +591,43 @@ main[aria-busy="true"] [data-results] {
   }
 }
 
-/* A navigation without the wipe, or a reload of the page's data: a thin running bar over the
-   content, from the moment it starts. */
+/* The bar gets a live snapshot above the page so completion stays visible at swap. */
+[data-page-bar] {
+  view-transition-name: page-progress;
+}
+::view-transition-group(page-progress),
+::view-transition-new(page-progress) {
+  animation: none;
+}
+::view-transition-old(page-progress) {
+  display: none;
+}
+[data-transition-bar] {
+  height: 6px;
+  border-block: 1px solid var(--surf);
+  background: var(--line2);
+}
+[data-transition-bar]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--fg);
+  transform-origin: left;
+  transform: scaleX(0.9);
+  transition: transform calc(8s * var(--motion-scale)) cubic-bezier(0.05, 0.65, 0.18, 1);
+}
+@starting-style {
+  [data-transition-bar]::after {
+    transform: scaleX(0.08);
+  }
+}
+[data-transition-bar="finishing"]::after {
+  transform: scaleX(1);
+  transition: transform var(--dur-press) var(--m-ease-out);
+}
+[data-transition-bar="finishing"] {
+  animation: var(--dur-press) var(--m-ease-in) var(--dur-press) both fade-out;
+}
 .nav-progress {
   overflow: hidden;
   background: color-mix(in oklab, var(--brand) 25%, transparent);
@@ -920,23 +975,18 @@ main[aria-busy="true"] [data-results] {
   }
 }
 
+@media (width < 64rem) {
+  html {
+    scroll-padding-top: var(--phone-header-height);
+  }
+}
+
 /* Scroll-driven effects: no script; still where unsupported. */
 @supports (animation-timeline: scroll()) {
-  :root[data-fx~="scroll"] .scroll-drift {
-    animation: brand-drift linear both;
-    animation-timeline: scroll(root);
-    animation-range: 0 64px;
-  }
   :root[data-fx~="scroll"] [data-scroll-reveal] {
     animation: rise linear both;
     animation-timeline: view();
     animation-range: entry 0% entry 60%;
-  }
-}
-@keyframes brand-drift {
-  to {
-    transform: translateY(18px);
-    opacity: 0.35;
   }
 }
 
@@ -971,8 +1021,7 @@ main[aria-busy="true"] [data-results] {
 }
 :root[data-fx~="live"] .live-run {
   display: block;
-  animation: calc(2.6s * var(--motion-scale)) linear
-    calc(var(--live-delay, 0s) * var(--motion-scale)) infinite live-run;
+  animation: calc(2.6s * var(--motion-scale)) linear infinite live-run;
 }
 @keyframes live-run {
   from {
@@ -984,8 +1033,7 @@ main[aria-busy="true"] [data-results] {
   }
 }
 :root[data-fx~="live"] .live-head::after {
-  animation: calc(2.6s * var(--motion-scale)) var(--m-ease-out)
-    calc(var(--live-delay, 0s) * var(--motion-scale)) infinite live-head;
+  animation: calc(2.6s * var(--motion-scale)) var(--m-ease-out) infinite live-head;
 }
 @keyframes live-head {
   from,

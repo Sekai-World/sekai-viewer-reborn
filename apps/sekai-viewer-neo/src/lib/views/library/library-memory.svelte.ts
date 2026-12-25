@@ -38,6 +38,11 @@ let serialized: string | null = null;
 
 export const libraryMemory = (): LibraryMemory => stored;
 
+/** The sidebar can open before the first Library visit, including after a reload elsewhere. */
+export const restoreLibraryMemory = (): void => {
+  if (serialized === null) stored = read();
+};
+
 /** Records a visit to the Library address `params` (in the browser, after rendering). */
 export const recordLibraryVisit = (params: URLSearchParams): void => {
   const next = rememberVisit(serialized === null ? read() : stored, params);

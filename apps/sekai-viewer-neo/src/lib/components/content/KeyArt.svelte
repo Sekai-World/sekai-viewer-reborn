@@ -1,4 +1,6 @@
 <script lang="ts">
+  import LoadingImage from "./LoadingImage.svelte";
+
   // Key art laid out as the game's own banner (DESIGN.md › Shape): the screen picture (which
   // carries the characters) fills the right three quarters, so faces stay whole; the left side
   // is the surface colour fading into it, with the logo on it. Without the picture, the logo sits
@@ -26,28 +28,24 @@
     class?: string;
   } = $props();
 
-  let artTry = $state(0);
-  let logoFailed = $state(false);
-  $effect(() => {
-    void art;
-    void logo;
-    artTry = 0;
-    logoFailed = false;
-  });
+  let artTry = $derived.by(() => (void art, 0));
+  let logoFailed = $derived.by(() => (void logo, false));
   const picture = $derived(art[artTry] ?? null);
-  const logoShown = $derived(showLogo && Boolean(logo) && !logoFailed);
+  let pictureReady = $derived.by(() => (void picture, false));
+  const logoSrc = $derived(showLogo && !logoFailed ? logo : null);
 </script>
 
 <!-- Nothing to show (both pictures failed): the block collapses. -->
-<div class={["relative overflow-hidden", className]} hidden={!picture && !logoShown}>
+<div class={["relative overflow-hidden", className]} hidden={!picture && !logoSrc}>
   {#if picture}
-    <img
+    <LoadingImage
       src={picture}
       alt=""
       class={[
         "absolute inset-y-0 right-0 h-full w-3/4 object-cover",
         position === "top" ? "object-top" : "object-center"
       ]}
+      onload={() => (pictureReady = true)}
       onerror={() => (artTry += 1)}
     />
     <span
@@ -58,10 +56,11 @@
       aria-hidden="true"
     ></span>
   {/if}
-  {#if logoShown}
-    <img
-      src={logo}
+  {#if logoSrc}
+    <LoadingImage
+      src={logoSrc}
       alt={name}
+      showRing={!picture || pictureReady}
       class={[
         "absolute inset-y-0 m-auto max-h-[80%] object-contain",
         picture ? "left-[3%] w-[46%]" : "inset-x-[15%]"
