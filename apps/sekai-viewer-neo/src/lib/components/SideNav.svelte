@@ -6,7 +6,10 @@
   import { prefs } from "#lib/prefs/prefs.svelte.js";
   import { useText } from "#lib/i18n/context.js";
   import { hit } from "#lib/motion/hit.js";
-  import { findNavEntry, navEntries } from "#lib/nav.js";
+  import { findNavEntry } from "#lib/nav.js";
+  import { navigation, navLabel } from "#lib/prefs/layout.js";
+  import NavMore from "./NavMore.svelte";
+  import { sidebarDetail } from "./sidebar-detail.js";
   import { pendingUrl } from "#lib/pending-url.svelte.js";
   import { libraryGroups } from "#lib/views/library/library-tabs.js";
   import { libraryMemory, restoreLibraryMemory } from "#lib/views/library/library-memory.svelte.js";
@@ -18,22 +21,43 @@
 
   let { pendingPath }: { pendingPath?: string } = $props();
   const text = useText();
-  const current = $derived(findNavEntry(pendingPath ?? pageUrl().pathname));
-  // Override the default until the active entry changes, not on every filter choice.
-  let expanded = $derived(current?.id === "library");
+  const pathname = $derived(pendingPath ?? pageUrl().pathname);
+  const detail = $derived(sidebarDetail(pathname));
+  const detailTab = $derived(detail === "characters" ? null : detail);
+  const targetParams = $derived.by(() => {
+    const target = pendingUrl(pathname) ?? pageUrl();
+    return target.pathname === pathname ? target.searchParams : new URLSearchParams();
+  });
+  // Only the owning destination participates in shortcut matching on a detail page.
+  const nav = $derived.by(() => {
+    const ids = prefs.current.layout.sidebar;
+    if (detail === "characters") return navigation(ids, "/characters", new URLSearchParams());
+    if (detailTab) return navigation(ids, "/library", new URLSearchParams({ cat: detailTab }));
+    return navigation(ids, pathname, targetParams);
+  });
+  // A new path resets a manual toggle even between details of the same category.
+  let expanded = $derived(findNavEntry(pathname)?.id === "library" || detailTab !== null);
   const categoriesId = $props.id();
   const params = $derived(
-    current?.id === "library" ? (pendingUrl("/library") ?? pageUrl()).searchParams : null
+    !detail && findNavEntry(pathname)?.id === "library" ? targetParams : null
   );
-  const tab = $derived(params ? tabOfParams(params) : null);
+  const tab = $derived(params ? tabOfParams(params) : detailTab);
   const memory = $derived(params ? rememberVisit(libraryMemory(), params) : libraryMemory());
+  $effect(() => {
+    if (detail) restoreLibraryMemory();
+  });
 
   let entries = $state<HTMLUListElement>();
   let entriesHeight = $state(0);
+  let buttonHeight = $state(0);
+  // Each 2.75rem button takes 3rem with its gap. Reserve two category rows and margins.
+  const rowCount = $derived(nav.entries.length + Number(nav.more.length > 0));
+  const scrollTogether = $derived(entriesHeight < ((rowCount * 3 + 5.25) * buttonHeight) / 2.75);
   let categories = $state<HTMLElement>();
   let listHeight = $state(0);
   // Follow the active row in whichever list scrolls, leaving the page alone.
   $effect(() => {
+    void pathname;
     if (!entries || !entriesHeight || !categories || !listHeight || !tab) return;
     const active = categories.querySelector('[aria-current="page"]');
     if (!active) return;
@@ -54,13 +78,15 @@
     bind:clientHeight={entriesHeight}
     class="entries sticky top-[calc(var(--shell-top)+24px)] flex flex-col gap-1 overflow-y-auto scrollbar-thin"
   >
-    {#each navEntries as entry, index (entry.id)}
-      {@const active = current?.id === entry.id}
+    {#each nav.entries as entry, index (entry.id)}
+      {@const active = nav.active === entry.id}
+      {@const name = navLabel(entry, text())}
       {@const library = entry.id === "library"}
-      <li class={library ? "flex min-h-0 flex-col" : "shrink-0"}>
+      <li class={[library && "flex min-h-0 flex-col", (!library || scrollTogether) && "shrink-0"]}>
         <div class="flex shrink-0 items-center">
           <a
             href={entry.href}
+            title={entry.id.includes(":") ? name : undefined}
             aria-current={active ? "page" : undefined}
             use:hit
             class={[
@@ -76,27 +102,30 @@
               ></span>
             {/if}
             <span
-              class={["relative min-w-0", active && "pop-in font-black"]}
-              style:view-transition-name={active ? `nav-label-${entry.id}` : undefined}
-              >{text().t(entry.labelKey)}</span
+              class={["relative min-w-0 truncate", active && "pop-in font-black"]}
+              style:view-transition-name={active ? `nav-label-${index}` : undefined}>{name}</span
             >
-            {#if prefs.current.shortcuts}
+            {#if prefs.current.shortcuts && entry.shortcut}
               <span
-                class="relative ml-auto opacity-0 transition-opacity duration-(--dur-quick) group-hover:opacity-100 group-focus-visible:opacity-100 touch:hidden!"
+                class={[
+                  "relative ml-auto opacity-0 transition-opacity duration-(--dur-quick) group-hover:opacity-100 group-focus-visible:opacity-100 touch:hidden!",
+                  !active && "text-fg"
+                ]}
               >
-                <Kbd keys={[String(index + 1)]} tone="soft" />
+                <Kbd keys={[entry.shortcut]} tone="inherit" />
               </span>
             {/if}
           </a>
           {#if library}
             <button
+              bind:clientHeight={buttonHeight}
               type="button"
               class="chamfer press grid size-11 shrink-0 place-items-center text-muted hover:bg-(--lane) hover:text-hi"
               aria-label={text().t("library.categories")}
               aria-expanded={expanded}
               aria-controls={expanded ? categoriesId : undefined}
               onclick={() => {
-                if (!expanded && !active) restoreLibraryMemory();
+                if (!expanded && !params) restoreLibraryMemory();
                 expanded = !expanded;
               }}
             >
@@ -110,7 +139,10 @@
             aria-label={text().t("library.categories")}
             bind:this={categories}
             bind:clientHeight={listHeight}
-            class="my-1 ml-3 min-h-0 overflow-y-auto overscroll-contain border-l border-line2 pl-1 scrollbar-thin"
+            class={[
+              "my-1 ml-3 min-h-0 border-l border-line2 pl-1 scrollbar-thin",
+              !scrollTogether && "overflow-y-auto overscroll-contain"
+            ]}
           >
             {#each libraryGroups as group (group.labelKey)}
               {#if group.labelKey}
@@ -137,25 +169,18 @@
         {/if}
       </li>
     {/each}
+    {#if nav.more.length}
+      <li class="shrink-0"><NavMore items={nav.more} active={nav.active} /></li>
+    {/if}
   </ul>
 </nav>
 
 <style>
   .entries {
-    container-type: size;
     height: calc(100dvh - var(--shell-top) - 3rem);
   }
   /* The desktop player stacks two 44 px controls with padding at the foot of the sidebar. */
   :global(:root[data-player]) .entries {
     height: calc(100dvh - var(--shell-top) - 3rem - 7.5rem);
-  }
-  /* Below four entries, their gaps and margins, and two category rows, scroll as one list. */
-  @container (height < 17.25rem) {
-    .entries > li {
-      flex-shrink: 0;
-    }
-    .entries nav {
-      overflow-y: visible;
-    }
   }
 </style>

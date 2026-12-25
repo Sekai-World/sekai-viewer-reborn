@@ -315,24 +315,54 @@ describe("loadNow", () => {
     expect(calls.filter((call) => call.path.endsWith("/schedules"))).toHaveLength(8);
   });
 
-  it("separates the newest song out from the ones announced ahead", async () => {
+  it("separates recent songs from the ones announced ahead", async () => {
     const { api } = fakeApi(full);
     const data = await loadNow(api, "jp", NOW);
 
-    expect(data.newestSong).toEqual({
-      id: 1,
-      title: "Out",
-      assetBundleName: "jk_1",
-      assetServer: "jp",
-      publishedAt: NOW - DAY
-    });
+    expect(data.recentSongs).toEqual([
+      {
+        id: 1,
+        title: "Out",
+        assetBundleName: "jk_1",
+        assetServer: "jp",
+        publishedAt: NOW - DAY
+      }
+    ]);
     expect(data.upcomingSongs.map((song) => song.id)).toEqual([2]);
   });
 
-  it("lists the cards that are not out yet", async () => {
+  it("keeps undated cards out of both recent and upcoming releases", async () => {
     const { api } = fakeApi(full);
     const data = await loadNow(api, "jp", NOW);
+    expect(data.recentCards.map((card) => card.id)).toEqual([301]);
     expect(data.upcomingCards.map((card) => card.id)).toEqual([300]);
+  });
+
+  it("reuses the two newest-first pages, taking dated releases through now even with spoilers on", async () => {
+    request.url = new URL("http://localhost/?region=en&spoiler=1");
+    const items = [
+      null,
+      NOW + DAY,
+      NOW,
+      NOW - DAY,
+      NOW - 2 * DAY,
+      NOW - 3 * DAY,
+      NOW - 4 * DAY,
+      NOW - 5 * DAY
+    ].map((at, index) => ({
+      id: index + 1,
+      publishedAt: at,
+      releaseAt: at,
+      ...(index === 2 ? { vocalCharacterIds: [10, "11", 10, "invalid", null] } : {})
+    }));
+    const { api, calls } = fakeApi({ "musics/en/list": { items }, "cards/en/list": { items } });
+    const data = await loadNow(api, "en", NOW);
+    expect(data.recentCards.map((card) => card.id)).toEqual([3, 4, 5, 6, 7]);
+    expect(data.recentSongs.map((song) => song.id)).toEqual([3, 4, 5]);
+    expect(data.recentSongs[0]?.vocalCharacterIds).toEqual([10, 11]);
+    expect(data.recentSongs[1]).not.toHaveProperty("vocalCharacterIds");
+    expect(calls.filter(({ path }) => path === "cards/en/list")).toHaveLength(1);
+    expect(calls.filter(({ path }) => path === "musics/en/list")).toHaveLength(1);
   });
 
   it("orders birthdays by days left, at midnight of the region's time zone", async () => {
@@ -394,7 +424,8 @@ describe("loadNow", () => {
       windowGachas: [],
       lives: [],
       nextLive: null,
-      newestSong: null,
+      recentSongs: [],
+      recentCards: [],
       upcomingSongs: [],
       upcomingCards: [],
       birthdays: [],

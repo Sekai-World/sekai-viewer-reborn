@@ -1,4 +1,5 @@
 import { reminderKinds, type ReminderKind } from "#lib/reminders/reminders.js";
+import { defaultLayout, LAYOUT_STORAGE_KEY, parseLayout, type Layout } from "./layout.js";
 import {
   readCookie,
   readDocumentCookie,
@@ -94,6 +95,7 @@ const UNRELEASED_MAX_AGE = 60 * 60 * 24 * 400;
 export const THEME_CSS_STORAGE_KEY = "neo_theme_css";
 
 export type Prefs = {
+  layout: Layout;
   themeMode: ThemeMode;
   theme: ThemeChoice;
   motion: StoredMotionLevel;
@@ -124,6 +126,7 @@ export type Prefs = {
 };
 
 export const defaultPrefs: Readonly<Prefs> = {
+  layout: defaultLayout,
   themeMode: "auto",
   theme: defaultThemeChoice,
   motion: "auto",
@@ -223,6 +226,7 @@ export const writeStorage = (key: string, value: string | null): void => {
 export const readPrefs = (): Prefs => {
   const cookie = readDocumentCookie();
   return {
+    layout: parseLayout(readStorage(LAYOUT_STORAGE_KEY)),
     themeMode: pick(
       themeModes,
       readCookie(cookie, SHARED_THEME_MODE_COOKIE_NAME),
@@ -270,6 +274,12 @@ export const savePref = <K extends keyof Prefs>(
   cookieDomain: string
 ): void => {
   switch (key) {
+    case "layout":
+      writeStorage(
+        LAYOUT_STORAGE_KEY,
+        samePref(value, defaultLayout) ? null : JSON.stringify(value)
+      );
+      break;
     case "themeMode":
       writeSharedSettingCookie(SHARED_THEME_MODE_COOKIE_NAME, value as string, cookieDomain);
       break;
@@ -363,6 +373,7 @@ export const storyFontPx: Readonly<Record<StoryFontSize, number>> = { s: 14, m: 
 
 /** The settings that differ from the defaults, as their storage keys and values (backups). */
 export const settingStorageKeys = [
+  LAYOUT_STORAGE_KEY,
   MOTION_STORAGE_KEY,
   CUSTOM_FX_STORAGE_KEY,
   SPEED_STORAGE_KEY,

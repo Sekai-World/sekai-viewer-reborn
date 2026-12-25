@@ -10,6 +10,7 @@
     type EventSummary,
     type Region
   } from "@platform/sekai-domain";
+  import { nearImage } from "#lib/components/content/near-image.js";
   import OnAir from "#lib/components/content/OnAir.svelte";
   import UnitIcon from "#lib/components/content/UnitIcon.svelte";
   import { eventTypeName, unitName } from "#lib/content-labels.js";
@@ -91,7 +92,7 @@
     <!-- The logo is the background on the right (decoration: the name is the heading); from md,
          where it can run under the text, it steps back. -->
     <img
-      src={logo}
+      use:nearImage={logo}
       alt=""
       class="pointer-events-none absolute inset-y-0 right-3 m-auto max-h-[78%] w-[55%] object-contain object-right hidden opacity-60 md:block lg:right-8 lg:w-2/5 lg:opacity-100"
       onerror={() => (logoFailed = true)}

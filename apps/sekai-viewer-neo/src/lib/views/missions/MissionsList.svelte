@@ -12,6 +12,7 @@
   } from "@platform/sekai-domain";
   import { untrack } from "svelte";
   import Chip from "#lib/components/content/Chip.svelte";
+  import { nearImage } from "#lib/components/content/near-image.js";
   import { assets } from "#lib/data/assets.js";
   import { formatNumber } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
@@ -146,12 +147,7 @@
                 {#each mission.rewards as item, index (index)}
                   {@const icon = rewardIcon(item)}
                   <li class="flex min-w-0 items-center gap-1.5 text-sm">
-                    {#if icon}<img
-                        src={icon}
-                        alt=""
-                        class="size-6 object-contain"
-                        loading="lazy"
-                      />{/if}
+                    {#if icon}<img use:nearImage={icon} alt="" class="size-6 object-contain" />{/if}
                     <span class="truncate">{rewardName(item)}</span>
                     <span class="font-mono text-xs text-muted">×{number(item.quantity)}</span>
                   </li>

@@ -11,6 +11,8 @@ import { isAccountAddKind, type AccountAddKind } from "#lib/local/local-data.js"
 /** Every layer the site can open, with how it is presented and the key of its title. */
 export const layerRegistry = {
   settings: { presentation: "full", titleKey: "settings.title" },
+  personalize: { presentation: "full", titleKey: "layout.title" },
+  pin: { presentation: "sheet", titleKey: "layout.pinNav" },
   shortcuts: { presentation: "sheet", titleKey: "shortcuts.title" },
   card: { presentation: "sheet", titleKey: "layer.card" },
   event: { presentation: "sheet", titleKey: "layer.event" },

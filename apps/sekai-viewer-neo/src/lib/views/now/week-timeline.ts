@@ -1,5 +1,6 @@
 // Now › the week timeline: what shows on it, on which row, and which part of it is in view.
 
+import { zoneOffset } from "@platform/sekai-domain";
 import type { NowBirthday } from "#lib/server/loaders/now.js";
 
 export const DAY_MS = 86_400_000;
@@ -10,6 +11,26 @@ const BEFORE_NOW_MS = 4 * DAY_MS;
 const NARROW_DAY_PX = 64;
 
 type Range = { readonly from: number; readonly to: number };
+
+/** Midnight and six-hour guides on the same clock as the schedule's dates and times. */
+export const scheduleTicks = (
+  { from, to }: Range,
+  timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+): { at: number; hour: number }[] => {
+  const step = DAY_MS / 4;
+  const offsetAt = (at: number) => zoneOffset(at, timeZone) * 60_000;
+  let offset = offsetAt(from);
+  const endOffset = offsetAt(to);
+  const first = Math.ceil((from + offset) / step) * step;
+  const ticks = [];
+  for (let wall = first; wall < to + endOffset; wall += step) {
+    // A daylight-saving change can put 06:00 five or seven hours after midnight.
+    if (offset !== endOffset) offset = offsetAt(wall - offset);
+    const at = wall - offset;
+    if (at >= from && at < to) ticks.push({ at, hour: new Date(wall).getUTCHours() });
+  }
+  return ticks;
+};
 
 /** The start of the part in view, kept inside the timeline. */
 export const clampView = (at: number, { from, to }: Range): number =>

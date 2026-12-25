@@ -1,4 +1,4 @@
-import type { MasterApi } from "@platform/sekai-domain";
+import { MasterApiError, type MasterApi } from "@platform/sekai-domain";
 import { describe, expect, it } from "vitest";
 import {
   loadCharacterPage,
@@ -50,11 +50,10 @@ const fakeApi = (paths: string[] = []): MasterApi => ({
 });
 
 describe("parseCharacterTab", () => {
-  it("opens the profile without a tab and keeps the other tabs' URLs", () => {
-    expect(parseCharacterTab(null)).toBe("profile");
-    expect(parseCharacterTab("unknown")).toBe("profile");
-    expect(parseCharacterTab("profile")).toBe("profile");
-    for (const tab of ["cards", "songs", "story", "events"]) {
+  it("opens recent activity by default and preserves explicit tab URLs", () => {
+    expect(parseCharacterTab(null)).toBe("overview");
+    expect(parseCharacterTab("unknown")).toBe("overview");
+    for (const tab of ["overview", "profile", "cards", "songs", "story", "events"]) {
       expect(parseCharacterTab(tab)).toBe(tab);
     }
   });
@@ -110,6 +109,67 @@ describe("toCharacterInfo", () => {
 });
 
 describe("loadCharacterPage", () => {
+  it("distinguishes an empty overview from a failed activity request", async () => {
+    const query = { id: 1, tab: "overview", rarity: null } as const;
+    const empty = await loadCharacterPage(fakeApi(), "jp", query);
+    expect(empty.activityUnavailable).toBe(false);
+    const api: MasterApi = {
+      get: (path, params) =>
+        path.startsWith("musics/")
+          ? Promise.reject(new MasterApiError(path, 503, "down"))
+          : fakeApi().get(path, params)
+    };
+    const partial = await loadCharacterPage(api, "jp", query);
+    expect(partial.activityUnavailable).toBe(true);
+    expect(partial.songs).toBeNull();
+    expect(partial.birthday).toEqual(empty.birthday);
+  });
+
+  it("counts released cards beyond the preview and stops looking after three recent vocals", async () => {
+    const songPages: number[] = [];
+    const cardPages: number[] = [];
+    const api: MasterApi = {
+      get: async (path, query) => {
+        const page = Number(query?.page ?? 1);
+        if (path === "cards/tw/list") {
+          cardPages.push(page);
+          expect(query).toMatchObject({ character: "5", page_size: 100 });
+          return {
+            items: Array.from({ length: page === 1 ? 100 : 1 }, (_, index) => ({
+              id: (page - 1) * 100 + index + 1,
+              character: { id: 5 },
+              releaseAt: page === 1 && index === 0 ? 2000 : 500
+            })),
+            pagination: { page, total: 101, has_next: page === 1 }
+          };
+        }
+        if (path === "musics/tw/list") {
+          songPages.push(page);
+          return {
+            items: [1, 2, 3].map((n) => ({
+              id: 10 * page + n,
+              title: "Song",
+              vocalCharacterIds: n === 1 ? [6] : [5]
+            })),
+            pagination: { page, total: 9, has_next: page < 3 }
+          };
+        }
+        return fakeApi().get(path, query);
+      }
+    };
+    const overview = await loadCharacterPage(
+      api,
+      "tw",
+      { id: 5, tab: "overview", rarity: null },
+      1000
+    );
+    expect(overview.cards.items).toHaveLength(20);
+    expect(overview.collectionIds).toEqual(Array.from({ length: 100 }, (_, index) => index + 2));
+    expect(overview.songs?.map((song) => song.id)).toEqual([12, 13, 22]);
+    expect(cardPages).toEqual([1, 2]);
+    expect(songPages).toEqual([1, 2]);
+  });
+
   it("asks for the character, and a Virtual Singer's units, only on the profile tab", async () => {
     const paths: string[] = [];
     const page = await loadCharacterPage(fakeApi(paths), "jp", {

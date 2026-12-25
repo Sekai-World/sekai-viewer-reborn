@@ -77,7 +77,7 @@
     if (pathname === "/updates") return text.t("updates.title");
     // A content page (a card, an event…) is named like its layer.
     const content = contentLayerFor(pathname);
-    return text.t(content ? layerTitleKey(content, pathname) : "nav.now");
+    return text.t(content ? layerTitleKey(content, pathname) : "shared.shell.home");
   };
   const pageLabel = $derived(labelFor(pageUrl().pathname));
 

@@ -1,8 +1,8 @@
 /** The four entries of the site, in navigation order (DESIGN.md › Navigation); keys 1–4 follow it. */
 export const navEntries = [
-  { id: "now", href: "/", labelKey: "nav.now" },
-  { id: "characters", href: "/characters", labelKey: "nav.characters" },
+  { id: "now", href: "/", labelKey: "shared.shell.home" },
   { id: "library", href: "/library", labelKey: "nav.library" },
+  { id: "characters", href: "/characters", labelKey: "nav.characters" },
   { id: "me", href: "/me", labelKey: "nav.me" }
 ] as const;
 

@@ -22,6 +22,7 @@
   import Section from "#lib/components/content/Section.svelte";
   import Tabs from "#lib/components/content/Tabs.svelte";
   import { characterName } from "#lib/content-labels.js";
+  import { nearImage } from "#lib/components/content/near-image.js";
   import { assets } from "#lib/data/assets.js";
   import { formatDate, formatNumber } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
@@ -167,7 +168,7 @@
     <div class="flex flex-col gap-2 p-4 pb-10 lg:p-5 lg:pb-10">
       {#if banner && !bannerFailed}
         <img
-          src={banner}
+          use:nearImage={banner}
           alt=""
           class="aspect-792/240 w-full max-w-md object-contain object-left"
           onerror={() => (bannerFailed = true)}
@@ -433,12 +434,7 @@
                 {@const stamp =
                   item.type === "stamp" ? assets.stamp(item.assetBundleName, region) : null}
                 <li class="flex items-center gap-2 text-sm">
-                  {#if stamp}<img
-                      src={stamp}
-                      alt=""
-                      class="size-8 object-contain"
-                      loading="lazy"
-                    />{/if}
+                  {#if stamp}<img use:nearImage={stamp} alt="" class="size-8 object-contain" />{/if}
                   <span class="min-w-0 flex-1 truncate font-bold">{rewardItemName(item)}</span>
                   <span class="font-mono text-xs text-muted"
                     >×{formatNumber(item.quantity, text().locale)}</span

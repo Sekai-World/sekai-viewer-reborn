@@ -7,6 +7,7 @@
   import CardThumb from "#lib/components/content/CardThumb.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
   import { attrIcon, attrName, skillIcon, skillName } from "#lib/content-labels.js";
+  import { nearImage } from "#lib/components/content/near-image.js";
   import { formatDate, formatNumber } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import { local } from "#lib/local/local-store.svelte.js";
@@ -183,7 +184,7 @@
               >
                 {#if best === index}<span aria-label={text().t("me.compare.highest")}>▲</span>
                 {/if}{#if row.icons?.[index]}<img
-                    src={row.icons[index]}
+                    use:nearImage={row.icons[index]}
                     alt={value}
                     title={value}
                     width="16"

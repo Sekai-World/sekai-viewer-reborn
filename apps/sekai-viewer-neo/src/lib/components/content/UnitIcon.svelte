@@ -2,6 +2,7 @@
   // A unit's game icon on a white disc (DESIGN.md › Shape: round for avatars and unit icons).
   // Its name is the image's alt text and tooltip, so it can stand in for the name.
   import { unitIcon, unitName } from "#lib/content-labels.js";
+  import { nearImage } from "./near-image.js";
   import { useText } from "#lib/i18n/context.js";
 
   let {
@@ -32,7 +33,7 @@
     title={decorative ? undefined : name}
   >
     <img
-      {src}
+      use:nearImage={src}
       alt={decorative ? "" : name}
       width={size}
       height={size}

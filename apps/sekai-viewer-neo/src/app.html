@@ -174,6 +174,8 @@
         const mode = readCookie("sekai_theme_mode");
         const dark = mode === "dark" || (mode !== "light" && media("(prefers-color-scheme: dark)"));
         root.classList.toggle("dark", dark);
+        const themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (dark && themeMeta) themeMeta.content = "#007a6f";
         // Animations: a level (settings › Animations) or the visitor's own effects. LEVELS
         // must equal levelFx in src/lib/motion/fx.ts (a test checks).
         const LEVELS = {
@@ -249,15 +251,13 @@
         let autoAccent = null;
         try {
           const theme = JSON.parse(readStorage("neo_theme_css"));
-          if (theme && theme.v === 2 && typeof theme.css === "string") {
+          if (theme && theme.v === 5 && typeof theme.css === "string") {
             const style = document.createElement("style");
             style.id = "neo-theme";
             style.textContent = theme.css;
             document.head.append(style);
             const chrome = dark ? theme.dark : theme.light;
-            if (/^#[0-9a-f]{6}$/.test(chrome)) {
-              document.querySelector('meta[name="theme-color"]').content = chrome;
-            }
+            if (themeMeta && /^#[0-9a-f]{6}$/.test(chrome)) themeMeta.content = chrome;
             autoAccent = theme.accent;
           }
         } catch {

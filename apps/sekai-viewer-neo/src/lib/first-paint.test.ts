@@ -3,7 +3,14 @@ import { describe, expect, it } from "vitest";
 import { ENTITLEMENTS_KEY } from "./ads/ads.js";
 import { SUPPORT_HIDDEN_KEY } from "./support-links.js";
 import { THEME_CSS_STORAGE_KEY } from "./prefs/prefs.js";
-import { PALETTE_VERSION, derivePalette, paletteCss } from "./theme/palette.js";
+import {
+  PALETTE_VERSION,
+  chromeColor,
+  defaultThemeChoice,
+  derivePalette,
+  paletteCss,
+  seedOf
+} from "./theme/palette.js";
 import { runFirstPaint } from "./test/first-paint.js";
 
 const now = Date.parse("2026-12-22T00:00:00Z");
@@ -22,6 +29,23 @@ const makeStorage = (values: Readonly<Record<string, string>>) => ({
 });
 
 describe("app.html first-paint bootstrap", () => {
+  it("matches the dark header before hydration, including when a cached palette is obsolete", () => {
+    const doc = makeDocument();
+    const dark = { matchMedia: (query: string) => query === "(prefers-color-scheme: dark)" };
+    const palette = derivePalette(seedOf(defaultThemeChoice));
+    const meta = doc.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    const cached = { css: paletteCss(palette), dark: "#123456" };
+    const storage = (v: number) =>
+      makeStorage({
+        [THEME_CSS_STORAGE_KEY]: JSON.stringify({ ...cached, v })
+      });
+    runFirstPaint(doc, storage(PALETTE_VERSION - 1), dark);
+    expect(meta?.content).toBe(chromeColor(palette, true));
+    expect(doc.head.querySelector("style#neo-theme")).toBeNull();
+    runFirstPaint(doc, storage(PALETTE_VERSION), dark);
+    expect(meta?.content).toBe(cached.dark);
+  });
+
   it("applies active supporter flags and injects the saved palette before paint", () => {
     const css = paletteCss(derivePalette("#ff0000"));
     const storage = makeStorage({

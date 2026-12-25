@@ -16,22 +16,16 @@ import { optional } from "#lib/server/api.js";
 import { fetchCardPage, type CardPage } from "./cards.js";
 import {
   fetchAllEvents,
+  fetchAllPages,
   fetchEventBonusCharacters,
   isOngoing,
   type EventRow
 } from "./events-list.js";
 import { CARD_PAGE_SIZE } from "#lib/card-paging.js";
-import { fetchAllSongs, songsSungBy, type SongRow } from "./library.js";
+import type { CharacterTab } from "#lib/views/characters/character-query.js";
+import { fetchAllSongs, fetchSongPage, songsSungBy, type SongRow } from "./library.js";
 
-export const characterTabs = ["profile", "cards", "songs", "story", "events"] as const;
-export type CharacterTab = (typeof characterTabs)[number];
-
-export const isCharacterTab = (value: unknown): value is CharacterTab =>
-  typeof value === "string" && (characterTabs as readonly string[]).includes(value);
-
-/** The tab a `?tab=` value asks for; none or an unknown one is the profile. */
-export const parseCharacterTab = (value: string | null): CharacterTab =>
-  isCharacterTab(value) ? value : "profile";
+export { parseCharacterTab, type CharacterTab } from "#lib/views/characters/character-query.js";
 
 /** The profile fields shown, in the order of the list. */
 export const profileFields = [
@@ -219,6 +213,38 @@ export type CharacterPageQuery = {
   readonly rarity: string | null;
 };
 
+// There is no singer filter. Stop once the newest-first pages contain three matches.
+const recentSongs = async (api: MasterApi, region: Region, id: number) => {
+  const matches: SongRow[] = [];
+  for (let page = 1; page <= 30; page++) {
+    const songs = await fetchSongPage(api, region, { page, pageSize: 100 });
+    matches.push(...songsSungBy(songs.items, [id]));
+    if (matches.length >= 3 || !songs.hasNext) break;
+  }
+  return matches.slice(0, 3);
+};
+
+const overviewPageSize = 100;
+
+/** Reuse the overview's first page. Never report a partial collection as complete. */
+const releasedCardIds = async (
+  api: MasterApi,
+  region: Region,
+  id: number,
+  first: CardPage,
+  now: number
+) => {
+  const cards = await fetchAllPages((page) =>
+    page === 1
+      ? Promise.resolve(first)
+      : fetchCardPage(api, region, { character: [id], page, pageSize: overviewPageSize })
+  );
+  if (cards.length !== first.total) return null;
+  return cards
+    .filter((card) => card.releaseAt === null || card.releaseAt <= now)
+    .map((card) => card.id);
+};
+
 /** Everything the characters page shows for one character and tab. */
 export const loadCharacterPage = async (
   api: MasterApi,
@@ -241,18 +267,20 @@ export const loadCharacterPage = async (
       fetchCardPage(api, region, {
         character: [id],
         rarity: tab === "cards" && validRarity ? [validRarity] : undefined,
-        pageSize: CHARACTER_CARD_PAGE_SIZE
+        pageSize: tab === "overview" ? overviewPageSize : CHARACTER_CARD_PAGE_SIZE
       })
     ),
-    tab === "songs"
-      ? optional(() => fetchAllSongs(api, region).then((all) => songsSungBy(all, [id])))
-      : Promise.resolve(null),
+    tab === "overview"
+      ? optional(() => recentSongs(api, region, id))
+      : tab === "songs"
+        ? optional(() => fetchAllSongs(api, region).then((all) => songsSungBy(all, [id])))
+        : Promise.resolve(null),
     tab === "story" ? optional(() => fetchUnitChapters(api, region, unit)) : Promise.resolve(null)
   ]);
 
   const allEvents = events ?? [];
   const current = allEvents.find((event) => isOngoing(event, now)) ?? null;
-  const [currentBonus, cardStories] = await Promise.all([
+  const [currentBonus, cardStories, collectionIds] = await Promise.all([
     current
       ? optional(() => fetchEventBonusCharacters(api, region, current.id))
       : Promise.resolve(null),
@@ -264,7 +292,10 @@ export const loadCharacterPage = async (
             (cards?.items ?? []).slice(0, 12).map((card) => card.id)
           )
         )
-      : Promise.resolve(null)
+      : Promise.resolve(null),
+    tab === "overview" && cards
+      ? optional(() => releasedCardIds(api, region, id, cards, now))
+      : null
   ]);
 
   const led = bannerEvents(allEvents, id);
@@ -283,11 +314,21 @@ export const loadCharacterPage = async (
     unit,
     birthday,
     hasProfile: profile !== null,
+    activityUnavailable:
+      tab === "overview" && (cards === null || events === null || songs === null),
     // Only the profile tab shows it; the introduction is long, so other tabs leave it out.
     profile: tab === "profile" && profile ? toCharacterProfile(profile) : null,
     character,
-    cards: cards ?? empty,
-    songs: songs as SongRow[] | null,
+    cards:
+      tab === "overview" && cards
+        ? {
+            ...cards,
+            items: cards.items.slice(0, CHARACTER_CARD_PAGE_SIZE),
+            hasNext: cards.total > CHARACTER_CARD_PAGE_SIZE
+          }
+        : (cards ?? empty),
+    collectionIds,
+    songs,
     events: characterEvents,
     current: bonusNow ? current : null,
     unitChapters: unitChapters ?? [],

@@ -6,7 +6,10 @@
   import magnify from "@iconify-icons/mdi/magnify";
   import type { Region } from "@platform/sekai-domain";
   import { onMount } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import Icon from "#lib/components/Icon.svelte";
+  import PinButton from "#lib/components/PinButton.svelte";
+  import { libraryDestination } from "#lib/prefs/pins.js";
   import { useText } from "#lib/i18n/context.js";
   import { pageUrl } from "#lib/layers/controller.js";
   import Tabs from "#lib/components/content/Tabs.svelte";
@@ -60,10 +63,15 @@
 
   const tabLabel = (value: Tab): string =>
     text().t(allTabs.find((item) => item.tab === value)?.labelKey ?? "nav.library");
+  const desktop = new MediaQuery("min-width: 64rem", false);
+  const categories = $derived(
+    allTabs.map((item) => ({ value: item.tab, label: text().t(item.labelKey) }))
+  );
 
   // A tab opens with the conditions in force that it takes (characters, attribute, unit, text)
   // and its own filters and sort as it was left (`library-memory.ts`).
   const visited = $derived((pending ?? pageUrl()).searchParams);
+  const destination = $derived(libraryDestination(visited));
   const memory = $derived(rememberVisit(libraryMemory(), visited));
   $effect(() => recordLibraryVisit(visited));
   const tabHref = (value: Tab): string => rememberedTabHref(value, memory);
@@ -89,12 +97,15 @@
   ></svelte:head
 >
 
-<div data-reveal class="flex w-full flex-col gap-4 px-4 pt-4 pb-8 lg:px-8 lg:pt-8">
+<div
+  data-reveal
+  class="relative flex w-full flex-col gap-4 px-4 pt-4 pb-8 lg:pt-8 lg:pl-8 lg:pr-16"
+>
   <h1 class="sr-only">{text().t("nav.library")}</h1>
 
   <form
     role="search"
-    class="relative z-40 lg:hidden"
+    class="relative z-40 mr-13 lg:hidden"
     onsubmit={(event) => {
       event.preventDefault();
       field?.blur();
@@ -133,15 +144,23 @@
     />
   </form>
 
-  <!-- Desktop categories are in SideNav. -->
+  {#if destination && !pending}
+    <div class="absolute top-4.5 right-4 lg:top-8 lg:right-3">
+      <PinButton {destination} />
+    </div>
+  {/if}
+
+  <!-- Re-centre after translated labels replace English or the hidden strip becomes visible. -->
   <div class="lg:hidden">
-    <Tabs
-      label={text().t("library.categories")}
-      tabs={allTabs.map((item) => ({ value: item.tab, label: text().t(item.labelKey) }))}
-      value={tab}
-      href={tabHref}
-      class="-mx-4 px-4"
-    />
+    {#key desktop.current ? null : categories}
+      <Tabs
+        label={text().t("library.categories")}
+        tabs={categories}
+        value={tab}
+        href={tabHref}
+        class="-mx-4 px-4"
+      />
+    {/key}
   </div>
 
   <div class="flex min-w-0 flex-col gap-4" data-results={tab !== data.tab || undefined}>

@@ -17,7 +17,12 @@
   } from "@platform/sekai-domain";
   import CharAvatar from "#lib/components/content/CharAvatar.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
+  import Button from "#lib/components/content/Button.svelte";
+  import LayerLink from "../LayerLink.svelte";
+  import DataDetails from "../DataDetails.svelte";
+  import { songDetails } from "../detail-data.js";
   import Hero from "#lib/components/content/Hero.svelte";
+  import LoadingImage from "#lib/components/content/LoadingImage.svelte";
   import Section from "#lib/components/content/Section.svelte";
   import StatTile from "#lib/components/content/StatTile.svelte";
   import { unitName } from "#lib/content-labels.js";
@@ -74,11 +79,7 @@
 
   const preview = $derived(vocal ? assets.musicPreview(vocal.assetBundleName, server) : null);
   const jacket = $derived(assets.musicJacket(music.assetBundleName, server));
-  let jacketFailed = $state(false);
-  $effect(() => {
-    void jacket;
-    jacketFailed = false;
-  });
+  let jacketFailed = $derived.by(() => (void jacket, false));
 
   // Length: the full audio's length less its lead-in, read from the audio file's header.
   let audioSeconds: number | null = $state(null);
@@ -140,9 +141,11 @@
 <article class="flex flex-col gap-5 p-4 lg:p-5">
   <Hero {color} class="-mx-4 -mt-4 border-x-0 border-t-0 lg:-mx-5 lg:-mt-5">
     <div class="flex items-end gap-4 px-4 pt-4 pb-8 lg:px-5 lg:pt-5">
-      <div class="lanes size-28 shrink-0 overflow-hidden border border-line bg-surf sm:size-32">
+      <div
+        class="lanes relative size-28 shrink-0 overflow-hidden border border-line bg-surf sm:size-32"
+      >
         {#if jacket && !jacketFailed}
-          <img
+          <LoadingImage
             src={jacket}
             alt={text().t("song.jacket")}
             class="size-full object-cover"
@@ -150,13 +153,16 @@
           />
         {/if}
       </div>
-      <div class="flex min-w-0 flex-col gap-1 pb-1">
+      <div class="flex min-w-0 flex-col gap-1 pb-1 wrap-anywhere">
         <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold text-muted">
           {#if music.unit}
-            <span class="inline-flex items-center gap-1.5">
+            <LayerLink
+              href={`/unit/${region}/${music.unit}`}
+              class="inline-flex min-h-10 items-center gap-1.5 text-hi hover:underline"
+            >
               <UnitIcon unit={music.unit} size={16} decorative />
-              {unitName(text(), music.unit)}
-            </span>
+              {unitName(text(), music.unit)} <span aria-hidden="true">›</span>
+            </LayerLink>
           {/if}
           {#if isUnreleased(music)}<NotOut />{/if}
           {#if exclusive}
@@ -177,6 +183,24 @@
     </div>
   </Hero>
 
+  <div class="flex flex-wrap gap-2">
+    <Button size="sm" onclick={share}>{text().t("song.share")}</Button>
+    <Button
+      size="sm"
+      href={music.unit ? `/library?cat=songs&unit=${music.unit}` : "/library?cat=songs"}
+      class="max-w-full wrap-anywhere"
+    >
+      {#if music.unit}
+        {unitName(text(), music.unit)} · {text().t("library.cat.songs")}
+      {:else}
+        {text().t("unitPage.allSongs")}
+      {/if}
+      <span aria-hidden="true">›</span>
+    </Button>
+  </div>
+
+  <DataDetails model={songDetails(data, vocal, difficulty)} />
+
   {#if data.vocals.length > 0}
     <div class="flex flex-col gap-2">
       <SongPlayer
@@ -188,52 +212,6 @@
         onversion={(id) => setParam("vocal", id === data.vocals[0].id ? null : String(id))}
       />
     </div>
-  {/if}
-
-  {#if data.difficulties.length > 0 && difficulty}
-    <Section title={text().t("song.difficulty")}>
-      <DifficultyPicker
-        difficulties={data.difficulties}
-        value={difficulty.difficulty}
-        onchange={(next) => setParam("difficulty", next === "master" ? null : next)}
-      />
-      <p class="-mb-1 text-xs text-muted" aria-hidden="true">{text().t("song.clear.title")}</p>
-      <div class="grid grid-cols-6 gap-1.5" role="group" aria-label={text().t("song.clear.title")}>
-        {#each data.difficulties as item (item.difficulty)}
-          <ClearMark
-            mark={account.clearMark(music.id, item.difficulty)}
-            label={text().f("song.difficultyLevel", {
-              difficulty: text().t(difficultyLabelKeys[item.difficulty].labelKey),
-              level: formatMusicLevel(item)
-            })}
-            onclick={() => {
-              account.cycleClear(music.id, item.difficulty);
-              tips.dismiss("clears");
-            }}
-          />
-        {/each}
-      </div>
-      <Tip id="clears">{text().t("song.clear.tip")}</Tip>
-      <div class="grid grid-cols-2 gap-2">
-        <StatTile
-          label={text().f("song.notes", { difficulty: difficultyName })}
-          value={formatNumber(difficulty.noteCount, text().locale)}
-        />
-        {#if chart}
-          <a
-            href={chart}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="flex min-w-0 flex-col gap-0.5 border border-line bg-surf px-3 py-2 hover:text-hi"
-          >
-            <span class="truncate text-xs text-muted">{text().t("song.chart")}</span>
-            <span class="truncate text-base font-black"
-              >{text().t("song.chart.open")} <span aria-hidden="true">↗</span></span
-            >
-          </a>
-        {/if}
-      </div>
-    </Section>
   {/if}
 
   {#if vocal && vocal.singers.length > 0}
@@ -264,6 +242,52 @@
     </Section>
   {/if}
 
+  {#if data.difficulties.length > 0 && difficulty}
+    <Section title={text().t("song.difficulty")}>
+      <DifficultyPicker
+        difficulties={data.difficulties}
+        value={difficulty.difficulty}
+        onchange={(next) => setParam("difficulty", next === "master" ? null : next)}
+      />
+      <div class="grid grid-cols-2 gap-2">
+        <StatTile
+          label={text().f("song.notes", { difficulty: difficultyName })}
+          value={formatNumber(difficulty.noteCount, text().locale)}
+        />
+        {#if chart}
+          <a
+            href={chart}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="flex min-w-0 flex-col gap-0.5 border border-line bg-surf px-3 py-2 hover:text-hi"
+          >
+            <span class="truncate text-xs text-muted">{text().t("song.chart")}</span>
+            <span class="truncate text-base font-black"
+              >{text().t("song.chart.open")} <span aria-hidden="true">↗</span></span
+            >
+          </a>
+        {/if}
+      </div>
+      <p class="-mb-1 text-xs text-muted" aria-hidden="true">{text().t("song.clear.title")}</p>
+      <div class="grid grid-cols-6 gap-1.5" role="group" aria-label={text().t("song.clear.title")}>
+        {#each data.difficulties as item (item.difficulty)}
+          <ClearMark
+            mark={account.clearMark(music.id, item.difficulty)}
+            label={text().f("song.difficultyLevel", {
+              difficulty: text().t(difficultyLabelKeys[item.difficulty].labelKey),
+              level: formatMusicLevel(item)
+            })}
+            onclick={() => {
+              account.cycleClear(music.id, item.difficulty);
+              tips.dismiss("clears");
+            }}
+          />
+        {/each}
+      </div>
+      <Tip id="clears">{text().t("song.clear.tip")}</Tip>
+    </Section>
+  {/if}
+
   <Section title={text().t("song.related")}>
     <RowList as="dl">
       {#if videos.length > 0}
@@ -282,7 +306,7 @@
               href={data.originalVideo}
               target="_blank"
               rel="noopener noreferrer"
-              class="font-bold text-hi hover:underline"
+              class="inline-flex min-h-10 items-center gap-1 font-bold text-hi hover:underline"
               >{text().t("song.original.watch")} <span aria-hidden="true">↗</span></a
             >
           </dd>
@@ -307,12 +331,12 @@
 
   <div class="flex flex-wrap gap-2">
     <Chip
+      class="min-h-10"
       pressed={local.isFavoriteSong(music.id)}
       onclick={() => local.toggleFavoriteSong(music.id)}
     >
       {text().t(local.isFavoriteSong(music.id) ? "song.favorite.added" : "song.favorite.add")}
     </Chip>
-    <Chip onclick={share}>{text().t("song.share")}</Chip>
   </div>
   <AdSlot place="detail" />
 </article>

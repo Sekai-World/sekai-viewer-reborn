@@ -85,19 +85,19 @@
 }
 
 :root.dark {
-  --bg: #0b1413;
-  --surf: #12201e;
-  --line: #1e3431;
-  --line2: #2c4844;
-  --fg: #e8f4f2;
-  --muted: #8fa8a4;
-  --soft: #bcd0cc;
+  --bg: #141719;
+  --surf: #1d2225;
+  --line: #30373b;
+  --line2: #445055;
+  --fg: #e5eeec;
+  --muted: #a0afaf;
+  --soft: #c2cbce;
   --hi: #33ccbb;
-  --brand: #15bead;
-  --hero: #00ad9d;
-  --brand-fg: #0f2724;
-  --brand-tint: #00574f;
-  --lane: color-mix(in srgb, #33ccbb 8%, transparent);
+  --brand: #007a6f;
+  --hero: #00675d;
+  --brand-fg: #ffffff;
+  --brand-tint: #5decda;
+  --lane: color-mix(in srgb, #33ccbb 7%, transparent);
   --scrim: rgb(0 0 0 / 0.62);
   --news-information: #a3b3c4;
   --news-event: #fb923c;
@@ -570,10 +570,17 @@ main[data-standard][aria-busy="true"]:not([data-page-pending])
   transition: opacity var(--dur-quick) var(--m-ease-out) var(--stagger);
 }
 
-/* A character page loading (CharacterPicker): a ring runs around the avatar tapped; still with
-   reduced motion. */
+/* Reserve layout without painting alt text before viewport observation assigns a source. */
+img:not([src]) {
+  opacity: 0;
+}
+
+/* Character picker and thumbnail loading rings stay still with reduced motion. */
 .char-busy {
   animation: calc(800ms * var(--motion-scale)) linear infinite char-busy;
+}
+.char-busy[data-paused] {
+  animation-play-state: paused;
 }
 :root[data-motion="reduce"] .char-busy {
   animation: none;
@@ -1014,8 +1021,7 @@ main[data-standard][aria-busy="true"]:not([data-page-pending])
 }
 :root[data-fx~="live"] .live-run {
   display: block;
-  animation: calc(2.6s * var(--motion-scale)) linear
-    calc(var(--live-delay, 0s) * var(--motion-scale)) infinite live-run;
+  animation: calc(2.6s * var(--motion-scale)) linear infinite live-run;
 }
 @keyframes live-run {
   from {
@@ -1027,8 +1033,7 @@ main[data-standard][aria-busy="true"]:not([data-page-pending])
   }
 }
 :root[data-fx~="live"] .live-head::after {
-  animation: calc(2.6s * var(--motion-scale)) var(--m-ease-out)
-    calc(var(--live-delay, 0s) * var(--motion-scale)) infinite live-head;
+  animation: calc(2.6s * var(--motion-scale)) var(--m-ease-out) infinite live-head;
 }
 @keyframes live-head {
   from,

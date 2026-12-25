@@ -163,6 +163,7 @@ export const endpointPolicies: Readonly<Record<string, EndpointPolicy>> = {
   "/api/me/[region]/wanted": { tier: "live" },
   "/api/now/[region]/event-bonus": { tier: "live" },
   "/api/now/[region]/latest-card": { tier: "live" },
+  "/api/now/[region]/pickups": { tier: "live" },
   "/api/player/[region]/song/[id]": { tier: "catalogue" },
   "/api/player/[region]/songs": { tier: "catalogue" },
   "/api/push/key": { never: "push key: read only when a visitor turns reminders on" },

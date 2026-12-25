@@ -9,6 +9,7 @@
   import { characterName, characterShortName } from "#lib/content-labels.js";
   import { formatDateTime, formatMonthDay, formatTime } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
+  import { displayTimeZone } from "#lib/prefs/display-time-zone.svelte.js";
   import type { NowData } from "#lib/server/loaders/now.js";
   import LayerLink from "../LayerLink.svelte";
   import { motionOn } from "#lib/motion/motion-on.js";
@@ -21,6 +22,7 @@
     DAY_MS,
     homeView,
     markRows,
+    scheduleTicks,
     VIEW_MS
   } from "./week-timeline.js";
 
@@ -35,13 +37,8 @@
   const to = $derived(data.window.to);
   const span = $derived(to - from);
   const pct = (at: number): number => ((Math.min(Math.max(at, from), to) - from) / span) * 100;
-  const days = $derived.by(() => {
-    const start = new Date(from);
-    const midnight = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
-    const list: number[] = [];
-    for (let at = midnight + DAY_MS; at < to; at += DAY_MS) list.push(at);
-    return list;
-  });
+  const ticks = $derived(scheduleTicks(data.window, displayTimeZone.current));
+  const days = $derived(ticks.filter(({ hour }) => hour === 0));
 
   type Long = {
     key: string;
@@ -205,13 +202,26 @@
     class="no-scrollbar cursor-grab scroll-pl-30 overflow-x-auto overscroll-x-contain border border-line bg-surf data-dragging:cursor-grabbing data-dragging:select-none"
   >
     <div class="relative" style:width="calc(7.5rem + (100% - 7.5rem) * {span / VIEW_MS})">
+      <div class="pointer-events-none absolute inset-y-0 right-0 left-30" aria-hidden="true">
+        {#each ticks as { at, hour } (at)}
+          <span
+            class={[
+              "absolute bottom-0 border-l",
+              hour === 0 ? "top-0 border-line2" : "top-6 border-dashed",
+              hour === 12 && "border-line2/75",
+              (hour === 6 || hour === 18) && "border-line2/45"
+            ]}
+            style:left="{pct(at)}%"
+          ></span>
+        {/each}
+      </div>
       <div class="grid grid-cols-[7.5rem_1fr] border-b border-line">
         {@render laneName("")}
         <div class="relative h-7 overflow-hidden">
-          {#each days as day (day)}
+          {#each days as { at } (at)}
             <span
-              class="absolute top-0 h-full border-l border-line pl-1 font-mono text-[11px]/7 text-muted"
-              style:left="{pct(day)}%">{formatMonthDay(day, text().locale)}</span
+              class="absolute top-0 h-full pl-1.25 font-mono text-[11px]/7 text-muted"
+              style:left="{pct(at)}%">{formatMonthDay(at, text().locale)}</span
             >
           {/each}
         </div>

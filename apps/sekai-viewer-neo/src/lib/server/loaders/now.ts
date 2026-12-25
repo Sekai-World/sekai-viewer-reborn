@@ -68,6 +68,7 @@ export type NowSong = {
   /** Where its jacket is. */
   readonly assetServer: AssetServer;
   readonly publishedAt: number | null;
+  readonly vocalCharacterIds?: readonly number[];
 };
 
 export type NowBirthday = {
@@ -161,7 +162,7 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
   const upcomingEvents = events
     .filter((event) => eventPhase(event, now) === "upcoming")
     .sort((left, right) => (left.startAt ?? 0) - (right.startAt ?? 0));
-  const next = upcomingEvents[0] ?? null;
+  const next = upcomingEvents.at(0) ?? null;
   const hero = current ?? latest;
 
   // ---- gachas running now (not the permanent ones) and in the timeline window ----
@@ -222,23 +223,34 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
   const nextLive =
     lives
       .filter((live) => live.showAt !== null && live.showAt >= now && live.showAt < now + NEXT_LIVE)
-      .sort((left, right) => (left.showAt ?? 0) - (right.showAt ?? 0))[0] ?? null;
+      .sort((left, right) => (left.showAt ?? 0) - (right.showAt ?? 0))
+      .at(0) ?? null;
 
-  // ---- songs: the newest already out, and the ones announced ahead ----
+  // The lists already come newest first. Even with spoilers on, keep future releases in Upcoming.
   const songs = objs(songList?.items)
-    .map((song) => ({
-      id: num(song.id),
-      title: str(song.title) ?? "",
-      assetBundleName: str(song.assetbundleName),
-      assetServer: musicAssetServer(region, toRegions(song.availableRegions)),
-      publishedAt: time(song.publishedAt)
-    }))
+    .map((song) => {
+      const vocalCharacterIds: readonly number[] | undefined = Array.isArray(song.vocalCharacterIds)
+        ? [...new Set(song.vocalCharacterIds.map(num).filter((id): id is number => id !== null))]
+        : undefined;
+      return {
+        id: num(song.id),
+        title: str(song.title) ?? "",
+        assetBundleName: str(song.assetbundleName),
+        assetServer: musicAssetServer(region, toRegions(song.availableRegions)),
+        publishedAt: time(song.publishedAt),
+        ...(vocalCharacterIds === undefined ? {} : { vocalCharacterIds })
+      };
+    })
     .filter((song): song is NowSong => song.id !== null);
-  const newestSong = songs.find((song) => (song.publishedAt ?? 0) <= now) ?? null;
+  const recentSongs = songs
+    .filter((song) => song.publishedAt !== null && song.publishedAt <= now)
+    .slice(0, 3);
   const upcomingSongs = songs.filter((song) => (song.publishedAt ?? 0) > now);
 
-  // ---- cards: the ones ahead ----
   const cards = cardPage?.items ?? [];
+  const recentCards = cards
+    .filter((card) => card.releaseAt !== null && card.releaseAt <= now)
+    .slice(0, 5);
   const upcomingCards = cards.filter((card) => (card.releaseAt ?? 0) > now);
 
   // ---- birthdays ----
@@ -285,7 +297,8 @@ export const loadNow = async (api: MasterApi, region: Region, now = Date.now()) 
     windowGachas,
     lives,
     nextLive,
-    newestSong,
+    recentSongs,
+    recentCards,
     upcomingSongs,
     upcomingCards,
     birthdays,

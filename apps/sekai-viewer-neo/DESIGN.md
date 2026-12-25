@@ -8,8 +8,14 @@ non-visual helpers: `env-url`, `shared-settings`, `character-colors`, `i18n-pend
 
 ## Principles
 
-- **One site.** Everything the viewer offers lives under four entries: Now, Characters,
-  Library, Me. Search is part of the Library, not an entry of its own. Details and readers
+- **Serve the visit, not a player type.** Neo should be immediately useful to a first-time
+  visitor, rewarding to explore on a return visit, and transparent enough for a data researcher.
+  A shared link goes straight to its subject. Lead with the artwork and the essentials, then
+  game context and related discoveries. Make sources, identifiers and technical detail available
+  on demand rather than part of the reading path. Never make a visitor choose a persona, finish
+  setup or start a collection to browse.
+- **One site.** Everything the viewer offers lives under four entries: Home, Library,
+  Characters, Me. Search is part of the Library, not an entry of its own. Details and readers
   open within the site: as pages on desktop and layers on phones.
 - **The game's language, drawn by us.** Project Sekai motifs (the lanes of the playfield, the
   judgment line as "now", notes as timeline items, framed cards) are drawn with CSS and SVG.
@@ -39,17 +45,17 @@ color).
 
 | Token        | Light     | Dark      | Use                                                  |
 | ------------ | --------- | --------- | ---------------------------------------------------- |
-| `bg`         | `#f3f8f7` | `#0b1413` | Page background                                      |
-| `surf`       | `#ffffff` | `#12201e` | Rows, panels, layers                                 |
-| `line`       | `#d6e4e1` | `#1e3431` | Dividers; lists are 1 px gaps over `line`            |
-| `line2`      | `#b5ccc8` | `#2c4844` | Control borders                                      |
-| `fg`         | `#0f2724` | `#e8f4f2` | Text                                                 |
-| `muted`      | `#5a706c` | `#8fa8a4` | Secondary text, meta                                 |
+| `bg`         | `#f3f8f7` | `#141719` | Page background                                      |
+| `surf`       | `#ffffff` | `#1d2225` | Rows, panels, layers                                 |
+| `line`       | `#d6e4e1` | `#30373b` | Dividers; lists are 1 px gaps over `line`            |
+| `line2`      | `#b5ccc8` | `#445055` | Control borders                                      |
+| `fg`         | `#0f2724` | `#e5eeec` | Text                                                 |
+| `muted`      | `#5a706c` | `#a0afaf` | Secondary text, meta                                 |
 | `hi`         | `#008074` | `#33ccbb` | Highlight on `bg`/`surf`: icons, ticks, focus, hover |
-| `brand`      | `#33ccbb` | `#15bead` | Brand bar, the chosen option, the current entry      |
-| `hero`       | `#0fbcab` | `#00ad9d` | Hero blocks                                          |
-| `brand-fg`   | `#0f2724` | `#0f2724` | Text and marks on `brand` and `hero`                 |
-| `brand-tint` | `#00635a` | `#00574f` | "VIEWER" in the wordmark, text on `brand`            |
+| `brand`      | `#33ccbb` | `#007a6f` | Headers, support banner, actions and selected items  |
+| `hero`       | `#0fbcab` | `#00675d` | Deeper brand fill for hero blocks                    |
+| `brand-fg`   | `#0f2724` | `#ffffff` | Text and marks on `brand` and `hero`                 |
+| `brand-tint` | `#00635a` | `#5decda` | Marks and large text on `brand` and `hero`           |
 | `now`        | `#e6005a` |           | "Happening now" only: countdowns, ON AIR, new marks  |
 | `ap`         | `#e3b33f` | `#e3b33f` | All Perfect marks only, with `ap-fg` (`#0f2724`) ink |
 
@@ -66,6 +72,9 @@ color).
 - Unit and character colors appear only as ticks (a 6 px bar or a ring), never as fills
   behind text.
 - Text on `brand` and `hero` is `brand-fg` (dark ink on a light theme color, white on a dark one); text never sits on `now`.
+- The desktop and phone headers, full-screen phone layer headers, browser chrome and support
+  banner use the same `brand` as selected controls. The Home event and its Settings preview
+  use `hero`. Do not give these surfaces their own background palettes.
 
 ### Theme color
 
@@ -75,22 +84,22 @@ visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`
 
 - `derivePalette()` (`src/lib/theme/palette.ts`) makes every color token from the chosen seed,
   in OKLCH, keeping its hue:
-  - `brand` and `brand-fg`: the seed itself, with whichever text needs the smaller lightness
+  - In light mode, `brand` and `brand-fg` use the seed with whichever text needs the smaller lightness
     change to reach 4.5:1 on it: the palette's dark ink (light mode `fg`) or white. A light seed
     (Mizuki, Miku, Len's yellow) keeps its own color under dark text; only a seed that is
     already dark (Luka, Toya) takes white text. Only then does the seed's lightness move, as
     little as it must, keeping its hue and as much chroma as sRGB holds.
-  - In dark mode a brand under dark text steps down to OKLCH lightness 0.72
-    (`DARK_BRAND_MAX_L`), so it sits calmer on the dark page without turning muddy; a brand
-    under white text, or one already below 0.72, is the same in both modes.
-  - `hero`: a step (0.05 L) deeper than `brand`, as far as `brand-fg` still reads on it (4.5:1).
+  - In dark mode, start `brand` at OKLCH lightness 0.52 in the chosen hue and raise it only
+    enough for 3:1 contrast against `bg` and `surf`. Use white `brand-fg` for at least 4.5:1.
+  - `hero` is a step deeper than `brand`: 0.05 L in light mode where text contrast allows,
+    0.06 L in dark mode to keep the event's 80%-opacity captions readable.
   - `brand-tint`: marks and large text on `brand` and `hero` (3:1): the seed's bright tone
     under white text, its deep tone under dark text.
   - Markup never puts `white` on `brand` or `hero`; it uses `brand-fg` (with opacity, such as
     `text-brand-fg/80`). White stays on photos and black scrims only.
   - `hi`: the seed at the nearest lightness that reaches 4.5:1 on `bg` and `surf`.
-  - Neutrals keep their lightness and take the seed's hue at a low chroma (grey for a grey
-    seed).
+  - Light neutrals take the seed hue. In dark mode rotate the reference palette together so
+    charcoal rows stay distinct from the tinted bars. Grey seeds keep grey surfaces.
 - `palette.test.ts` checks the contrasts for all 26 colors and extreme custom colors in both
   modes, that light seeds keep their lightness under dark text and stay under the dark-mode
   cap, and that `src/app.css` ships the default palette.
@@ -175,7 +184,7 @@ visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`
 | ≥ 1024 px (lg) | Sticky header (`--shell-top`, 72 px) with the search field; left navigation (`--shell-left`, 200 px) |
 
 - The header's server control has a touch target of at least 44 × 44 px on both layouts.
-- The **dock** holds the four entries, in thumb reach, at a fixed height. It has no search row:
+- The **dock** defaults to the four entries, in thumb reach, at a fixed height. It has no search row:
   the Library opens with the search field at the top.
 - Content pads by `--dock-space` on phones so the dock never covers it; everything respects
   the safe-area insets. A page's own bottom bar (the reader's footer) sticks just above the dock
@@ -189,13 +198,46 @@ visitor's own (color picker or hex code). The default is Hatsune Miku (`#33ccbb`
 
 | Entry      | Path          | Key |
 | ---------- | ------------- | --- |
-| Now        | `/`           | `1` |
-| Characters | `/characters` | `2` |
-| Library    | `/library`    | `3` |
+| Home       | `/`           | `1` |
+| Library    | `/library`    | `2` |
+| Characters | `/characters` | `3` |
 | Me         | `/me`         | `4` |
 
-`src/lib/nav.ts` is the single list; the dock, the side navigation, the shortcuts and the page
-transitions read it. A path belongs to an entry when it is the entry's path or below it.
+`src/lib/nav.ts` defines the canonical destinations, independent of presentation. A path belongs
+to an entry when it is the entry's path or below it. Keys 1–4 never follow custom ordering.
+
+On desktop, opening a detail from a link or a direct URL highlights its parent in the sidebar.
+Expand Library and reveal the matching category, preferring its shortcut when pinned. The player
+belongs to Songs, units and models to Characters, and stories to their source. Follow pending
+navigation and browser history without treating a detail's query as Library filters.
+
+### Personalization
+
+- Start with a useful layout without asking questions. Settings and Home open the same editor.
+  A preset is a starting point, never a persona. Choose a preset or edit the visible items and
+  their order separately for desktop Home, phone Home, the sidebar and the dock. A change to one
+  layout leaves the other three alone. Offer keyboard and touch controls and a way to restore
+  each default. Settings › Restore defaults also restores these layouts.
+- Navigation shortcuts can lead to primary destinations, individual Library categories and Me
+  tabs. Prefer an exact shortcut for the active tab over its parent. Keep the desktop Library
+  expandable and always present. Missing primary destinations remain reachable via More. With
+  More included, the dock holds three to five buttons; it never displaces the fixed header or
+  changes the safe area. Defaults have no More button.
+- Pin from a character or Library page to either navigation area independently. Never replace a
+  shortcut to make room. A named filter remembers the conditions and sort, not the page, server
+  or unreleased switch. Match it before a plain category. Only accept registered destinations,
+  validated character IDs and conditions round-tripped through the Library query helpers.
+- My oshi (`/characters?oshi=1`) follows the current selection, including when empty. It offers
+  the existing picker and links to the selected characters' cards or just their 4★ cards.
+  The collection preset includes My oshi. Pinning a character or filter is independent of
+  choosing an oshi: a saved filter is a snapshot, not a subscription to later changes.
+  Editing, restoring or replacing a layout must never change the visitor's oshi.
+- Home can hide or reorder event coverage, My oshi, new cards, new songs, the introduction,
+  schedule, running and upcoming items, personal panels, news and versions. Hide empty favorites
+  and recent searches. Keep support, ad placement rules and the editor independent of the order.
+  The order in the document is also the keyboard order. Do not mount disabled panels to hide
+  them with CSS. Keep server loads visitor-neutral; read versioned layout IDs in the browser only.
+  Never persist arbitrary URLs or let a broken setting strand a visitor.
 
 ### Addresses of the old sites
 
@@ -245,8 +287,8 @@ is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` wit
   Photo frames, Secret shop, Sound tracks) and Game (Missions, News). Phones keep a horizontal
   `Tabs` row of links. From `lg`, these groups sit under Library in the single 200 px sidebar.
   Entering Library expands them and leaving collapses them. A separate disclosure button toggles
-  the list without navigating; the main link and `3` still go to Library. Normally only the
-  categories scroll. If the available height cannot fit the four entries and two category rows,
+  the list without navigating; the main link and `2` still go to Library. Normally only the
+  categories scroll. If the available height cannot fit the entries and two category rows,
   keep every entry reachable by scrolling within the sidebar. The active category follows the
   pending address. Both layouts share tab order, labels and remembered conditions.
 - **All** (formerly Find): characters (several, by unit, `CharacterPicker`, with "My oshi"
@@ -260,17 +302,28 @@ is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` wit
   stamps by character, and events and songs by the characters' units; the text searches names;
   the attribute narrows cards. A kind the API cannot narrow by a chosen condition is left out
   (gacha, virtual lives and comics with characters; gacha and comics with text; events with an
-  attribute). Chosen characters also list their profile and stories. An empty section is
+  attribute). Chosen characters also link to their overview and stories. An empty section is
   hidden.
-- **Categories** (Cards also takes an old All `rarity=`): a dense list on phones and a
-  sortable table from `lg` (a song shows its levels as tiles in the difficulty colours, on the
+- **Views** (`LibraryViewSwitch`, `LibraryViewMode`): offer the same switch by the sort and filter
+  controls wherever there is a choice. Remember each category separately on desktop and phone
+  (`neo_library_<category>_view`, with `_mobile` on phones). Switching never navigates or resets
+  filters, order or loaded pages.
+  - Cards, Songs, Titles and Materials: table from `lg`, grid on phones. Switch to a grid on
+    desktop or a dense list on phones. Cards and Songs keep their sortable table headers.
+  - Events, Gacha and Virtual Lives: sortable table or banner list from `lg`, banner list on phones.
+  - Costumes, Stamps, Comics, Fixtures and Photo frames: grid first, compact list on either layout.
+    Keep the same detail links and gallery order in both views.
+  - All, Secret shop, Sound tracks, Missions and News keep their dedicated layouts.
+- **Card grids** have four columns below 360 px,
+  five up to `sm`, then tiles up to 96 px wide. Keep action rows off the grid; show the names
+  on desktop. Use the table or dense list to edit marks.
+- **Categories** (Cards also takes an old All `rarity=`): a song shows its levels as tiles in the difficulty colours, on the
   row's right (on phones only MASTER and APPEND, so the title keeps its room) and in the table's
   Levels column; the songs table keeps the title at least 12rem wide, with the composer as its
   second line below `xl` and the unit as its icon below `2xl`; songs also sort by MASTER level,
-  labelled MASTER ↓ (high to low) and MASTER ↑, which that column's header toggles); costumes,
-  stamps and
-  comics as image grids (a comic, in Comics or All, opens the image viewer on it, stepping
-  through the comics shown). A card row on phones shows the character's avatar, the rarity, the
+  labelled MASTER ↓ (high to low) and MASTER ↑, which that column's header toggles. A comic,
+  in Comics or All, opens the image viewer on it, stepping through the comics shown.
+  A card row on phones shows the character's avatar, the rarity, the
   attribute icon and the skill icon in place of their names (each named for screen readers and
   on hover); the table shows icon and name. Every card row, and the table's last column (My
   marks), carries the card's marks as icon toggles, filled while on (`CardMarks.svelte`): Owned,
@@ -300,7 +353,7 @@ is All. `/find` and `/find?…` redirect permanently (308) to `/library?…` wit
   region and the filters Neo understands; its detail paths are served at the same URL.
   `pnpm neo:check-routes` lists any old page without a Neo page or redirect and must pass.
 - A search (All with any condition, or a category with text) is saved as the last search
-  (Local data); Now and Me › History offer it again.
+  (Local data); Home and Me › History offer it again.
 
 ## Layers
 
@@ -362,7 +415,7 @@ where the device has one) and a QR code of the link, drawn here dark on white.
 | Story reader | `full`  | `/story/<region>/<kind>/<key>` (event, card, unit, character, live) |
 | Model viewer | `full`  | `/model/card-<id>`, `/model/character-<id>`                         |
 
-- A game notice (Now › News, Library › News) opens in the news layer (a `news` sheet): the
+- A game notice (Home › News, Library › News) opens in the news layer (a `news` sheet): the
   notice's title as its name, an "Open in a new tab" link, and the game's own page framed under
   it (`src/lib/news/`). Only the game's web view hosts load in the frame; a notice linking to
   another site (X, YouTube, the official site) opens in a new tab
@@ -375,11 +428,20 @@ where the device has one) and a QR code of the link, drawn here dark on white.
   Library's list of the unit, then its newest virtual lives (4, those any of the unit's own
   members appear in, through the list's `character` filter) and its unit story
   (`src/lib/server/loaders/units.ts`).
-- The card layer ends with its actions in one row of chips, short words only: Owned, Compare,
-  Favorite, Want (filled while on; the words stay), Share, then "<name>'s cards", which opens the
-  character's card list. Side stories use the same chips. Owned adds the card at once (its Owned
-  section appears to edit); on an owned card it opens the owned sheet's question instead, so one tap
-  never takes a card out.
+- Card and song details stand on their own when opened from a shared link. Lead with the art or
+  jacket, name and context. Keep Share and the way to related characters, units and works near
+  the subject. Card art opens the gallery at the displayed training state. Keep game details
+  readable without personal setup; collection controls are secondary.
+- **Data details** is an optional disclosure near the summary on both pages. Opening it makes
+  no request or history entry. Show the region, IDs, asset names and millisecond timestamps
+  as copyable values, reflecting the current art, vocal or difficulty. The JSON is a projection
+  of the public, normalized detail model, not a raw master record or a dump of page state. Keep
+  local marks and account data out. Only construct and render the JSON on request, in a bounded
+  scroll area so the rest of the page stays within reach.
+- The card layer ends with its personal actions in a row of chips, short words only: Owned,
+  Compare, Favorite, Want (filled while on; the words stay). Side stories use the same chips.
+  Owned adds the card at once (its Owned section appears to edit); on an owned card it opens the
+  owned sheet's question instead, so one tap never takes a card out.
 - The owned sheet (`OwnCardLayer.svelte`, from a list's Owned mark or an owned card's Owned
   chip): on a card not owned, the copy's controls (`CardDetailEditor.svelte`, the same as the
   Owned section's) start fully raised at master rank 0 (or at the copy kept from before), and "Add to
@@ -523,8 +585,8 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
 
 ### Settings
 
-- One full layer, six groups (server and language, spoilers, appearance, animations, time
-  and reminders, local data) plus keyboard and about. Changes apply at once. Where the
+- One full layer with server and language, personalization, spoilers, appearance, animations,
+  time, reminders, local data, keyboard and about. Changes apply at once. Where the
   deployment offers sign-in, an Account group follows Support (see Account).
 - Server and language also has My servers: the servers the visitor plays (chips, several at
   once, at least one stays; `neo_played_regions`). It is the visitor's own answer, never the
@@ -534,7 +596,7 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   on what the site is, a progress bar with a segment per step,
   then the questions, one at a time, each saved at once: "Which language?" (first, so the rest
   reads in it), "Which servers do you play?" (with Settings' per-server note), "Who is your
-  oshi?" ("Now shows their newest cards and birthdays"; a tick on each chosen face, their names
+  oshi?" ("Home shows their newest cards and birthdays"; a tick on each chosen face, their names
   below; a "Use my oshi's color" switch puts the first oshi's color on the theme at once,
   on by default only with no oshi yet and the default theme, off restores the theme found) and
   "Which reminders do you want?" (Reminders' notice and switches, as in Settings; left out
@@ -551,7 +613,7 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   brand-fg text, chamfered): a heart, then the donation buttons (Patreon, Ko-fi and 爱发电 from
   `PUBLIC_AFDIAN_URL`, each opening a new window; one button to `/support` when none is set).
   爱发电 comes first for visitors from mainland China: `/api/visitor/country` (never cached)
-  passes Cloudflare's `cf-ipcountry` on, asked once per browser session. On Now it is a band under Special thanks
+  passes Cloudflare's `cf-ipcountry` on, asked once per browser session. On Home it is a band under Special thanks
   whose line is one slogan picked at random each page load (`src/lib/support/slogans.ts`; the
   ad-free ones only while ads run), and whose × hides it on this device for 30 days
   (`neo_support_hidden_until`, read before first paint by `src/app.html`, which sets
@@ -559,11 +621,11 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   section list, its title leading to `/support`, with Special thanks under the buttons.
 - Special thanks (`SpecialThanks.svelte`): the people of level 4 at any site, with their pictures.
   On `/support` it is a block with a 2 px `--supporter-4` border over `lanes`: 72 px pictures, 3 in
-  a row on phones and 5 on desktops; one person alone stands beside their name, larger. On Now it
+  a row on phones and 5 on desktops; one person alone stands beside their name, larger. On Home it
   is the first thing on the page, above the support band: a strip of one line in the same border,
   the title, then 40 px pictures with their names in a row that scrolls sideways. Its title is the
   link to `/support`, and a tap anywhere on the strip follows it. Settings' Support card
-  has a `surf` panel with 28 px pictures. Without anyone it is left out. Now's comes with the page's
+  has a `surf` panel with 28 px pictures. Without anyone it is left out. Home's comes with the page's
   HTML, so nothing moves (`loadTopSupporters`: the last list at once; the first, or one for an old list, within 300 ms); Settings asks `/api/supporters/top`.
 - A supporter's picture (`SupporterAvatar.svelte`) is round, with a ring in their level's color in
   the block; without one, or when it does not load, their level's badge takes its place. The icons of
@@ -572,10 +634,10 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   sites, whose addresses name the account.
 - `/support` adds "What you get" after the donation links: no ads while signed in from
   $5 / ¥30 a month (only while ads run), the badge, the name on `/support`, and for the top tier
-  the name and picture on Now and in Settings.
-- Ads (`src/lib/ads/`): manual AdSense units, never Auto ads, in three places only: Now, under
-  what runs at the same time; a Library list, after its 8th row on phones and under the table on
-  desktops; and the end of a card, event, song or gacha (page or layer). Each is a small "Ad"
+  the name and picture on Home and in Settings.
+- Ads (`src/lib/ads/`): manual AdSense units, never Auto ads, in three places only: Home, under
+  what runs at the same time; a Library content category (Cards through Virtual Lives), after its 8th row on phones or below the results
+  for grids and desktop views; and the end of a card, event, song or gacha (page or layer). Each is a small "Ad"
   label with "Remove ads ›" (to `/support`) above a bordered box with 100 px kept for the ad.
   The publisher and one unit per place come from `PUBLIC_ADSENSE_CLIENT` and
   `PUBLIC_ADSENSE_SLOT_NOW|LIST|DETAIL`; a place without a valid unit renders nothing, and the
@@ -597,7 +659,7 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   first, each headed by its badge and name (`src/lib/support/tiers.ts`), then "One-off support" of
   the last 90 days, without pictures. Read at most every five minutes per server; a failed read keeps
   the last list and is tried again after 30 s. An answer from before any list stays out of the edge
-  cache, except Now's. It streams in after the page (a
+  cache, except Home's. It streams in after the page (a
   placeholder keeps its place); without a sekai-api, or with nobody to show, the section is left out.
 - From lg the layer has three columns: the section list (the section in view is marked; a
   click scrolls to it) with the count of changed settings and "Restore defaults" (confirms,
@@ -710,8 +772,7 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
   being replaced (`data-results`) starts fading to 65% after `--stagger`; the progress line
   appears after `--dur-quick` if still waiting. Both delays start at selection. Completion or
   cancellation restores full opacity immediately. Choosing another character on Characters
-  also dims the banner and the tabs, and a ring runs around the avatar tapped (still with
-  reduced motion) until their page is in.
+  also dims the banner and the tabs until their page is in.
 - **Tap hits** (`hit` action): pressing a navigation entry, a choice or a primary button
   bursts a ring and four diamond shards from the point of contact, like hitting a note. One
   short-lived element per tap, at most 6 at once.
@@ -733,19 +794,20 @@ Tokens are in `src/app.css`; effects live in `src/lib/motion`.
 - **Live effects** (`live`): on a running event's ranking, the Live mark's dot pings, a bar under
   the title fills toward the next check, moved places slide to their rows (`flip`, 600 ms), scores
   roll (900 ms) and changed rows flash; the chart's lines draw in, each newest point pulses and a
-  light runs along the forecasts toward the end. The event header's and the Now hero's countdown
+  light runs along the forecasts toward the end. The event header's and the Home hero's countdown
   (`Countdown.svelte`) shows hh:mm:ss under a day left, its digits sliding as they change, and
   presses harder as the end nears without ever pulsing in size (a beat each second was dizzying at
   the hero's size): under 6 h ON AIR blinks faster; under 1 h a bar under it drains over the last
-  hour (in the Now hero it replaces the event's progress bar) and slanted stripes slide behind the
+  hour (in the Home hero it replaces the event's progress bar) and slanted stripes slide behind the
   header or hero (`UrgencyStripes.svelte`); under 10 min the stripes run faster; in the last
-  minute the seconds are drawn large. While the event is on air the Now hero looks like a
+  minute the seconds are drawn large. While the event is on air the Home hero looks like a
   broadcast: its ON AIR sends waves from the dot beside three level bars, faint notes fall down
   the lanes behind the text and burst on the progress bar as on the judgment line, on its beat,
   the `now` one on the playhead as it pings (the `notes` switch, 5 notes, `StrikeNotes.svelte`),
   and a running thing's progress (`LiveBar.svelte`: the hero, each gacha of Also running) ends in
   a diamond playhead in `now`; every 2.6 s a light runs along the part gone and the playhead pings
-  as it arrives, out of step from card to card. With the switch off the numbers, the bars and the
+  as it arrives. Also running bars sweep and ping together, pausing and resuming as a group
+  so swiping between cards keeps the beat. With the switch off the numbers, the bars and the
   playhead still update, without motion.
 
 ### Cost rules
@@ -794,13 +856,13 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   English word. Single keys are ignored while typing in a field and while a layer is open, and
   settings › Keyboard turns them off (WCAG 2.1.4; `localStorage` `neo_shortcuts`).
 
-  | Keys            | Action                                                       | Basis                  |
-  | --------------- | ------------------------------------------------------------ | ---------------------- |
-  | `/`             | Focus the search field                                       | GitHub, YouTube        |
-  | `Ctrl K` / `⌘K` | Focus the search field (also with single keys off)           | Slack, Discord, Linear |
-  | `1`–`4`         | Go to an entry, in the order of the dock and side navigation | Visible order          |
-  | `?`             | Show the keyboard shortcuts                                  | GitHub, Gmail, YouTube |
-  | `Esc`           | Close the top layer                                          | WAI-ARIA dialog        |
+  | Keys            | Action                                             | Basis                  |
+  | --------------- | -------------------------------------------------- | ---------------------- |
+  | `/`             | Focus the search field                             | GitHub, YouTube        |
+  | `Ctrl K` / `⌘K` | Focus the search field (also with single keys off) | Slack, Discord, Linear |
+  | `1`–`4`         | Go to Home, Library, Characters or Me              | Fixed order            |
+  | `?`             | Show the keyboard shortcuts                        | GitHub, Gmail, YouTube |
+  | `Esc`           | Close the top layer                                | WAI-ARIA dialog        |
 
   These are all the global shortcuts. A key that only makes sense in one place works only
   there and is listed in that place (for example `←` `→` for the previous and next item in a
@@ -831,28 +893,40 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
 
 ## Text and languages
 
-- Every visible string comes from `packages/i18n-source/sekai-viewer-neo/common.json` (English
-  source) or the shared catalogue (`packages/i18n-source/shared/shared.json`); `pnpm i18n:check`
-  verifies the keys.
-- Neo's strings are not synced to the translation repository yet; until they are, other
-  languages show Neo's own strings in English. Add `sekai-viewer-neo` to
-  `scripts/i18n/sync.mjs` before Neo goes to production.
+- UI strings come from the English namespaces in `packages/i18n-source/sekai-viewer-neo/`
+  or the shared catalogue (`packages/i18n-source/shared/shared.json`). `scripts/i18n/sync.mjs`
+  includes Neo. Missing translations fall back to bundled English. Check keys with
+  `node scripts/i18n/sekai-viewer-neo-source.mjs check`.
 - The interface language, theme mode and server use the cookies shared with the other sites;
   the accent and motion settings are Neo's own (localStorage). The inline script in
   `src/app.html` applies them before first paint.
 
 ## Game content
 
+- Keep alt text available to screen readers without painting it while artwork loads. Show a
+  loading ring for detail art and covers, including when switching to another image or source.
+  Gallery tiles and share previews use the same queue as thumbnails.
+- `Thumb` and `CardThumb` reserve their space and show a small loading ring until the image
+  decodes. Keep the ring still with reduced motion and clear it on final failure. Assign image
+  sources only within 120 px above or below the viewport, never in a hidden layout or background
+  tab. Drop waiting thumbnails that scroll away. The full-screen viewer loads its selected
+  original directly. Within a browser tab, start at most 20
+  thumbnail requests per second, spaced at least 50 ms apart, with at most 20 in flight.
+  Pause new starts for three seconds on an observable HTTP 429.
 - Card thumbnails always show the frame, the stars and the attribute (`CardThumb`), except in
   a card's Gallery. Card art
   comes from the JP asset bucket first, then the card's own region (cards released only
   outside Japan). MySekai images always come from the JP bucket, whatever the region.
-- With `PUBLIC_COMPOSED_CARD_THUMBNAILS=true`, a thumbnail is one picture composed on the server
-  (`/img`, `@platform/image-composer`: the art, frame, stars and attribute in one request, so the
-  frame arrives with the art); if it fails, the layers draw it as above. The card layer's Share
-  and its link preview (`og:image`) use the composed landscape card. `/img` reads the art from
-  `SEKAI_REMOTE_ASSET_BASE_URL` (an absolute storage URL), answers 404 while the flag is off and
-  sends no-store on every error.
+- By default `/img` (`@platform/image-composer`) draws a card thumbnail in one request, with
+  frame, stars and attribute. If it fails, the layers draw it as above. The card detail, Share
+  and link preview (`og:image`) use the same framed landscape picture for the selected art.
+  Zoom always opens the full unframed illustration, also used if the landscape picture fails.
+- Library titles use the main-slot catalogue preview from `@platform/ui-shell/honor-degree-adapter`.
+  Resolve it from the list's group and levels without per-title requests. Queue it like other
+  thumbnails. Fall back to the plain body where available, otherwise keep the text.
+- `PUBLIC_COMPOSED_CARD_THUMBNAILS=false` disables both cards and titles on `/img` (404).
+  The server needs an absolute, server-readable `SEKAI_REMOTE_ASSET_BASE_URL` or an absolute
+  `PUBLIC_REMOTE_ASSET_BASE_URL`. Errors are never cached.
 - Where the visitor has described an owned card (Me › Owned, a card's Owned section), its thumbnail adds the
   level bar and the master rank diamond, as the game draws them.
 - A 3★ or 4★ card that comes already trained (`initialSpecialTrainingStatus: "done"`,
@@ -867,9 +941,11 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   each choice), the unit groups wrapping wider. Cards take several characters;
   costumes and stamps one (the API matches a single character there); character missions
   always one (tapping the current character keeps it).
-- On the Characters page the picker marks the visitor's oshi with a small `hi` ★ square on the
-  avatar's corner (the same star as the oshi button), and names them "… (My oshi)".
-- A character's track (Characters › profile, from `lg`; `CharacterTrack.svelte`): the last year and the
+- The Characters directory is not a filter: show all 26 characters by unit, with portrait
+  tiles and a link on each unit heading. Saved oshi also have shortcuts above the units.
+  Match the visual scale of Virtual Singers to the other units, including mixed My oshi rows;
+  their narrower source art must not turn a bust portrait into a close-up.
+- A character's track (Overview on phones, every tab from `lg`; `CharacterTrack.svelte`): the last year and the
   next month as two lanes, new cards as short notes (cards out the same day share one) and the
   events with the character on their banner as long notes, NOW as the judgment line. Each note
   links to its card (the first of the day) or event; hover or focus shows
@@ -889,7 +965,7 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
   `stack` puts the name under a large avatar, as on unit and oshi tiles). Several on one line are
   a `CharacterList`: full names when the whole line fits, given names when that line fits
   (both measured as the room changes), otherwise the avatars alone. `Segmented` options take a
-  `character` and a `shortLabel` and follow the same rule (Now's oshi tabs). Plain text stays
+  `character` and a `shortLabel` and follow the same rule (Home's oshi tabs). Plain text stays
   where an avatar cannot go or adds nothing: headings and titles, sentences (reminders,
   confirmations), story speaker names, the search history's labels. The 26-character pickers,
   the story cast filter and a song's overlapping singer avatars are already the narrow case.
@@ -925,29 +1001,40 @@ Settings › Animations › Level (`src/lib/motion/fx.ts`):
 - Key art (`KeyArt`; `EventArt` for events) is laid out as the game's banner: the screen
   picture, which carries the characters, fills the right three quarters (from its top for
   events, its middle for gachas), the left fades into the surface (or `hero`) with the logo (a
-  gacha's banner) on it. It tops the event and gacha layers and the Now hero, as a band of its
+  gacha's banner) on it. It tops the event and gacha layers and the Home hero, as a band of its
   own: the badges, title and dates follow below it, never on the picture. With neither picture
   it collapses.
 - A gacha's Cost is one row per kind of pull at every width: its name on the left, each way to
   pay on a line of its own on the right (the item's icon, then the amount), with no "or" in view.
-- Now › Schedule (from `lg`; `WeekTimeline.svelte`): lanes of events and gachas as long notes,
+- By default Home leads with My oshi, then the current event and its shortcuts, recent cards and
+  songs and an optional inline introduction before Schedule. Respect a saved order or a hidden
+  section. Never pick a character for the visitor. The introduction explains how to start with a unit story, a card or
+  a song, not how to set up the site. Show releases from this server, not duplicate song tiles in Also
+  running. Only dated releases already out belong here, even with spoilers on. Reuse Home's
+  existing requests and omit an unavailable list without hiding the other ways to explore.
+- Home › Schedule (from `lg`; `WeekTimeline.svelte`): lanes of events and gachas as long notes,
   Virtual Live shows and birthdays as short notes, NOW as the judgment line. It holds two weeks
   before now and two after; ten days are in view, opening four days before now. Dragging with the
   mouse (letting go in motion glides on; a drag never opens a note), scrolling sideways, `←` `→`
   (a day) and ‹ › (half a view) move through it; NOW, shown once it has moved, and `Home` lead
   back. The dates in view stand in the header; the lanes' names and the notes' names stay in view.
+  A solid line marks midnight and dashed guides mark 06:00, 12:00 and 18:00 in the selected
+  display time zone. Keep these behind the notes and the NOW line.
   Notes that do not overlap share a row; gachas take four rows at most, the running ones first,
   then the soonest. Characters born the same day share one note.
-- Now › Upcoming lists what has not started yet, soonest first and at most 8 rows (what runs now
+- Home › Upcoming lists what has not started yet, soonest first and at most 8 rows (what runs now
   and when it ends is in the hero and "Also running"): event starts, gacha starts, Virtual Live shows, card releases, song releases and birthdays (45 days, opening the character); items of
   one kind at the same time share a row (the names, then "+N"). Events, cards and songs not out
   yet are listed only when the spoiler switch is on.
-- Now ends with News (the server's five newest notices already out; "All news" opens
+- The default Home layout ends with News (the server's five newest notices already out; "All news" opens
   Library › News) and Game versions (every server's app,
   data and asset versions from `versions`, the server in view first). Both stream in after the
   page; News shows a failure line, Game versions disappears when unread.
-- The character page opens on Profile (tabs Profile, Cards, Songs, Story, Events; no `tab` is
-  Profile): the character's trimmed art (`character_trim`, JP bucket; contained, never cropped;
+- `/characters` opens the directory, never an automatic choice. `/characters?c=<id>` opens
+  Overview: latest cards, owned count out of all released cards on this server, recent banner
+  events or a current bonus event, up to three recent songs and an introduction story link.
+  Cards, Songs, Story, Events and Profile keep their own `tab` links.
+- Profile (`tab=profile`): the character's trimmed art (`character_trim`, JP bucket; contained, never cropped;
   beside the rest from lg, above it on phones), the name in the server's language with its
   reading as ruby and the English name when it differs, the introduction, then a two-column
   list: the unit's logo and a Virtual Singer's support units' logos (each a row of its own,
@@ -1005,7 +1092,7 @@ Settings › Local data exports it as a backup file and restores one by merging,
 overwriting: dated records (a card's copy, a clear mark) keep the newer one, lists join, and
 crystals keep what is on the device.
 
-- An account is the server's in use where Me and Now show it (Me's server chips switch it), and
+- An account is the server's in use where Me and Home show it (Me's server chips switch it), and
   the server of what is in view in a layer: a card's Owned mark and section and Want, a song's clear
   marks, an event's bonus and team, a gacha's pool. A change made before the data is read
   waits for it and is worked out on top of it. Bulk add goes to the account of the page under
@@ -1046,15 +1133,21 @@ running gacha that holds wanted cards with the chance of at least one with those
 FC and Clear share, then the chosen difficulty's songs, hardest first, filtered to all, not FC
 or not AP.
 
-On Now, a band above the event (`ap`, chamfered) says when a running gacha picks up a wanted
-card, with the time left and the chance with the visitor's crystals; it leads to Me › Want. Your
-oshi shows one oshi at a time (tabs when there are several): the newest card, cards and 4★
-owned against released, the 4★ still missing (each with Want), card stories not read, the event
-bonus and the birthday. Favorite songs plays them as one queue, in order or shuffled.
+On Home, a band above the event (`ap`, chamfered) says when a running gacha picks up a wanted
+card, with the time left and the chance with the visitor's crystals; it leads to Me › Want.
+My oshi focuses on a sole choice. With several, start on All and let the visitor switch by
+avatar, never automatically. All shows the newest released card per character (up to six);
+focus shows up to three, the birthday and the current event bonus. Keep up to five highlights,
+with shared pick-ups, bonuses and songs listed once for all matching characters. Match pick-ups
+locally against the public server-wide list, never the ordinary gacha pool. Only the Home
+loader's spoiler-aware lists can introduce upcoming events and cards. Keep collection progress
+collapsed, with missing 4★ cards (each with Want) and unread card stories in the focused view.
+Favorite songs plays them as one queue, in order or shuffled.
 
 Me › My oshi is edited where it is: "+" opens a sheet with the 26 characters by unit (a tap adds
 or takes out, saved at once), and each oshi has a remove button that asks once before taking it
-out. Tapping an oshi's avatar still opens the character. The empty oshi box on Now opens the same sheet.
+out. Tapping an oshi's avatar still opens the character. With no oshi, Home offers the picker
+without opening it automatically or requesting character data.
 
 ## Account
 
@@ -1191,7 +1284,7 @@ Neo runs on one origin in Europe behind Cloudflare, so the edge answers almost e
   but is not kept: its query is one visitor's. The interface language, theme and motion apply in the browser.
 - The server and Settings › Spoilers stay in their cookies, which only the browser reads. A page
   or endpoint whose answer depends on one reads it from its URL instead (`src/lib/view-query.ts`):
-  `?region=` where the path names no server (Now, Library, Characters, Me, the model viewer, the
+  `?region=` where the path names no server (Home, Library, Characters, Me, the model viewer, the
   Library's "Show more"), `?spoiler=1` where unreleased content changes the answer. The defaults
   (JP, spoilers off) are never written, so most visitors share one URL.
 - The browser adds them: the inline script in `src/app.html` replaces a page's URL before first

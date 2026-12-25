@@ -4,6 +4,8 @@
   import { useText } from "#lib/i18n/context.js";
   import { prefs } from "#lib/prefs/prefs.svelte.js";
   import SettingsLayer from "#lib/components/SettingsLayer.svelte";
+  import LayoutEditor from "#lib/components/LayoutEditor.svelte";
+  import PinLayer from "#lib/components/PinLayer.svelte";
   import ShortcutsLayer from "#lib/components/ShortcutsLayer.svelte";
   import ImportLayer from "#lib/views/me/ImportLayer.svelte";
   import OshiPickerLayer from "#lib/views/me/OshiPickerLayer.svelte";
@@ -123,6 +125,10 @@
         <ContentLayer {entry} onloading={(loading) => (loadingByKey[entry.key] = loading)} />
       {:else if entry.id === "settings"}
         <SettingsLayer />
+      {:else if entry.id === "personalize"}
+        <LayoutEditor navigation={stack[index - 1]?.id === "pin"} />
+      {:else if entry.id === "pin"}
+        <PinLayer />
       {:else if entry.id === "shortcuts"}
         <ShortcutsLayer />
       {:else if entry.id === "import"}

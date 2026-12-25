@@ -1,4 +1,8 @@
 import {
+  num,
+  obj,
+  objs,
+  str,
   toComicSummary,
   toCostumeSummary,
   toHonorSummary,
@@ -10,6 +14,12 @@ import {
   type Region,
   type StampSummary
 } from "@platform/sekai-domain";
+import { buildPictureUrl } from "@platform/image-composer";
+import {
+  toCatalogueHonorDegree,
+  toHonorPictureSpec
+} from "@platform/ui-shell/honor-degree-adapter";
+import { COMPOSED_IMAGE_BASE, composedImagesOn } from "#lib/composed-image.js";
 import { listSpoiler } from "../api.js";
 import { toListPage, type ListPage } from "./events-list.js";
 
@@ -45,11 +55,57 @@ export const fetchCostumePage = async (
     toCostumeSummary
   );
 
+export type HonorRow = HonorSummary & { readonly picture: string | null };
+
+/** Resolve the catalogue preview from this list row, without fetching each title separately. */
+const toHonorRow = (value: unknown, region: Region): HonorRow | null => {
+  const raw = obj(value);
+  const summary = toHonorSummary(raw);
+  if (!raw || !summary) return null;
+  if (!composedImagesOn()) return { ...summary, picture: null };
+
+  const metadata = obj(raw.group);
+  const group = {
+    id: num(metadata?.id) ?? num(raw.groupId),
+    name: summary.groupName,
+    honorType: summary.honorType,
+    backgroundAssetBundleName: str(metadata?.backgroundAssetbundleName),
+    frameName: str(metadata?.frameName),
+    isMedalDisplayed: metadata?.isMedalDisplayed !== false
+  };
+  const honor = {
+    id: summary.id,
+    name: summary.name,
+    seq: num(raw.seq),
+    group,
+    groupId: num(raw.groupId),
+    assetBundleName: summary.assetBundleName,
+    honorRarity: summary.rarity,
+    honorMissionType: str(raw.honorMissionType),
+    honorType: str(raw.honorType),
+    honorTypeId: num(raw.honorTypeId),
+    levels: objs(raw.levels).map((level) => ({
+      level: num(level.level),
+      assetBundleName: str(level.assetbundleName),
+      honorRarity: str(level.honorRarity),
+      description: str(level.description),
+      honorId: summary.id,
+      bonus: num(level.bonus)
+    }))
+  };
+  const { main } = toCatalogueHonorDegree(honor, group, null, null, {
+    region,
+    cataloguePreview: true
+  });
+  const spec = toHonorPictureSpec(main, region);
+  return { ...summary, picture: spec ? buildPictureUrl(spec, COMPOSED_IMAGE_BASE) : null };
+};
+
 export const fetchHonorPage = async (
   api: MasterApi,
   region: Region,
   query: CollectionQuery = {}
-): Promise<ListPage<HonorSummary>> =>
+): Promise<ListPage<HonorRow>> =>
   toListPage(
     await api.get(`honors/${region}/list`, {
       page: query.page ?? 1,
@@ -57,7 +113,7 @@ export const fetchHonorPage = async (
       sort_by: "id",
       sort_order: query.sortOrder ?? "desc"
     }),
-    toHonorSummary
+    (value) => toHonorRow(value, region)
   );
 
 export const fetchStampPage = async (

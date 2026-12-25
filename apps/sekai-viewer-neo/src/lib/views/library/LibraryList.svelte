@@ -1,11 +1,12 @@
 <script lang="ts">
   import AdSlot from "#lib/ads/AdSlot.svelte";
+  import { nearImage } from "#lib/components/content/near-image.js";
   import RowList from "#lib/components/content/RowList.svelte";
+  import { rowClass } from "#lib/components/content/row.js";
   import ListCount from "#lib/components/content/ListCount.svelte";
   import { textLinkClass } from "#lib/components/content/text-link.js";
   import Empty from "#lib/components/content/Empty.svelte";
-  // One library category (spec II.4): a dense list on phones and a sortable table on desktops;
-  // image categories as grids. `/library?cat=…&sort=…&order=…&q=…&<filters>`.
+  // One library category. `/library?cat=…&sort=…&order=…&q=…&<filters>`.
   import Button from "#lib/components/content/Button.svelte";
   import CharacterTag from "#lib/components/content/CharacterTag.svelte";
   import NotOut from "#lib/components/content/NotOut.svelte";
@@ -20,6 +21,9 @@
     type Region
   } from "@platform/sekai-domain";
   import { untrack } from "svelte";
+  import LibraryViewSwitch from "./LibraryViewSwitch.svelte";
+  import { LibraryViewMode } from "./library-view-mode.svelte.js";
+  import { FIXTURE_GRID } from "#lib/components/content/thumb-grid.js";
   import PlayAllSongs from "#lib/audio/PlayAllSongs.svelte";
   import { PLAY_ALL_MAX } from "#lib/audio/queue.js";
   import Icon from "#lib/components/Icon.svelte";
@@ -45,6 +49,7 @@
   import { eventDays, isOngoing } from "./event-time.js";
   import LayerLink from "../LayerLink.svelte";
   import CardMarks from "./CardMarks.svelte";
+  import CardTile from "./CardTile.svelte";
   import CardRow from "./CardRow.svelte";
   import ContentRow from "./ContentRow.svelte";
   import EventRowView from "./EventRowView.svelte";
@@ -52,17 +57,18 @@
   import SongRowView from "./SongRowView.svelte";
   import LevelTiles from "./LevelTiles.svelte";
   import Thumb from "./Thumb.svelte";
+  import HonorArt from "./HonorArt.svelte";
   import { openComic } from "./comic-viewer.js";
   import {
     categoryFilters,
     eventTypes,
+    gridCategories,
     libraryParams,
     liveTypes,
     moreHref,
     parseLibraryQuery,
     parseLibraryTab,
     sortOptions,
-    type LibraryCategory,
     type LibraryQuery,
     type SortOption
   } from "./library-query.js";
@@ -122,6 +128,11 @@
       reset: false
     });
   };
+
+  const mode = new LibraryViewMode(() => cat);
+  const view = $derived(mode.current);
+  const wide = $derived(mode.wide);
+  const mounted = $derived(mode.mounted);
 
   // ---- sorting ----
   const options = $derived(sortOptions[cat]);
@@ -208,11 +219,10 @@
   });
   // Unreleased cards, songs, costumes and events stay in place as dated placeholders.
   const rows = <T,>(): T[] => list.items as T[];
-  /** Phones: the list's one ad comes after this many rows (desktops: under the table). */
+  /** Phones: the list's one ad comes after this many rows (desktops: under the results). */
   const AD_AFTER = 8;
 
-  const gridCats: ReadonlySet<LibraryCategory> = new Set(["costumes", "stamps", "comics"]);
-  const thClass = "px-3 py-2 text-left text-xs font-bold whitespace-nowrap text-muted";
+  const thClass = "text-left text-xs font-bold whitespace-nowrap text-muted";
   const tdClass = "px-3 py-2";
 </script>
 
@@ -220,7 +230,7 @@
   <th scope="col" class={thClass} aria-sort={ariaSort(key)}>
     <button
       type="button"
-      class="inline-flex items-center gap-1 hover:text-hi"
+      class="flex min-h-10 w-full items-center gap-1 px-3 hover:text-hi"
       onclick={() => sortBy(key)}
     >
       {text().t(labelKey)}
@@ -232,13 +242,13 @@
 {/snippet}
 
 {#snippet plainHeader(labelKey: string, srOnly = false, extra = "")}
-  <th scope="col" class={[thClass, extra]}>
+  <th scope="col" class={[thClass, "px-3 py-2", extra]}>
     <span class={srOnly ? "sr-only" : ""}>{text().t(labelKey)}</span>
   </th>
 {/snippet}
 
 {#snippet attrIconImg(attr: string)}
-  {#if attrIcon(attr)}<img src={attrIcon(attr)} alt="" class="size-5" />{/if}
+  {#if attrIcon(attr)}<img use:nearImage={attrIcon(attr)} alt="" class="size-5" />{/if}
 {/snippet}
 
 {#snippet stretched(href: string, label: string)}
@@ -255,6 +265,7 @@
         <Icon icon={sortIcon} size={16} />
       </Button>
     {/if}
+    <LibraryViewSwitch {mode} />
     {#if filters.length > 0}
       <Button
         variant={filterCount > 0 ? "primary" : "secondary"}
@@ -277,7 +288,7 @@
     <div
       id="library-filters"
       class={[
-        "flex-col gap-2 border border-line bg-surf p-3 lg:flex lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-5",
+        "flex-col gap-2 border border-line bg-surf p-3 lg:flex lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-5 [&_button]:min-h-10 [&_button]:min-w-11 [&_button]:justify-center",
         filtersOpen ? "flex" : "hidden"
       ]}
     >
@@ -298,7 +309,7 @@
             selected={shown.characters}
             ontoggle={toggleCharacter}
             layout="wrap"
-            size={32}
+            size={36}
           />
         </div>
       {/if}
@@ -316,11 +327,7 @@
         </div>
       {/if}
       {#if filters.includes("attr")}
-        <div
-          class="flex gap-1.5 sm:flex-wrap"
-          role="group"
-          aria-label={text().t("library.col.attr")}
-        >
+        <div class="flex flex-wrap gap-1.5" role="group" aria-label={text().t("library.col.attr")}>
           {#each cardAttributes as attr (attr)}
             <Chip
               pressed={shown.attr === attr}
@@ -335,7 +342,7 @@
         </div>
       {/if}
       {#if filters.includes("unit")}
-        <div class="flex gap-1.5" role="group" aria-label={text().t("library.col.unit")}>
+        <div class="flex flex-wrap gap-1.5" role="group" aria-label={text().t("library.col.unit")}>
           {#each unitCodes as unit (unit)}
             <Chip
               pressed={shown.unit === unit}
@@ -392,158 +399,196 @@
       <Empty>
         {text().t("content.empty")}
       </Empty>
-    {:else if gridCats.has(data.page.cat)}
-      <ul
-        class={[
-          "grid gap-3",
-          data.page.cat === "stamps"
-            ? "grid-cols-4 sm:grid-cols-6 lg:grid-cols-[repeat(auto-fill,minmax(112px,1fr))]"
-            : "grid-cols-3 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]"
-        ]}
-      >
+    {:else if gridCategories.has(data.page.cat)}
+      {@const grid = view === "grid"}
+      {@const layout = grid ? "flex flex-col gap-1" : rowClass()}
+      {@const image = grid ? "aspect-square border border-line bg-surf" : "size-10"}
+      {@const title = grid ? "line-clamp-2 text-xs font-bold" : "text-sm font-bold wrap-anywhere"}
+      {#snippet collectionItems()}
         {#if data.page.cat === "costumes"}
           {#each rows<(typeof data.page.items)[number]>() as costume (costume.id)}
-            <li class="flex flex-col gap-1">
+            <li class="min-w-0">
               <LayerLink
                 href={`/costume/${region}/${costume.id}`}
-                class="group flex flex-col gap-1"
+                class={[layout, "group hover:text-hi"]}
               >
                 <Thumb
                   src={assets.costumeThumbnail(costume.thumbnailAssetBundleName, "jp")}
-                  alt={costume.name}
                   fit="contain"
-                  class="lanes aspect-square border border-line bg-surf group-hover:border-hi"
+                  class="lanes {image} group-hover:border-hi"
                 />
-                {#if isUnreleased(costume)}<NotOut class="self-start" />{/if}
-                <span class="line-clamp-2 text-xs font-bold group-hover:text-hi"
-                  >{costume.name}</span
-                >
+                <span class="flex min-w-0 flex-col gap-1">
+                  {#if isUnreleased(costume)}<NotOut
+                      class="max-w-full self-start whitespace-normal!"
+                    />{/if}
+                  <span class={title}>{costume.name}</span>
+                  {#if costume.designer}
+                    <span class="truncate text-[11px] text-muted"
+                      >{text().f("library.costume.designer", { name: costume.designer })}</span
+                    >
+                  {/if}
+                </span>
               </LayerLink>
-              {#if costume.designer}
-                <span class="truncate text-[11px] text-muted"
-                  >{text().f("library.costume.designer", { name: costume.designer })}</span
-                >
-              {/if}
             </li>
           {/each}
         {:else if data.page.cat === "stamps"}
           {#each rows<(typeof data.page.items)[number]>() as stamp (stamp.id)}
-            <li class="flex flex-col gap-1">
+            <li class={layout}>
               <Thumb
                 src={assets.stamp(stamp.assetBundleName, region)}
-                alt={stamp.name}
                 fit="contain"
-                class="aspect-square border border-line bg-surf"
+                class={image}
               />
-              <span class="line-clamp-2 text-[11px] text-muted">{stamp.name}</span>
+              <span class={grid ? "line-clamp-2 text-[11px] text-muted" : title}>{stamp.name}</span>
             </li>
           {/each}
         {:else if data.page.cat === "comics"}
-          {#each rows<(typeof data.page.items)[number]>() as comic (comic.id)}
-            <li class="flex flex-col gap-1">
+          {@const comics = rows<(typeof data.page.items)[number]>()}
+          {#each comics as comic (comic.id)}
+            {@const src = assets.comic(comic.assetBundleName, region)}
+            <li>
               <button
                 type="button"
-                class="block w-full hover:outline-2 hover:outline-hi disabled:pointer-events-none"
-                disabled={assets.comic(comic.assetBundleName, region) === null}
-                onclick={() =>
-                  openComic(
-                    text().t("library.cat.comics"),
-                    rows<(typeof data.page.items)[number]>(),
-                    region,
-                    comic.id
-                  )}
+                class={[
+                  layout,
+                  "w-full text-left hover:text-hi disabled:pointer-events-none",
+                  grid && "hover:outline-2 hover:outline-hi"
+                ]}
+                disabled={!src}
+                onclick={() => openComic(text().t("library.cat.comics"), comics, region, comic.id)}
               >
-                <Thumb
-                  src={assets.comic(comic.assetBundleName, region)}
-                  alt={comic.title}
-                  fit="contain"
-                  class="aspect-square border border-line bg-surf"
-                />
+                <Thumb {src} fit="contain" class={image} />
+                <span class={title}>{comic.title}</span>
               </button>
-              <span class="line-clamp-2 text-xs font-bold">{comic.title}</span>
             </li>
           {/each}
         {/if}
-      </ul>
+      {/snippet}
+      {#if grid}
+        <ul
+          class={[
+            "grid gap-3",
+            data.page.cat === "stamps"
+              ? "grid-cols-4 sm:grid-cols-6 lg:grid-cols-[repeat(auto-fill,minmax(112px,1fr))]"
+              : "grid-cols-3 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]"
+          ]}
+        >
+          {@render collectionItems()}
+        </ul>
+      {:else}
+        <RowList>{@render collectionItems()}</RowList>
+      {/if}
     {:else if data.page.cat === "honors"}
-      <RowList cols="grid-cols-1 lg:grid-cols-2">
-        {#each rows<(typeof data.page.items)[number]>() as honor (honor.id)}
-          <li class="flex min-h-16 items-center gap-3 bg-surf px-4 py-2">
-            {#if honor.assetBundleName && honor.honorType !== "event"}
-              <Thumb
-                src={assets.url("jp", `honor/${honor.assetBundleName}/degree_main.webp`)}
-                fit="contain"
-                class="aspect-19/4 w-32 bg-transparent"
-              />
-            {/if}
-            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span class="truncate font-bold">{honor.name}</span>
-              <span class="truncate text-xs text-muted"
-                >{[honor.groupName !== honor.name ? honor.groupName : null, honor.description]
-                  .filter(Boolean)
-                  .join(" · ")}</span
-              >
-            </span>
-          </li>
-        {/each}
-      </RowList>
+      {@const honors = rows<(typeof data.page.items)[number]>()}
+      {#snippet description(honor: (typeof honors)[number])}
+        {[honor.groupName !== honor.name ? honor.groupName : null, honor.description]
+          .filter(Boolean)
+          .join(" · ")}
+      {/snippet}
+      {#if !mounted || view !== "table"}
+        {@const grid = !mounted || view === "grid"}
+        <RowList
+          cols={grid
+            ? "grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]"
+            : "grid-cols-1"}
+          class={!mounted ? "lg:hidden" : undefined}
+        >
+          {#each honors as honor (honor.id)}
+            <li class={grid ? "flex flex-col gap-2 bg-surf p-3" : rowClass()}>
+              <HonorArt {honor} width={grid ? "w-full" : "w-32"} />
+              <span class="flex min-w-0 flex-col gap-0.5 wrap-anywhere">
+                <span class="text-sm font-bold">{honor.name}</span>
+                <span class="text-xs text-muted">{@render description(honor)}</span>
+              </span>
+            </li>
+          {/each}
+        </RowList>
+      {/if}
+      {#if !mounted || view === "table"}
+        <div class="hidden overflow-x-auto border border-line bg-surf lg:block">
+          <table class="w-full border-collapse text-sm wrap-anywhere">
+            <thead class="border-b border-line">
+              <tr>
+                {@render plainHeader("library.col.art", true)}
+                {@render plainHeader("library.col.name")}
+                {@render plainHeader("library.col.description")}
+              </tr>
+            </thead>
+            <tbody>
+              {#each honors as honor (honor.id)}
+                <tr class="border-b border-line last:border-b-0 hover:bg-bg">
+                  <td class="{tdClass} w-48"><HonorArt {honor} width="w-full" /></td>
+                  <td class="{tdClass} font-bold">{honor.name}</td>
+                  <td class={tdClass}>{@render description(honor)}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {/if}
     {:else}
-      <!-- Phones: dense rows. -->
-      <RowList class="lg:hidden">
-        {#if data.page.cat === "cards"}
-          {#each rows<(typeof data.page.items)[number]>() as card, index (card.id)}
-            <li><CardRow {card} {region} /></li>
-            {#if index === AD_AFTER - 1}<li><AdSlot place="list" class="bg-bg py-2" /></li>{/if}
-          {/each}
-        {:else if data.page.cat === "songs"}
-          {#each rows<(typeof data.page.items)[number]>() as song, index (song.id)}
-            <li><SongRowView {song} {region} /></li>
-            {#if index === AD_AFTER - 1}<li><AdSlot place="list" class="bg-bg py-2" /></li>{/if}
-          {/each}
-        {:else if data.page.cat === "events"}
-          {#each rows<(typeof data.page.items)[number]>() as event, index (event.id)}
-            <li><EventRowView {event} {region} onAir={isOngoing(event, now)} /></li>
-            {#if index === AD_AFTER - 1}<li><AdSlot place="list" class="bg-bg py-2" /></li>{/if}
-          {/each}
-        {:else if data.page.cat === "gacha"}
-          {#each rows<(typeof data.page.items)[number]>() as gacha, index (gacha.id)}
-            <li>
-              <ContentRow
-                href={`/gacha/${region}/${gacha.id}`}
-                title={gacha.name}
-                meta={`${formatDate(gacha.startAt, text().locale)} – ${formatDate(gacha.endAt, text().locale)}`}
-              >
-                {#snippet thumb()}
-                  <Thumb src={assets.gachaBanner(gacha.id, region)} class="aspect-2/1 w-24" />
-                {/snippet}
-              </ContentRow>
-            </li>
-            {#if index === AD_AFTER - 1}<li><AdSlot place="list" class="bg-bg py-2" /></li>{/if}
-          {/each}
-        {:else if data.page.cat === "live"}
-          {#each rows<(typeof data.page.items)[number]>() as live, index (live.id)}
-            <li>
-              <ContentRow
-                href={`/live/${region}/${live.id}`}
-                title={live.name}
-                meta={liveTypeName(live.virtualLiveType)}
-                value={formatDate(live.startAt, text().locale)}
-              >
-                {#snippet thumb()}
-                  <Thumb
-                    src={assets.virtualLiveBanner(live.assetBundleName, region)}
-                    class="aspect-2/1 w-24"
-                  />
-                {/snippet}
-              </ContentRow>
-            </li>
-            {#if index === AD_AFTER - 1}<li><AdSlot place="list" class="bg-bg py-2" /></li>{/if}
-          {/each}
-        {/if}
-      </RowList>
+      {#snippet denseList()}
+        <RowList>
+          {#if data.page.cat === "cards"}
+            {#each rows<(typeof data.page.items)[number]>() as card, index (card.id)}
+              <li><CardRow {card} {region} /></li>
+              {#if index === AD_AFTER - 1}<li><AdSlot place="list" class="bg-bg py-2" /></li>{/if}
+            {/each}
+          {:else if data.page.cat === "songs"}
+            {#each rows<(typeof data.page.items)[number]>() as song, index (song.id)}
+              <li><SongRowView {song} {region} /></li>
+              {#if index === AD_AFTER - 1}<li><AdSlot place="list" class="bg-bg py-2" /></li>{/if}
+            {/each}
+          {:else if data.page.cat === "events"}
+            {#each rows<(typeof data.page.items)[number]>() as event, index (event.id)}
+              <li><EventRowView {event} {region} onAir={isOngoing(event, now)} /></li>
+              {#if !wide && index === AD_AFTER - 1}<li>
+                  <AdSlot place="list" class="bg-bg py-2" />
+                </li>{/if}
+            {/each}
+          {:else if data.page.cat === "gacha"}
+            {#each rows<(typeof data.page.items)[number]>() as gacha, index (gacha.id)}
+              <li>
+                <ContentRow
+                  href={`/gacha/${region}/${gacha.id}`}
+                  title={gacha.name}
+                  meta={`${formatDate(gacha.startAt, text().locale)} – ${formatDate(gacha.endAt, text().locale)}`}
+                >
+                  {#snippet thumb()}
+                    <Thumb src={assets.gachaBanner(gacha.id, region)} class="aspect-2/1 w-24" />
+                  {/snippet}
+                </ContentRow>
+              </li>
+              {#if !wide && index === AD_AFTER - 1}<li>
+                  <AdSlot place="list" class="bg-bg py-2" />
+                </li>{/if}
+            {/each}
+          {:else if data.page.cat === "live"}
+            {#each rows<(typeof data.page.items)[number]>() as live, index (live.id)}
+              <li>
+                <ContentRow
+                  href={`/live/${region}/${live.id}`}
+                  title={live.name}
+                  meta={liveTypeName(live.virtualLiveType)}
+                  value={formatDate(live.startAt, text().locale)}
+                >
+                  {#snippet thumb()}
+                    <Thumb
+                      src={assets.virtualLiveBanner(live.assetBundleName, region)}
+                      class="aspect-2/1 w-24"
+                    />
+                  {/snippet}
+                </ContentRow>
+              </li>
+              {#if !wide && index === AD_AFTER - 1}<li>
+                  <AdSlot place="list" class="bg-bg py-2" />
+                </li>{/if}
+            {/each}
+          {/if}
+        </RowList>
+      {/snippet}
 
-      <!-- Desktops: a sortable table; a row opens its layer, the table keeps its place. -->
-      <div class="hidden overflow-x-auto border border-line bg-surf lg:block">
+      {#snippet desktopTable()}
         <table class="w-full border-collapse text-sm">
           {#if data.page.cat === "cards"}
             <thead class="border-b border-line">
@@ -588,7 +633,7 @@
                   <td class="{tdClass} whitespace-nowrap">
                     <span class="inline-flex items-center gap-1.5">
                       {#if attrIcon(card.attr)}<img
-                          src={attrIcon(card.attr)}
+                          use:nearImage={attrIcon(card.attr)}
                           alt=""
                           class="size-4"
                         />{/if}
@@ -598,7 +643,7 @@
                   <td class="{tdClass} whitespace-nowrap">
                     <span class="inline-flex items-center gap-1.5">
                       {#if skillIcon(card.skillKind)}<img
-                          src={skillIcon(card.skillKind)}
+                          use:nearImage={skillIcon(card.skillKind)}
                           alt=""
                           class="size-4"
                         />{/if}
@@ -777,8 +822,55 @@
             </tbody>
           {/if}
         </table>
-      </div>
-      <div class="hidden lg:block"><AdSlot place="list" /></div>
+      {/snippet}
+      <!-- SSR includes both defaults. After hydration only the active view loads images. -->
+      {#if view === "grid" && data.page.cat === "cards"}
+        <ul
+          class={[
+            "grid grid-cols-4 gap-2 min-[22.5rem]:grid-cols-5 sm:grid-cols-[repeat(auto-fill,minmax(5rem,96px))]",
+            !mounted && "lg:hidden"
+          ]}
+        >
+          {#each rows<(typeof data.page.items)[number]>() as card (card.id)}
+            <li><CardTile {card} {region} /></li>
+          {/each}
+        </ul>
+      {:else if view === "grid" && data.page.cat === "songs"}
+        <ul class={[FIXTURE_GRID, "gap-3", !mounted && "lg:hidden"]}>
+          {#each rows<(typeof data.page.items)[number]>() as song (song.id)}
+            {@const levels = song.levels.filter(
+              ({ difficulty }) => difficulty === "master" || difficulty === "append"
+            )}
+            <li class="min-w-0">
+              <LayerLink
+                href={`/music/${region}/${song.id}`}
+                class="flex flex-col gap-1 hover:text-hi"
+              >
+                <Thumb
+                  src={assets.musicJacket(
+                    song.assetBundleName,
+                    musicAssetServer(region, song.availableRegions)
+                  )}
+                  class="aspect-square"
+                />
+                {#if isUnreleased(song)}<NotOut
+                    class="max-w-full self-start whitespace-normal!"
+                  />{/if}
+                <span class="line-clamp-2 text-xs font-bold wrap-anywhere">{song.title}</span>
+                {#if levels.length}<LevelTiles {levels} />{/if}
+              </LayerLink>
+            </li>
+          {/each}
+        </ul>
+      {:else if view === "list"}
+        <div class={!mounted ? "lg:hidden" : undefined}>{@render denseList()}</div>
+      {/if}
+      {#if !mounted || view === "table"}
+        <div class="hidden overflow-x-auto border border-line bg-surf lg:block">
+          {@render desktopTable()}
+        </div>
+      {/if}
+      {#if wide || view === "grid"}<AdSlot place="list" />{/if}
     {/if}
 
     <ShowMore {list} />

@@ -6,6 +6,7 @@ import {
   clampView,
   homeView,
   markRows,
+  scheduleTicks,
   VIEW_MS
 } from "./week-timeline.js";
 
@@ -17,6 +18,37 @@ const birthday = (characterId: number, at: number) => ({
   day: 1,
   at,
   daysLeft: 0
+});
+
+describe("scheduleTicks", () => {
+  it("includes the left edge, excludes the right and divides each day into quarters", () => {
+    const ticks = scheduleTicks(range, "UTC");
+    expect(ticks).toHaveLength(28 * 4);
+    expect(ticks.slice(0, 4)).toEqual([
+      { at: 0, hour: 0 },
+      { at: DAY / 4, hour: 6 },
+      { at: DAY / 2, hour: 12 },
+      { at: (3 * DAY) / 4, hour: 18 }
+    ]);
+  });
+
+  it("aligns partial days to the selected server clock, not the window start", () => {
+    const hour = DAY / 24;
+    expect(scheduleTicks({ from: 4 * hour, to: 16 * hour }, "Asia/Tokyo")).toEqual([
+      { at: 9 * hour, hour: 18 },
+      { at: 15 * hour, hour: 0 }
+    ]);
+  });
+
+  it.each([
+    ["2026-03-08T08:00:00Z", 5],
+    ["2026-11-01T07:00:00Z", 7]
+  ] as const)("keeps 06:00 aligned across the clock change on %s", (start, elapsed) => {
+    const from = Date.parse(start);
+    const ticks = scheduleTicks({ from, to: from + 2 * DAY }, "America/Los_Angeles");
+    expect(ticks[1]).toEqual({ at: from + elapsed * 3_600_000, hour: 6 });
+    expect(ticks[4]).toEqual({ at: from + (elapsed + 18) * 3_600_000, hour: 0 });
+  });
 });
 
 describe("the part in view", () => {

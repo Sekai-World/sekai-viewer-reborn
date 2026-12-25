@@ -1,4 +1,5 @@
 {
+  "characters.activityUnavailable": "Some recent activity couldn’t be loaded.",
   "characters.asideLabel": "More about {name}",
   "characters.birthday.countdown": "{date} · {days, plural, =0 {today} one {# day left} other {# days left}}",
   "characters.cardsActions": "Card actions",
@@ -13,6 +14,8 @@
   "characters.cardsRemoveFavorite": "Unfavorite",
   "characters.cardsSelect": "Select",
   "characters.cardsSelected": "{count} selected",
+  "characters.collection": "{owned} / {total} owned",
+  "characters.directory": "All characters",
   "characters.events.bonusNow": "Bonus character this event",
   "characters.events.led": "On the event banner",
   "characters.events.meta": "Events with them on the banner · new → old",
@@ -50,6 +53,7 @@
   "characters.story.unit": "Unit story",
   "characters.tab.cards": "Cards",
   "characters.tab.events": "Events",
+  "characters.tab.overview": "Overview",
   "characters.tab.profile": "Profile",
   "characters.tab.songs": "Songs",
   "characters.tab.story": "Story",

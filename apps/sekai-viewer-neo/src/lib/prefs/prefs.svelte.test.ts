@@ -14,6 +14,7 @@ import {
   syncedSettingStorageKeys
 } from "./prefs.js";
 import { levelFx } from "#lib/motion/fx.js";
+import { LAYOUT_STORAGE_KEY } from "./layout.js";
 import { runFirstPaint } from "#lib/test/first-paint.js";
 import { autoAccent, chromeColor, derivePalette, paletteCss, seedOf } from "#lib/theme/palette.js";
 
@@ -97,6 +98,19 @@ describe("loading and saving", () => {
     expect(prefs.seed).toBe("#2266cc");
     expect(prefs.palette).toEqual(derivePalette("#2266cc"));
     expect(prefs.accent).toBe(autoAccent("#2266cc"));
+  });
+
+  it("restores the four layouts locally without syncing them to the account", async () => {
+    const prefs = await fresh();
+    const layout = { ...defaultPrefs.layout, sidebar: ["cards", "library"], mobile: ["news"] };
+    prefs.set("layout", layout);
+    expect(prefs.changed).toBe(1);
+    expect(localStorage.getItem(SETTINGS_STAMP_STORAGE_KEY)).toBeNull();
+    prefs.load();
+    expect(prefs.current.layout).toEqual(layout);
+    prefs.reset();
+    expect(prefs.current.layout).toEqual(defaultPrefs.layout);
+    expect(localStorage.getItem(LAYOUT_STORAGE_KEY)).toBeNull();
   });
 
   it("puts every setting back to its default and clears what was stored", async () => {
