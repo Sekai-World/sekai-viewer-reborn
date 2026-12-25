@@ -44,6 +44,7 @@ vi.mock("$app/navigation", () => ({ preloadData: async () => ({}) }));
 afterEach(() => {
   cleanup();
   oshi.length = 0;
+  vi.restoreAllMocks();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
 });
@@ -96,6 +97,7 @@ function stubResizeObserver() {
 
 it("keeps the JP birthday date in both views when midnight falls on the previous UTC day", async () => {
   stubResizeObserver();
+  const warn = vi.spyOn(console, "warn");
   oshi.push(1, 2);
   render(HomeDiscovery, {
     ...props,
@@ -109,6 +111,8 @@ it("keeps the JP birthday date in both views when midnight falls on the previous
   expect(within(birthday).getByText("12/24")).toBeTruthy();
   await fireEvent.click(screen.getByRole("radio", { name: "character.1" }));
   expect(screen.getByText("BD · 12/24")).toBeTruthy();
+  // Switching immediately removes the birthday row while its CharacterTag is still fitting.
+  expect(warn).not.toHaveBeenCalled();
 });
 
 it("starts with all 26 oshi and keeps keyboard focus while narrowing and restoring the panel", async () => {
