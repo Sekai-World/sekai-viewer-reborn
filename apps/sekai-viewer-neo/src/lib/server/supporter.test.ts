@@ -34,6 +34,7 @@ describe("forwardSupporter", () => {
       method: "GET",
       headers: { authorization: "Bearer t", accept: "application/json" },
       body: undefined,
+      redirect: "error",
       signal: expect.any(AbortSignal)
     });
   });

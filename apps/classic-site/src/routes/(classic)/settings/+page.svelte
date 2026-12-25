@@ -2,6 +2,8 @@
      the LLM settings stay in this browser. -->
 <script lang="ts">
   import "#classic/icons/routes/settings.js";
+  import MySupport from "#classic/components/account/MySupport.svelte";
+  import SpecialThanks from "#classic/components/support/SpecialThanks.svelte";
   import Icon from "@iconify/svelte";
   import { onMount } from "svelte";
   import { Autocomplete, RadioGroup, Switch } from "@platform/ui-classic";
@@ -93,6 +95,8 @@
 
 <h1 class="cv-page-header">{t("shared.settings.title")}</h1>
 <br />
+<MySupport />
+<SpecialThanks />
 <div class="flex flex-col">
   <RadioGroup
     class="my-[1%]"

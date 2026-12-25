@@ -1,4 +1,5 @@
 <script lang="ts">
+  import InlineAd from "#classic/components/classic/InlineAd.svelte";
   import "#classic/icons/routes/virtual-live.js";
   import { resolve } from "$app/paths";
   import Icon from "@iconify/svelte";
@@ -271,6 +272,8 @@
         <ResourceBox details={rewards} {region} labelOf={rewardLabel} justifyContent="flex-end" />
       </DetailRow>
     </GridOut>
+
+    <InlineAd placement="detail" pageKey={`${region}:${live.id}`} />
 
     {#if live.information?.summary || live.information?.description}
       <ClassicSection title={t("virtualLive.information")} maxWidth="md" headingLevel={2}>

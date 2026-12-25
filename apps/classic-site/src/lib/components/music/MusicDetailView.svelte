@@ -1,6 +1,7 @@
 <!-- Downloads go through the classic download endpoint, which tags the file and then cuts the
      leading silence. -->
 <script lang="ts">
+  import InlineAd from "#classic/components/classic/InlineAd.svelte";
   import Icon from "@iconify/svelte";
   import { getSnackbars, ImageViewer, Radio, Switch, TabPanel, Tabs } from "@platform/ui-classic";
   import { resolve } from "$app/paths";
@@ -587,6 +588,8 @@
     {/if}
   </GridOut>
 </ClassicPage>
+
+<InlineAd placement="detail" pageKey={`${region}:${music.id}`} />
 
 <ClassicSection title={tf("music.detail.vocal", { count: vocals.length })} maxWidth="md">
   <div class="cv-paper-container">

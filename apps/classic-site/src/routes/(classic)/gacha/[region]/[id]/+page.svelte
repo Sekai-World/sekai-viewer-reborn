@@ -1,4 +1,5 @@
 <script lang="ts">
+  import InlineAd from "#classic/components/classic/InlineAd.svelte";
   import "#classic/icons/routes/gacha.js";
   import { resolve } from "$app/paths";
   import Icon from "@iconify/svelte";
@@ -485,6 +486,8 @@
 </ClassicSection>
 
 {#if status === "ready" && gacha}
+  <InlineAd placement="detail" pageKey={`${region}:${gacha.id}`} />
+
   {#if rates.length > 0}
     <ClassicSection title={t("gacha.detail.rates")} maxWidth="md">
       {#snippet titleExtra()}

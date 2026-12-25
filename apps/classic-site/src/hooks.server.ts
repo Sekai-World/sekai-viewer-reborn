@@ -66,5 +66,14 @@ export const handle: Handle = async ({ event, resolve }) => {
   const response = await resolve(event, {
     transformPageChunk: createClassicHeadScriptTransform(stripBase(event.url.pathname, base))
   });
+  // The provider returns a short-lived code in the query. Never cache or send it as a referrer.
+  if (event.route.id === "/(classic)/link/patreon") {
+    return applyRobotsNoindex(
+      withResponseHeaders(response, {
+        "cache-control": "private, no-store",
+        "referrer-policy": "no-referrer"
+      })
+    );
+  }
   return applyRobotsNoindex(applyPageCache(cacheEvent, await applyDataCache(cacheEvent, response)));
 };

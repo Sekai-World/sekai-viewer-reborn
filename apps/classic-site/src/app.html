@@ -64,6 +64,32 @@
         }
       })();
     </script>
+    <script id="classic-account">
+      (() => {
+        // Keep Keycloak's fragment answer in this tab, then remove it before SvelteKit reads the
+        // URL. The code never reaches the Classic server or appears in subsequent navigation.
+        try {
+          if (/[#&]state=/.test(location.hash) && sessionStorage.getItem("classic_auth_pending")) {
+            sessionStorage.setItem("classic_auth_answer", location.href);
+            history.replaceState(history.state, "", location.pathname + location.search);
+          }
+        } catch {
+          // Storage blocked: there is no pending sign-in this tab can finish.
+        }
+
+        // A saved, unexpired ad-free entitlement hides ad placements before the app starts.
+        try {
+          const saved = JSON.parse(localStorage.getItem("classic_entitlements") || "null");
+          const until = saved && saved.adFree && saved.adFree.until;
+          const time = typeof until === "string" ? Date.parse(until) : Number(until);
+          if (Number.isFinite(time) && time > Date.now()) {
+            document.documentElement.setAttribute("data-ad-free", "");
+          }
+        } catch {
+          // Broken or unavailable storage shows ads only after account initialization.
+        }
+      })();
+    </script>
     <!-- %sekai.i18n.head-script% -->
     %sveltekit.head%
   </head>

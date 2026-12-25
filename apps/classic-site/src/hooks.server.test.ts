@@ -4,13 +4,18 @@ import { handle } from "./hooks.server";
 
 type HandleInput = Parameters<typeof handle>[0];
 
-const run = async (path: string, region?: string, method = "GET") => {
+const run = async (
+  path: string,
+  region?: string,
+  method = "GET",
+  routeId: string | null = null
+) => {
   const url = new URL(path, "https://viewer.example");
   const event = {
     cookies: { get: (name: string) => (name.includes("region") ? region : undefined) },
     request: new Request(url, { method }),
     url,
-    route: { id: null },
+    route: { id: routeId },
     locals: {},
     isDataRequest: false
   } as unknown as HandleInput["event"];
@@ -18,6 +23,17 @@ const run = async (path: string, region?: string, method = "GET") => {
   const response = await handle({ event, resolve });
   return { response, resolve };
 };
+
+it("keeps the Patreon callback out of caches and referrers", async () => {
+  const { response } = await run(
+    "/classic/link/patreon?code=example",
+    undefined,
+    "GET",
+    "/(classic)/link/patreon"
+  );
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+});
 
 describe("classic hooks: old addresses", () => {
   it("redirects a content address to today's page in the saved region before rendering", async () => {

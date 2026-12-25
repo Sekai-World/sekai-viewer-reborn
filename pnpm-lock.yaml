@@ -334,6 +334,9 @@ importers:
       '@platform/sekai-api-sdk':
         specifier: workspace:*
         version: link:../../packages/sekai-api-sdk
+      '@platform/sekai-domain':
+        specifier: workspace:*
+        version: link:../../packages/sekai-domain
       '@platform/sekai-master-api-sdk':
         specifier: workspace:*
         version: link:../../packages/sekai-master-api-sdk

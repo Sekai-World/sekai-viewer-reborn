@@ -101,6 +101,25 @@ describe("signing in", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it("supports isolated storage keys for another skin", async () => {
+    const keys = {
+      auth: "classic_auth",
+      pending: "classic_auth_pending",
+      answer: "classic_auth_answer"
+    };
+    const target = make({ keys });
+    const href = await returnWith(target, (state) => `state=${state}&code=abc`);
+    expect(session.getItem(keys.pending)).not.toBeNull();
+    expect(session.getItem(PENDING_STORAGE_KEY)).toBeNull();
+    fetch.mockResolvedValue(
+      tokenAnswer({ sub: "u1", preferred_username: "miku", nonce: nonceOf() })
+    );
+    session.setItem(keys.answer, href);
+    expect(await target.completeSignIn()).toBe("signedIn");
+    expect(JSON.parse(local.getItem(keys.auth) ?? "{}").refreshToken).toBe("refresh");
+    expect(local.getItem(AUTH_STORAGE_KEY)).toBeNull();
+  });
+
   it("leaves fragments alone that answer no sign-in of this tab", async () => {
     const target = make();
     expect(await complete(target, `${PAGE}#state=x&code=y`)).toBe("none");
