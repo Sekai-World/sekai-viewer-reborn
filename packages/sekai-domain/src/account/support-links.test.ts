@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { afdianUrl, donationLinks, kofiUrl, patreonUrl } from "./support-links.js";
+
+describe("support links", () => {
+  it("keeps the provider's own https links", () => {
+    expect(patreonUrl(" https://www.patreon.com/sekaiviewer ")).toBe(
+      "https://www.patreon.com/sekaiviewer"
+    );
+    expect(kofiUrl("https://ko-fi.com/sekaiviewer")).toBe("https://ko-fi.com/sekaiviewer");
+  });
+
+  it("drops anything else", () => {
+    expect(patreonUrl(undefined)).toBeNull();
+    expect(patreonUrl("")).toBeNull();
+    expect(patreonUrl("http://patreon.com/x")).toBeNull();
+    expect(patreonUrl("https://patreon.com.evil.test/x")).toBeNull();
+    expect(kofiUrl("https://user:pw@ko-fi.com/x")).toBeNull();
+    expect(kofiUrl("https://ko-fi.com:8443/x")).toBeNull();
+    expect(kofiUrl("not a url")).toBeNull();
+  });
+});
+
+describe("donation links", () => {
+  it("lists Patreon then Ko-fi, only those set and approved", () => {
+    expect(donationLinks("https://www.patreon.com/c/x", "https://ko-fi.com/y")).toEqual([
+      { site: "Patreon", href: "https://www.patreon.com/c/x" },
+      { site: "Ko-fi", href: "https://ko-fi.com/y" }
+    ]);
+    expect(donationLinks(undefined, "https://ko-fi.com/y")).toEqual([
+      { site: "Ko-fi", href: "https://ko-fi.com/y" }
+    ]);
+    expect(donationLinks("https://evil.example/x", undefined)).toEqual([]);
+  });
+
+  it("adds 爱发电, first for mainland China", () => {
+    const patreon = "https://www.patreon.com/c/x";
+    const afdian = "https://afdian.com/a/sekaiviewer";
+    expect(donationLinks(patreon, undefined, afdian).map((link) => link.site)).toEqual([
+      "Patreon",
+      "afdian"
+    ]);
+    expect(donationLinks(patreon, undefined, afdian, true).map((link) => link.site)).toEqual([
+      "afdian",
+      "Patreon"
+    ]);
+  });
+
+  it("keeps only afdian's own https links", () => {
+    expect(afdianUrl("https://afdian.net/@sekaiviewer")).toBe("https://afdian.net/@sekaiviewer");
+    expect(afdianUrl("https://ifdian.net/a/x")).toBe("https://ifdian.net/a/x");
+    expect(afdianUrl("http://afdian.com/a/x")).toBeNull();
+    expect(afdianUrl("https://afdian.com.evil.example/a/x")).toBeNull();
+  });
+});

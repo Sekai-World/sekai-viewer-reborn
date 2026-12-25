@@ -1,4 +1,6 @@
 <script lang="ts">
+  import InlineAd from "#classic/components/classic/InlineAd.svelte";
+  import SpecialThanks from "#classic/components/support/SpecialThanks.svelte";
   import "#classic/icons/routes/home.js";
   import { PUBLIC_PATREON_URL } from "$app/env/public";
   import { resolve } from "$app/paths";
@@ -364,6 +366,8 @@
   </div>
 </div>
 
+<InlineAd placement="home" pageKey={region} />
+
 <h2 class="cv-page-header">{t("homePage.gameNews")}</h2>
 <div class="cv-container-content">
   {#key region}
@@ -380,3 +384,5 @@
 {#key region}
   <HomeLatestStrips latest={data.initialLatestData} labels={latestLabels} uiLocale={text.locale} />
 {/key}
+
+<SpecialThanks />

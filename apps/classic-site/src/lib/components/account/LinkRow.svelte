@@ -1,0 +1,156 @@
+<script lang="ts">
+  import { withBase } from "#classic/paths.js";
+  // One site in My support: links or unlinks the visitor's account
+  // there. Patreon asks on its own page; Ko-fi and 爱发电 send a code to the supporter that the
+  // email or the order number names. Unlinking asks once in place.
+  import { supporter } from "#classic/account/supporter.svelte.js";
+  import { getClassicText } from "#classic/i18n/text.svelte.js";
+  import { siteOfProvider, type LinkProvider } from "#classic/account/entitlements.js";
+  import { RowSteps } from "./row-steps.svelte.js";
+
+  let { provider, linked }: { provider: LinkProvider; linked: boolean } = $props();
+  const text = getClassicText();
+  const t = (key: string): string => text.t(key);
+  const id = $props.id();
+
+  const site = $derived(siteOfProvider[provider]);
+  const name = $derived(site === "afdian" ? t("support.afdian") : site);
+
+  let input = $state("");
+  let code = $state("");
+  let row = $state<HTMLElement>();
+  const steps = new RowSteps<"none" | "account" | "code" | "unlink">("none", () => row);
+  const { step, busy, problem } = $derived(steps);
+
+  /** The code as digits, however it was pasted ("123 456", full-width). */
+  const digits = $derived(code.normalize("NFKC").replace(/\D/g, ""));
+
+  const show = (next: typeof steps.step): Promise<void> => {
+    code = "";
+    return steps.show(next);
+  };
+  const run = (ask: () => Promise<void>, next: typeof steps.step, failed?: string) =>
+    steps.run(ask, () => show(next), { failed });
+
+  const start = (): void => {
+    if (provider !== "patreon") void show("account");
+    else {
+      void run(() => supporter.startPatreon(withBase("/settings")), "none");
+    }
+  };
+
+  const send = (event: SubmitEvent): void => {
+    event.preventDefault();
+    if (provider === "patreon") return;
+    const site = provider;
+    void run(() => supporter.sendCode(site, input.trim()), "code");
+  };
+
+  const finish = (event: SubmitEvent): void => {
+    event.preventDefault();
+    if (provider === "patreon") return;
+    const site = provider;
+    void run(() => supporter.finishCode(site, digits), "none");
+  };
+
+  const unlink = (): void => {
+    void run(() => supporter.unlink(provider), "none", "support.link.problem.unlink");
+  };
+
+  const field =
+    "min-h-11 w-full min-w-0 border [border-color:var(--cv-input-border)] rounded bg-transparent px-3 text-base focus-visible:outline-2";
+  const plain = "cv-button min-h-11";
+</script>
+
+<li bind:this={row} class="flex min-h-14 flex-col justify-center gap-3 px-3 py-2">
+  <div class="flex items-center gap-3">
+    <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span class="text-sm font-bold">{name}</span>
+      {#if linked}<span class="text-xs cv-caption">{t("support.link.linked")}</span>{/if}
+    </span>
+    {#if step === "none"}
+      <button
+        type="button"
+        class="cv-button cv-button--primary min-h-11"
+        aria-busy={busy}
+        disabled={busy}
+        aria-label={`${t(linked ? "support.link.unlink" : "support.link")} ${name}`}
+        onclick={() => (linked ? void show("unlink") : start())}
+        >{t(linked ? "support.link.unlink" : "support.link")}</button
+      >
+    {/if}
+  </div>
+  {#if step === "account"}
+    <form class="flex flex-col gap-2" onsubmit={send} novalidate>
+      <label for={`${id}-account`} class="text-xs font-bold"
+        >{t(provider === "kofi" ? "support.link.email" : "support.link.order")}</label
+      >
+      <input
+        id={`${id}-account`}
+        class={field}
+        type={provider === "kofi" ? "email" : "text"}
+        inputmode={provider === "kofi" ? "email" : "numeric"}
+        autocomplete={provider === "kofi" ? "email" : "off"}
+        maxlength={provider === "kofi" ? 254 : 64}
+        aria-invalid={problem !== null}
+        aria-describedby={problem ? `${id}-problem` : undefined}
+        bind:value={input}
+      />
+      <div class="flex gap-2">
+        <button type="button" class={plain} disabled={busy} onclick={() => show("none")}
+          >{t("support.cancel")}</button
+        >
+        <button
+          type="submit"
+          class="cv-button cv-button--primary min-h-11 cv-button--contained"
+          aria-busy={busy}
+          disabled={busy || input.trim() === ""}>{t("support.link.send")}</button
+        >
+      </div>
+    </form>
+  {:else if step === "code"}
+    <form class="flex flex-col gap-2" onsubmit={finish} novalidate>
+      <p id={`${id}-sent`} class="text-sm">{t(`support.link.sent.${provider}`)}</p>
+      <label for={`${id}-code`} class="text-xs font-bold">{t("support.link.code")}</label>
+      <input
+        id={`${id}-code`}
+        class={[field, "font-mono"]}
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        aria-invalid={problem !== null}
+        aria-describedby={problem ? `${id}-problem` : `${id}-sent`}
+        bind:value={code}
+      />
+      <div class="flex gap-2">
+        <button type="button" class={plain} disabled={busy} onclick={() => show("account")}
+          >{t("support.link.again")}</button
+        >
+        <button
+          type="submit"
+          class="cv-button cv-button--primary min-h-11 cv-button--contained"
+          aria-busy={busy}
+          disabled={busy || digits.length !== 6}>{t("support.link")}</button
+        >
+      </div>
+    </form>
+  {:else if step === "unlink"}
+    <p class="text-sm font-bold">{text.tf("support.link.unlinkAsk", { site: name })}</p>
+    <div class="flex gap-2">
+      <button type="button" class={plain} disabled={busy} onclick={() => show("none")}
+        >{t("support.cancel")}</button
+      >
+      <button
+        type="button"
+        class="cv-button cv-button--primary min-h-11 cv-button--contained"
+        aria-busy={busy}
+        disabled={busy}
+        onclick={unlink}>{t("support.link.unlink")}</button
+      >
+    </div>
+  {/if}
+  {#if problem}
+    <p id={`${id}-problem`} class="text-xs font-bold text-(--cv-error)" role="alert">
+      {t(problem)}
+    </p>
+  {/if}
+</li>

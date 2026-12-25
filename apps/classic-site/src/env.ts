@@ -12,6 +12,12 @@ export const variables = defineEnvVars({
   ...mediaLabVariables,
   ...toolsVariables,
   ...contentVariables,
+  PUBLIC_OIDC_ISSUER_URL: { public: true, schema: envUrl() },
+  PUBLIC_OIDC_CLIENT_ID: { public: true, schema: (input) => input?.trim() ?? "" },
+  PUBLIC_AFDIAN_URL: { public: true, schema: (input) => input ?? "" },
+  PUBLIC_ADSENSE_CLIENT: { public: true, schema: (input) => input ?? "" },
+  PUBLIC_ADSENSE_SLOT_HOME: { public: true, schema: (input) => input ?? "" },
+  PUBLIC_ADSENSE_SLOT_DETAIL: { public: true, schema: (input) => input ?? "" },
   // Base URLs of the Reborn sites a classic page switches to: content, tools and media lab. Set,
   // the app bar shows the Classic | Reborn switch on that site's pages; unset hides it there.
   PUBLIC_REBORN_SITE_BASE_URL: { public: true, schema: envUrl({ allowPath: true }) },

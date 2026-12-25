@@ -29,6 +29,20 @@ afterEach(() => vi.unstubAllGlobals());
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 describe("PollVotes", () => {
+  it("uses Neo's root API and its own count cache", async () => {
+    const votes = new PollVotes(null);
+    const loaded = votes.refresh();
+    expect(waiting[0]?.url).toBe("/api/polls");
+    waiting[0]!.answer({ polls: [poll] });
+    await loaded;
+    const cast = votes.cast("p1", { a: 1 });
+    expect(waiting[1]?.url).toBe("/api/account/votes/p1");
+    waiting[1]!.answer(mine(1, { a: 1 }));
+    await cast;
+    expect(sessionStorage.getItem("neo_vote_counts")).toBeTruthy();
+    expect(sessionStorage.getItem("classic_vote_counts")).toBeNull();
+  });
+
   it("counts votes whose read came in before the answer to casting them", async () => {
     const votes = new PollVotes([poll]);
     const loaded = votes.loadMine("u1", 3);

@@ -334,9 +334,15 @@ importers:
       '@platform/sekai-api-sdk':
         specifier: workspace:*
         version: link:../../packages/sekai-api-sdk
+      '@platform/sekai-domain':
+        specifier: workspace:*
+        version: link:../../packages/sekai-domain
       '@platform/sekai-master-api-sdk':
         specifier: workspace:*
         version: link:../../packages/sekai-master-api-sdk
+      '@platform/supporter-state':
+        specifier: workspace:*
+        version: link:../../packages/supporter-state
       '@platform/ui-classic':
         specifier: workspace:*
         version: link:../../packages/ui-classic
@@ -586,6 +592,9 @@ importers:
       '@platform/sekai-domain':
         specifier: workspace:*
         version: link:../../packages/sekai-domain
+      '@platform/supporter-state':
+        specifier: workspace:*
+        version: link:../../packages/supporter-state
       '@platform/ui-shell':
         specifier: workspace:*
         version: link:../../packages/ui-shell
@@ -830,6 +839,16 @@ importers:
       vite-plugin-dts:
         specifier: ^5.0.2
         version: 5.1.2(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.62.2)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.0))
+
+  packages/supporter-state:
+    dependencies:
+      '@platform/sekai-domain':
+        specifier: workspace:*
+        version: link:../sekai-domain
+    devDependencies:
+      svelte:
+        specifier: ^5.57.1
+        version: 5.58.0(@typescript-eslint/types@8.74.0)
 
   packages/ui-classic:
     dependencies:

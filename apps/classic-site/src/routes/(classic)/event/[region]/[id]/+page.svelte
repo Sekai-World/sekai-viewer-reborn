@@ -1,4 +1,5 @@
 <script lang="ts">
+  import InlineAd from "#classic/components/classic/InlineAd.svelte";
   import "#classic/icons/routes/event.js";
   import { dev } from "$app/env";
   import { resolve } from "$app/paths";
@@ -763,6 +764,8 @@
 </ClassicSection>
 
 {#if status === "ready" && event}
+  <InlineAd placement="detail" pageKey={`${region}:${event.id}`} />
+
   <ClassicSection title={t("event.detail.boost")} maxWidth="md">
     <GridOut>
       {#if attrBonus?.cardAttr}

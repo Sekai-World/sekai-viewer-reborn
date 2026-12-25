@@ -1,4 +1,5 @@
 <script lang="ts">
+  import InlineAd from "#classic/components/classic/InlineAd.svelte";
   import "#classic/icons/routes/card.js";
   import { resolve } from "$app/paths";
   import Icon from "@iconify/svelte";
@@ -649,6 +650,8 @@
 {/if}
 
 {#if status === "ready" && card}
+  <InlineAd placement="detail" pageKey={`${region}:${card.id}`} />
+
   {#if card.skill && normalSkill}
     <ClassicSection title={t("card.skill")} maxWidth="md">
       <div class="cv-paper-container flex flex-col gap-2">

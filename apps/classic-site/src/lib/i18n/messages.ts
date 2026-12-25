@@ -63,6 +63,10 @@ const extraNamespacesByPrefix: readonly (readonly [
   namespaces: readonly string[]
 ])[] = [
   ["/event_calc", ["event-calc", "team-builder"]],
+  ["/settings", ["account"]],
+  ["/support", ["account"]],
+  ["/link", ["account"]],
+  ["/vote", ["account"]],
   ["/music-recommender", ["team-builder"]]
 ];
 

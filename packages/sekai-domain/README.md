@@ -11,5 +11,6 @@ regions, asset URLs, master API access, and the shaping of master data into what
 - `cards.ts`, `skill-description.ts`, `events.ts`, `gachas.ts`, `musics.ts`, `characters.ts`, …:
   one module per kind of master data.
 
-Sekai Viewer Neo (`apps/sekai-viewer-neo`) is the first consumer. The other apps still carry
-their own copies; moving them over is planned (see the Neo migration plan).
+Neo and Classic also share framework-independent identity, support and voting helpers through
+`@platform/sekai-domain/account/*`. Import the account modules directly, not through the game
+data entry point. `account/proxy` is for server routes only; the apps provide the API base URL.

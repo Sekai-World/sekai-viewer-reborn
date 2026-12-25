@@ -2,24 +2,12 @@
 // its Keycloak access token, to sekai-api's `/me/data`, which checks the token and keeps the
 // document. sekai-api stays inside the cluster; nothing here is cached or logged.
 import { json } from "@sveltejs/kit";
-import { NO_STORE_CONTROL } from "./page-cache.js";
+import { bearerOf, emptyAnswer, noStore } from "@platform/sekai-domain/account/proxy";
 import { payloadOf, sekaiApiBase } from "./sekai-api.js";
+export { bearerOf, emptyAnswer, noStore };
 
 /** sekai-api's limit for the account document. */
 export const MAX_ACCOUNT_BODY_BYTES = 1024 * 1024;
-
-export const noStore = { "cache-control": NO_STORE_CONTROL };
-
-export const emptyAnswer = (status: number): Response =>
-  new Response(null, { status, headers: noStore });
-
-const BEARER = /^Bearer [\w.~+/-]+=*$/;
-
-/** The request's bearer token header, or null when it has none. */
-export const bearerOf = (request: Request): string | null => {
-  const authorization = request.headers.get("authorization") ?? "";
-  return BEARER.test(authorization) ? authorization : null;
-};
 
 /** Forwards a request for the visitor's account data; answers sekai-api's payload. */
 export const forwardAccountData = async (
