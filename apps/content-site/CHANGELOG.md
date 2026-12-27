@@ -1,5 +1,11 @@
 # @apps/content-site
 
+## 0.13.5
+
+### Patch Changes
+
+- 8cf9fa8: Use the selected singers and song credits in Classic MP3 and FLAC tags. Skip invalid jackets and preserve other FLAC pictures. The shared download handler keeps its default writer for other downloads.
+
 ## 0.13.4
 
 ### Patch Changes
