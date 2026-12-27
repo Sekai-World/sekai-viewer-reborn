@@ -115,8 +115,8 @@ it("keeps the JP birthday date in both views when midnight falls on the previous
   expect(warn).not.toHaveBeenCalled();
 });
 
-it("starts with all 26 oshi and keeps keyboard focus while narrowing and restoring the panel", async () => {
-  oshi.push(...Array.from({ length: 26 }, (_, index) => index + 1));
+function renderOshiPanel(ids: number[]) {
+  oshi.push(...ids);
   stubResizeObserver();
   const fetchCard = vi.fn();
   vi.stubGlobal("fetch", fetchCard);
@@ -133,10 +133,11 @@ it("starts with all 26 oshi and keeps keyboard focus while narrowing and restori
       upcomingCards: [{ ...card, id: 14, characterId: 26, prefix: "Sunset", releaseAt: now + 1000 }]
     }
   });
-  const picker = within(screen.getByRole("radiogroup", { name: "now.oshi.title" }));
-  expect(picker.getAllByRole("radio")).toHaveLength(27);
-  const all = picker.getByRole("radio", { name: "now.oshi.group", checked: true });
-  const first = picker.getByRole("radio", { name: "character.1" });
+  return fetchCard;
+}
+
+it("links both oshi highlights, shared songs and unreleased cards", async () => {
+  const fetchCard = renderOshiPanel([1, 26]);
   expect(link("Last light").getAttribute("href")).toBe("/card/tw/13");
   const sharedSong = screen.getByRole("link", { name: /Morning/ });
   expect(sharedSong.getAttribute("href")).toBe("/music/tw/34");
@@ -151,12 +152,30 @@ it("starts with all 26 oshi and keeps keyboard focus while narrowing and restori
   expect((await screen.findByRole("link", { name: /First light/ })).getAttribute("href")).toBe(
     "/card/tw/12"
   );
+  expect(fetchCard).not.toHaveBeenCalled();
+  expect(toggleWanted).not.toHaveBeenCalled();
+});
+
+it("starts with all 26 oshi and keeps keyboard focus while narrowing and restoring the panel", async () => {
+  const fetchCard = renderOshiPanel(Array.from({ length: 26 }, (_, index) => index + 1));
+  const picker = within(screen.getByRole("radiogroup", { name: "now.oshi.title" }));
+  const radios = picker.getAllByRole("radio");
+  expect(radios).toHaveLength(27);
+  const all = picker.getByRole("radio", { name: "now.oshi.group", checked: true });
+  const first = picker.getByRole("radio", { name: "character.1" });
+  expect(screen.getByText("Last light")).toBeTruthy();
+  expect(screen.getByText("Sunset")).toBeTruthy();
   const details = screen.getByText("now.oshi.details");
   expect(details.closest("details")?.open).toBe(false);
   await fireEvent.click(details);
-  expect(screen.getAllByText("now.oshi.cards")).toHaveLength(26);
+  const meters = screen.getAllByText("now.oshi.cards");
+  expect(meters).toHaveLength(26);
+  const lastRow = meters.at(-1)?.closest("li");
+  if (!lastRow) throw new Error("Missing last collection row");
   expect(
-    screen.getByRole("link", { name: /character\.26 .*now.oshi.cards/ }).getAttribute("href")
+    within(lastRow)
+      .getByRole("link", { name: /character\.26 .*now.oshi.cards/ })
+      .getAttribute("href")
   ).toBe("/characters?c=26");
   all.focus();
   await fireEvent.keyDown(all, { key: "ArrowRight" });
@@ -169,13 +188,13 @@ it("starts with all 26 oshi and keeps keyboard focus while narrowing and restori
   expect(screen.getByText("now.oshi.missingFour")).toBeTruthy();
   expect(screen.getByText("now.oshi.unread")).toBeTruthy();
   await fireEvent.keyDown(first, { key: "End" });
-  expect(document.activeElement).toBe(
-    picker.getByRole("radio", { name: "character.26", checked: true })
-  );
+  const last = picker.getByRole("radio", { name: "character.26", checked: true });
+  expect(document.activeElement).toBe(last);
   expect(link("character.26").getAttribute("href")).toBe("/characters?c=26");
   expect(details.closest("details")?.open).toBe(true);
   expect(screen.getByText("now.oshi.bonusNo")).toBeTruthy();
-  await fireEvent.keyDown(picker.getByRole("radio", { checked: true }), { key: "Home" });
+  expect(picker.getByRole("radio", { checked: true })).toBe(last);
+  await fireEvent.keyDown(last, { key: "Home" });
   expect(document.activeElement).toBe(all);
   expect(all.getAttribute("aria-checked")).toBe("true");
   expect(link("First light")).toBeTruthy();
