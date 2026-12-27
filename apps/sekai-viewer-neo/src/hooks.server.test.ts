@@ -56,6 +56,17 @@ afterEach(() => {
 });
 
 describe("handle", () => {
+  it.each(["true", "false"])("protects Patreon callbacks with PAGE_CACHE=%s", async (enabled) => {
+    env.PAGE_CACHE = enabled;
+    env.ROBOTS_NOINDEX = "true";
+    const answer = await run(requestEvent("/link/patreon"), html());
+    expect(answer.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(answer.headers.get("cache-control")).toBe("private, no-store");
+    expect(answer.headers.get("cloudflare-cdn-cache-control")).toBeNull();
+    expect(answer.headers.get("cache-tag")).toBeNull();
+    expect(answer.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+  });
+
   it("fills the head script placeholder once with the locale picker", async () => {
     const chunks: (string | undefined)[] = [];
     await run(requestEvent("/"), html(), (transform) => {
