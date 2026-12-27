@@ -48,14 +48,15 @@ uses a non-root user and prepares writable temporary paths.
   document navigations are fetched by the harness; `maxRedirects: 0` prevents a response redirect
   from forwarding any navigation data, and redirects are rejected. Other browser requests are
   limited to the exact HTTPS Test origins; WebSockets and all other external requests are blocked.
-  The independent deployment egress policy remains required; browser interception is not a
-  substitute.
+  The Test asset host permits image GETs and chart SVG HEAD probes without redirects. The browser
+  aborts MP3 preloads locally and answers public dictionary lookups with a local 404 to exercise
+  bundled English. The independent deployment egress policy remains required.
 - The deployed `PUBLIC_ADSENSE_*` values must remain blank. The harness verifies each site's exact
   SvelteKit bootstrap `env` values occur once and are empty, then changes only those values in the
-  browser's document response. It does not create DOM, styles or entitlement decisions. Real site
+  browser's document response. Real site
   ad components render and gate the synthetic units. The only fulfilled external script URL is the
-  exact synthetic publisher URL; its stub processes queued pushes and sets `data-ad-status`, but
-  never creates, hides or lays out an ad component and never contacts an ad service.
+  exact synthetic publisher URL; its stub processes queued pushes, sets `data-ad-status` and fills
+  responsive slots with an empty fixed-height creative. It never contacts an ad service.
 - The cases cover real home/detail components, responsive placement, unfilled collapse, entitlement
   pending/503, supporter-level convergence, ticket redemption/duplicate business code, and Neo's
   hidden ad-free component. An unconfigured run separately confirms that blank deployment settings

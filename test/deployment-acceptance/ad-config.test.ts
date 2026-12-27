@@ -5,6 +5,20 @@ describe("auxiliary browser traffic", () => {
   const image = "https://seaweedfs-s3-test.tailb18840.ts.net/image.webp";
   const dictionary = "https://i18n-json.sekai.best/en/card.json";
 
+  it("keeps Test SVG lookups separate from blocked audio preloads", () => {
+    const svg = new URL("/art.svg", image);
+    const audio = new URL("/sample.mp3", image);
+    expect(auxiliaryResource(svg, "HEAD", "fetch")).toBe("test-image");
+    expect(auxiliaryResource(svg, "GET", "fetch")).toBeNull();
+    expect(auxiliaryResource(audio, "HEAD", "fetch")).toBeNull();
+    expect(auxiliaryResource(new URL("/art.svg", dictionary), "HEAD", "fetch")).toBeNull();
+    expect(auxiliaryResource(audio, "GET", "media")).toBe("skip-audio");
+    expect(auxiliaryResource(audio, "GET", "fetch")).toBeNull();
+    expect(auxiliaryResource(svg, "GET", "script")).toBeNull();
+    expect(auxiliaryResource(svg, "POST", "fetch")).toBeNull();
+    expect(auxiliaryResource(new URL("/art.svg", dictionary), "GET", "fetch")).toBeNull();
+  });
+
   it("only admits Test images and local dictionary fallback", () => {
     expect(auxiliaryResource(new URL(image), "GET", "image")).toBe("test-image");
     expect(auxiliaryResource(new URL(dictionary), "GET", "fetch")).toBe("dictionary-fallback");

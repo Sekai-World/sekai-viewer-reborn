@@ -213,12 +213,16 @@ export const configureSyntheticAdEnvironment = (
 };
 
 export const auxiliaryResource = (url: URL, method: string, type: string) => {
-  if (method !== "GET" || url.username || url.password) return null;
-  if (url.origin === "https://seaweedfs-s3-test.tailb18840.ts.net" && type === "image") {
-    return "test-image";
+  if (url.username || url.password) return null;
+  if (url.origin === "https://seaweedfs-s3-test.tailb18840.ts.net") {
+    if (method === "HEAD" && type === "fetch" && url.pathname.endsWith(".svg")) return "test-image";
+    if (method !== "GET") return null;
+    if (type === "image") return "test-image";
+    if (type === "media" && url.pathname.endsWith(".mp3")) return "skip-audio";
   }
   if (
     url.origin === "https://i18n-json.sekai.best" &&
+    method === "GET" &&
     type === "fetch" &&
     url.pathname.endsWith(".json")
   ) {
@@ -261,6 +265,11 @@ export const createBrowserSession = async (
     const hasUserInfo = url.username !== "" || url.password !== "";
 
     const resource = auxiliaryResource(url, request.method(), request.resourceType());
+    if (resource === "skip-audio") {
+      // Detail pages preload audio. Keep playback and media downloads out of P0.
+      await route.abort("blockedbyclient");
+      return;
+    }
     if (resource === "dictionary-fallback") {
       // Exercise bundled English without sending any traffic to the public dictionary host.
       await route.fulfill({
@@ -272,11 +281,15 @@ export const createBrowserSession = async (
     }
     if (resource === "test-image") {
       const response = await route.fetch({ maxRedirects: 0 });
-      if (response.status() >= 300 && response.status() < 400) {
-        blockedExternalRequests += 1;
-        await route.abort("blockedbyclient");
-      } else {
-        await route.fulfill({ response });
+      try {
+        if (response.status() >= 300 && response.status() < 400) {
+          blockedExternalRequests += 1;
+          await route.abort("blockedbyclient");
+        } else {
+          await route.fulfill({ response });
+        }
+      } finally {
+        await response.dispose();
       }
       return;
     }
@@ -382,7 +395,14 @@ export const createBrowserSession = async (
       syntheticAdRequests: (origin) => adRequests.get(origin) ?? 0,
       syntheticAdRecords: () => [...adRequestRecords]
     },
-    close: () => context.close()
+    close: async () => {
+      try {
+        await Promise.all(context.pages().map((tab) => tab.close()));
+        await context.unrouteAll({ behavior: "wait" });
+      } finally {
+        await context.close();
+      }
+    }
   };
 };
 
