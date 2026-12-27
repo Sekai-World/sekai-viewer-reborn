@@ -21,7 +21,7 @@ import {
 } from "#lib/server/download-progress.js";
 import { buildAttachmentContentDisposition } from "#lib/server/content-disposition.js";
 import { getInternalRemoteAssetBaseUrl, getMasterApiBaseUrl } from "#lib/server/config.js";
-import { parseMusicDetail } from "#lib/server/music-detail.js";
+import { parseMusicDetail, type MusicDetail } from "#lib/server/music-detail.js";
 import { readSpoilerQuery } from "#lib/spoiler-query.js";
 import { TagLib, type Picture } from "taglib-wasm";
 
@@ -313,7 +313,20 @@ const fetchBinaryWithAcceleration = async ({
   }
 };
 
-export const GET: RequestHandler = async ({ params, fetch, request, url }) => {
+type MusicTagWriter = (
+  audio: Uint8Array,
+  music: MusicDetail,
+  vocal: MusicDetail["vocals"][number],
+  cover: Uint8Array | null,
+  format: string
+) => Promise<Uint8Array>;
+
+export const GET: RequestHandler = (event) => _downloadMusic(event);
+
+export async function _downloadMusic(
+  { params, fetch, request, url }: RequestEvent,
+  writeTags?: MusicTagWriter
+) {
   const musicId = params.id?.trim() ?? "";
   if (!musicId) {
     throw error(400, "Missing music id.");
@@ -438,7 +451,7 @@ export const GET: RequestHandler = async ({ params, fetch, request, url }) => {
     });
 
     progress.fetching(82, "fetching-cover");
-    const [coverBytes, tagLib] = await Promise.all([
+    const [coverBytes, tagWriter] = await Promise.all([
       coverUrl
         ? fetchBinary(fetch, coverUrl, abortController.signal).catch((coverError) => {
             if (isAbortError(coverError)) {
@@ -448,53 +461,17 @@ export const GET: RequestHandler = async ({ params, fetch, request, url }) => {
             return null;
           })
         : Promise.resolve(null),
-      getTagLib()
+      writeTags ?? getTagLib().then(defaultTagWriter)
     ]);
 
     ensureNotAborted(abortController.signal);
     progress.tagging(88, "writing-metadata");
-    const taggedAudio = await tagLib
-      .edit(audioBytes, async (file) => {
-        const tag = file.tag();
-        tag.setTitle(music.title);
-
-        if (music.composer) {
-          tag.setArtist(music.composer);
-        }
-
-        if (music.arranger) {
-          file.setProperty("albumArtist", music.arranger);
-        } else if (music.composer) {
-          file.setProperty("albumArtist", music.composer);
-        }
-
-        tag.setAlbum(music.title);
-
-        if (music.lyricist) {
-          file.setProperty("lyrics", music.lyricist);
-        }
-
-        if (targetVocal.vocalType) {
-          tag.setComment(targetVocal.vocalType);
-        }
-
-        if (coverBytes) {
-          file.setPictures([
-            {
-              data: coverBytes,
-              mimeType: "image/webp",
-              type: "FrontCover",
-              description: music.title
-            } satisfies Picture
-          ]);
-        }
-
-        file.save();
-      })
-      .catch((routeError) => {
+    const taggedAudio = await tagWriter(audioBytes, music, targetVocal, coverBytes, format).catch(
+      (routeError) => {
         console.error("Failed to embed music metadata on the server.", routeError);
         return audioBytes;
-      });
+      }
+    );
 
     ensureNotAborted(abortController.signal);
     progress.finalizing(98, "finalizing");
@@ -533,4 +510,45 @@ export const GET: RequestHandler = async ({ params, fetch, request, url }) => {
     }
     request.signal.removeEventListener("abort", abortFromRequest);
   }
-};
+}
+
+const defaultTagWriter =
+  (tagLib: TagLib): MusicTagWriter =>
+  (audioBytes, music, targetVocal, coverBytes) =>
+    tagLib.edit(audioBytes, async (file) => {
+      const tag = file.tag();
+      tag.setTitle(music.title);
+
+      if (music.composer) {
+        tag.setArtist(music.composer);
+      }
+
+      if (music.arranger) {
+        file.setProperty("albumArtist", music.arranger);
+      } else if (music.composer) {
+        file.setProperty("albumArtist", music.composer);
+      }
+
+      tag.setAlbum(music.title);
+
+      if (music.lyricist) {
+        file.setProperty("lyrics", music.lyricist);
+      }
+
+      if (targetVocal.vocalType) {
+        tag.setComment(targetVocal.vocalType);
+      }
+
+      if (coverBytes) {
+        file.setPictures([
+          {
+            data: coverBytes,
+            mimeType: "image/webp",
+            type: "FrontCover",
+            description: music.title
+          } satisfies Picture
+        ]);
+      }
+
+      file.save();
+    });

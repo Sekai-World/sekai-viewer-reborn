@@ -1,7 +1,8 @@
 // With `trim=1` the long version's leading `fillerSec` is cut from the tagged MP3 or WAV ("Skip
 // beginning silence"); FLAC is sent whole, as the page says.
 import { getMusicsByRegionByIdDetail } from "@platform/sekai-master-api-sdk";
-import { GET as rebornGet } from "#content/routes/music/[region]/[id]/download/+server.js";
+import { _downloadMusic } from "#content/routes/music/[region]/[id]/download/+server.js";
+import { writeMusicTags } from "#classic/server/music-tags.js";
 import { normalizeRegion } from "#content/lib/i18n/region.js";
 import { getMasterApiBaseUrl } from "#content/lib/server/config.js";
 import { parseMusicDetail } from "#content/lib/server/music-detail.js";
@@ -25,7 +26,7 @@ const fetchFillerSec = async (region: string, musicId: string, url: URL): Promis
 
 export const GET: RequestHandler = async (event) => {
   const { url, params } = event;
-  const format = url.searchParams.get("format") ?? "";
+  const format = (url.searchParams.get("format") ?? "mp3").trim().toLowerCase();
   const wantsTrim =
     url.searchParams.get("trim") === "1" &&
     url.searchParams.get("mode") !== "short" &&
@@ -33,8 +34,9 @@ export const GET: RequestHandler = async (event) => {
   // Reborn's handler does not read `trim`; the master API's music detail is cached by URL, so
   // the second read for the filler length costs little.
   const fillerSec = wantsTrim ? fetchFillerSec(params.region, params.id, url) : null;
-  const response = await (rebornGet as unknown as (event: unknown) => Promise<Response>)(
-    toRebornEvent(event)
+  const response = await _downloadMusic(
+    toRebornEvent(event),
+    format === "wav" ? undefined : writeMusicTags
   );
   const seconds = (await fillerSec) ?? 0;
   if (!response.ok || seconds <= 0) return response;
