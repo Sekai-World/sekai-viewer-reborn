@@ -340,6 +340,18 @@ function selectVocal(vocals: MusicDetail["vocals"], vocalId: string) {
     : vocals.find((v) => v.assetBundleName?.trim());
 }
 
+function downloadFilename(
+  musicId: string,
+  vocalType: string | null,
+  mode: "short" | "long",
+  region: SupportedRegion,
+  format: string
+) {
+  const vocalSuffix = vocalType ? `-${vocalType.replace(/\s+/g, "-")}` : "";
+  const modeSuffix = mode === "short" ? "-short" : "";
+  return sanitizeFilename(`${musicId}${vocalSuffix}${modeSuffix}-${region}.${format}`);
+}
+
 export const GET: RequestHandler = (event) => _downloadMusic(event);
 
 export async function _downloadMusic(
@@ -471,11 +483,7 @@ export async function _downloadMusic(
     ensureNotAborted(abortController.signal);
     progress.finalizing(98, "finalizing");
 
-    const vocalSuffix = targetVocal.vocalType
-      ? `-${targetVocal.vocalType.replace(/\s+/g, "-")}`
-      : "";
-    const modeSuffix = previewMode === "short" ? "-short" : "";
-    const fileName = sanitizeFilename(`${music.id}${vocalSuffix}${modeSuffix}-${region}.${format}`);
+    const fileName = downloadFilename(music.id, targetVocal.vocalType, previewMode, region, format);
     const body = Uint8Array.from(taggedAudio);
 
     progress.done("ready");
