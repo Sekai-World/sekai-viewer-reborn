@@ -1,5 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { configureSyntheticAdEnvironment } from "./fixtures.js";
+import { auxiliaryResource, configureSyntheticAdEnvironment } from "./fixtures.js";
+
+describe("auxiliary browser traffic", () => {
+  const image = "https://seaweedfs-s3-test.tailb18840.ts.net/image.webp";
+  const dictionary = "https://i18n-json.sekai.best/en/card.json";
+
+  it("only admits Test images and local dictionary fallback", () => {
+    expect(auxiliaryResource(new URL(image), "GET", "image")).toBe("test-image");
+    expect(auxiliaryResource(new URL(dictionary), "GET", "fetch")).toBe("dictionary-fallback");
+    for (const value of [image, dictionary]) {
+      expect(auxiliaryResource(new URL(value), "GET", "script")).toBeNull();
+      for (const type of ["image", "fetch"]) {
+        expect(auxiliaryResource(new URL(value), "POST", type)).toBeNull();
+        expect(
+          auxiliaryResource(new URL(value.replace("https:", "http:")), "GET", type)
+        ).toBeNull();
+        expect(auxiliaryResource(new URL(value.replace("//", "//user@")), "GET", type)).toBeNull();
+        expect(
+          auxiliaryResource(
+            new URL(value.replace("/image", ".invalid/image").replace("/en/", ".invalid/en/")),
+            "GET",
+            type
+          )
+        ).toBeNull();
+      }
+    }
+  });
+});
 
 const classicHtml = (
   ads = `

@@ -193,6 +193,13 @@ test("[AC-P0-002] Both sites serve real list/detail components with synthetic ad
     gacha: "/gachas/jp",
     live: "/virtual-lives/jp"
   } as const;
+  const neoCategory = {
+    card: "cards",
+    event: "events",
+    music: "songs",
+    gacha: "gacha",
+    live: "live"
+  } as const;
 
   try {
     for (const site of ["classic", "neo"] as const) {
@@ -201,7 +208,9 @@ test("[AC-P0-002] Both sites serve real list/detail components with synthetic ad
 
       if (site === "neo") {
         const requestCount = session.network.syntheticAdRequests(acceptance.neo.origin);
-        const library = await session.page.goto(siteUrl(acceptance, "neo", "/library"));
+        const library = await session.page.goto(
+          siteUrl(acceptance, "neo", "/library?cat=cards&region=jp")
+        );
         expect(library?.status()).toBe(200);
         const listUnit = session.page.locator("ins.adsbygoogle");
         await expect(listUnit).toHaveCount(1);
@@ -216,16 +225,27 @@ test("[AC-P0-002] Both sites serve real list/detail components with synthetic ad
       }
 
       for (const family of ["card", "event", "music", "gacha", "live"] as const) {
-        const listing = await session.page.goto(siteUrl(acceptance, site, listByFamily[family]));
+        const listPath =
+          site === "classic"
+            ? listByFamily[family]
+            : `/library?cat=${neoCategory[family]}&region=jp`;
+        const listing = await session.page.goto(siteUrl(acceptance, site, listPath));
         expect(listing?.status()).toBe(200);
+        await expect.poll(() => getDetailPath(session.page, site, family)).not.toBeNull();
         const detailPath = await getDetailPath(session.page, site, family);
-        expect(detailPath).not.toBeNull();
         if (detailPath === null) throw new Error("A required Test detail fixture is unavailable");
 
+        const requestCount = session.network.syntheticAdRequests(acceptance[site].origin);
         const detail = await session.page.goto(siteUrl(acceptance, site, detailPath));
         expect(detail?.status()).toBe(200);
-        const requestCount = session.network.syntheticAdRequests(acceptance[site].origin);
         const synthetic = session.page.locator("ins.adsbygoogle");
+        // VirtualLiveView has no Neo ad slot. Classic still requires a detail banner.
+        if (site === "neo" && family === "live") {
+          await expect(session.page.locator("main")).toBeVisible();
+          await assertDeploymentAdsDisabled(session.page);
+          expect(session.network.syntheticAdRequests(acceptance.neo.origin)).toBe(requestCount);
+          continue;
+        }
         await expect(synthetic).toHaveCount(1);
         await expect(synthetic).toHaveAttribute("data-ad-client", SYNTHETIC_AD_CLIENT);
         await expect(synthetic).toHaveAttribute(
