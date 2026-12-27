@@ -321,6 +321,25 @@ type MusicTagWriter = (
   format: string
 ) => Promise<Uint8Array>;
 
+function parseAvailableRegions(
+  { data, error }: { data: unknown; error?: unknown },
+  fallback: SupportedRegion
+): SupportedRegion[] {
+  if (error) return [fallback];
+  const regions = data && typeof data === "object" && "regions" in data ? data.regions : data;
+  if (!Array.isArray(regions)) return [fallback];
+  return regions.filter(
+    (region: unknown): region is SupportedRegion =>
+      typeof region === "string" && supportedRegions.includes(region as SupportedRegion)
+  );
+}
+
+function selectVocal(vocals: MusicDetail["vocals"], vocalId: string) {
+  return vocalId
+    ? vocals.find((v) => v.id === vocalId)
+    : vocals.find((v) => v.assetBundleName?.trim());
+}
+
 export const GET: RequestHandler = (event) => _downloadMusic(event);
 
 export async function _downloadMusic(
@@ -375,10 +394,7 @@ export async function _downloadMusic(
       throw error(404, "Music not found.");
     }
 
-    // Find the vocal to download
-    const targetVocal = vocalId
-      ? music.vocals.find((v) => v.id === vocalId)
-      : music.vocals.find((v) => v.assetBundleName && v.assetBundleName.trim().length > 0);
+    const targetVocal = selectVocal(music.vocals, vocalId);
 
     if (!targetVocal?.assetBundleName) {
       throw error(404, "No vocal track available for download.");
@@ -391,28 +407,7 @@ export async function _downloadMusic(
       path: { id: musicId }
     });
 
-    const availabilityData: unknown = availabilityResponse.data;
-    let availabilityRegions: unknown[] | null = null;
-    if (Array.isArray(availabilityData)) {
-      availabilityRegions = availabilityData as unknown[];
-    } else if (
-      availabilityData !== null &&
-      typeof availabilityData === "object" &&
-      "regions" in availabilityData &&
-      Array.isArray(availabilityData.regions)
-    ) {
-      availabilityRegions = availabilityData.regions as unknown[];
-    }
-
-    let availableRegions: SupportedRegion[];
-    if (availabilityResponse.error || availabilityRegions === null) {
-      availableRegions = [region];
-    } else {
-      availableRegions = availabilityRegions.filter(
-        (r): r is SupportedRegion =>
-          typeof r === "string" && supportedRegions.includes(r as SupportedRegion)
-      );
-    }
+    const availableRegions = parseAvailableRegions(availabilityResponse, region);
 
     const assetServer = getMusicAssetServer(region, availableRegions);
 
@@ -515,7 +510,7 @@ export async function _downloadMusic(
 const defaultTagWriter =
   (tagLib: TagLib): MusicTagWriter =>
   (audioBytes, music, targetVocal, coverBytes) =>
-    tagLib.edit(audioBytes, async (file) => {
+    tagLib.edit(audioBytes, (file) => {
       const tag = file.tag();
       tag.setTitle(music.title);
 
