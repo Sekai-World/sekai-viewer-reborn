@@ -54,14 +54,23 @@ const openSignedInClassicHome = async (page: Page, acceptance: ReturnType<typeof
   const stored = () => page.evaluate(() => Boolean(localStorage.getItem("classic_auth")));
   expect(await stored()).toBe(true);
   const endpoint = `${acceptance.oidcIssuer.href}/protocol/openid-connect/token`;
-  const [home, refresh] = await Promise.all([
-    page.goto(siteUrl(acceptance, "classic", "/")),
-    page.waitForResponse(
-      (response) => response.url() === endpoint && response.request().method() === "POST",
-      { timeout: 20_000 }
-    )
-  ]);
+  const requested = page
+    .waitForRequest((request) => request.url() === endpoint && request.method() === "POST", {
+      timeout: 20_000
+    })
+    .catch(() => null);
+  const home = await page.goto(siteUrl(acceptance, "classic", "/"));
   expect(home?.status()).toBe(200);
+  expect(await stored()).toBe(true);
+  const request = await requested;
+  if (!request) throw new Error("Classic did not initiate session recovery");
+  const refresh = await request.response();
+  if (!refresh) {
+    const reason = request.failure()?.errorText;
+    if (reason === "net::ERR_ABORTED") throw new Error("Classic cancelled session recovery");
+    if (reason === "net::ERR_FAILED") throw new Error("Browser rejected session recovery");
+    throw new Error("Classic session recovery transport failed");
+  }
   expect(refresh.status()).toBe(200);
   expect(await stored()).toBe(true);
 };
