@@ -20,6 +20,7 @@
 </script>
 
 <script lang="ts">
+  import TabProgress from "#lib/components/content/TabProgress.svelte";
   import RowList from "#lib/components/content/RowList.svelte";
   // Me › Clears: each difficulty's AP, FC and Clear share of the region's songs, then the songs
   // of the chosen difficulty with their marks, tapped to change (DESIGN.md › Local data).
@@ -94,6 +95,7 @@
     text().t(difficultyLabelKeys[value].labelKey);
 </script>
 
+<TabProgress loading={!failed && songs === null} />
 <div class="flex flex-col gap-4">
   {#if failed}
     <p class="py-6 text-center text-sm text-muted">{text().t("layer.failed")}</p>

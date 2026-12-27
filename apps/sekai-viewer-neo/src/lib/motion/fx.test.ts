@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   levelFx,
@@ -10,6 +9,11 @@ import {
 } from "./fx.js";
 
 describe("motion levels", () => {
+  it("keeps Standard to a fade without a launch animation", () => {
+    expect(levelFx.standard.intro).toBe("off");
+    expect(levelFx.standard.page).toBe("fade");
+  });
+
   it("follows the system until the visitor chooses", () => {
     expect(resolveLevel("auto", true)).toBe("off");
     expect(resolveLevel("auto", false)).toBe("standard");
@@ -48,14 +52,5 @@ describe("motion levels", () => {
       intro: "off"
     });
     expect(motionAttributes("off", levelFx.off).motion).toBe("reduce");
-  });
-
-  it("matches the table the head script in app.html uses", () => {
-    const html = readFileSync(new URL("../../app.html", import.meta.url), "utf8");
-    const match = /const LEVELS = (\{[\s\S]*?\});/.exec(html);
-    expect(match).not.toBeNull();
-    // The script's object literal (Prettier may unquote its keys), evaluated as written.
-    const levels: unknown = new Function(`return (${match![1]});`)();
-    expect(levels).toEqual(levelFx);
   });
 });

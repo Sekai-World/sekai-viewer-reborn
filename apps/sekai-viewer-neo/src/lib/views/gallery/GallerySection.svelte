@@ -2,6 +2,7 @@
   // A card's, event's or gacha's images as a grid of tiles; a tile opens the image viewer. An
   // image that fails to load (many are missing for some items) drops its tile.
   import type { GalleryImage } from "@platform/sekai-domain";
+  import QueuedImage from "#lib/components/content/QueuedImage.svelte";
   import Section from "#lib/components/content/Section.svelte";
   import { useText } from "#lib/i18n/context.js";
   import { openGallery } from "#lib/layers/controller.js";
@@ -61,11 +62,9 @@
             <span
               class="lanes relative block aspect-video w-full overflow-hidden border border-line bg-bg group-hover:border-hi"
             >
-              <img
+              <QueuedImage
                 src={image.sources[attempts[image.key] ?? 0]}
                 alt=""
-                loading="lazy"
-                decoding="async"
                 class="absolute inset-0 size-full object-contain"
                 onerror={() => (attempts[image.key] = (attempts[image.key] ?? 0) + 1)}
               />

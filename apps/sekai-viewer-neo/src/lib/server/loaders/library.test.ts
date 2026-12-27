@@ -1,3 +1,4 @@
+import { parsePictureUrl } from "@platform/image-composer";
 import type { MasterApi, Query } from "@platform/sekai-domain";
 import { describe, expect, it } from "vitest";
 import type { LibraryCategory, LibraryQuery } from "#lib/views/library/library-query.js";
@@ -183,6 +184,77 @@ describe("fetchAllSongs", () => {
       ["musics/kr/list", 1, 100],
       ["musics/kr/list", 2, 100]
     ]);
+  });
+});
+
+describe("title pictures", () => {
+  it("builds main-slot previews from the same list request and keeps incomplete records", async () => {
+    const level = { level: 1, description: "Clear 5 songs" };
+    const base = { honorRarity: "low", levels: [level] };
+    const { api, calls } = fakeApi({
+      items: [
+        { ...base, id: 1, group: { id: 1, honorType: "character" }, assetbundleName: "honor_0001" },
+        {
+          ...base,
+          id: 183,
+          group: { honorType: "event", backgroundAssetbundleName: "honor_0182" },
+          assetbundleName: "honor_0183"
+        },
+        { ...base, id: 230, group: { honorType: "event" }, assetbundleName: "honor_0230" },
+        {
+          ...base,
+          id: 6810,
+          group: {
+            honorType: "birthday",
+            backgroundAssetbundleName: "honor_bg_birthday_01_01",
+            frameName: "honor_frame_birthday_01_01"
+          }
+        },
+        {
+          ...base,
+          id: 6978,
+          group: { honorType: "rank_match", backgroundAssetbundleName: "season_2025_autumn" },
+          assetbundleName: "common/tier_25"
+        },
+        {
+          id: 3009,
+          honorMissionType: "easy_full_combo",
+          levels: [{ ...level, honorRarity: "low", assetbundleName: "honor_3009_100" }]
+        },
+        { id: 9, name: "Missing" }
+      ]
+    });
+    const page = await fetchLibraryPage(api, "jp", libraryQuery("honors"));
+    expect(calls).toHaveLength(1);
+    if (page.cat !== "honors") throw new Error("Expected titles");
+    const specs = page.items.map(({ picture }) => {
+      if (!picture) return null;
+      const url = new URL(picture, "https://neo.test");
+      const parsed = parsePictureUrl(url.pathname.slice("/img/".length), url.search);
+      if (!parsed.ok) throw new Error(parsed.reason);
+      return parsed.spec;
+    });
+    expect(specs).toMatchObject([
+      {
+        kind: "honor-regular",
+        region: "jp",
+        slot: "main",
+        styled: true,
+        word: "honor_word_01_01_01",
+        level: 1
+      },
+      { kind: "honor-event", body: "honor_0182", rank: "honor_0183" },
+      { kind: "honor-regular", body: "honor_0230" },
+      {
+        kind: "honor-birthday",
+        body: "honor_bg_birthday_01_01",
+        frame: "honor_frame_birthday_01_01"
+      },
+      { kind: "honor-rank-match", body: "season_2025_autumn", tier: "common/tier_25" },
+      { kind: "honor-live-master", body: "honor_3009_100", clearCount: 5 },
+      null
+    ]);
+    expect(page.items.at(-1)?.name).toBe("Missing");
   });
 });
 

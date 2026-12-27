@@ -35,6 +35,7 @@ import {
 
 const systemDark = new MediaQuery("prefers-color-scheme: dark", false);
 const systemReduce = new MediaQuery("prefers-reduced-motion: reduce", false);
+const desktop = new MediaQuery("min-width: 64rem", false);
 
 const THEME_STYLE_ID = "neo-theme";
 
@@ -54,6 +55,7 @@ class PrefsState {
 
   dark = $derived(resolveDark(this.current.themeMode, systemDark.current));
   level: MotionLevel = $derived(resolveLevel(this.current.motion, systemReduce.current));
+  desktopStandard = $derived(this.level === "standard" && desktop.current);
   fx: MotionFx = $derived(resolveFx(this.level, this.current.customFx));
   reducedMotion = $derived(this.level === "off");
   /** How much longer every animation takes (settings › Animation speed). */
@@ -130,6 +132,7 @@ class PrefsState {
     const css = paletteCss(this.palette);
     const attributes = motionAttributes(this.level, this.fx);
     root.dataset.motion = attributes.motion;
+    root.toggleAttribute("data-desktop-standard", this.desktopStandard);
     root.dataset.fx = attributes.fx;
     root.dataset.page = attributes.page;
     root.dataset.intro = attributes.intro;

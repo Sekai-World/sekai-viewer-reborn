@@ -4,6 +4,8 @@
   import { useText } from "#lib/i18n/context.js";
   import { prefs } from "#lib/prefs/prefs.svelte.js";
   import SettingsLayer from "#lib/components/SettingsLayer.svelte";
+  import LayoutEditor from "#lib/components/LayoutEditor.svelte";
+  import PinLayer from "#lib/components/PinLayer.svelte";
   import ShortcutsLayer from "#lib/components/ShortcutsLayer.svelte";
   import ImportLayer from "#lib/views/me/ImportLayer.svelte";
   import OshiPickerLayer from "#lib/views/me/OshiPickerLayer.svelte";
@@ -17,7 +19,7 @@
   import ContentLayer from "./ContentLayer.svelte";
   import LayerFrame from "./LayerFrame.svelte";
   import { closeLayersTo, closeTopLayer } from "./controller.js";
-  import { layerRegistry, layerTitleKey, type LayerEntry } from "./layers.js";
+  import { layerRegistry, layersAreModal, layerTitleKey, type LayerEntry } from "./layers.js";
 
   let { stack, pageLabel }: { stack: readonly LayerEntry[]; pageLabel: string } = $props();
 
@@ -36,14 +38,7 @@
     ...stack.slice(0, index).map((entry, depth) => ({ label: titleOf(entry), depth: depth + 1 }))
   ];
 
-  // A scrim dims everything under the top layer when it is a sheet, the gallery viewer or on a
-  // phone; a desktop full layer sits in the content area and leaves the header and the
-  // navigation in view. The scrim sits between the top layer and the ones below (layers take
-  // odd z-indexes).
-  const scrim = $derived(
-    stack.length > 0 &&
-      (!desktop || stack.some((entry) => layerRegistry[entry.id].presentation !== "full"))
-  );
+  const scrim = $derived(layersAreModal(stack, desktop));
 
   const onkeydown = (event: KeyboardEvent): void => {
     if (event.key !== "Escape" || stack.length === 0 || event.isComposing) return;
@@ -60,7 +55,8 @@
   let closedAt = -Infinity;
   let depth = 0;
   $effect(() => {
-    if (stack.length < depth) closedAt = performance.now();
+    if (desktop) closedAt = -Infinity;
+    else if (stack.length < depth) closedAt = performance.now();
     depth = stack.length;
   });
   const onclickCapture = (event: MouseEvent): void => {
@@ -71,6 +67,7 @@
     event.stopPropagation();
   };
   $effect(() => {
+    if (desktop) return;
     window.addEventListener("click", onclickCapture, { capture: true });
     return () => window.removeEventListener("click", onclickCapture, { capture: true });
   });
@@ -112,6 +109,7 @@
   {:else}
     <LayerFrame
       presentation={meta.presentation}
+      wide={entry.href !== undefined || entry.id === "news"}
       title={titleOf(entry)}
       crumbs={crumbsFor(index)}
       depth={index}
@@ -127,6 +125,10 @@
         <ContentLayer {entry} onloading={(loading) => (loadingByKey[entry.key] = loading)} />
       {:else if entry.id === "settings"}
         <SettingsLayer />
+      {:else if entry.id === "personalize"}
+        <LayoutEditor navigation={stack[index - 1]?.id === "pin"} />
+      {:else if entry.id === "pin"}
+        <PinLayer />
       {:else if entry.id === "shortcuts"}
         <ShortcutsLayer />
       {:else if entry.id === "import"}

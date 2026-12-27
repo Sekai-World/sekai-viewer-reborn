@@ -7,6 +7,8 @@
   import Chip from "#lib/components/content/Chip.svelte";
   import Section from "#lib/components/content/Section.svelte";
   import Tabs from "#lib/components/content/Tabs.svelte";
+  import TabProgress from "#lib/components/content/TabProgress.svelte";
+  import { pendingUrl } from "#lib/pending-url.svelte.js";
   import { useText } from "#lib/i18n/context.js";
   import { local } from "#lib/local/local-store.svelte.js";
   import { pageUrl } from "#lib/layers/controller.js";
@@ -67,11 +69,13 @@
   const shownTabs: readonly Tab[] = $derived(
     desktop.current ? tabs.filter((tab) => tab !== "compare") : tabs
   );
-  const tab = $derived.by((): Tab => {
-    const value = pageUrl().searchParams.get("tab");
+  const tabOf = (url: URL): Tab => {
+    const value = url.searchParams.get("tab");
     const chosen = isTab(value) ? value : "favorites";
     return shownTabs.includes(chosen) ? chosen : "favorites";
-  });
+  };
+  const tab = $derived(tabOf(pageUrl()));
+  const shownTab = $derived(tabOf(pendingUrl("/me") ?? pageUrl()));
   const setTab = (value: Tab): void =>
     navigate(withParam(pageUrl(), "tab", value === "favorites" ? null : value), {
       replace: true,
@@ -114,14 +118,20 @@
         label={text().t("nav.me")}
         idPrefix="me-tab"
         tabs={shownTabs.map((value) => ({ value, label: text().t(tabLabels[value].labelKey) }))}
-        value={tab}
+        value={shownTab}
         onchange={setTab}
       />
-      <div role="tabpanel" aria-labelledby="me-tab-{tab}" class="min-w-0">
+      <div
+        role="tabpanel"
+        aria-labelledby="me-tab-{tab}"
+        class="relative min-w-0"
+        data-results={shownTab !== tab || undefined}
+      >
         {#key data.region}
           {#if tab === "favorites"}
             <FavoritesTab region={data.region} byId={index.byId} {loading} />
           {:else if tab === "owned"}
+            <TabProgress loading={loading && account.data.owned.length > 0} />
             <OwnedTab region={data.region} byId={index.byId} {loading} failed={index.failed} />
           {:else if tab === "wishlist"}
             <WishlistTab region={data.region} byId={index.byId} {loading} />

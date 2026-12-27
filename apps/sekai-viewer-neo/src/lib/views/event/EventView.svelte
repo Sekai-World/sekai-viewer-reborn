@@ -9,6 +9,7 @@
   import Hero from "#lib/components/content/Hero.svelte";
   import OnAir from "#lib/components/content/OnAir.svelte";
   import Tabs from "#lib/components/content/Tabs.svelte";
+  import TabProgress from "#lib/components/content/TabProgress.svelte";
   import { eventTypeName, unitName } from "#lib/content-labels.js";
   import { assets } from "#lib/data/assets.js";
   import { formatDate, remaining } from "#lib/format.js";
@@ -160,7 +161,8 @@
     onchange={setTab}
   />
 
-  <div role="tabpanel" aria-labelledby="event-tab-{tab}" class="flex flex-col gap-5">
+  <div role="tabpanel" aria-labelledby="event-tab-{tab}" class="relative flex flex-col gap-5">
+    <TabProgress loading={tab === "bonus" && ownedLoading} />
     {#if tab === "overview"}
       <EventOverview {data} {now} {phase} {owned} {ownedLoading} {setTab} />
       <GallerySection title={event.name} images={gallery} />

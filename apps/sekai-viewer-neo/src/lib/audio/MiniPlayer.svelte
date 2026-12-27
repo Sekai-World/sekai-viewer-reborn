@@ -6,6 +6,7 @@
   import playIcon from "@iconify-icons/mdi/play";
   import skipNext from "@iconify-icons/mdi/skip-next";
   import Icon from "#lib/components/Icon.svelte";
+  import { nearImage } from "#lib/components/content/near-image.js";
   import { useText } from "#lib/i18n/context.js";
   import { currentLayers, pageUrl } from "#lib/layers/controller.js";
   import LayerLink from "#lib/views/LayerLink.svelte";
@@ -57,7 +58,7 @@
         <span class="lanes size-9 shrink-0 overflow-hidden border border-line bg-bg">
           {#if track.artwork && failedArt !== track.artwork}
             <img
-              src={track.artwork}
+              use:nearImage={track.artwork}
               alt=""
               class="size-full object-cover"
               onerror={() => (failedArt = track.artwork)}

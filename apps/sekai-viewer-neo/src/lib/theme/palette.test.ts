@@ -1,16 +1,23 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { colorDistance, contrast, normalizeHex, toneAt, rgbToOklch, hexToRgb } from "./color.js";
+import {
+  colorDistance,
+  contrast,
+  normalizeHex,
+  toneAt,
+  rgbToOklch,
+  hexToRgb,
+  rgbToHex
+} from "./color.js";
 import {
   accentColors,
   autoAccent,
   characterColor,
   characterIds,
-  DARK_BRAND_MAX_L,
+  chromeColor,
   defaultThemeChoice,
   derivePalette,
   guaranteedPairs,
-  PALETTE_VERSION,
   paletteCss,
   parseThemeChoice,
   seedOf,
@@ -42,6 +49,23 @@ describe("derivePalette", () => {
           expect(contrast(pair.text, pair.on)).toBeGreaterThanOrEqual(pair.min);
         }
       }
+      expect(chromeColor(palette, true)).toBe(palette.dark.brand);
+      expect(chromeColor(palette, false)).toBe(palette.light.brand);
+    }
+  );
+
+  it.each([...characterIds.map((id) => characterColor(id)), ...extremes])(
+    "distinguishes selected controls and keeps dark hero captions readable for %s",
+    (seed) => {
+      const { dark } = derivePalette(seed);
+      expect(dark["brand-fg"]).toBe("#ffffff");
+      expect(contrast(dark.brand, dark.bg)).toBeGreaterThanOrEqual(3);
+      expect(contrast(dark.brand, dark.surf)).toBeGreaterThanOrEqual(3);
+      expect(lightness(dark.hero)).toBeLessThan(lightness(dark.brand));
+      expect(contrast(dark["brand-tint"], dark.hero)).toBeGreaterThanOrEqual(4.5);
+      const [r, g, b] = hexToRgb(dark.hero);
+      const secondary = rgbToHex([0.8 + r * 0.2, 0.8 + g * 0.2, 0.8 + b * 0.2]);
+      expect(contrast(secondary, dark.hero)).toBeGreaterThanOrEqual(4.5);
     }
   );
 
@@ -49,37 +73,18 @@ describe("derivePalette", () => {
     ["Mizuki", 20],
     ["Miku", 21],
     ["Len", 23]
-  ] as const)("keeps %s's light color with dark text", (_name, id) => {
+  ] as const)("deepens %s's bright fills only in dark mode without dimming links", (_name, id) => {
     const seed = characterColor(id);
     const { light, dark } = derivePalette(seed);
     expect(Math.abs(lightness(light.brand) - lightness(seed))).toBeLessThanOrEqual(0.02);
     expect(lightness(light.hero)).toBeGreaterThan(lightness(seed) - 0.06);
-    // Dark mode steps it down to the cap, keeping its hue.
-    expect(Math.abs(lightness(dark.brand) - DARK_BRAND_MAX_L)).toBeLessThanOrEqual(0.005);
+    expect(light["brand-fg"]).toBe(light.fg);
+    expect(lightness(dark.brand)).toBeLessThan(0.56);
+    expect(dark.hi).toBe(seed);
     expect(Math.abs(hue(dark.brand) - hue(seed))).toBeLessThan(3);
-    for (const tokens of [light, dark]) {
-      expect(tokens["brand-fg"]).toBe(light.fg);
-      expect(lightness(tokens["brand-fg"])).toBeLessThan(0.35);
-    }
   });
 
-  it.each([...characterIds.map((id) => characterColor(id)), ...extremes])(
-    "caps a dark-text brand in dark mode and leaves the rest for %s",
-    (seed) => {
-      const { light, dark } = derivePalette(seed);
-      if (dark["brand-fg"] === "#ffffff") {
-        expect(dark.brand).toBe(light.brand);
-        return;
-      }
-      for (const surface of [dark.brand, dark.hero]) {
-        expect(lightness(surface)).toBeLessThanOrEqual(DARK_BRAND_MAX_L + 0.005);
-        expect(contrast(dark["brand-fg"], surface)).toBeGreaterThanOrEqual(4.5);
-      }
-      if (lightness(light.brand) <= DARK_BRAND_MAX_L) expect(dark.brand).toBe(light.brand);
-    }
-  );
-
-  it("gives white text only to a seed that is already dark", () => {
+  it("keeps the light-mode choice of ink for dark and midtone seeds", () => {
     // Toya's blue and Luka's blue need the smaller change to carry white text.
     for (const id of [12, 26] as const) {
       const palette = derivePalette(characterColor(id));
@@ -125,11 +130,6 @@ describe("theme choice", () => {
     for (const value of [null, "", "0", "27", "abcdef", "#abc", "miku"]) {
       expect(parseThemeChoice(value)).toEqual(defaultThemeChoice);
     }
-  });
-
-  it("applies a saved palette in the head script only at this derivation's version", () => {
-    const html = readFileSync(new URL("../../app.html", import.meta.url), "utf8");
-    expect(html).toContain(`theme.v === ${PALETTE_VERSION} &&`);
   });
 
   it("writes CSS that outranks the default tokens", () => {

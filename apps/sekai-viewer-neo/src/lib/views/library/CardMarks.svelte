@@ -3,11 +3,11 @@
   // toggles, filled when on. Owned opens the owned sheet (the copy to add, or remove / adjust);
   // the other two switch at once.
   import type { Region } from "@platform/sekai-domain";
-  import checkIcon from "@iconify-icons/mdi/check-decagram";
-  import checkOutlineIcon from "@iconify-icons/mdi/check-decagram-outline";
+  import ownedIcon from "@iconify-icons/mdi/book-check";
+  import ownedOutlineIcon from "@iconify-icons/mdi/book-check-outline";
+  import compareIcon from "@iconify-icons/mdi/compare-horizontal";
   import heartIcon from "@iconify-icons/mdi/heart";
   import heartOutlineIcon from "@iconify-icons/mdi/heart-outline";
-  import compareIcon from "@iconify-icons/mdi/scale-balance";
   import Icon from "#lib/components/Icon.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
   import { useText } from "#lib/i18n/context.js";
@@ -42,7 +42,7 @@
     label={label("card.owned")}
     title={text().t("card.owned")}
     onclick={() => openOwnCard(region, id)}
-    ><Icon icon={owned ? checkIcon : checkOutlineIcon} /></Chip
+    ><Icon icon={owned ? ownedIcon : ownedOutlineIcon} /></Chip
   >
   <Chip
     iconOnly

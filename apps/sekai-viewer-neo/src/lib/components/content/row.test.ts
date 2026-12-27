@@ -2,19 +2,19 @@ import { describe, expect, it } from "vitest";
 import { rowClass } from "./row.js";
 
 describe("rowClass", () => {
-  it("is a 56 px surface row by default, without the link hover", () => {
-    const c = rowClass().split(" ");
-    expect(c).toEqual(expect.arrayContaining(["flex", "min-h-14", "bg-surf", "px-3", "py-2"]));
-    expect(c).not.toContain("hover:text-hi");
-  });
-
-  it("maps md, lg and xl to 48, 56 and 64 px", () => {
-    expect(rowClass("md")).toContain("min-h-12");
-    expect(rowClass("lg")).toContain("min-h-14");
-    expect(rowClass("xl")).toContain("min-h-16");
+  it("defaults to the large row and preserves the three minimum heights", () => {
+    expect(rowClass()).toBe(rowClass("lg"));
+    for (const [size, height] of [
+      ["md", 12],
+      ["lg", 14],
+      ["xl", 16]
+    ] as const) {
+      expect(rowClass(size).split(" ")).toContain(`min-h-${height}`);
+    }
   });
 
   it("adds the hover color to a row that opens something", () => {
-    expect(rowClass("md", true).split(" ")).toContain("hover:text-hi");
+    expect(rowClass().split(" ")).not.toContain("hover:text-hi");
+    expect(rowClass("lg", true).split(" ")).toContain("hover:text-hi");
   });
 });

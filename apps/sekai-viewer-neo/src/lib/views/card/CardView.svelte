@@ -16,6 +16,8 @@
   import CardThumb from "#lib/components/content/CardThumb.svelte";
   import AttrIcon from "#lib/components/content/AttrIcon.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
+  import Button from "#lib/components/content/Button.svelte";
+  import { buttonClass } from "#lib/components/content/button.js";
   import UnitIcon from "#lib/components/content/UnitIcon.svelte";
   import Hero from "#lib/components/content/Hero.svelte";
   import Section from "#lib/components/content/Section.svelte";
@@ -37,6 +39,9 @@
   import LayerLink from "../LayerLink.svelte";
   import ContentRow from "../library/ContentRow.svelte";
   import GallerySection from "../gallery/GallerySection.svelte";
+  import CardArt from "./CardArt.svelte";
+  import DataDetails from "../DataDetails.svelte";
+  import { cardDetails } from "../detail-data.js";
   import CardStats from "./CardStats.svelte";
   import MyCard from "./MyCard.svelte";
   import EventRowView from "../library/EventRowView.svelte";
@@ -74,8 +79,7 @@
   const trained = $derived(
     onlyTrained || (trainable && view.url().searchParams.get("art") === "trained")
   );
-  // The landscape card composed on the server (`/img`): the share sheet's picture and the page's
-  // link preview, with the art shown here.
+  // The hero, share sheet and link preview use the same selected landscape card.
   const picture = $derived(composedLandscapeUrl(card, region, trained));
   const share = (): void =>
     openShare({
@@ -89,9 +93,6 @@
   const phrase = $derived(
     card.gachaPhrase && card.gachaPhrase.trim() !== "-" ? card.gachaPhrase.trim() : null
   );
-  // Links among the card's actions look like its chips (Chip, not pressed).
-  const action =
-    "chamfer press inline-flex min-h-9 shrink-0 items-center gap-1.5 bg-surf px-3 text-sm font-bold whitespace-nowrap text-fg ring-1 ring-line2 ring-inset hover:text-hi";
   // The skill's description at any of its levels: the visitor's copy's level for an owned card,
   // otherwise the top one, until another is picked.
   const skillTop = $derived(card.skill?.maxLevel ?? 1);
@@ -102,19 +103,7 @@
   const description = $derived(
     card.skill ? formatSkillDescription({ skill: card.skill, skillLevel }) : null
   );
-  // JP first, then the card's region: a card released only outside Japan has its art there.
-  const artSources = $derived(
-    [...new Set(["jp", region] as const)]
-      .map((server) => assets.cardFull(card.assetBundleName, trained, server))
-      .filter((url) => url !== null)
-  );
-  let artAttempt = $state(0);
-  $effect(() => {
-    void artSources;
-    artAttempt = 0;
-  });
-  const art = $derived(artSources[artAttempt] ?? null);
-  const artFailed = $derived(artAttempt >= artSources.length);
+  const gallery = $derived(cardGallery(assets, card, region));
 
   $effect(() => {
     local.viewed({
@@ -125,7 +114,12 @@
   });
 
   const storyKinds = ["first_part", "second_part"] as const;
-  const gallery = $derived(cardGallery(assets, card, region));
+  const stories = $derived(
+    storyKinds.flatMap((part) => {
+      const episode = data.episodes.find((item) => item.part === part);
+      return episode ? [{ part, id: episode.id }] : [];
+    })
+  );
 </script>
 
 <svelte:head>
@@ -140,78 +134,134 @@
 </svelte:head>
 
 <article class="flex flex-col gap-5 p-4 lg:p-5">
-  <Hero {color} class="-mx-4 -mt-4 border-x-0 border-t-0 lg:-mx-5 lg:-mt-5">
-    <div class="relative aspect-video w-full">
-      {#if art && !artFailed}
-        <img
-          src={art}
-          alt={text().t("card.artLabel")}
-          class="absolute inset-0 size-full object-cover"
-          onerror={() => (artAttempt += 1)}
-        />
-      {:else}
-        <div class="absolute inset-0 flex items-center justify-center">
-          <CardThumb {card} {trained} {region} class="w-28" />
-        </div>
-      {/if}
-    </div>
-  </Hero>
+  <div class="grid gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(19rem,2fr)] lg:items-center lg:gap-5">
+    <Hero {color} class="max-lg:-mx-4 max-lg:-mt-4 max-lg:border-x-0 max-lg:border-t-0">
+      <div class="relative aspect-video w-full">
+        <CardArt title={card.prefix} {gallery} {picture} {trained} {trainable}>
+          <div class="absolute inset-0 flex items-center justify-center">
+            <CardThumb {card} {trained} {region} class="w-28" />
+          </div>
+        </CardArt>
+      </div>
+    </Hero>
 
-  <header class="flex items-start gap-3">
-    <CardThumb
-      {card}
-      {trained}
-      {region}
-      class="w-16 shrink-0"
-      ring={local.isOshi(card.characterId ?? 0)}
-    />
-    <div class="flex min-w-0 flex-col gap-0.5">
-      <p class="truncate text-xs text-muted">
-        {name} ·
-        {#if unit}<UnitIcon {unit} size={14} decorative class="align-[-3px]" />{/if}
-        {unitName(text(), unit)} ·
-        <AttrIcon attr={card.attr} size={14} decorative class="align-[-3px]" />
-        {attrName(text(), card.attr)} · {rarityName(text(), card.rarity)}
-      </p>
-      {#if isUnreleased(card)}<NotOut class="self-start" />{/if}
-      <h2 class="text-xl/tight font-black">{card.prefix}</h2>
+    <header class="flex min-w-0 flex-col gap-3 wrap-anywhere">
+      <div class="flex items-center gap-3">
+        <CardThumb
+          {card}
+          {trained}
+          {region}
+          class="w-16 shrink-0"
+          ring={local.isOshi(card.characterId ?? 0)}
+        />
+        <div class="flex min-w-0 flex-col gap-0.5">
+          <p class="text-xs text-muted">
+            <AttrIcon attr={card.attr} size={14} decorative class="align-[-3px]" />
+            {attrName(text(), card.attr)} · {rarityName(text(), card.rarity)}
+          </p>
+          {#if isUnreleased(card)}<NotOut class="self-start" />{/if}
+          <h2 class="text-xl/tight font-black lg:text-2xl/tight">{card.prefix}</h2>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-x-4 text-sm font-bold text-hi">
+        {#if card.characterId}
+          <a
+            href={`/characters?c=${card.characterId}`}
+            class="inline-flex min-h-10 items-center gap-1 hover:underline"
+            >{name} <span aria-hidden="true">›</span></a
+          >
+        {:else}{name}{/if}
+        {#if unit}
+          <LayerLink
+            href={`/unit/${region}/${unit}`}
+            class="inline-flex min-h-10 items-center gap-1.5 hover:underline"
+          >
+            <UnitIcon {unit} size={18} decorative />{unitName(text(), unit)}
+            <span aria-hidden="true">›</span>
+          </LayerLink>
+        {/if}
+      </div>
       {#if phrase}
         <!-- What the card says when it is pulled, in the server's language. -->
         <blockquote class="mt-1 border-l-2 pl-2 text-sm text-soft" style:border-color={color}>
           {phrase}
         </blockquote>
       {/if}
-    </div>
-  </header>
+      {#if trainable}
+        <Segmented
+          label={text().t("card.artLabel")}
+          options={[
+            { value: "untrained", label: text().t("card.untrained") },
+            { value: "trained", label: text().t("card.trained") }
+          ]}
+          value={trained ? "trained" : "untrained"}
+          onchange={(value) =>
+            view.setUrl(withParam(view.url(), "art", value === "trained" ? "trained" : null))}
+        />
+      {/if}
 
-  {#if trainable}
-    <Segmented
-      label={text().t("card.artLabel")}
-      options={[
-        { value: "untrained", label: text().t("card.untrained") },
-        { value: "trained", label: text().t("card.trained") }
-      ]}
-      value={trained ? "trained" : "untrained"}
-      onchange={(value) =>
-        view.setUrl(withParam(view.url(), "art", value === "trained" ? "trained" : null))}
-    />
-  {/if}
+      <div class="flex flex-wrap gap-2">
+        <Button size="sm" onclick={share}>{text().t("card.share")}</Button>
+        {#if card.characterId}
+          <Button size="sm" href={`/characters?c=${card.characterId}&tab=cards`} class="max-w-full">
+            {text().f("card.characterCards", { name })} <span aria-hidden="true">›</span>
+          </Button>
+        {/if}
+      </div>
+    </header>
+  </div>
 
-  <!-- Power and debut are as wide as their figures; the skill takes the rest and wraps. -->
-  <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-2">
+  <DataDetails model={cardDetails(data, trained)} />
+
+  <!-- Give the skill its own row on narrow screens. -->
+  <div class="grid grid-cols-2 gap-2 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
     <StatTile
       label={text().t("card.power")}
       value={formatNumber(data.max?.total, text().locale)}
       icon={assets.totalPower()}
     />
-    <StatTile
-      label={text().t("card.skill")}
-      value={skillName(text(), card.skill?.kind)}
-      icon={skillIcon(card.skill?.kind)}
-      mono={false}
-    />
+    <div class="max-sm:order-last max-sm:col-span-full sm:contents">
+      <StatTile
+        label={text().t("card.skill")}
+        value={skillName(text(), card.skill?.kind)}
+        icon={skillIcon(card.skill?.kind)}
+        mono={false}
+      />
+    </div>
     <StatTile label={text().t("card.debut")} value={formatDate(card.releaseAt, text().locale)} />
   </div>
+
+  {#if card.skill}
+    <Section title={card.skill.name ?? text().t("card.skill")} wrap>
+      {#if skillTop > 1}
+        <div class="w-56 max-w-full shrink-0">
+          <Segmented
+            label={text().t("card.skillLevel")}
+            mono
+            options={Array.from({ length: skillTop }, (_, index) => ({
+              value: String(index + 1),
+              label: text().f("card.levelShort", { level: index + 1 })
+            }))}
+            value={String(skillLevel)}
+            onchange={(value) => (pickedSkillLevel = Number(value))}
+          />
+        </div>
+      {/if}
+      <p class="text-sm whitespace-pre-line">{description ?? "—"}</p>
+    </Section>
+  {/if}
+
+  {#if stories.length > 0}
+    <Section title={text().t("card.watch")}>
+      <div class="flex flex-wrap gap-2">
+        {#each stories as { part, id } (part)}
+          <LayerLink href={`/story/${region}/card/${id}`} class={buttonClass("secondary", "sm")}
+            >▶ {text().t(`card.story.${part}`)}</LayerLink
+          >
+        {/each}
+      </div>
+    </Section>
+  {/if}
 
   <CardStats
     {card}
@@ -221,41 +271,6 @@
     trainingBonus={data.trainingBonus}
     masterRankBonuses={data.masterRankBonuses}
   />
-
-  {#if card.skill}
-    <Section title={card.skill.name ?? text().t("card.skill")}>
-      {#snippet action()}
-        {#if skillTop > 1}
-          <div class="w-56 max-w-full shrink-0">
-            <Segmented
-              label={text().t("card.skillLevel")}
-              mono
-              options={Array.from({ length: skillTop }, (_, index) => ({
-                value: String(index + 1),
-                label: text().f("card.levelShort", { level: index + 1 })
-              }))}
-              value={String(skillLevel)}
-              onchange={(value) => (pickedSkillLevel = Number(value))}
-            />
-          </div>
-        {/if}
-      {/snippet}
-      <p class="text-sm whitespace-pre-line">{description ?? "—"}</p>
-    </Section>
-  {/if}
-
-  <Section title={text().t("card.watch")}>
-    <div class="flex flex-wrap gap-2">
-      {#each storyKinds as part (part)}
-        {@const episode = data.episodes.find((item) => item.part === part)}
-        {#if episode}
-          <LayerLink href={`/story/${region}/card/${episode.id}`} class={action}
-            >▶ {text().t(`card.story.${part}`)}</LayerLink
-          >
-        {/if}
-      {/each}
-    </div>
-  </Section>
 
   {#snippet gachaRow(gacha: CardGacha)}
     <li>
@@ -350,7 +365,7 @@
     />
   {/if}
 
-  <div class="flex flex-wrap gap-2">
+  <div class="flex flex-wrap gap-2 [&>button]:min-h-10">
     <!-- Toggles: the filled state says it is on; the words stay the same. -->
     <!-- Owned adds at once (its Owned section appears to edit); on an owned card it asks first. -->
     <Chip
@@ -369,12 +384,6 @@
     <Chip pressed={account.isWanted(card.id)} onclick={() => account.toggleWanted(card.id)}>
       {text().t("card.want")}
     </Chip>
-    <button type="button" class={action} onclick={share}>{text().t("card.share")}</button>
-    {#if card.characterId}
-      <a href={`/characters?c=${card.characterId}&tab=cards`} class={action}
-        >{text().f("card.characterCards", { name })} <span aria-hidden="true">›</span></a
-      >
-    {/if}
   </div>
   <AdSlot place="detail" />
 </article>

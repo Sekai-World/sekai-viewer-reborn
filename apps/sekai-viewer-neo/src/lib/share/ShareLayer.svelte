@@ -3,6 +3,7 @@
   // link (each opens its own share page in a new tab), mail, the system sheet where the device
   // has one, and a QR code of the link drawn here.
   import Button from "#lib/components/content/Button.svelte";
+  import QueuedImage from "#lib/components/content/QueuedImage.svelte";
   import blueskyIcon from "@iconify-icons/simple-icons/bluesky";
   import facebookIcon from "@iconify-icons/simple-icons/facebook";
   import lineIcon from "@iconify-icons/simple-icons/line";
@@ -84,12 +85,14 @@
 <div class="flex flex-col gap-4 px-4 pt-4 pb-8">
   <div class="flex min-w-0 items-center gap-3">
     {#if share.image && !imageFailed}
-      <img
-        src={share.image}
-        alt=""
-        class="size-14 shrink-0 border border-line object-cover"
-        onerror={() => (imageFailed = true)}
-      />
+      <span class="relative size-14 shrink-0 border border-line">
+        <QueuedImage
+          src={share.image}
+          alt=""
+          class="absolute inset-0 size-full object-cover"
+          onerror={() => (imageFailed = true)}
+        />
+      </span>
     {/if}
     <p class="line-clamp-2 min-w-0 font-bold">{share.title}</p>
   </div>

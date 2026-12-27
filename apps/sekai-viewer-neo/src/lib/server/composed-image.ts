@@ -1,4 +1,4 @@
-// The `/img` endpoint (DESIGN.md › Game content): composed card pictures whose URL names every
+// The `/img` endpoint (DESIGN.md › Game content): card and title pictures whose URL names every
 // input (`@platform/image-composer`, `buildPictureUrl`), so it never calls the master API. The art
 // is read from SEKAI_REMOTE_ASSET_BASE_URL, else from PUBLIC_REMOTE_ASSET_BASE_URL when that one is
 // absolute (server-side fetches need an absolute URL; a path-only base answers 502).

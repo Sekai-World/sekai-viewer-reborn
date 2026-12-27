@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TabProgress from "#lib/components/content/TabProgress.svelte";
   import Empty from "#lib/components/content/Empty.svelte";
   // Event › Ranking (spec III.2.b): the latest ranking snapshot from sekai-api (the final one once
   // the event ended), streamed after the page.
@@ -11,6 +12,7 @@
 </script>
 
 {#await data.ranking}
+  <TabProgress loading />
   <div class="flex flex-col gap-3" aria-busy="true">
     <div class="h-10 animate-pulse bg-line"></div>
     <div class="h-48 animate-pulse bg-line"></div>

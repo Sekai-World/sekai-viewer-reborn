@@ -11,6 +11,7 @@
   import { player } from "#lib/audio/player.svelte.js";
   import AppHeader from "#lib/components/AppHeader.svelte";
   import Dock from "#lib/components/Dock.svelte";
+  import TransitionProgress from "#lib/components/TransitionProgress.svelte";
   import PageSweep from "#lib/components/PageSweep.svelte";
   import { prepareHits } from "#lib/motion/hit.js";
   import SideNav from "#lib/components/SideNav.svelte";
@@ -29,7 +30,7 @@
     pageUrl,
     settleLayersAfterLoad
   } from "#lib/layers/controller.js";
-  import { contentLayerFor, layerRegistry, layerTitleKey } from "#lib/layers/layers.js";
+  import { contentLayerFor, layersAreModal, layerTitleKey } from "#lib/layers/layers.js";
   import { PageSweepTimeline } from "#lib/motion/page-sweep.svelte.js";
   import { changesPage, navDirection } from "#lib/motion/page-transition.js";
   import { findNavEntry, navEntries } from "#lib/nav.js";
@@ -76,16 +77,11 @@
     if (pathname === "/updates") return text.t("updates.title");
     // A content page (a card, an event…) is named like its layer.
     const content = contentLayerFor(pathname);
-    return text.t(content ? layerTitleKey(content, pathname) : "nav.now");
+    return text.t(content ? layerTitleKey(content, pathname) : "shared.shell.home");
   };
   const pageLabel = $derived(labelFor(pageUrl().pathname));
 
-  // A desktop full layer keeps the header and the navigation usable; sheets, the gallery viewer
-  // and every phone layer make the rest of the page inert.
-  const modal = $derived(
-    layers.length > 0 &&
-      (!desktop.current || layers.some((entry) => layerRegistry[entry.id].presentation !== "full"))
-  );
+  const modal = $derived(layersAreModal(layers, desktop.current));
 
   let headerSearch = $state<HTMLInputElement>();
 
@@ -216,9 +212,18 @@
   // next page loads and sweeps off once it is in place (PageSweepTimeline). Slide and fade run
   // as view transitions once the next page is loaded (data-page on <html>); while they wait,
   // for a page change without one, for new results on the same page and for a reload of the
-  // page's data (a new server or language), a thin bar runs from the moment it starts.
+  // page's data (a new server or language), a thin bar shows loading.
   const sweep = new PageSweepTimeline(() => prefs.scale);
   let navLoading = $state(false);
+  const standard = $derived(prefs.level === "standard");
+  // Follow the current navigation, never a preloaded link or a saved click target.
+  const pendingPath = $derived(
+    standard &&
+      navLoading &&
+      changesPage(navigating.from?.url.pathname, navigating.to?.url.pathname)
+      ? navigating.to?.url.pathname
+      : undefined
+  );
   const loading = $derived(navLoading || backgroundLoad.active);
   const busy = $derived(sweep.covering || loading);
   // The bar stays up for a moment even when the load is quick, so a tap always shows.
@@ -227,7 +232,7 @@
   let barSince = 0;
   let barTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {
-    const on = loading;
+    const on = loading && !standard;
     untrack(() => {
       clearTimeout(barTimer);
       if (on) {
@@ -287,7 +292,9 @@
       shownView = view;
       const target = viewTarget(url, view, sharedHref === null);
       if (target === null) {
-        welcomeOnce();
+        // Initialize My servers without opening a layer or changing the entry URL.
+        if (prefs.current.playedRegions === null)
+          prefs.set("playedRegions", [prefs.current.region]);
         return;
       }
       if (sharedHref === null) void replaceState(target.href, page.state);
@@ -295,21 +302,6 @@
         goToView(target.href, { replace: true, reset: false, state: page.state })
       );
     });
-  });
-
-  // The first visit, once its URL fits the settings: My servers starts as the server in use
-  // and the welcome sheet opens, once the interface language has loaded (opening it is a
-  // navigation, which would drop the language's load).
-  let welcomeDue = $state(false);
-  const welcomeOnce = (): void => {
-    if (prefs.current.playedRegions !== null) return;
-    prefs.set("playedRegions", [prefs.current.region]);
-    welcomeDue = true;
-  };
-  $effect(() => {
-    if (!welcomeDue || !uiReady || navigating.to !== null) return;
-    welcomeDue = false;
-    untrack(() => openLayer("welcome"));
   });
 
   // A navigation (opening a layer is one) drops a language load still running: once it has
@@ -342,7 +334,10 @@
       }
       // Opening, closing or retabbing a layer is a shallow navigation: nothing loads for the
       // page, and a content layer shows its own loading inside it (LayerLoading).
-      if (unload || shallowNav) return;
+      if (unload || shallowNav) {
+        navLoading = false;
+        return;
+      }
       const fromPath = from?.url.pathname;
       const toPath = to.url.pathname;
       if (changesPage(fromPath, toPath) && !prefs.reducedMotion && prefs.fx.page === "wipe") {
@@ -354,6 +349,7 @@
     });
   });
 
+  let activeSwap: ViewTransition | undefined;
   onNavigate((navigation) => {
     const from = navigation.from?.url.pathname;
     const to = navigation.to?.url.pathname;
@@ -365,13 +361,29 @@
         root.dataset.navDir = dir;
         const transition = document.startViewTransition(async () => {
           resolve();
-          await navigation.complete;
+          try {
+            await navigation.complete;
+          } catch (error: unknown) {
+            // Back can supersede a committed URL before SvelteKit finishes the DOM update.
+            // Keep the rejection out of updateCallbackDone and finished.
+            transition.skipTransition();
+            if (!(error instanceof Error && error.message === "navigation aborted")) {
+              console.error("sekai-viewer-neo: navigation failed during page transition", error);
+            }
+          }
         });
-        // Skipped when the page is hidden; the navigation still completes.
+        activeSwap = transition;
+        // A superseded transition can finish after the next swap has started.
         transition.ready.catch(() => {});
-        void transition.finished.finally(() => {
-          delete root.dataset.navDir;
-        });
+        void transition.finished
+          .catch((error: unknown) => {
+            console.error("sekai-viewer-neo: page transition failed", error);
+          })
+          .finally(() => {
+            if (activeSwap !== transition) return;
+            activeSwap = undefined;
+            delete root.dataset.navDir;
+          });
       });
     if (sweep.current) {
       // The pages swap once the panel covers them; the current-entry marks glide meanwhile.
@@ -424,7 +436,8 @@
 <svelte:window {onkeydown} />
 
 <a
-  href="#main"
+  href={layers.length && !modal ? "#desktop-view" : "#main"}
+  inert={modal}
   class="fixed top-2 left-2 z-50 -translate-y-20 bg-fg px-4 py-3 font-bold text-bg transition-transform focus:translate-y-0"
   >{text.t("shared.shell.skipToMain")}</a
 >
@@ -432,12 +445,14 @@
 <div class="flex min-h-dvh flex-col" inert={modal}>
   <AppHeader bind:searchInput={headerSearch} />
   <div class="flex flex-1">
-    <SideNav />
+    <SideNav {pendingPath} />
     <main
       id="main"
       tabindex="-1"
       class="min-w-0 flex-1 pb-[calc(var(--dock-space)+var(--compare-space))] outline-none [view-transition-name:page] lg:pb-(--compare-space)"
       aria-busy={busy}
+      data-standard={standard ? "" : undefined}
+      data-page-pending={pendingPath !== undefined ? "" : undefined}
       inert={layers.length > 0}
     >
       {@render children()}
@@ -445,11 +460,13 @@
   </div>
 </div>
 
-<div class="contents" inert={layers.length > 0}><Dock /></div>
+<div class="contents" inert={layers.length > 0}><Dock {pendingPath} /></div>
 <div class="contents" inert={modal}><MiniPlayer /></div>
 
 <PageSweep sweep={sweep.current} />
-{#if barShown}
+{#if standard}
+  <TransitionProgress {loading} scale={prefs.scale} />
+{:else if barShown}
   <div
     class="nav-progress pointer-events-none fixed inset-x-0 top-0 z-35 h-0.75 lg:top-(--shell-top) lg:left-(--shell-left)"
     aria-hidden="true"

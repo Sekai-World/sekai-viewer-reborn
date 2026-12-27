@@ -2,6 +2,7 @@
   // A supporter's round picture (DESIGN.md › Support), or their level's badge when there is none.
   // `class` sets the size.
   import type { ClassValue } from "svelte/elements";
+  import { nearImage } from "#lib/components/content/near-image.js";
   import type { SupporterLevel } from "./entitlements.js";
   import SupporterBadge from "./SupporterBadge.svelte";
 
@@ -34,9 +35,8 @@
 >
   {#if avatar && avatar !== failed}
     <img
-      src={avatar}
+      use:nearImage={avatar}
       alt=""
-      loading="lazy"
       decoding="async"
       class="size-full object-cover"
       onerror={() => (failed = avatar)}

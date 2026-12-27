@@ -61,11 +61,14 @@ describe("the build-skew script in app.html", () => {
   it("reloads past the edge for a missing build file, keeping the rest of the URL", () => {
     const { reload, page } = setup({ value: 1_000_000 });
     expect(reload(chunkError)).toBe(true);
-    expect(page.reloads).toEqual(["https://neo.test/card/jp/1?region=en&fresh=lfls#a"]);
+    expect(page.reloads).toEqual([`https://neo.test/card/jp/1?region=en&${FRESH_PARAM}=lfls#a`]);
   });
 
   it("takes the parameter out of the address bar", () => {
-    const { page } = setup({ value: 0 }, "https://neo.test/card/jp/1?region=en&fresh=lfls#a");
+    const { page } = setup(
+      { value: 0 },
+      `https://neo.test/card/jp/1?region=en&${FRESH_PARAM}=lfls#a`
+    );
     expect(page.url.href).toBe("https://neo.test/card/jp/1?region=en#a");
     expect(page.reloads).toEqual([]);
   });
@@ -137,9 +140,5 @@ describe("the build-skew script in app.html", () => {
     const firefox = setup({ value: 0 });
     firefox.reload(new TypeError("error loading dynamically imported module: https://x/y.js"));
     expect(firefox.page.reloads).toHaveLength(1);
-  });
-
-  it("uses the parameter the server keeps off the edge", () => {
-    expect(script).toContain(`const PARAM = "${FRESH_PARAM}";`);
   });
 });

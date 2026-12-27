@@ -22,7 +22,8 @@ describe("matchShortcut", () => {
 
   it("goes to the entries by their order", () => {
     expect(matchShortcut(press("1"), on)).toEqual({ type: "go", id: "now" });
-    expect(matchShortcut(press("3"), on)).toEqual({ type: "go", id: "library" });
+    expect(matchShortcut(press("2"), on)).toEqual({ type: "go", id: "library" });
+    expect(matchShortcut(press("3"), on)).toEqual({ type: "go", id: "characters" });
     expect(matchShortcut(press("4"), on)).toEqual({ type: "go", id: "me" });
     expect(matchShortcut(press("5"), on)).toBeNull();
   });

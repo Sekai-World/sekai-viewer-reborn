@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TabProgress from "#lib/components/content/TabProgress.svelte";
   import RowList from "#lib/components/content/RowList.svelte";
   import Empty from "#lib/components/content/Empty.svelte";
   // Me › Want: the visitor's crystals, then each running gacha that holds wanted cards with the
@@ -75,6 +76,7 @@
     "press flex size-11 shrink-0 items-center justify-center bg-surf text-lg font-bold ring-1 ring-line2 ring-inset hover:text-hi disabled:opacity-40";
 </script>
 
+<TabProgress loading={account.data.wanted.length > 0 && !failed && (running === null || loading)} />
 {#if account.data.wanted.length === 0}
   <Empty dashed>
     {text().t("me.wishlist.empty")}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TabProgress from "#lib/components/content/TabProgress.svelte";
   // The polls on the admin page: each opens its form in place, a new one at the top.
   import { onMount, tick } from "svelte";
   import { adminApi } from "#lib/admin/admin-api.js";
@@ -60,6 +61,8 @@
     formatDateTime(Date.parse(value), text().locale, displayTimeZone.current);
   const votesOf = (poll: Poll): number => poll.options.reduce((sum, each) => sum + each.votes, 0);
 </script>
+
+<TabProgress loading={!failed && polls === null} />
 
 <div bind:this={list}>
   <RowList>

@@ -102,10 +102,11 @@ export const moveLayersToRegion = (from: Region, to: Region): boolean => {
 };
 
 /**
- * Opens the content layer of `href` on top (a card, an event…). Returns false when `href` is
- * not a content layer's, so the caller can navigate instead.
+ * Only intercept content links on narrow screens. On desktop the anchor (or a reminder's
+ * normal navigation) opens the real page, so Back returns to the list and its scroll position.
  */
 export const openHref = (href: string): boolean => {
+  if (globalThis.matchMedia?.("(min-width: 64rem)").matches) return false;
   const url = new URL(href, page.url.href);
   if (url.origin !== page.url.origin) return false;
   const id = contentLayerFor(url.pathname);

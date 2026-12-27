@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ACCENT_STORAGE_KEY,
+  CUSTOM_FX_STORAGE_KEY,
   MOTION_STORAGE_KEY,
   THEME_CSS_STORAGE_KEY,
   THEME_STORAGE_KEY,
@@ -12,16 +14,18 @@ import {
   syncedSettingStorageKeys
 } from "./prefs.js";
 import { levelFx } from "#lib/motion/fx.js";
+import { LAYOUT_STORAGE_KEY } from "./layout.js";
+import { runFirstPaint } from "#lib/test/first-paint.js";
 import { autoAccent, chromeColor, derivePalette, paletteCss, seedOf } from "#lib/theme/palette.js";
 
-type Media = { dark: boolean; reduce: boolean };
-const media: Media = { dark: false, reduce: false };
+const media = { dark: false, reduce: false, desktop: false };
 
 const fresh = async () => {
   vi.resetModules();
   vi.stubGlobal("matchMedia", (query: string) => ({
     media: query,
     get matches() {
+      if (query.includes("64rem")) return media.desktop;
       return query.includes("dark") ? media.dark : media.reduce;
     },
     addEventListener: () => {},
@@ -43,6 +47,8 @@ const customCss = paletteCss(derivePalette(seedOf(customTheme)));
 beforeEach(() => {
   media.dark = false;
   media.reduce = false;
+  media.desktop = false;
+  document.documentElement.removeAttribute("data-desktop-standard");
   document.head.innerHTML = "";
   document.documentElement.className = "";
   document.documentElement.removeAttribute("style");
@@ -92,6 +98,19 @@ describe("loading and saving", () => {
     expect(prefs.seed).toBe("#2266cc");
     expect(prefs.palette).toEqual(derivePalette("#2266cc"));
     expect(prefs.accent).toBe(autoAccent("#2266cc"));
+  });
+
+  it("restores the four layouts locally without syncing them to the account", async () => {
+    const prefs = await fresh();
+    const layout = { ...defaultPrefs.layout, sidebar: ["cards", "library"], mobile: ["news"] };
+    prefs.set("layout", layout);
+    expect(prefs.changed).toBe(1);
+    expect(localStorage.getItem(SETTINGS_STAMP_STORAGE_KEY)).toBeNull();
+    prefs.load();
+    expect(prefs.current.layout).toEqual(layout);
+    prefs.reset();
+    expect(prefs.current.layout).toEqual(defaultPrefs.layout);
+    expect(localStorage.getItem(LAYOUT_STORAGE_KEY)).toBeNull();
   });
 
   it("puts every setting back to its default and clears what was stored", async () => {
@@ -183,6 +202,96 @@ describe("what the settings resolve to", () => {
 describe("apply", () => {
   const root = (): HTMLElement => document.documentElement;
 
+  it.each([
+    [true, "auto", false, "fade", true, "off"],
+    [false, "auto", false, "fade", false, "off"],
+    [true, "standard", true, "fade", true, "off"],
+    [false, "standard", false, "fade", false, "off"],
+    [true, "custom", false, "wipe", false, "session"],
+    [true, "subtle", false, "fade", false, "off"],
+    [true, "auto", true, "none", false, "off"]
+  ] as const)(
+    "keeps first paint and applied motion in sync (desktop %s, %s, reduce %s)",
+    async (desktop, level, reduce, page, desktopStandard, expectedIntro) => {
+      media.desktop = desktop;
+      media.reduce = reduce;
+      const prefs = await fresh();
+      if (level !== "auto") localStorage.setItem(MOTION_STORAGE_KEY, level);
+      localStorage.setItem(
+        CUSTOM_FX_STORAGE_KEY,
+        JSON.stringify({ page: "wipe", intro: "session", hits: false })
+      );
+      const doc = document.implementation.createHTMLDocument();
+      runFirstPaint(doc, localStorage, { matchMedia: (query) => matchMedia(query).matches });
+      const readMotion = (element: HTMLElement) => {
+        const { motion, fx, page, intro } = element.dataset;
+        return {
+          motion,
+          fx,
+          page,
+          intro,
+          desktopStandard: element.hasAttribute("data-desktop-standard")
+        };
+      };
+      const initial = readMotion(doc.documentElement);
+      expect(initial).toMatchObject({ page, desktopStandard, intro: expectedIntro });
+      prefs.load();
+      prefs.apply(root());
+      expect(readMotion(root())).toEqual(initial);
+    }
+  );
+
+  it("keeps the launch hidden without script-selected Custom motion", () => {
+    const doc = new DOMParser().parseFromString(readFileSync("src/app.html", "utf8"), "text/html");
+    const intro = doc.getElementById("intro");
+    if (!intro) throw new Error("Missing launch panel");
+    document.head.append(...doc.querySelectorAll("style"));
+    document.body.append(intro);
+    try {
+      expect(getComputedStyle(intro).display).toBe("none");
+      for (const mode of ["session", "load"]) {
+        root().dataset.intro = mode;
+        expect(getComputedStyle(intro).display).not.toBe("none");
+      }
+    } finally {
+      intro.remove();
+    }
+  });
+
+  it("plays a launch explicitly selected by Custom", () => {
+    vi.useFakeTimers();
+    const doc = new DOMParser().parseFromString(readFileSync("src/app.html", "utf8"), "text/html");
+    const launch = [...doc.scripts].find((script) => script.textContent.includes("neo_intro_seen"));
+    if (!launch) throw new Error("Missing launch script");
+    doc.documentElement.dataset.motion = "full";
+    doc.documentElement.dataset.intro = "load";
+    new Function("document", launch.textContent)(doc);
+    expect(doc.getElementById("intro")?.classList.contains("intro-live")).toBe(true);
+    expect(doc.documentElement.classList.contains("intro")).toBe(true);
+    vi.advanceTimersByTime(980);
+    window.dispatchEvent(new Event("neo:ready"));
+    vi.advanceTimersByTime(340);
+    expect(doc.getElementById("intro")).toBeNull();
+    vi.clearAllTimers();
+    sessionStorage.removeItem("neo_intro_seen");
+  });
+
+  it.each([true, false])(
+    "starts Custom from Standard and honors its choices (%s)",
+    async (desktop) => {
+      media.desktop = desktop;
+      const prefs = await fresh();
+      prefs.setLevel("custom");
+      expect(prefs.current.customFx).toEqual(levelFx.standard);
+      prefs.setFx("page", "wipe");
+      prefs.setFx("intro", "session");
+      prefs.apply(root());
+      expect(root().dataset.page).toBe("wipe");
+      expect(root().dataset.intro).toBe("session");
+      expect(root().hasAttribute("data-desktop-standard")).toBe(false);
+    }
+  );
+
   it("mirrors the settings onto the page the first time without animating", async () => {
     media.dark = true;
     const prefs = await fresh();
@@ -194,8 +303,8 @@ describe("apply", () => {
     prefs.apply(root());
     expect(root().dataset.motion).toBe("full");
     expect(root().dataset.fx).toBe("hits notes spread reveal wordmark scroll layers press live");
-    expect(root().dataset.page).toBe("wipe");
-    expect(root().dataset.intro).toBe("load");
+    expect(root().dataset.page).toBe("fade");
+    expect(root().dataset.intro).toBe("off");
     expect(root().style.getPropertyValue("--motion-scale")).toBe(String(4 / 3));
     expect(root().classList.contains("dark")).toBe(true);
     expect(root().classList.contains("theme-fading")).toBe(false);
@@ -208,7 +317,7 @@ describe("apply", () => {
 
   it("keeps the default theme out of the page and storage", async () => {
     const prefs = await fresh();
-    document.head.innerHTML = '<style id="neo-theme">old</style>';
+    document.head.innerHTML = '<style id="neo-theme">:root { --bg: #fff; }</style>';
     localStorage.setItem(THEME_CSS_STORAGE_KEY, "old");
     prefs.apply(root());
     expect(document.getElementById("neo-theme")).toBeNull();

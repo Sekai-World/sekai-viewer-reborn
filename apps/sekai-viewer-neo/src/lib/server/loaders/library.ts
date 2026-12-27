@@ -9,7 +9,6 @@ import {
   toMusic,
   type ComicSummary,
   type CostumeSummary,
-  type HonorSummary,
   type MasterApi,
   type MusicDifficulty,
   type Region,
@@ -20,7 +19,13 @@ import type { LibraryQuery } from "#lib/views/library/library-query.js";
 import { listSpoiler } from "../api.js";
 import { applySearch } from "#lib/views/library/search-apply.js";
 import { toCardListItem, type CardListItem } from "./cards.js";
-import { fetchComicPage, fetchCostumePage, fetchHonorPage, fetchStampPage } from "./collections.js";
+import {
+  fetchComicPage,
+  fetchCostumePage,
+  fetchHonorPage,
+  fetchStampPage,
+  type HonorRow
+} from "./collections.js";
 import {
   fetchAllPages,
   fetchEventPage,
@@ -172,7 +177,7 @@ export type LibraryPage =
   | (ListPage<GachaRow> & { readonly cat: "gacha" })
   | (ListPage<LiveRow> & { readonly cat: "live" })
   | (ListPage<CostumeSummary> & { readonly cat: "costumes" })
-  | (ListPage<HonorSummary> & { readonly cat: "honors" })
+  | (ListPage<HonorRow> & { readonly cat: "honors" })
   | (ListPage<StampSummary> & { readonly cat: "stamps" })
   | (ListPage<ComicSummary> & { readonly cat: "comics" });
 

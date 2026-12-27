@@ -35,6 +35,8 @@ describe("prefs", () => {
   });
 
   it("round-trips every setting", () => {
+    const layout = { ...defaultPrefs.layout, dock: ["cards", "owned"], mobile: ["songs"] };
+    savePref("layout", layout, "");
     savePref("themeMode", "dark", "");
     savePref("region", "tw", "");
     savePref("motion", "custom", "");
@@ -56,6 +58,7 @@ describe("prefs", () => {
       ""
     );
     expect(readPrefs()).toEqual({
+      layout,
       themeMode: "dark",
       region: "tw",
       theme: { kind: "custom", hex: "#123456" },

@@ -1,5 +1,6 @@
 <script lang="ts">
   import RowList from "#lib/components/content/RowList.svelte";
+  import { nearImage } from "#lib/components/content/near-image.js";
   // The library's All tab (formerly Find, spec II.2): conditions composed by tapping
   // (characters, attribute) and the search field's text; the query lives in the URL
   // (`/library?c=17,20&attr=cute&q=…`). Results: a few of every kind that matches, each
@@ -169,7 +170,7 @@
       <button
         type="button"
         class={[
-          "chamfer press inline-flex min-h-9 items-center gap-1 pr-2 pl-3 text-sm font-bold",
+          "chamfer press inline-flex min-h-10 min-w-11 items-center gap-1 pr-2 pl-3 text-sm font-bold",
           token.muted ? "bg-surf text-muted ring-1 ring-line2 ring-inset" : "bg-brand text-brand-fg"
         ]}
         aria-label={text().f("find.remove", { label: token.label })}
@@ -182,7 +183,7 @@
     {#if tokens.length > 0}
       <button
         type="button"
-        class="min-h-9 px-2 text-sm font-bold text-hi hover:underline"
+        class="min-h-10 min-w-11 px-2 text-sm font-bold text-hi hover:underline"
         onclick={() => navigate("/library", { replace: true, reset: false })}
         >{text().t("find.clear")}</button
       >
@@ -195,7 +196,10 @@
         {text().t("nav.characters")}
       </h2>
       {#if oshi.length > 0}
-        <Chip pressed={oshiChosen} onclick={() => go({ characters: oshiChosen ? [] : [...oshi] })}
+        <Chip
+          class="min-h-10!"
+          pressed={oshiChosen}
+          onclick={() => go({ characters: oshiChosen ? [] : [...oshi] })}
           >{text().t("characters.oshi.on")}</Chip
         >
       {/if}
@@ -210,16 +214,18 @@
 
   <section class="flex flex-col gap-2" aria-labelledby="find-attr">
     <h2 id="find-attr" class="text-xs font-bold text-muted">{text().t("library.col.attr")}</h2>
-    <div class="flex gap-1.5 sm:flex-wrap">
+    <div class="flex flex-wrap gap-1.5">
       {#each cardAttributes as attr (attr)}
         <Chip
           pressed={chosenAttr === attr}
           title={attrName(text(), attr)}
-          class="max-sm:px-2"
+          class="min-h-10! min-w-11 justify-center max-sm:px-2"
           onclick={() => toggleAttr(attr)}
-          >{#if attrIcon(attr)}<img src={attrIcon(attr)} alt="" class="size-5" />{/if}<span
-            class="max-sm:sr-only">{attrName(text(), attr)}</span
-          ></Chip
+          >{#if attrIcon(attr)}<img
+              use:nearImage={attrIcon(attr)}
+              alt=""
+              class="size-5"
+            />{/if}<span class="max-sm:sr-only">{attrName(text(), attr)}</span></Chip
         >
       {/each}
     </div>

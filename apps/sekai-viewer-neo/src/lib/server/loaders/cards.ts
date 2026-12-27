@@ -57,8 +57,8 @@ export type CardQuery = {
   readonly name?: string;
   readonly sortBy?: "releaseAt" | "id";
   readonly sortOrder?: "asc" | "desc";
-  /** Unreleased cards too, whatever the visitor chose (for responses shared by everyone). */
-  readonly spoiler?: true;
+  /** Override the visitor's setting for a shared index or a released-only list. */
+  readonly spoiler?: boolean;
 };
 
 export type CardPage = {
@@ -86,7 +86,7 @@ export const fetchCardPage = async (
     unit: csv(query.unit),
     skill: csv(query.skill),
     name: query.name || undefined,
-    spoiler: query.spoiler ?? listSpoiler(),
+    spoiler: query.spoiler === false ? undefined : (query.spoiler ?? listSpoiler()),
     sort_by: query.sortBy ?? "releaseAt",
     sort_order: query.sortOrder ?? "desc"
   });

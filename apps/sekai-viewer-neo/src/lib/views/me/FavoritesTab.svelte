@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TabProgress from "#lib/components/content/TabProgress.svelte";
   import RowList from "#lib/components/content/RowList.svelte";
   import { rowClass } from "#lib/components/content/row.js";
   import Empty from "#lib/components/content/Empty.svelte";
@@ -60,6 +61,10 @@
   );
 </script>
 
+<TabProgress
+  loading={(loading && local.data.favoriteCards.length > 0) ||
+    (local.data.favoriteSongs.length > 0 && titled.region !== region)}
+/>
 {#if empty}
   <Empty dashed>
     {text().t("me.favorites.empty")}

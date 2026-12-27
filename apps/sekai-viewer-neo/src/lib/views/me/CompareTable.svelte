@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TabProgress from "#lib/components/content/TabProgress.svelte";
   import Empty from "#lib/components/content/Empty.svelte";
   // Me › Compare: up to three cards side by side; ▲ marks the highest value of a row.
   import CharacterTag from "#lib/components/content/CharacterTag.svelte";
@@ -6,6 +7,7 @@
   import CardThumb from "#lib/components/content/CardThumb.svelte";
   import Chip from "#lib/components/content/Chip.svelte";
   import { attrIcon, attrName, skillIcon, skillName } from "#lib/content-labels.js";
+  import { nearImage } from "#lib/components/content/near-image.js";
   import { formatDate, formatNumber } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
   import { local } from "#lib/local/local-store.svelte.js";
@@ -118,7 +120,7 @@
   const columns = $derived(`5.5rem repeat(${Math.max(1, cards.length)}, minmax(0, 1fr))`);
 </script>
 
-<div class="flex flex-col gap-3">
+<div class="relative flex flex-col gap-3">
   {#if local.data.compare.length === 0}
     <Empty dashed>
       {text().t("me.compare.empty")}
@@ -134,6 +136,7 @@
       </Chip>
       <Chip onclick={() => local.clearCompare()}>{text().t("me.compare.clear")}</Chip>
     </div>
+    <TabProgress loading={loading && cards.length === 0} />
     {#if loading && cards.length === 0}
       <div class="h-64 animate-pulse border border-line bg-line" aria-hidden="true"></div>
     {:else}
@@ -181,7 +184,7 @@
               >
                 {#if best === index}<span aria-label={text().t("me.compare.highest")}>▲</span>
                 {/if}{#if row.icons?.[index]}<img
-                    src={row.icons[index]}
+                    use:nearImage={row.icons[index]}
                     alt={value}
                     title={value}
                     width="16"

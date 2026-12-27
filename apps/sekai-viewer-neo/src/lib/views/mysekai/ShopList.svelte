@@ -7,6 +7,7 @@
   // and how many a World Pass allows. Only JP has the shop so far.
   import { mysekaiResourcePath } from "@platform/sekai-domain";
   import Chip from "#lib/components/content/Chip.svelte";
+  import { nearImage } from "#lib/components/content/near-image.js";
   import { assets } from "#lib/data/assets.js";
   import { formatNumber } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
@@ -112,10 +113,9 @@
                 <span class="inline-flex items-center gap-1 font-mono text-sm font-bold">
                   {#if cost.resourceType === "jewel"}
                     <img
-                      src={assets.commonMaterial("jewel")}
+                      use:nearImage={assets.commonMaterial("jewel")}
                       alt={costName(cost.resourceType)}
                       class="size-5 object-contain"
-                      loading="lazy"
                     />
                   {:else}
                     <span class="text-xs text-muted">{costName(cost.resourceType)}</span>

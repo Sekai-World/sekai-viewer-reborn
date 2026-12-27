@@ -40,7 +40,10 @@ beforeEach(() => {
   go = vi.spyOn(history, "go").mockImplementation(() => {});
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("pageUrl", () => {
   it("is the page's own URL, behind a layer's", () => {
@@ -140,6 +143,23 @@ describe("openNews", () => {
 });
 
 describe("openHref", () => {
+  it("leaves desktop links to the router and checks the viewport again on the next tap", () => {
+    let wide = true;
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: wide && query === "(min-width: 64rem)"
+    }));
+    const href = "/event/jp/229?tab=rank";
+    for (const link of [href, "/player", "/model/card-1", "/story/jp/event/12-3"]) {
+      expect(openHref(link)).toBe(false);
+    }
+    expect(nav).not.toHaveBeenCalled();
+    expect(go).not.toHaveBeenCalled();
+
+    wide = false;
+    expect(openHref(href)).toBe(true);
+    expect(nav).toHaveBeenCalledWith(href, expect.objectContaining({ shallow: true }));
+  });
+
   it("opens a content layer by its URL, keeping the query", () => {
     expect(openHref("/card/en/12?tab=x")).toBe(true);
     const [href, options] = nav.mock.calls[0] as [string, { state: { layers: LayerEntry[] } }];

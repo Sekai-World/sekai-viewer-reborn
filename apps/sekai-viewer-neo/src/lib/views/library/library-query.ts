@@ -53,7 +53,7 @@ export const searchableCategories: ReadonlySet<LibraryCategory> = new Set([
   "stamps"
 ]);
 
-/** Categories shown as image grids; the rest are lists (tables on desktops). */
+/** Image collections with the same grid and list layouts on phones and desktops. */
 export const gridCategories: ReadonlySet<LibraryCategory> = new Set([
   "costumes",
   "stamps",

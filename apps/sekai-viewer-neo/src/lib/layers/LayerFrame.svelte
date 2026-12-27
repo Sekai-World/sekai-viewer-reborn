@@ -17,6 +17,7 @@
     depth,
     top,
     desktop,
+    wide,
     reduced,
     scale,
     onclose,
@@ -32,6 +33,7 @@
     /** This is the top layer; the ones below are covered and inert. */
     top: boolean;
     desktop: boolean;
+    wide: boolean;
     reduced: boolean;
     /** How much longer animations take (settings › Animation speed). */
     scale: number;
@@ -47,31 +49,30 @@
   let panel = $state<HTMLElement>();
 
   // ---- drag to dismiss (touch) ----
-  // Narrow screens pull a layer down by its header. From lg a sheet stands at the right edge, so
-  // a finger (a tablet in landscape) swipes it right instead; a mouse never drags it.
-  // `startY`/`lastY` hold the position along the drag's axis.
+  // Only narrow screens pull a layer down by its header.
   let drag = $state<{ startY: number; lastY: number; lastT: number; velocity: number } | null>(
     null
   );
-  let dragAxis = $state<"x" | "y">("y");
   let offset = $state(0);
   const canDrag = $derived(!desktop);
-  const swipesAside = $derived(desktop && presentation === "sheet");
-  const along = (event: PointerEvent): number => (dragAxis === "x" ? event.clientX : event.clientY);
+  $effect(() => {
+    if (desktop) {
+      drag = null;
+      offset = 0;
+    }
+  });
 
   const onpointerdown = (event: PointerEvent): void => {
-    const axis = canDrag ? "y" : swipesAside && event.pointerType === "touch" ? "x" : null;
-    if (axis === null || event.button !== 0 || (event.target as Element).closest("button, a")) {
+    if (!canDrag || event.button !== 0 || (event.target as Element).closest("button, a")) {
       return;
     }
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    dragAxis = axis;
-    const at = along(event);
+    const at = event.clientY;
     drag = { startY: at, lastY: at, lastT: event.timeStamp, velocity: 0 };
   };
   const onpointermove = (event: PointerEvent): void => {
     if (drag === null) return;
-    const at = along(event);
+    const at = event.clientY;
     const dt = Math.max(1, event.timeStamp - drag.lastT);
     drag.velocity = (at - drag.lastY) / dt;
     drag.lastY = at;
@@ -116,7 +117,6 @@
     let lastY = 0;
     const begin = (y: number, time: number): void => {
       gesture = "pull";
-      dragAxis = "y";
       drag = { startY: y, lastY: y, lastT: time, velocity: 0 };
     };
     const start = (event: TouchEvent): void => {
@@ -172,21 +172,19 @@
   });
 
   const motion = $derived({ presentation, desktop, reduced, scale, dragOffset: () => offset });
-  const coveredClass = $derived(
-    top
-      ? ""
-      : desktop
-        ? presentation === "sheet"
-          ? "-translate-x-6"
-          : "scale-[0.985]"
-        : "-translate-y-2 scale-[0.94]"
+  const column = $derived(
+    desktop &&
+      presentation === "sheet" &&
+      (wide ? "mx-auto w-full max-w-5xl" : "mx-auto w-full max-w-3xl")
   );
 </script>
 
+<!-- Desktop content stays below the header (z-30) so search suggestions can open over it. -->
 <div
   bind:this={panel}
-  role="dialog"
-  aria-modal={presentation === "sheet" || !desktop ? "true" : undefined}
+  id={desktop && top ? "desktop-view" : undefined}
+  role={desktop ? "main" : "dialog"}
+  aria-modal={desktop ? undefined : "true"}
   aria-labelledby={titleId}
   tabindex="-1"
   inert={!top}
@@ -196,27 +194,22 @@
     presentation === "sheet" &&
       !desktop &&
       "inset-x-0 bottom-0 bg-surf pb-[env(safe-area-inset-bottom)]",
-    presentation === "sheet" &&
-      desktop &&
-      "inset-y-0 right-0 w-[min(440px,100vw)] border-l border-line bg-surf",
     presentation === "full" && !desktop && "inset-0 bg-bg",
-    presentation === "full" &&
-      desktop &&
-      "top-(--shell-top) right-0 bottom-0 left-(--shell-left) bg-bg",
-    !drag && "transition-[transform,opacity] duration-(--dur-layer) ease-(--m-ease-out)",
-    coveredClass
+    desktop && "top-(--shell-top) right-0 bottom-0 left-(--shell-left) bg-bg",
+    !desktop &&
+      !drag &&
+      "transition-[transform,opacity] duration-(--dur-layer) ease-(--m-ease-out)",
+    !top && (desktop ? "invisible" : "-translate-y-2 scale-[0.94]")
   ]}
-  style:z-index={41 + 2 * depth}
+  style:z-index={desktop ? 29 : 41 + 2 * depth}
   style:top={presentation === "sheet" && !desktop
     ? `calc(env(safe-area-inset-top) + ${40 + 32 * depth}px)`
     : undefined}
-  style:transform={offset !== 0
-    ? `${dragAxis === "x" ? "translateX" : "translateY"}(${offset}px)`
-    : undefined}
+  style:transform={canDrag && offset !== 0 ? `translateY(${offset}px)` : undefined}
   in:layerIn|global={motion}
   out:layerOut|global={motion}
 >
-  {#if presentation === "sheet"}
+  {#if !desktop && presentation === "sheet"}
     <span class="draw-line absolute inset-x-0 top-0 z-1 h-0.75 origin-left bg-hi" aria-hidden="true"
     ></span>
   {/if}
@@ -225,11 +218,11 @@
   <header
     class={[
       "flex shrink-0 items-center gap-1 select-none",
-      (canDrag || swipesAside) && "touch-none",
+      column,
       presentation === "full" && !desktop
         ? "h-13 bg-brand pr-1 pl-4 text-brand-fg"
         : "min-h-14 border-b border-line pr-2 pl-4",
-      canDrag && "cursor-grab active:cursor-grabbing"
+      canDrag && "touch-none cursor-grab active:cursor-grabbing"
     ]}
     {onpointerdown}
     {onpointermove}
@@ -275,7 +268,11 @@
   <div class="relative flex min-h-0 flex-1 flex-col">
     <div
       bind:this={body}
-      class="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-none pb-(--compare-space)"
+      class={[
+        "min-h-0 flex-1 overflow-y-auto overscroll-none pb-(--compare-space)",
+        !desktop && "no-scrollbar",
+        column
+      ]}
       aria-busy={loading}
     >
       {@render children()}

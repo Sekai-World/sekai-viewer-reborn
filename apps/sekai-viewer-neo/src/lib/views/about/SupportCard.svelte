@@ -74,15 +74,10 @@
   aria-label={text().t("support.title")}
   class={[
     "chamfer relative flex flex-wrap items-center gap-x-4 gap-y-3 bg-brand p-3 text-brand-fg lg:px-4",
-    variant === "band" && "[html[data-support-hidden]_&]:hidden lg:pr-16"
+    variant === "band" && "[html[data-support-hidden]_&]:hidden pr-14 lg:pr-16"
   ]}
 >
-  <div
-    class={[
-      "flex min-w-0 flex-1 basis-56 items-center gap-3",
-      variant === "band" && "max-lg:pr-10"
-    ]}
-  >
+  <div class="flex min-w-0 flex-1 basis-56 items-center gap-3">
     <Icon icon={heart} size={24} class="shrink-0" />
     {#if variant === "settings"}
       <a href="/support" class="flex min-h-11 flex-1 items-center gap-2 text-[15px] font-black"

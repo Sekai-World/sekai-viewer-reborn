@@ -4,6 +4,7 @@
   // readers and on hover, then the card's marks (Owned, Compare, Favorite); the release date
   // follows the title. The title is the row's link, stretched over it; the marks sit above it.
   import CharacterTag from "#lib/components/content/CharacterTag.svelte";
+  import { nearImage } from "#lib/components/content/near-image.js";
   import type { Region } from "@platform/sekai-domain";
   import CardThumb from "#lib/components/content/CardThumb.svelte";
   import NotOut from "#lib/components/content/NotOut.svelte";
@@ -44,7 +45,7 @@
         <span class="font-mono whitespace-nowrap">{rarityName(text(), card.rarity)}</span>
         {#if attr}
           <img
-            src={attr}
+            use:nearImage={attr}
             alt={attrName(text(), card.attr)}
             title={attrName(text(), card.attr)}
             class="size-4"
@@ -52,7 +53,7 @@
         {/if}
         {#if skill}
           <img
-            src={skill}
+            use:nearImage={skill}
             alt={skillName(text(), card.skillKind)}
             title={skillName(text(), card.skillKind)}
             class="size-4"

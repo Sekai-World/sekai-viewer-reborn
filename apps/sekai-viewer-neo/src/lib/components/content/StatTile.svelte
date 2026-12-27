@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { nearImage } from "#lib/components/content/near-image.js";
+
   // A read-only figure: square, never chamfered. The value wraps rather than being cut off:
   // a narrow tile on a phone shows it in full on two lines.
   // `icon`: the game's mark for the figure (the total power mic, a skill type), before the value.
@@ -18,6 +20,10 @@
       mono && "font-mono"
     ]}
   >
-    {#if icon}<img src={icon} alt="" class="size-5 shrink-0 object-contain" />{/if}{value}</span
+    {#if icon}<img
+        use:nearImage={icon}
+        alt=""
+        class="size-5 shrink-0 object-contain"
+      />{/if}{value}</span
   >
 </div>

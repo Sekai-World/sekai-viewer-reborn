@@ -54,8 +54,7 @@
   const text = useText();
   const t = (key: string): string => text().t(key);
   const motionHints = $derived<Partial<Record<string, string>>>({
-    subtle: t("settings.motion.hint.subtle"),
-    standard: t("settings.motion.hint.standard")
+    subtle: t("settings.motion.hint.subtle")
   });
   const fxHints = $derived<Partial<Record<string, string>>>({
     hits: t("settings.fx.hits.hint"),
@@ -67,6 +66,7 @@
     { id: "support", labelKey: "support.title" },
     { id: "account", labelKey: "settings.account" },
     { id: "region", labelKey: "settings.regionAndLanguage" },
+    { id: "layout", labelKey: "layout.title" },
     { id: "spoilers", labelKey: "settings.spoilers" },
     { id: "look", labelKey: "settings.appearance" },
     { id: "time", labelKey: "settings.time" },
@@ -339,6 +339,30 @@
       >
         <Icon icon={handWave} class="text-hi" />
         <span class="flex-1 text-sm font-bold">{t("settings.welcomeAgain")}</span>
+        <Icon icon={chevronRight} class="text-muted" />
+      </button>
+    </section>
+
+    <section
+      id="settings-sec-layout"
+      data-settings-section
+      class="flex scroll-mt-4 flex-col gap-2"
+      aria-labelledby="settings-layout"
+    >
+      <h3
+        id="settings-layout"
+        tabindex="-1"
+        class="tick-heading outline-none text-[15px] font-black"
+      >
+        {t("layout.title")}
+      </h3>
+      <button
+        type="button"
+        class="press flex min-h-14 items-center gap-3 border border-line bg-surf px-3 text-left hover:border-hi"
+        use:hit
+        onclick={() => openLayer("personalize")}
+      >
+        <span class="flex-1 text-sm font-bold">{t("layout.edit")}</span>
         <Icon icon={chevronRight} class="text-muted" />
       </button>
     </section>

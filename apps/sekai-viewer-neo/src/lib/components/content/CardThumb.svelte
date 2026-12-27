@@ -18,6 +18,7 @@
   import { attrIcon } from "#lib/content-labels.js";
   import { composedThumbnailUrl, type ThumbnailMarks } from "#lib/composed-image.js";
   import { assets } from "#lib/data/assets.js";
+  import QueuedImage from "./QueuedImage.svelte";
 
   export type ThumbCard = {
     readonly assetBundleName: string | null;
@@ -81,7 +82,6 @@
     attempt = 0;
   });
   const src = $derived(sources[attempt] ?? null);
-  const failed = $derived(attempt >= sources.length);
 
   // One picture composed on the server (`/img`) draws the art with the frame and icons; when it
   // fails, the art is drawn under the layered frame and icons below.
@@ -114,44 +114,46 @@
   ]}
 >
   {#if composed && !composedFailed}
-    <img
+    <QueuedImage
       src={composed}
       {alt}
-      loading="lazy"
-      decoding="async"
       class="absolute inset-0 size-full"
       onerror={() => (composedFailed = true)}
     />
   {:else}
-    {#if src && !failed}
-      <img
+    {#if src}
+      <QueuedImage
         {src}
         {alt}
-        loading="lazy"
-        decoding="async"
+        {overlay}
         class="absolute inset-[4%] size-[92%] object-cover"
         onerror={() => (attempt += 1)}
       />
+    {:else}
+      {#if alt}<span class="sr-only">{alt}</span>{/if}
+      {@render overlay()}
     {/if}
-    <svg class="absolute inset-0 size-full" viewBox="0 0 100 100" aria-hidden="true">
-      {#if frames[card.rarity ?? ""]}
-        <image href={frames[card.rarity ?? ""]} width="100" height="100" />
-      {/if}
-      {#if attrIcon(card.attr)}
-        <image href={attrIcon(card.attr)} x="0" y="0" width="29" height="29" />
-      {/if}
-      {#if level !== null}
-        <rect y="79" width="100" height="21" fill="#444466" />
-        <text x="6" y="95" fill="#fff" font-size="13" font-weight="900" class="font-display"
-          >Lv.{level}</text
-        >
-      {/if}
-      {#each Array.from({ length: stars }, (_, index) => index) as index (index)}
-        <image href={star} x={2 + index * 21} y={starY} width="22" height="22" />
-      {/each}
-      {#if diamond}
-        <image href={diamond} x="64.5" y="64.5" width="35.5" height="35.5" />
-      {/if}
-    </svg>
+    {#snippet overlay()}
+      <svg class="absolute inset-0 size-full" viewBox="0 0 100 100" aria-hidden="true">
+        {#if frames[card.rarity ?? ""]}
+          <image href={frames[card.rarity ?? ""]} width="100" height="100" />
+        {/if}
+        {#if attrIcon(card.attr)}
+          <image href={attrIcon(card.attr)} x="0" y="0" width="29" height="29" />
+        {/if}
+        {#if level !== null}
+          <rect y="79" width="100" height="21" fill="#444466" />
+          <text x="6" y="95" fill="#fff" font-size="13" font-weight="900" class="font-display"
+            >Lv.{level}</text
+          >
+        {/if}
+        {#each Array.from({ length: stars }, (_, index) => index) as index (index)}
+          <image href={star} x={2 + index * 21} y={starY} width="22" height="22" />
+        {/each}
+        {#if diamond}
+          <image href={diamond} x="64.5" y="64.5" width="35.5" height="35.5" />
+        {/if}
+      </svg>
+    {/snippet}
   {/if}
 </div>

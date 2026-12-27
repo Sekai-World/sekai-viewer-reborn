@@ -26,6 +26,7 @@
   import Section from "#lib/components/content/Section.svelte";
   import StatTile from "#lib/components/content/StatTile.svelte";
   import { rarityName } from "#lib/content-labels.js";
+  import { nearImage } from "#lib/components/content/near-image.js";
   import { assets } from "#lib/data/assets.js";
   import { formatDateTime, formatNumber, formatPercent, remaining } from "#lib/format.js";
   import { useText } from "#lib/i18n/context.js";
@@ -421,7 +422,7 @@
                 <span class="inline-flex min-h-6 items-center gap-1.5">
                   {#if index > 0}<span class="sr-only">{text().t("gacha.cost.or")}</span>{/if}
                   {#if costIcon(behavior)}
-                    <img src={costIcon(behavior)} alt="" class="size-5 shrink-0" loading="lazy" />
+                    <img use:nearImage={costIcon(behavior)} alt="" class="size-5 shrink-0" />
                   {/if}
                   {behaviorCost(text(), behavior)}
                 </span>
@@ -457,7 +458,7 @@
               </LayerLink>
               {#if isNew}
                 <img
-                  src={newMark}
+                  use:nearImage={newMark}
                   alt={text().t("gacha.trial.new")}
                   class="pointer-events-none absolute -top-1 -left-1 w-3/5 -rotate-6"
                 />

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TabProgress from "#lib/components/content/TabProgress.svelte";
   // The public supporters on the admin page, with those hidden.
   import { onMount } from "svelte";
   import { adminApi, type AdminSupporter } from "#lib/admin/admin-api.js";
@@ -33,6 +34,8 @@
     void load();
   };
 </script>
+
+<TabProgress loading={!failed && people === null} />
 
 {#if failed}
   <RowList as="div"><RetryRow onclick={load} /></RowList>

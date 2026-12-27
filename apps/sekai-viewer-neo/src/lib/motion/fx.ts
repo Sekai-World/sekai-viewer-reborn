@@ -54,7 +54,7 @@ const allOff: Record<FxSwitch, boolean> = {
 export const levelFx: Readonly<Record<Exclude<MotionLevel, "custom">, MotionFx>> = {
   off: { intro: "off", page: "none", ...allOff },
   subtle: { intro: "off", page: "fade", ...allOff, layers: true, press: true },
-  standard: { intro: "load", page: "wipe", ...allOn }
+  standard: { intro: "off", page: "fade", ...allOn }
 };
 
 export const speeds = ["slow", "normal", "fast"] as const;
@@ -70,7 +70,7 @@ export const resolveFx = (level: MotionLevel, custom: MotionFx): MotionFx =>
 
 /**
  * The saved level, reading earlier values too: the three-way setting ("reduce", "full") and
- * "max", which Standard became when it started playing the launch animation on every load.
+ * "max".
  */
 export const parseStoredLevel = (value: string | null): StoredMotionLevel => {
   if (value === "reduce") return "off";

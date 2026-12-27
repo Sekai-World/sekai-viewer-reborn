@@ -2,7 +2,9 @@
   import ListCount from "#lib/components/content/ListCount.svelte";
   import { textLinkClass } from "#lib/components/content/text-link.js";
   import Empty from "#lib/components/content/Empty.svelte";
-  // Library › Fixtures: MySekai furniture as a picture grid, 48 at a time, by genre, sub-genre
+  import RowList from "#lib/components/content/RowList.svelte";
+  import { rowClass } from "#lib/components/content/row.js";
+  // Library › Fixtures: MySekai furniture, 48 at a time, by genre, sub-genre
   // and tag (a unit, a character or a series), in ID order either way. The filters fold away on
   // phones behind the Filter button, as in the other Library tabs.
   import Button from "#lib/components/content/Button.svelte";
@@ -21,6 +23,8 @@
   import LayerLink from "../LayerLink.svelte";
   import CharacterPicker from "../characters/CharacterPicker.svelte";
   import ShowMore from "../library/ShowMore.svelte";
+  import { LibraryViewMode } from "../library/library-view-mode.svelte.js";
+  import LibraryViewSwitch from "../library/LibraryViewSwitch.svelte";
   import Thumb from "../library/Thumb.svelte";
   import { MoreList } from "../library/more-list.svelte.js";
   import {
@@ -33,6 +37,7 @@
 
   let { data }: { data: Extract<ExtraPageData, { cat: "fixtures" }> } = $props();
   const text = useText();
+  const mode = new LibraryViewMode(() => data.cat);
 
   const pending = $derived(pendingUrl("/library"));
   const query = $derived(
@@ -90,6 +95,15 @@
 
 <div class="flex min-w-0 flex-col gap-3">
   <div class="flex flex-wrap items-center gap-2">
+    <Button
+      variant="secondary"
+      size="sm"
+      onclick={() => go({ order: query.order === "asc" ? "desc" : "asc" })}
+    >
+      {text().t(query.order === "asc" ? "mysekai.fixture.idAsc" : "mysekai.fixture.idDesc")}
+      <Icon icon={sortIcon} size={16} />
+    </Button>
+    <LibraryViewSwitch {mode} />
     {#if data.filters}
       <Button
         variant={filterCount > 0 ? "primary" : "secondary"}
@@ -101,14 +115,6 @@
         >{text().f("library.filterCount", { count: filterCount })}</Button
       >
     {/if}
-    <Button
-      variant="secondary"
-      size="sm"
-      onclick={() => go({ order: query.order === "asc" ? "desc" : "asc" })}
-    >
-      {text().t(query.order === "asc" ? "mysekai.fixture.idAsc" : "mysekai.fixture.idDesc")}
-      <Icon icon={sortIcon} size={16} />
-    </Button>
     <ListCount>{text().f("mysekai.count", { count: list.total })}</ListCount>
   </div>
 
@@ -116,7 +122,7 @@
     <div
       id="fixture-filters"
       class={[
-        "flex-col gap-3 overflow-hidden border border-line bg-surf p-3 lg:flex",
+        "flex-col gap-3 overflow-hidden border border-line bg-surf p-3 lg:flex [&_button]:min-h-10 [&_button]:min-w-11 [&_button]:items-center [&_button]:justify-center",
         filtersOpen ? "flex" : "hidden"
       ]}
     >
@@ -149,7 +155,11 @@
       </div>
 
       {#if unitTagIds.size > 0}
-        <div class="flex gap-1.5" role="group" aria-label={text().t("mysekai.fixture.unit")}>
+        <div
+          class="flex flex-wrap gap-1.5"
+          role="group"
+          aria-label={text().t("mysekai.fixture.unit")}
+        >
           {#each [...unitTagIds] as [unit, id] (unit)}
             <Chip
               pressed={query.tag === id}
@@ -189,7 +199,7 @@
           {@render heading("mysekai.fixture.series")}
           <!-- Wider screens show two lines of series until "Show all"; phones scroll one line. -->
           <div
-            class={[chipRow, !seriesOpen && "sm:max-h-19.5 sm:overflow-hidden"]}
+            class={[chipRow, !seriesOpen && "sm:max-h-21.5 sm:overflow-hidden"]}
             role="group"
             aria-label={text().t("mysekai.fixture.series")}
           >
@@ -225,24 +235,33 @@
         {text().t("content.empty")}
       </Empty>
     {:else}
-      <ul class={[FIXTURE_GRID, "gap-3"]}>
+      {#snippet fixtures(grid: boolean)}
         {#each list.items as fixture (fixture.id)}
           <li>
             <LayerLink
               href={`/mysekai/fixture/${data.region}/${fixture.id}`}
-              class="group flex flex-col gap-1 hover:text-hi"
+              class={grid ? "group flex flex-col gap-1 hover:text-hi" : rowClass("lg", true)}
             >
               <Thumb
                 src={mysekaiAsset(mysekaiFixturePath(fixture))}
                 alt=""
                 fit="contain"
-                class="aspect-square w-full border border-line bg-surf group-hover:border-hi"
+                class={grid
+                  ? "aspect-square w-full border border-line bg-surf group-hover:border-hi"
+                  : "size-10"}
               />
-              <span class="line-clamp-2 text-xs font-bold">{fixture.name}</span>
+              <span class={["font-bold", grid ? "line-clamp-2 text-xs" : "text-sm wrap-anywhere"]}
+                >{fixture.name}</span
+              >
             </LayerLink>
           </li>
         {/each}
-      </ul>
+      {/snippet}
+      {#if mode.current === "grid"}
+        <ul class={[FIXTURE_GRID, "gap-3"]}>{@render fixtures(true)}</ul>
+      {:else}
+        <RowList>{@render fixtures(false)}</RowList>
+      {/if}
     {/if}
     <ShowMore {list} />
   </div>
