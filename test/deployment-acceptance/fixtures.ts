@@ -78,6 +78,11 @@ const syntheticAdSource = (mode: SyntheticAdMode): string => `
         setTimeout(() => {
           document.querySelectorAll('ins.adsbygoogle').forEach((unit) => {
             unit.dataset.adStatus = status;
+            if (status === "filled" && unit.dataset.adFormat === "auto") {
+              const creative = document.createElement("div");
+              creative.style.height = "98px";
+              unit.replaceChildren(creative);
+            }
           });
         }, 25);
         return 1;
@@ -207,6 +212,21 @@ export const configureSyntheticAdEnvironment = (
   return `${html.slice(0, start)}${patchedEnv}${html.slice(end)}`;
 };
 
+export const auxiliaryResource = (url: URL, method: string, type: string) => {
+  if (method !== "GET" || url.username || url.password) return null;
+  if (url.origin === "https://seaweedfs-s3-test.tailb18840.ts.net" && type === "image") {
+    return "test-image";
+  }
+  if (
+    url.origin === "https://i18n-json.sekai.best" &&
+    type === "fetch" &&
+    url.pathname.endsWith(".json")
+  ) {
+    return "dictionary-fallback";
+  }
+  return null;
+};
+
 export const createBrowserSession = async (
   browser: Browser,
   config: AcceptanceConfig,
@@ -239,6 +259,27 @@ export const createBrowserSession = async (
     const request = route.request();
     const url = new URL(request.url());
     const hasUserInfo = url.username !== "" || url.password !== "";
+
+    const resource = auxiliaryResource(url, request.method(), request.resourceType());
+    if (resource === "dictionary-fallback") {
+      // Exercise bundled English without sending any traffic to the public dictionary host.
+      await route.fulfill({
+        status: 404,
+        headers: { "access-control-allow-origin": "*" },
+        body: ""
+      });
+      return;
+    }
+    if (resource === "test-image") {
+      const response = await route.fetch({ maxRedirects: 0 });
+      if (response.status() >= 300 && response.status() < 400) {
+        blockedExternalRequests += 1;
+        await route.abort("blockedbyclient");
+      } else {
+        await route.fulfill({ response });
+      }
+      return;
+    }
 
     if (url.protocol === "https:" && !hasUserInfo && origins.has(url.origin)) {
       const site =
@@ -524,14 +565,16 @@ export const signIn = async (
   returnUri.hash = "";
   const navigation = trackReturnNavigation(page, target, returnUri.pathname);
   try {
-    const signInButton = page
+    const scope = target.origin === config.neo.origin ? page.locator('[aria-modal="true"]') : page;
+    const signInButton = scope
       .getByRole("button", { name: SIGN_IN_NAME })
       .filter({ visible: true })
       .first();
     await expect(signInButton).toBeVisible();
-    const authorizationRequest = waitForAuthorizationRequest(page, config);
-    await signInButton.click();
-    const request = await authorizationRequest;
+    const [request] = await Promise.all([
+      waitForAuthorizationRequest(page, config),
+      signInButton.click()
+    ]);
     assertAuthorizationRequest(request.url(), config, returnUri);
 
     if (credentialPromptExpected) {
