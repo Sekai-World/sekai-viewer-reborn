@@ -1,5 +1,11 @@
 # @apps/sekai-viewer-neo
 
+## 0.13.2
+
+### Patch Changes
+
+- 89daffa: Prevent caching and referrer disclosure of the Patreon callback URL even when page caching is disabled.
+
 ## 0.13.1
 
 ### Patch Changes
