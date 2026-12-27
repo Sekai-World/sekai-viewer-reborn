@@ -21,7 +21,7 @@ import {
 } from "#lib/server/download-progress.js";
 import { buildAttachmentContentDisposition } from "#lib/server/content-disposition.js";
 import { getInternalRemoteAssetBaseUrl, getMasterApiBaseUrl } from "#lib/server/config.js";
-import { parseMusicDetail } from "#lib/server/music-detail.js";
+import { parseMusicDetail, type MusicDetail } from "#lib/server/music-detail.js";
 import { readSpoilerQuery } from "#lib/spoiler-query.js";
 import { TagLib, type Picture } from "taglib-wasm";
 
@@ -313,7 +313,51 @@ const fetchBinaryWithAcceleration = async ({
   }
 };
 
-export const GET: RequestHandler = async ({ params, fetch, request, url }) => {
+type MusicTagWriter = (
+  audio: Uint8Array,
+  music: MusicDetail,
+  vocal: MusicDetail["vocals"][number],
+  cover: Uint8Array | null,
+  format: string
+) => Promise<Uint8Array>;
+
+function parseAvailableRegions(
+  { data, error }: { data: unknown; error?: unknown },
+  fallback: SupportedRegion
+): SupportedRegion[] {
+  if (error) return [fallback];
+  const regions = data && typeof data === "object" && "regions" in data ? data.regions : data;
+  if (!Array.isArray(regions)) return [fallback];
+  return regions.filter(
+    (region: unknown): region is SupportedRegion =>
+      typeof region === "string" && supportedRegions.includes(region as SupportedRegion)
+  );
+}
+
+function selectVocal(vocals: MusicDetail["vocals"], vocalId: string) {
+  return vocalId
+    ? vocals.find((v) => v.id === vocalId)
+    : vocals.find((v) => v.assetBundleName?.trim());
+}
+
+function downloadFilename(
+  musicId: string,
+  vocalType: string | null,
+  mode: "short" | "long",
+  region: SupportedRegion,
+  format: string
+) {
+  const vocalSuffix = vocalType ? `-${vocalType.replace(/\s+/g, "-")}` : "";
+  const modeSuffix = mode === "short" ? "-short" : "";
+  return sanitizeFilename(`${musicId}${vocalSuffix}${modeSuffix}-${region}.${format}`);
+}
+
+export const GET: RequestHandler = (event) => _downloadMusic(event);
+
+export async function _downloadMusic(
+  { params, fetch, request, url }: RequestEvent,
+  writeTags?: MusicTagWriter
+) {
   const musicId = params.id?.trim() ?? "";
   if (!musicId) {
     throw error(400, "Missing music id.");
@@ -362,10 +406,7 @@ export const GET: RequestHandler = async ({ params, fetch, request, url }) => {
       throw error(404, "Music not found.");
     }
 
-    // Find the vocal to download
-    const targetVocal = vocalId
-      ? music.vocals.find((v) => v.id === vocalId)
-      : music.vocals.find((v) => v.assetBundleName && v.assetBundleName.trim().length > 0);
+    const targetVocal = selectVocal(music.vocals, vocalId);
 
     if (!targetVocal?.assetBundleName) {
       throw error(404, "No vocal track available for download.");
@@ -378,28 +419,7 @@ export const GET: RequestHandler = async ({ params, fetch, request, url }) => {
       path: { id: musicId }
     });
 
-    const availabilityData: unknown = availabilityResponse.data;
-    let availabilityRegions: unknown[] | null = null;
-    if (Array.isArray(availabilityData)) {
-      availabilityRegions = availabilityData as unknown[];
-    } else if (
-      availabilityData !== null &&
-      typeof availabilityData === "object" &&
-      "regions" in availabilityData &&
-      Array.isArray(availabilityData.regions)
-    ) {
-      availabilityRegions = availabilityData.regions as unknown[];
-    }
-
-    let availableRegions: SupportedRegion[];
-    if (availabilityResponse.error || availabilityRegions === null) {
-      availableRegions = [region];
-    } else {
-      availableRegions = availabilityRegions.filter(
-        (r): r is SupportedRegion =>
-          typeof r === "string" && supportedRegions.includes(r as SupportedRegion)
-      );
-    }
+    const availableRegions = parseAvailableRegions(availabilityResponse, region);
 
     const assetServer = getMusicAssetServer(region, availableRegions);
 
@@ -438,7 +458,7 @@ export const GET: RequestHandler = async ({ params, fetch, request, url }) => {
     });
 
     progress.fetching(82, "fetching-cover");
-    const [coverBytes, tagLib] = await Promise.all([
+    const [coverBytes, tagWriter] = await Promise.all([
       coverUrl
         ? fetchBinary(fetch, coverUrl, abortController.signal).catch((coverError) => {
             if (isAbortError(coverError)) {
@@ -448,62 +468,22 @@ export const GET: RequestHandler = async ({ params, fetch, request, url }) => {
             return null;
           })
         : Promise.resolve(null),
-      getTagLib()
+      writeTags ?? getTagLib().then(defaultTagWriter)
     ]);
 
     ensureNotAborted(abortController.signal);
     progress.tagging(88, "writing-metadata");
-    const taggedAudio = await tagLib
-      .edit(audioBytes, async (file) => {
-        const tag = file.tag();
-        tag.setTitle(music.title);
-
-        if (music.composer) {
-          tag.setArtist(music.composer);
-        }
-
-        if (music.arranger) {
-          file.setProperty("albumArtist", music.arranger);
-        } else if (music.composer) {
-          file.setProperty("albumArtist", music.composer);
-        }
-
-        tag.setAlbum(music.title);
-
-        if (music.lyricist) {
-          file.setProperty("lyrics", music.lyricist);
-        }
-
-        if (targetVocal.vocalType) {
-          tag.setComment(targetVocal.vocalType);
-        }
-
-        if (coverBytes) {
-          file.setPictures([
-            {
-              data: coverBytes,
-              mimeType: "image/webp",
-              type: "FrontCover",
-              description: music.title
-            } satisfies Picture
-          ]);
-        }
-
-        file.save();
-      })
-      .catch((routeError) => {
+    const taggedAudio = await tagWriter(audioBytes, music, targetVocal, coverBytes, format).catch(
+      (routeError) => {
         console.error("Failed to embed music metadata on the server.", routeError);
         return audioBytes;
-      });
+      }
+    );
 
     ensureNotAborted(abortController.signal);
     progress.finalizing(98, "finalizing");
 
-    const vocalSuffix = targetVocal.vocalType
-      ? `-${targetVocal.vocalType.replace(/\s+/g, "-")}`
-      : "";
-    const modeSuffix = previewMode === "short" ? "-short" : "";
-    const fileName = sanitizeFilename(`${music.id}${vocalSuffix}${modeSuffix}-${region}.${format}`);
+    const fileName = downloadFilename(music.id, targetVocal.vocalType, previewMode, region, format);
     const body = Uint8Array.from(taggedAudio);
 
     progress.done("ready");
@@ -533,4 +513,45 @@ export const GET: RequestHandler = async ({ params, fetch, request, url }) => {
     }
     request.signal.removeEventListener("abort", abortFromRequest);
   }
-};
+}
+
+const defaultTagWriter =
+  (tagLib: TagLib): MusicTagWriter =>
+  (audioBytes, music, targetVocal, coverBytes) =>
+    tagLib.edit(audioBytes, (file) => {
+      const tag = file.tag();
+      tag.setTitle(music.title);
+
+      if (music.composer) {
+        tag.setArtist(music.composer);
+      }
+
+      if (music.arranger) {
+        file.setProperty("albumArtist", music.arranger);
+      } else if (music.composer) {
+        file.setProperty("albumArtist", music.composer);
+      }
+
+      tag.setAlbum(music.title);
+
+      if (music.lyricist) {
+        file.setProperty("lyrics", music.lyricist);
+      }
+
+      if (targetVocal.vocalType) {
+        tag.setComment(targetVocal.vocalType);
+      }
+
+      if (coverBytes) {
+        file.setPictures([
+          {
+            data: coverBytes,
+            mimeType: "image/webp",
+            type: "FrontCover",
+            description: music.title
+          } satisfies Picture
+        ]);
+      }
+
+      file.save();
+    });
