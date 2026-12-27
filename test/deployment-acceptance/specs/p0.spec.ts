@@ -48,6 +48,24 @@ const expectSyntheticAdProcessed = async (page: Page): Promise<void> => {
   });
 };
 
+// Hard navigation drops the in-memory access token. Check each recovery boundary
+// separately without returning stored credentials or token response bodies.
+const openSignedInClassicHome = async (page: Page, acceptance: ReturnType<typeof config>) => {
+  const stored = () => page.evaluate(() => Boolean(localStorage.getItem("classic_auth")));
+  expect(await stored()).toBe(true);
+  const endpoint = `${acceptance.oidcIssuer.href}/protocol/openid-connect/token`;
+  const [home, refresh] = await Promise.all([
+    page.goto(siteUrl(acceptance, "classic", "/")),
+    page.waitForResponse(
+      (response) => response.url() === endpoint && response.request().method() === "POST",
+      { timeout: 20_000 }
+    )
+  ]);
+  expect(home?.status()).toBe(200);
+  expect(refresh.status()).toBe(200);
+  expect(await stored()).toBe(true);
+};
+
 const watchEntitlements = (page: Page, origin: string) => {
   let latestStatus: number | null = null;
   let responseCount = 0;
@@ -206,31 +224,28 @@ test("[AC-P0-002] Both sites serve real list/detail components with synthetic ad
       const home = await session.page.goto(siteUrl(acceptance, site, "/"));
       expect(home?.status()).toBe(200);
 
-      if (site === "neo") {
-        const requestCount = session.network.syntheticAdRequests(acceptance.neo.origin);
-        const library = await session.page.goto(
-          siteUrl(acceptance, "neo", "/library?cat=cards&region=jp")
-        );
-        expect(library?.status()).toBe(200);
-        const listUnit = session.page.locator("ins.adsbygoogle");
-        await expect(listUnit).toHaveCount(1);
-        await expect(listUnit).toHaveAttribute("data-ad-client", SYNTHETIC_AD_CLIENT);
-        await expect(listUnit).toHaveAttribute("data-ad-slot", "000004");
-        await listUnit.scrollIntoViewIfNeeded();
-        await expect(listUnit).toBeVisible();
-        await expect
-          .poll(() => session.network.syntheticAdRequests(acceptance.neo.origin))
-          .toBe(requestCount + 1);
-        await expectSyntheticAdProcessed(session.page);
-      }
+      await session.page.locator("ins.adsbygoogle").scrollIntoViewIfNeeded();
+      await expectSyntheticAdProcessed(session.page);
 
       for (const family of ["card", "event", "music", "gacha", "live"] as const) {
         const listPath =
           site === "classic"
             ? listByFamily[family]
             : `/library?cat=${neoCategory[family]}&region=jp`;
+        const beforeList = session.network.syntheticAdRequests(acceptance[site].origin);
         const listing = await session.page.goto(siteUrl(acceptance, site, listPath));
         expect(listing?.status()).toBe(200);
+        // Finish the lazy Library ad before taking the detail request baseline.
+        if (site === "neo") {
+          const listUnit = session.page.locator("ins.adsbygoogle");
+          await expect(listUnit).toHaveCount(1);
+          await expect(listUnit).toHaveAttribute("data-ad-client", SYNTHETIC_AD_CLIENT);
+          await expect(listUnit).toHaveAttribute("data-ad-slot", "000004");
+          await listUnit.scrollIntoViewIfNeeded();
+          await expect(listUnit).toBeVisible();
+          await expectSyntheticAdProcessed(session.page);
+          expect(session.network.syntheticAdRequests(acceptance.neo.origin)).toBe(beforeList + 1);
+        }
         await expect.poll(() => getDetailPath(session.page, site, family)).not.toBeNull();
         const detailPath = await getDetailPath(session.page, site, family);
         if (detailPath === null) throw new Error("A required Test detail fixture is unavailable");
@@ -446,7 +461,7 @@ test("[AC-P0-006] Ticket redemption changes both-site entitlements and synthetic
     const classicToken = await classicBearer.wait();
     const beforeClassic = await assertEntitlementLevel(session.page, classicToken, 0);
     expect(activeAdFree(beforeClassic)).toBe(false);
-    await session.page.goto(siteUrl(acceptance, "classic", "/"));
+    await openSignedInClassicHome(session.page, acceptance);
     const classicUnitBefore = session.page.locator("ins.adsbygoogle");
     await expect(classicUnitBefore).toHaveCount(1);
     await expect(classicUnitBefore).toHaveAttribute("data-ad-client", SYNTHETIC_AD_CLIENT);
@@ -664,7 +679,7 @@ test("[AC-P0-008] Supporter levels converge across sites and gate browser-local 
       }
 
       const classicHomeResponses = classicWatcher.count();
-      await session.page.goto(siteUrl(acceptance, "classic", "/"));
+      await openSignedInClassicHome(session.page, acceptance);
       await expect.poll(classicWatcher.count).toBeGreaterThan(classicHomeResponses);
       await expect.poll(classicWatcher.status).toBe(200);
       await expect
@@ -742,6 +757,7 @@ test("[AC-P0-009] Pending and failed entitlement reads do not load synthetic ads
     syntheticAds: "filled"
   });
   const pendingWatcher = watchEntitlements(pending.page, acceptance.classic.origin);
+  let homeReadPending = false;
   let releasePending: () => void = () => undefined;
   const pendingGate = new Promise<void>((resolve) => {
     releasePending = resolve;
@@ -754,6 +770,7 @@ test("[AC-P0-009] Pending and failed entitlement reads do not load synthetic ads
         await route.fallback();
         return;
       }
+      if (new URL(route.request().frame().url()).pathname === "/") homeReadPending = true;
       await pendingGate;
       const until = new Date(Date.now() + 60 * 60 * 1000).toISOString();
       await route.fulfill({
@@ -771,7 +788,8 @@ test("[AC-P0-009] Pending and failed entitlement reads do not load synthetic ads
       acceptance,
       true
     );
-    await pending.page.goto(siteUrl(acceptance, "classic", "/"));
+    await openSignedInClassicHome(pending.page, acceptance);
+    await expect.poll(() => homeReadPending).toBe(true);
     await expect(pending.page.locator("ins.adsbygoogle")).toHaveCount(0);
     expect(pending.network.syntheticAdRequests(acceptance.classic.origin)).toBe(0);
 
@@ -817,7 +835,9 @@ test("[AC-P0-009] Pending and failed entitlement reads do not load synthetic ads
       acceptance,
       true
     );
-    await failed.page.goto(siteUrl(acceptance, "classic", "/"));
+    const failedHomeResponses = failedWatcher.count();
+    await openSignedInClassicHome(failed.page, acceptance);
+    await expect.poll(failedWatcher.count).toBeGreaterThan(failedHomeResponses);
     await expect.poll(failedWatcher.status).toBe(503);
     await expect(failed.page.locator("ins.adsbygoogle")).toHaveCount(0);
     expect(failed.network.syntheticAdRequests(acceptance.classic.origin)).toBe(0);
