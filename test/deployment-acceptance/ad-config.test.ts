@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { configureSyntheticAdEnvironment } from "./fixtures.js";
+
+const classicHtml = (
+  ads = `
+  PUBLIC_ADSENSE_CLIENT: "",
+  PUBLIC_ADSENSE_SLOT_HOME: "",
+  PUBLIC_ADSENSE_SLOT_DETAIL: ""
+`
+) =>
+  `<script>const __sveltekit_ab12 = { base: "", env: { ${ads}, PUBLIC_OIDC_CLIENT_ID: "sekai-viewer-test" }, appTemplate: "<div></div>" };</script>`;
+
+const neoHtml = (
+  ads = `
+  PUBLIC_ADSENSE_CLIENT: "",
+  PUBLIC_ADSENSE_SLOT_NOW: "",
+  PUBLIC_ADSENSE_SLOT_LIST: "",
+  PUBLIC_ADSENSE_SLOT_DETAIL: ""
+`
+) =>
+  `<script>const __sveltekit_neo34 = { base: "", env: { ${ads} }, appTemplate: "<div></div>" };</script>`;
+
+describe("browser-local synthetic ad environment", () => {
+  it("keeps the original deployment settings blank when synthetic ads are disabled", () => {
+    const source = classicHtml();
+    expect(configureSyntheticAdEnvironment(source, "classic", false)).toBe(source);
+  });
+
+  it("changes only the unique blank Classic ad fields in the browser HTML", () => {
+    const patched = configureSyntheticAdEnvironment(classicHtml(), "classic", "filled");
+    expect(patched).toContain('PUBLIC_ADSENSE_CLIENT: "ca-pub-0000000000"');
+    expect(patched).toContain('PUBLIC_ADSENSE_SLOT_HOME: "000001"');
+    expect(patched).toContain('PUBLIC_ADSENSE_SLOT_DETAIL: "000002"');
+    expect(patched).toContain('PUBLIC_OIDC_CLIENT_ID: "sekai-viewer-test"');
+  });
+
+  it("supports the distinct Neo now, list and detail variables", () => {
+    const patched = configureSyntheticAdEnvironment(neoHtml(), "neo", "unfilled");
+    expect(patched).toContain('PUBLIC_ADSENSE_CLIENT: "ca-pub-0000000000"');
+    expect(patched).toContain('PUBLIC_ADSENSE_SLOT_NOW: "000003"');
+    expect(patched).toContain('PUBLIC_ADSENSE_SLOT_LIST: "000004"');
+    expect(patched).toContain('PUBLIC_ADSENSE_SLOT_DETAIL: "000005"');
+  });
+
+  it("rejects missing, duplicate or already-configured deployment ad values", () => {
+    const missing = classicHtml().replace('PUBLIC_ADSENSE_SLOT_HOME: "",', "");
+    const duplicate = classicHtml().replace(
+      'PUBLIC_ADSENSE_SLOT_HOME: "",',
+      'PUBLIC_ADSENSE_SLOT_HOME: "", PUBLIC_ADSENSE_SLOT_HOME: "",'
+    );
+    const configured = classicHtml().replace(
+      'PUBLIC_ADSENSE_SLOT_HOME: ""',
+      'PUBLIC_ADSENSE_SLOT_HOME: "configured"'
+    );
+    expect(() => configureSyntheticAdEnvironment(missing, "classic", "filled")).toThrow();
+    expect(() => configureSyntheticAdEnvironment(duplicate, "classic", "filled")).toThrow();
+    expect(() => configureSyntheticAdEnvironment(configured, "classic", "filled")).toThrow();
+  });
+});

@@ -1,0 +1,7 @@
+**
+!playwright.acceptance.config.ts
+!tsconfig.base.json
+!test/deployment-acceptance/*.ts
+!test/deployment-acceptance/tsconfig.json
+!test/deployment-acceptance/specs/*.ts
+test/deployment-acceptance/*.test.ts
