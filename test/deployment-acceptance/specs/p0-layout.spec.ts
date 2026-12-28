@@ -12,6 +12,18 @@ import {
 const layoutViewport = (name: string) =>
   name === "chromium-1440" ? { width: 1440, height: 900 } : { width: 390, height: 844 };
 
+const expectTestNetworkPermissions = async (page: import("@playwright/test").Page) => {
+  const states = await page.evaluate(() =>
+    Promise.all(
+      ["local-network", "loopback-network"].map(async (name) => {
+        const permission = await navigator.permissions.query({ name: name as PermissionName });
+        return permission.state;
+      })
+    )
+  );
+  expect(states).toEqual(["granted", "denied"]);
+};
+
 const expectSyntheticAdProcessed = async (page: import("@playwright/test").Page) => {
   await expect.poll(async () => (await syntheticAdState(page)).pushes).toBe(1);
   expect(await syntheticAdState(page)).toEqual({
@@ -33,6 +45,7 @@ test("[AC-P0-010] Guest home pages process real components with one browser-loca
 
   try {
     await session.page.goto(siteUrl(acceptance, "classic", "/"));
+    await expectTestNetworkPermissions(session.page);
     const classicUnits = session.page.locator("ins.adsbygoogle");
     await expect(classicUnits).toHaveCount(1);
     const classicUnit = classicUnits.first();
@@ -59,6 +72,7 @@ test("[AC-P0-010] Guest home pages process real components with one browser-loca
     expect(classicBox.fixed).toBe(false);
 
     await session.page.goto(siteUrl(acceptance, "neo", "/"));
+    await expectTestNetworkPermissions(session.page);
     const neoUnits = session.page.locator("ins.adsbygoogle");
     await expect(neoUnits).toHaveCount(1);
     await expect(neoUnits.first()).toHaveAttribute("data-ad-client", SYNTHETIC_AD_CLIENT);

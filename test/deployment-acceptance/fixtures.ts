@@ -231,6 +231,23 @@ export const auxiliaryResource = (url: URL, method: string, type: string) => {
   return null;
 };
 
+// Chromium treats fulfilled documents differently from direct tailnet navigations.
+// Playwright's local-network-access shortcut would also grant loopback access.
+const allowTestSiteNetwork = async (context: BrowserContext, page: Page): Promise<void> => {
+  // Detaching resets permissions. Closing the page releases its CDP session.
+  const session = await context.newCDPSession(page);
+  const { targetInfo } = await session.send("Target.getTargetInfo");
+  const { browserContextId } = targetInfo;
+  if (!browserContextId) throw new Error("Expected an isolated acceptance browser context");
+  for (const host of [TEST_HOSTS.classic, TEST_HOSTS.neo]) {
+    await session.send("Browser.grantPermissions", {
+      browserContextId,
+      origin: `https://${host}`,
+      permissions: ["localNetwork"]
+    });
+  }
+};
+
 export const createBrowserSession = async (
   browser: Browser,
   config: AcceptanceConfig,
@@ -385,6 +402,12 @@ export const createBrowserSession = async (
   });
 
   const page = await context.newPage();
+  try {
+    await allowTestSiteNetwork(context, page);
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
   return {
     context,
     page,
