@@ -492,6 +492,9 @@ test("[AC-P0-006] Ticket redemption changes both-site entitlements and synthetic
     expect(redeemed.status).toBe(200);
     const redeemedEntitlement = entitlementOf(redeemed.body);
     const adFree = recordOf(redeemedEntitlement.adFree);
+    expect(redeemedEntitlement.level).toBe(2);
+    expect(redeemedEntitlement.sources).toEqual(["ticket"]);
+    expect(redeemedEntitlement.until).toBe(adFree?.until);
     expect(typeof adFree?.until).toBe("string");
     expect(Date.parse(String(adFree?.until))).toBeGreaterThan(Date.now());
     expect(activeAdFree(redeemedEntitlement)).toBe(true);
@@ -510,7 +513,8 @@ test("[AC-P0-006] Ticket redemption changes both-site entitlements and synthetic
         session.page.evaluate(() => document.documentElement.hasAttribute("data-ad-free"))
       )
       .toBe(true);
-    const afterNeo = await assertEntitlementLevel(session.page, neoToken, 0);
+    const afterNeo = await assertEntitlementLevel(session.page, neoToken, 2);
+    expect(afterNeo).toEqual(redeemedEntitlement);
     expect(activeAdFree(afterNeo)).toBe(true);
     await session.page.goto(siteUrl(acceptance, "neo", "/"));
     await expect(session.page.locator("html")).toHaveAttribute("data-ad-free", "");
@@ -527,7 +531,8 @@ test("[AC-P0-006] Ticket redemption changes both-site entitlements and synthetic
     expect(session.network.syntheticAdRequests(acceptance.neo.origin)).toBe(1);
 
     await session.page.goto(siteUrl(acceptance, "classic", "/settings"));
-    const afterClassic = await assertEntitlementLevel(session.page, classicToken, 0);
+    const afterClassic = await assertEntitlementLevel(session.page, classicToken, 2);
+    expect(afterClassic).toEqual(redeemedEntitlement);
     expect(activeAdFree(afterClassic)).toBe(true);
     await expect
       .poll(() =>
@@ -683,8 +688,13 @@ test("[AC-P0-008] Supporter levels converge across sites and gate browser-local 
       expect(activeAdFree(classicEntitlement)).toBe(role.activeAdFree);
       await expect.poll(classicWatcher.status).toBe(200);
       if (role.expired) {
-        expect(typeof classicEntitlement.until).toBe("string");
-        expect(Date.parse(String(classicEntitlement.until))).toBeLessThanOrEqual(Date.now());
+        // The API excludes expired memberships from all active sources.
+        expect(classicEntitlement).toEqual({
+          level: 0,
+          until: null,
+          adFree: { until: null },
+          sources: []
+        });
       }
 
       const classicHomeResponses = classicWatcher.count();
@@ -718,7 +728,7 @@ test("[AC-P0-008] Supporter levels converge across sites and gate browser-local 
       const neoToken = await neoBearer.wait();
       const neoEntitlement = await assertEntitlementLevel(session.page, neoToken, role.level);
       expect(activeAdFree(neoEntitlement)).toBe(role.activeAdFree);
-      expect(neoEntitlement.adFree).toEqual(classicEntitlement.adFree);
+      expect(neoEntitlement).toEqual(classicEntitlement);
       await expect.poll(neoWatcher.status).toBe(200);
       const neoHomeResponses = neoWatcher.count();
       await session.page.goto(siteUrl(acceptance, "neo", "/"));
