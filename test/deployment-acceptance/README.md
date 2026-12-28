@@ -44,6 +44,10 @@ uses a non-root user and prepares writable temporary paths.
 
 ## Containment, ads and evidence
 
+- Chromium can reject a token refresh from a Playwright-fulfilled document with
+  `LocalNetworkAccessPermissionDenied`. Each disposable context grants `localNetwork` only to
+  the two fixed HTTPS Test site origins. Loopback stays denied. This permission controls which
+  pages can initiate requests; the route guard and NetworkPolicy still restrict destinations.
 - TLS verification stays enabled and service workers are blocked. Only the two site hosts' top-level
   document navigations are fetched by the harness; `maxRedirects: 0` prevents a response redirect
   from forwarding any navigation data, and redirects are rejected. Other browser requests are
