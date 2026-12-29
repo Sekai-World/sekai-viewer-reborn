@@ -1,5 +1,11 @@
 # @apps/classic-site
 
+## 0.4.2
+
+### Patch Changes
+
+- 20da190: Fix the “Download failed” error when saving MP3, FLAC or WAV files in Classic 0.4.1.
+
 ## 0.4.1
 
 ### Patch Changes
