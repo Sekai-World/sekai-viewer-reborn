@@ -1,5 +1,11 @@
 # @apps/classic-site
 
+## 0.4.2
+
+### Patch Changes
+
+- 20da190: Fix music downloads failing in the Classic container when loading the download endpoint.
+
 ## 0.4.1
 
 ### Patch Changes
