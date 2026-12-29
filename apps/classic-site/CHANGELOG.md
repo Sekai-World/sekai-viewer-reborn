@@ -4,7 +4,7 @@
 
 ### Patch Changes
 
-- 20da190: Fix music downloads failing in the Classic container when loading the download endpoint.
+- 20da190: Fix the “Download failed” error when saving MP3, FLAC or WAV files in Classic 0.4.1.
 
 ## 0.4.1
 
