@@ -15,6 +15,7 @@
     { "path": "./packages/auth-client" },
     { "path": "./packages/i18n-runtime" },
     { "path": "./packages/image-composer" },
+    { "path": "./packages/music-download" },
     { "path": "./packages/sekai-api-sdk" },
     { "path": "./packages/sekai-domain" },
     { "path": "./packages/sekai-master-api-sdk" },

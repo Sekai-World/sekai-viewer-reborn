@@ -1,10 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { musicDownloadFile, queryForMusicFile } from "./music-download.js";
 import {
   AudioDownload,
   audioDownloadStageText,
-  fileNameFromDisposition,
-  musicDownloadQuery
+  fileNameFromDisposition
 } from "./audio-download.svelte.js";
 
 afterEach(() => {
@@ -44,34 +42,6 @@ describe("fileNameFromDisposition", () => {
   it("reads the plain name or falls back", () => {
     expect(fileNameFromDisposition('attachment; filename="a.mp3"', "x.mp3")).toBe("a.mp3");
     expect(fileNameFromDisposition(null, "x.mp3")).toBe("x.mp3");
-  });
-});
-
-describe("musicDownloadQuery", () => {
-  it.each(["mp3", "flac", "wav"])("encodes every %s variant in the filename", (format) => {
-    for (const mode of ["long", "short"] as const) {
-      for (const spoiler of [true, false]) {
-        const options = { format, mode, spoiler, vocalId: "17", trim: true };
-        const file = musicDownloadFile(options);
-        expect(file.endsWith(`.${format}`)).toBe(true);
-        expect(queryForMusicFile(file)).toBe(musicDownloadQuery(options));
-      }
-    }
-  });
-  it("asks for the spoiler vocal set when the page shows spoilers", () => {
-    const query = { format: "mp3", vocalId: "17", mode: "long" as const, trim: true };
-    expect(musicDownloadQuery({ ...query, spoiler: true })).toBe(
-      "v=1&format=mp3&vocalId=17&mode=long&trim=1&spoiler=true"
-    );
-    expect(musicDownloadQuery({ ...query, spoiler: false })).toBe(
-      "v=1&format=mp3&vocalId=17&mode=long&trim=1"
-    );
-    expect(musicDownloadQuery({ ...query, mode: "short", spoiler: false })).toBe(
-      "v=1&format=mp3&vocalId=17&mode=short"
-    );
-    expect(musicDownloadQuery({ ...query, format: "flac", spoiler: false })).toBe(
-      "v=1&format=flac&vocalId=17&mode=long"
-    );
   });
 });
 

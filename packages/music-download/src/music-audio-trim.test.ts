@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  formatPlaybackTime,
-  formatPlayerClock,
   trimAudioStart,
   trimMp3Start,
   trimTaggedAudioStart,
@@ -116,14 +114,5 @@ describe("trimAudioStart", () => {
     const bytes = new Uint8Array([1, 2, 3]);
     expect(trimAudioStart(bytes, "flac", 3)).toEqual({ bytes, trimmed: false });
     expect(trimAudioStart(bytes, "mp3", 3)).toEqual({ bytes, trimmed: false });
-  });
-});
-
-describe("time formats", () => {
-  it("formats classic's playback time and player clock", () => {
-    expect(formatPlaybackTime(123.44)).toBe("123.4s (2m 3.4s)");
-    expect(formatPlaybackTime(42)).toBe("42s (42s)");
-    expect(formatPlayerClock(83.9)).toBe("01:23");
-    expect(formatPlayerClock(Number.NaN)).toBe("00:00");
   });
 });

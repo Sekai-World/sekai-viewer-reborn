@@ -1,4 +1,3 @@
-import type { MusicDetail, MusicVocal } from "#content/lib/domain/music-detail.js";
 import { imageDimensionsFromData } from "image-dimensions";
 import { parseBuffer, updateBuffer } from "music-metadata";
 
@@ -18,8 +17,13 @@ function frontCover(data: Uint8Array | null) {
 
 export async function writeMusicTags(
   audio: Uint8Array,
-  music: Pick<MusicDetail, "title" | "composer" | "arranger" | "lyricist">,
-  vocal: Pick<MusicVocal, "characters">,
+  music: {
+    title: string;
+    composer: string | null;
+    arranger: string | null;
+    lyricist: string | null;
+  },
+  vocal: { characters: readonly { name?: string | null }[] | null },
   jacket: Uint8Array | null,
   format: string
 ) {

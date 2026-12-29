@@ -1,5 +1,6 @@
 // Tagged audio downloads: the download endpoint writes the title, artist and cover into the file
 // with byte progress for cacheable songs and server-sent events for task-based downloads.
+import { readMusicDownload } from "@platform/music-download";
 
 export type AudioDownloadStageLabels = {
   preparing: string;
@@ -41,7 +42,7 @@ export const fileNameFromDisposition = (disposition: string | null, fallback: st
   return value.split('filename="')[1]?.split('"')[0] ?? fallback;
 };
 
-export { musicDownloadFile, musicDownloadQuery } from "./music-download.js";
+export { musicDownloadFile } from "@platform/music-download";
 
 const withTaskId = (href: string, taskId: string): string => {
   const url = new URL(href, window.location.href);
@@ -110,21 +111,11 @@ export class AudioDownload {
     }
   };
 
-  async #readFile(response: Response): Promise<Blob> {
+  #readFile(response: Response): Promise<Blob> {
     this.detail = "fetching-audio";
-    const size = Number(response.headers.get("content-length"));
-    if (!response.body || !Number.isFinite(size) || size <= 0) return response.blob();
-    let received = 0;
-    const stream = response.body.pipeThrough(
-      new TransformStream<Uint8Array, Uint8Array>({
-        transform: (chunk, controller) => {
-          received += chunk.byteLength;
-          this.progress = Math.min(100, (received * 100) / size);
-          controller.enqueue(chunk);
-        }
-      })
-    );
-    return new Response(stream, { headers: response.headers }).blob();
+    return readMusicDownload(response, (percent) => {
+      this.progress = percent;
+    });
   }
 
   /**

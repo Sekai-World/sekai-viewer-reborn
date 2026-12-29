@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { setPageCache } from "#classic/test/page-cache.js";
 import { GET } from "./+server.js";
 import { GET as getFile } from "./[file]/+server.js";
-import * as tags from "#classic/server/music-tags.js";
+import * as tags from "@platform/music-download/server";
 
 vi.mock("$app/env/private", () => import("#content/lib/test/page-cache-env.js"));
 afterEach(() => {

@@ -1,5 +1,6 @@
 ---
 "@apps/classic-site": patch
+"@platform/music-download": minor
 ---
 
 Show Classic's own release history in the update log and version notice.

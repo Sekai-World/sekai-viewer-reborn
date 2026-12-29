@@ -300,9 +300,19 @@ disabled by default, with its variables described in `values.yaml`. To serve it:
 Classic music pages and virtual live setlists use file URLs such as
 `/music/jp/1/download/v1-2-long-trim.mp3`. The filename encodes the version, vocal
 ID, mode, optional `-trim` and `-spoiler` flags, and format. File URLs reject query
-parameters. Bump `version` in `src/lib/music-download.ts` when changing the
+parameters. Bump `version` in `packages/music-download/src/index.ts` when changing the
 file format, tags or trimming rules. The browser measures transfer progress from the
 response body. Legacy downloads with `taskId` still use SSE and stay uncached.
+
+`@platform/music-download` provides `musicDownloadFile` and `readMusicDownload`
+for browsers. The `/server` export has no SvelteKit or app dependencies. Call
+`prepareMusicDownload({ request, url, params }, { regions, edgeCache })` with
+`params` containing `region`, `id` and optionally `file`. Reject a null result
+with an uncached 404. Use the returned URL internally for the asset lookup,
+`writeMusicTags` for MP3/FLAC and `finalize` on the tagged bytes before computing
+Content-Length. Pass `complete: false` on fallback. Each site supplies its own
+metadata and asset transport, WAV writer, attachment headers and error handling.
+Classic's adapter is `apps/classic-site/src/lib/server/music-download.ts`.
 
 Cloudflare [caches MP3 and FLAC by default](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/).
 For WAV, add a Cache Rule scoped to Classic's `/music/{region}/{id}/download/*.wav`

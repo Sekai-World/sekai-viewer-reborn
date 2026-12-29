@@ -1,5 +1,5 @@
 /** Bump v when changing the tag writer or trimming rules. Keep every file variant in the URL. */
-type DownloadOptions = {
+export type DownloadOptions = {
   format: string;
   vocalId: string;
   mode: "short" | "long";
@@ -35,3 +35,23 @@ export const musicDownloadQuery = (options: DownloadOptions): string =>
     ...(shouldTrim(options) ? { trim: "1" } : {}),
     ...(options.spoiler ? { spoiler: "true" } : {})
   }).toString();
+
+/** Count transferred bytes even when a CDN supplies the entire response. */
+export function readMusicDownload(
+  response: Response,
+  progress: (percent: number) => void
+): Promise<Blob> {
+  const size = Number(response.headers.get("content-length"));
+  if (!response.body || !Number.isFinite(size) || size <= 0) return response.blob();
+  let received = 0;
+  const stream = response.body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        received += chunk.byteLength;
+        progress(Math.min(100, (received * 100) / size));
+        controller.enqueue(chunk);
+      }
+    })
+  );
+  return new Response(stream, { headers: response.headers }).blob();
+}

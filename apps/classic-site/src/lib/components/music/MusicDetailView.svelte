@@ -32,7 +32,7 @@
   import { readSpoilerQuery } from "#content/lib/spoiler-query.js";
   import { formatUnitFallbackLabel, unitCodeByMusicTag } from "#content/lib/domain/unit-profile.js";
   import { getClassicText } from "#classic/i18n/text.svelte.js";
-  import { formatPlaybackTime } from "#classic/music-audio-trim.js";
+  import { formatPlaybackTime } from "#classic/music-clock.js";
   import { getMusicChartFolder, getMusicChartURL } from "#classic/music-charts.js";
   import type { MusicDetailClassicFields } from "#classic/server/music-detail-classic.js";
   import type { MusicDetailExtras } from "#classic/server/music-detail-extras.js";
