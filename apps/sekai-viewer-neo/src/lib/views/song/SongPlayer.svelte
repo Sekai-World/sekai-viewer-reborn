@@ -15,6 +15,7 @@
   import { claimAudio, releaseAudio } from "#lib/audio/exclusive.js";
   import { player } from "#lib/audio/player.svelte.js";
   import SeekBar from "#lib/audio/SeekBar.svelte";
+  import SongDownload from "./SongDownload.svelte";
   import { songTrack } from "#lib/audio/tracks.js";
   import { useText } from "#lib/i18n/context.js";
   import { hit } from "#lib/motion/hit.js";
@@ -227,6 +228,15 @@
       <p class="text-xs text-muted" role="status">
         {text().t(full ? "player.failed" : "song.preview.unavailable")}
       </p>
+    {/if}
+    {#if vocal?.assetBundleName && (full || preview)}
+      <SongDownload
+        region={data.region}
+        id={data.music.id}
+        vocalId={vocal.id}
+        {full}
+        hasSilence={(data.music.fillerSec ?? 0) > 0}
+      />
     {/if}
   </div>
   {#if preview}

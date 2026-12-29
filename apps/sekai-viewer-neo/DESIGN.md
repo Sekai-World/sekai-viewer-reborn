@@ -579,6 +579,9 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   song / Preview switch across it, then a large play button
   in the unit's color, a heavier seek bar with a square handle and, for the full song, add to
   queue. The preview plays its clip through the same controls; switching to Full stops it.
+  A Download disclosure below the controls saves the selected version and mode. It offers
+  MP3, FLAC and WAV, a leading-silence switch for full MP3 and WAV tracks, and transfer
+  progress with a cancel action. Downloading leaves playback and the queue alone.
 - A Virtual Live's MC parts are `live/<liveId>-<part>` stories, numbered in setlist order. The
   reader shows them as text only ("MC n / total", voices per line), with no stage: the game
   plays them in 3D.

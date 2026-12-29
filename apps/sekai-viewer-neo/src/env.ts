@@ -27,7 +27,7 @@ export const variables = defineEnvVars({
   // "true" keeps a non-production host out of search indexes (`X-Robots-Tag: noindex, nofollow`
   // on every rendered response, `#lib/server/robots`); unset or "false" adds nothing.
   ROBOTS_NOINDEX: { schema: envFlag },
-  // Absolute asset base the server reads card and title art for `/img` and the song
+  // Absolute asset base the server reads song downloads, card and title art for `/img` and the song
   // pick's song data from; unset uses PUBLIC_REMOTE_ASSET_BASE_URL when that one is absolute.
   SEKAI_REMOTE_ASSET_BASE_URL: { schema: envUrl() },
   // Hosts whose pages may embed composed pictures (`@platform/image-composer`'s Referer list:

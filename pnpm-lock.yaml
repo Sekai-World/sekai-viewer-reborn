@@ -598,6 +598,9 @@ importers:
       '@platform/live2d-story-player':
         specifier: workspace:*
         version: link:../../packages/live2d-story-player
+      '@platform/music-download':
+        specifier: workspace:*
+        version: link:../../packages/music-download
       '@platform/sekai-domain':
         specifier: workspace:*
         version: link:../../packages/sekai-domain
@@ -619,6 +622,9 @@ importers:
       sharp:
         specifier: 0.35.6
         version: 0.35.6(@types/node@26.6.11)
+      taglib-wasm:
+        specifier: ^2.0.0
+        version: 2.5.1(typescript@6.0.3)
       uqr:
         specifier: ^0.1.3
         version: 0.1.3

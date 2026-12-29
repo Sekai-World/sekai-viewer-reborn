@@ -131,12 +131,12 @@ export const redirectPageRoutes: readonly string[] = [
 ];
 
 /**
- * The edge policy of every `+server.ts` route: a tier, `image` (the answer sets its own headers,
+ * The edge policy of every `+server.ts` route: a tier, `file` (the answer sets its own headers,
  * such as `composedImageCacheHeaders`), or `never` with the reason. An endpoint marks a successful answer
  * as shareable with `cache-control: public, …`; only such an answer gets its tier. A route
  * missing here is never cached; `page-cache.test.ts` fails when one is left out.
  */
-export type EndpointPolicy = { tier: EdgeTier } | { image: true } | { never: string };
+export type EndpointPolicy = { tier: EdgeTier } | { file: true } | { never: string };
 
 export const endpointPolicies: Readonly<Record<string, EndpointPolicy>> = {
   "/api/account/admin/[...path]": { never: "admin: asked with an admin's token" },
@@ -174,13 +174,14 @@ export const endpointPolicies: Readonly<Record<string, EndpointPolicy>> = {
   "/api/ranking/[region]/[id]/latest": { tier: "ranking" },
   "/api/ranking/[region]/events": { tier: "live" },
   "/api/schedule/[region]": { tier: "live" },
-  "/api/supporters/avatars/[id]": { image: true },
+  "/api/supporters/avatars/[id]": { file: true },
   "/api/supporters/top": { tier: "live" },
   "/api/visitor/country": { never: "visitor country: one visitor's location" },
   "/event/[region]/[id]/pick": { tier: "live" },
   "/event/[region]/[id]/team": { tier: "live" },
   "/healthz": { never: "container probe: it must reach the pod" },
-  "/img/[...path]": { image: true },
+  "/img/[...path]": { file: true },
+  "/music/[region]/[id]/download/[file]": { file: true },
   "/library/more": { tier: "live" }
 };
 
@@ -242,7 +243,7 @@ const contentType = (response: Response): string =>
 const NO_STORE = { kind: "headers", headers: { "cache-control": NO_STORE_CONTROL } } as const;
 
 const endpointPlan = (policy: EndpointPolicy, event: EdgeCacheEvent, response: Response): Plan => {
-  if ("image" in policy || "never" in policy) return { kind: "keep" };
+  if ("file" in policy || "never" in policy) return { kind: "keep" };
   const shareable = (response.headers.get("cache-control") ?? "").startsWith("public");
   const cacheable =
     shareable &&

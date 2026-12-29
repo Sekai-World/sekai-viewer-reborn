@@ -10,6 +10,7 @@ COPY packages/i18n-runtime/package.json packages/i18n-runtime/package.json
 COPY packages/i18n-source/package.json packages/i18n-source/package.json
 COPY packages/image-composer/package.json packages/image-composer/package.json
 COPY packages/live2d-story-player/package.json packages/live2d-story-player/package.json
+COPY packages/music-download/package.json packages/music-download/package.json
 COPY packages/sekai-domain/package.json packages/sekai-domain/package.json
 COPY packages/supporter-state/package.json packages/supporter-state/package.json
 COPY packages/ui-shell/package.json packages/ui-shell/package.json
@@ -24,6 +25,12 @@ RUN rm tsconfig.json \
 RUN pnpm rebuild esbuild
 RUN pnpm --filter @apps/sekai-viewer-neo exec svelte-kit sync
 RUN pnpm --filter @apps/sekai-viewer-neo build
+# WAV tagging loads its WASM module relative to the installed package.
+RUN taglib="$(readlink -f apps/sekai-viewer-neo/node_modules/taglib-wasm)" \
+  && mkdir -p /runtime/node_modules/@msgpack \
+  && cp -RL "$taglib" /runtime/node_modules/taglib-wasm \
+  && cp -RL "$taglib/../@msgpack/msgpack" /runtime/node_modules/@msgpack/msgpack \
+  && rm -rf /runtime/node_modules/taglib-wasm/node_modules
 # adapter-node keeps sharp external (the composed pictures of /img): it ships with its JS
 # dependencies and the prebuilt linux-musl x64 binding and libvips (the published image is
 # linux/amd64), checked here so a lockfile without them fails the build instead of the first
