@@ -80,5 +80,8 @@ ENV NODE_ENV=production
 ENV HOST=0.0.0.0
 ENV PORT=3000
 
+# Health checks do not load lazy endpoints. Verify the download imports without workspace modules.
+RUN node --input-type=module -e "await import('./build/server/entries/endpoints/(classic)/music/_region_/_id_/download/_server.ts.js')"
+
 EXPOSE 3000
 CMD ["node", "build"]

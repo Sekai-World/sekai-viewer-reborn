@@ -52,7 +52,9 @@ export default defineConfig(({ mode }) => {
     // vite-plugin-svelte lists `@platform/image-composer`, a plain dependency of the Svelte
     // package `@platform/ui-shell`, as SSR-external, so `vite dev` would have Node load its
     // TypeScript source, whose extensionless imports Node cannot resolve. Vite compiles it.
-    ssr: { noExternal: ["@platform/image-composer"] },
+    // Bundle the download writers and their JS dependencies: the runner only installs
+    // the external packages that need native or WASM assets (sharp and taglib-wasm).
+    ssr: { noExternal: ["@platform/image-composer", "image-dimensions", "music-metadata"] },
     // SvelteKit 3's `$app/paths` has no `base`; `#classic/paths` reads it from here.
     define: { __CLASSIC_BASE_PATH__: JSON.stringify(basePath) },
     plugins: [
