@@ -42,7 +42,7 @@
     isRegionQueryRoute,
     readRegionQuery
   } from "#content/lib/region-query.js";
-  import { resolveSiteVersion } from "#content/lib/site-updates.js";
+  import { resolveSiteVersion } from "#classic/site-updates.js";
   import { provideRegionSelection } from "#media-lab/lib/region-selection.svelte.js";
   import {
     activateClassicLocale,

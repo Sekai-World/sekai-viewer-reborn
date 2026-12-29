@@ -6,7 +6,7 @@
   import { onMount } from "svelte";
   import SiteUpdateNotice from "#content/lib/components/SiteUpdateNotice.svelte";
   import { readSeenSiteVersion, writeSeenSiteVersion } from "#content/lib/onboarding.js";
-  import { getSiteUpdateForVersion, resolveSiteVersion } from "#content/lib/site-updates.js";
+  import { getSiteUpdateForVersion, resolveSiteVersion } from "#classic/site-updates.js";
   import { getClassicText } from "#classic/i18n/text.svelte.js";
 
   type Props = {
@@ -48,7 +48,9 @@
     <SiteUpdateNotice
       {version}
       title={t("updates.notice.title")}
-      message={t(update.summaryKey)}
+      message={update
+        ? t(update.summaryKey, update.notes[0] ?? t("classicUpdates.maintenance"))
+        : t("classicUpdates.maintenance")}
       actionLabel={t("updates.notice.readLabel")}
       dismissLabel={t("updates.notice.dismissLabel")}
       onRead={readNotes}
