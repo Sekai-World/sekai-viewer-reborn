@@ -1,16 +1,37 @@
 /** Bump v when changing the tag writer or trimming rules. Keep every file variant in the URL. */
-export const musicDownloadQuery = (options: {
+type DownloadOptions = {
   format: string;
   vocalId: string;
   mode: "short" | "long";
   trim: boolean;
   spoiler: boolean;
-}): string =>
+};
+
+const version = "1";
+const shouldTrim = (options: DownloadOptions) =>
+  options.mode === "long" && options.format !== "flac" && options.trim;
+
+export const musicDownloadFile = (options: DownloadOptions): string => {
+  const trim = shouldTrim(options) ? "-trim" : "";
+  const spoiler = options.spoiler ? "-spoiler" : "";
+  return `v${version}-${options.vocalId}-${options.mode}${trim}${spoiler}.${options.format}`;
+};
+
+export function queryForMusicFile(file: string): string | null {
+  const match = /^v\d+-([1-9]\d*)-(long|short)(-trim)?(-spoiler)?\.(mp3|flac|wav)$/.exec(file);
+  if (!match) return null;
+  const [, vocalId, mode, trim, spoiler, format] = match;
+  if (!vocalId || !format || (mode !== "long" && mode !== "short")) return null;
+  const options: DownloadOptions = { vocalId, format, mode, trim: !!trim, spoiler: !!spoiler };
+  return musicDownloadFile(options) === file ? musicDownloadQuery(options) : null;
+}
+
+export const musicDownloadQuery = (options: DownloadOptions): string =>
   new URLSearchParams({
-    v: "1",
+    v: version,
     format: options.format,
     vocalId: options.vocalId,
     mode: options.mode,
-    ...(options.mode === "long" && options.format !== "flac" && options.trim ? { trim: "1" } : {}),
+    ...(shouldTrim(options) ? { trim: "1" } : {}),
     ...(options.spoiler ? { spoiler: "true" } : {})
   }).toString();

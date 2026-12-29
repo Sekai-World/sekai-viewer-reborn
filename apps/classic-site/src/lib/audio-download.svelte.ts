@@ -41,7 +41,7 @@ export const fileNameFromDisposition = (disposition: string | null, fallback: st
   return value.split('filename="')[1]?.split('"')[0] ?? fallback;
 };
 
-export { musicDownloadQuery } from "./music-download.js";
+export { musicDownloadFile, musicDownloadQuery } from "./music-download.js";
 
 const withTaskId = (href: string, taskId: string): string => {
   const url = new URL(href, window.location.href);

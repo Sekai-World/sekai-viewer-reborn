@@ -62,7 +62,7 @@ export const GET: RequestHandler = async (event) => {
         (!music.assetBundleName || (cover && imageDimensionsFromData(cover)))
       ) {
         headers["cache-control"] = "public, max-age=3600";
-        if (isPageCacheEnabled()) headers[CDN_CACHE_CONTROL_HEADER] = "max-age=604800";
+        if (isPageCacheEnabled()) headers[CDN_CACHE_CONTROL_HEADER] = "max-age=7776000";
       }
       return { bytes: result.bytes, headers };
     }
