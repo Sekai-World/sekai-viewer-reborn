@@ -8,7 +8,8 @@ const run = async (
   path: string,
   region?: string,
   method = "GET",
-  routeId: string | null = null
+  routeId: string | null = null,
+  status = 200
 ) => {
   const url = new URL(path, "https://viewer.example");
   const event = {
@@ -19,10 +20,21 @@ const run = async (
     locals: {},
     isDataRequest: false
   } as unknown as HandleInput["event"];
-  const resolve = vi.fn<HandleInput["resolve"]>(async () => new Response("page"));
+  const resolve = vi.fn<HandleInput["resolve"]>(async () => new Response("page", { status }));
   const response = await handle({ event, resolve });
   return { response, resolve };
 };
+
+it.each([400, 404, 499, 500])("keeps music download errors (%i) private", async (status) => {
+  const { response } = await run(
+    "/classic/music/jp/1/download",
+    undefined,
+    "GET",
+    "/(classic)/music/[region]/[id]/download",
+    status
+  );
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+});
 
 it("keeps the Patreon callback out of caches and referrers", async () => {
   const { response } = await run(

@@ -7,6 +7,7 @@ import {
 } from "./audio-download.svelte.js";
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -49,13 +50,16 @@ describe("musicDownloadQuery", () => {
   it("asks for the spoiler vocal set when the page shows spoilers", () => {
     const query = { format: "mp3", vocalId: "17", mode: "long" as const, trim: true };
     expect(musicDownloadQuery({ ...query, spoiler: true })).toBe(
-      "format=mp3&vocalId=17&mode=long&trim=1&spoiler=true"
+      "v=1&format=mp3&vocalId=17&mode=long&trim=1&spoiler=true"
     );
     expect(musicDownloadQuery({ ...query, spoiler: false })).toBe(
-      "format=mp3&vocalId=17&mode=long&trim=1"
+      "v=1&format=mp3&vocalId=17&mode=long&trim=1"
     );
     expect(musicDownloadQuery({ ...query, mode: "short", spoiler: false })).toBe(
-      "format=mp3&vocalId=17&mode=short"
+      "v=1&format=mp3&vocalId=17&mode=short"
+    );
+    expect(musicDownloadQuery({ ...query, format: "flac", spoiler: false })).toBe(
+      "v=1&format=flac&vocalId=17&mode=long"
     );
   });
 });
@@ -80,6 +84,36 @@ describe("AudioDownload", () => {
     );
     return sources;
   };
+
+  it("reuses the URL without SSE and reports bytes even on a cache hit", async () => {
+    const sources = stubStream();
+    const href = "/music/jp/1/download?v=1&format=mp3&vocalId=2&mode=long";
+    const download = new AudioDownload();
+    const stream = new TransformStream<Uint8Array, Uint8Array>();
+    const writer = stream.writable.getWriter();
+    const fetchFile = vi.fn(
+      async () => new Response(stream.readable, { headers: { "content-length": "4" } })
+    );
+    vi.stubGlobal("fetch", fetchFile);
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    vi.stubGlobal(
+      "URL",
+      class extends URL {
+        static createObjectURL() {
+          return "blob:test";
+        }
+        static revokeObjectURL() {}
+      }
+    );
+    const pending = download.run(href, null, "song.mp3");
+    await writer.write(Uint8Array.of(1, 2));
+    await vi.waitFor(() => expect(download.progress).toBe(50));
+    await writer.write(Uint8Array.of(3, 4));
+    await writer.close();
+    await expect(pending).resolves.toBe(true);
+    expect(fetchFile).toHaveBeenCalledWith(href, expect.anything());
+    expect(sources).toHaveLength(0);
+  });
 
   it("aborts the request and closes the progress stream when disposed", async () => {
     const sources = stubStream();

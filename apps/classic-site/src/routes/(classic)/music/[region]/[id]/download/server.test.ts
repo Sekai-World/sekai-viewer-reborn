@@ -1,13 +1,22 @@
 import { parseBuffer } from "music-metadata";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import { setPageCache } from "#classic/test/page-cache.js";
 import { GET } from "./+server.js";
+import * as tags from "#classic/server/music-tags.js";
+
+vi.mock("$app/env/private", () => import("#content/lib/test/page-cache-env.js"));
+afterEach(() => {
+  setPageCache("");
+  vi.restoreAllMocks();
+});
 
 vi.mock("#content/lib/server/config.js", () => ({
   getMasterApiBaseUrl: () => "https://master.test",
   getInternalRemoteAssetBaseUrl: () => "https://assets.test"
 }));
+const availability = vi.hoisted(() => vi.fn(async () => ({ data: ["jp"] })));
 vi.mock("@platform/sekai-master-api-sdk", () => ({
-  getMusicsRegionsByIdAvailability: async () => ({ data: ["jp"] }),
+  getMusicsRegionsByIdAvailability: availability,
   getMusicsByRegionByIdDetail: async () => ({
     data: {
       music: { id: 1, title: "Test", assetbundleName: "jacket", fillerSec: 0.02 },
@@ -21,24 +30,81 @@ vi.mock("@platform/sekai-master-api-sdk", () => ({
   })
 }));
 
-it("keeps the selected vocal's tags after trimming even when the jacket returns HTML", async () => {
-  const url = new URL("https://classic.test/music/jp/1/download?format=mp3&vocalId=2&trim=1");
+const query = "v=1&format=mp3&vocalId=2&mode=long&trim=1";
+const png = Uint8Array.from(
+  Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+    "base64"
+  )
+);
+const download = (search = query, cover: BodyInit = png, headers?: HeadersInit) => {
+  const url = new URL(`https://classic.test/music/jp/1/download?${search}`);
   const audio = new Uint8Array(417 * 5);
   for (let offset = 0; offset < audio.length; offset += 417)
     audio.set([0xff, 0xfb, 0x90, 0x64], offset);
-  const response = await GET({
+  return GET({
     params: { region: "jp", id: "1" },
     url,
-    request: new Request(url),
+    request: new Request(url, { headers }),
     fetch: async (input: string, init?: RequestInit) => {
       if (init?.method === "HEAD") return new Response(null);
-      return new Response(input.endsWith(".mp3") ? audio : "<html>Unavailable</html>");
+      return new Response(input.endsWith(".mp3") ? audio : cover);
     }
   } as unknown as Parameters<typeof GET>[0]);
+};
+
+it("keeps the selected vocal's tags after trimming even when the jacket returns HTML", async () => {
+  const response = await download(query, "<html>Unavailable</html>");
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
   const bytes = new Uint8Array(await response.arrayBuffer());
   expect(response.headers.get("content-length")).toBe(String(bytes.length));
-  expect(bytes.length).toBeLessThan(audio.length);
+  expect(bytes.length).toBeLessThan(417 * 5);
   const { common } = await parseBuffer(bytes);
   expect(common.artist).toBe("Second");
   expect(common.picture).toBeUndefined();
+});
+
+it("caches only the finalized file, with an independent edge lifetime", async () => {
+  const browser = await download();
+  expect(browser.headers.get("cache-control")).toBe("public, max-age=3600");
+  expect(browser.headers.has("cloudflare-cdn-cache-control")).toBe(false);
+  setPageCache("true");
+  const edge = await download();
+  expect(edge.headers.get("cloudflare-cdn-cache-control")).toBe("max-age=604800");
+  expect(edge.headers.get("content-disposition")).toContain("attachment");
+  expect(await edge.arrayBuffer()).toEqual(await browser.arrayBuffer());
+});
+
+it.each(["tags", "regions", "trim"])("keeps a degraded %s result private", async (failure) => {
+  setPageCache("true");
+  if (failure === "regions") availability.mockResolvedValueOnce({ data: [] });
+  if (failure === "tags") {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(tags, "writeMusicTags").mockRejectedValueOnce(new Error("tagging failed"));
+  }
+  if (failure === "trim") vi.spyOn(tags, "writeMusicTags").mockResolvedValueOnce(Uint8Array.of(1));
+  const response = await download();
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  expect(response.headers.has("cloudflare-cdn-cache-control")).toBe(false);
+});
+
+it.each(["&taskId=abc", "&format=flac", "&other=1"])(
+  "never caches variants with %s",
+  async (extra) => {
+    setPageCache("true");
+    const response = await download(query + extra);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.has("cloudflare-cdn-cache-control")).toBe(false);
+  }
+);
+
+it("does not cache legacy URLs or requests with credentials or ranges", async () => {
+  for (const response of [
+    await download(query.slice(4)),
+    await download(query, png, { authorization: "Bearer example" }),
+    await download(query, png, { range: "bytes=0-8" })
+  ]) {
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+  }
 });

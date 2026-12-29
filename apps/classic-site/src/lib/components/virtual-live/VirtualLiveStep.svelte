@@ -149,7 +149,7 @@
     const song = { region: music.assetRegion, id: String(music.id) };
     const ok = await audioDownload.run(
       `${resolve("/(classic)/music/[region]/[id]/download", song)}?${params}`,
-      resolve("/(classic)/music/[region]/[id]/download/progress", song),
+      null,
       `${music.id}.mp3`
     );
     if (!ok) snackbars.enqueue(labels.downloadFailed, { variant: "error" });

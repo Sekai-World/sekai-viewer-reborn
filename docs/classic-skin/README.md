@@ -295,6 +295,23 @@ disabled by default, with its variables described in `values.yaml`. To serve it:
 4. Set `PUBLIC_CLASSIC_SITE_BASE_URL` (the classic host) on each Reborn site. Until then Reborn
    shows no switch.
 
+### Music download caching
+
+Classic music pages and virtual live setlists request `/music/{region}/{id}/download`
+with the stable query from `src/lib/music-download.ts`. Bump `v` when changing the
+file format, tags or trimming rules. The browser measures transfer progress from the
+response body. Legacy downloads with `taskId` still use SSE and stay uncached.
+
+For this extensionless endpoint, configure a Cloudflare Cache Rule on the Classic
+host for the exact download path only, after any Access checks. Keep the host, path
+and **entire query string** in the cache key (`v`, `format`, `vocalId`, `mode`,
+`trim`, `spoiler`). Do not ignore or sort parameters. Bypass Authorization, Range,
+task requests and `/download/progress`. Respect origin cache headers and disable
+negative caching. Successful complete files have a one-hour public lifetime;
+`PAGE_CACHE=true` additionally sets a seven-day Cloudflare lifetime. A failed tag
+write, missing expected artwork, unavailable region data or failed trim keeps the
+response private. Purge affected URLs on asset corrections before expiry.
+
 ### Accounts, support and ads
 
 Classic uses the same Keycloak identities and sekai-api supporter records as Neo. The two

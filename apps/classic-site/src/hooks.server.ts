@@ -66,6 +66,12 @@ export const handle: Handle = async ({ event, resolve }) => {
   const response = await resolve(event, {
     transformPageChunk: createClassicHeadScriptTransform(stripBase(event.url.pathname, base))
   });
+  // SvelteKit creates the error response outside the download handler.
+  if (cacheEvent.route.id === "/music/[region]/[id]/download" && response.status !== 200) {
+    return applyRobotsNoindex(
+      withResponseHeaders(response, { "cache-control": "private, no-store" })
+    );
+  }
   // The provider returns a short-lived code in the query. Never cache or send it as a referrer.
   if (event.route.id === "/(classic)/link/patreon") {
     return applyRobotsNoindex(
