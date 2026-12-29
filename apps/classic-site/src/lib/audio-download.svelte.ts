@@ -113,7 +113,7 @@ export class AudioDownload {
   async #readFile(response: Response): Promise<Blob> {
     this.detail = "fetching-audio";
     const size = Number(response.headers.get("content-length"));
-    if (!response.body || !(size > 0)) return response.blob();
+    if (!response.body || !Number.isFinite(size) || size <= 0) return response.blob();
     let received = 0;
     const stream = response.body.pipeThrough(
       new TransformStream<Uint8Array, Uint8Array>({

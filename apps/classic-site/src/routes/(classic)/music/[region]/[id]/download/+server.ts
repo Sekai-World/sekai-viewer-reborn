@@ -19,7 +19,8 @@ function isPublicVariant({ request, url, params }: Parameters<RequestHandler>[0]
   const query = url.searchParams;
   const vocalId = query.get("vocalId") ?? "";
   if (request.headers.has("authorization") || request.headers.has("range")) return false;
-  if (!supportedRegions.some((region) => region === params.region)) return false;
+  const regions: readonly string[] = supportedRegions;
+  if (!regions.includes(params.region)) return false;
   if (!/^[1-9]\d*$/.test(params.id) || !/^[1-9]\d*$/.test(vocalId)) return false;
   // Only the canonical URL can opt in. Legacy task IDs, duplicate keys and unknown
   // parameters must never turn a per-request response into a shared entry.
