@@ -13,7 +13,7 @@ const users = JSON.stringify(
 const validEnvironment = (): Record<string, string> => ({
   CLASSIC_BASE_URL: "https://classic-site-test.tailb18840.ts.net/",
   NEO_BASE_URL: "https://neo-site-test.tailb18840.ts.net/",
-  OIDC_ISSUER_URL: "https://keycloak-test.tailb18840.ts.net/realms/sekai-viewer",
+  OIDC_ISSUER_URL: "https://keycloak-test.dna.moe/realms/sekai-viewer",
   ACCEPTANCE_OIDC_CLIENT_ID: "sekai-viewer-test",
   ACCEPTANCE_USERS_JSON: users,
   ACCEPTANCE_TICKET_CODE: "0123456789ABCDEF",
@@ -25,9 +25,18 @@ describe("deployed acceptance config", () => {
     const config = readAcceptanceConfig(validEnvironment());
     expect(config.classic.hostname).toBe("classic-site-test.tailb18840.ts.net");
     expect(config.neo.hostname).toBe("neo-site-test.tailb18840.ts.net");
-    expect(config.oidcIssuer.hostname).toBe("keycloak-test.tailb18840.ts.net");
+    expect(config.oidcIssuer.hostname).toBe("keycloak-test.dna.moe");
     expect(config.oidcClientId).toBe("sekai-viewer-test");
   });
+
+  it.each(["keycloak-test.tailb18840.ts.net", "keycloak-test.dna.moe.invalid"])(
+    "rejects a noncanonical issuer host: %s",
+    (host) => {
+      const environment = validEnvironment();
+      environment.OIDC_ISSUER_URL = `https://${host}/realms/sekai-viewer`;
+      expect(() => readAcceptanceConfig(environment)).toThrow("OIDC_ISSUER_URL");
+    }
+  );
 
   it("rejects a short-name URL before any browser starts", () => {
     const environment = validEnvironment();

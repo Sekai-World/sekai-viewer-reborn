@@ -12,7 +12,7 @@ values in repository files, `.env` files, command-line arguments, logs or report
 
 - `CLASSIC_BASE_URL`: `https://classic-site-test.<test-tailnet>/`.
 - `NEO_BASE_URL`: `https://neo-site-test.<test-tailnet>/`.
-- `OIDC_ISSUER_URL`: `https://keycloak-test.<test-tailnet>/realms/sekai-viewer`.
+- `OIDC_ISSUER_URL`: `https://<canonical-test-issuer-host>/realms/sekai-viewer`.
 - `ACCEPTANCE_OIDC_CLIENT_ID`: fixed to `sekai-viewer-test`.
 - `ACCEPTANCE_USERS_JSON`: exactly 11 role entries (`ordinary`, `other`, `level1`, `level2`,
   `level3`, `level4`, `expired`, `ticket`, `vote`, `sync`, `passkey`). Each username must be
@@ -21,7 +21,8 @@ values in repository files, `.env` files, command-line arguments, logs or report
 - `ACCEPTANCE_POLL_ID`: the canonical UUID of an open Test poll with at least two options and a
   vote identity with a positive allowance.
 
-URL parsing rejects short names, aliases, public hosts, ports, credentials, query strings, hashes
+The canonical issuer must resolve privately through cluster DNS. URL parsing rejects short names,
+aliases, unlisted hosts, ports, credentials, query strings, hashes
 and path suffixes. Before entering either credential field, the browser verifies the actual OIDC
 authorization URL, realm path, fixed client ID, exact redirect URI, Keycloak login page and POST
 form action. It never fills credentials on a mismatch. The same client ID is checked for logout;
