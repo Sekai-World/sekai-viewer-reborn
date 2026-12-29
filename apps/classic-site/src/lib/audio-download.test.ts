@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { musicDownloadFile, queryForMusicFile } from "./music-download.js";
 import {
   AudioDownload,
   audioDownloadStageText,
@@ -47,6 +48,16 @@ describe("fileNameFromDisposition", () => {
 });
 
 describe("musicDownloadQuery", () => {
+  it.each(["mp3", "flac", "wav"])("encodes every %s variant in the filename", (format) => {
+    for (const mode of ["long", "short"] as const) {
+      for (const spoiler of [true, false]) {
+        const options = { format, mode, spoiler, vocalId: "17", trim: true };
+        const file = musicDownloadFile(options);
+        expect(file.endsWith(`.${format}`)).toBe(true);
+        expect(queryForMusicFile(file)).toBe(musicDownloadQuery(options));
+      }
+    }
+  });
   it("asks for the spoiler vocal set when the page shows spoilers", () => {
     const query = { format: "mp3", vocalId: "17", mode: "long" as const, trim: true };
     expect(musicDownloadQuery({ ...query, spoiler: true })).toBe(
@@ -87,7 +98,7 @@ describe("AudioDownload", () => {
 
   it("reuses the URL without SSE and reports bytes even on a cache hit", async () => {
     const sources = stubStream();
-    const href = "/music/jp/1/download?v=1&format=mp3&vocalId=2&mode=long";
+    const href = "/music/jp/1/download/v1-2-long.mp3";
     const download = new AudioDownload();
     const stream = new TransformStream<Uint8Array, Uint8Array>();
     const writer = stream.writable.getWriter();

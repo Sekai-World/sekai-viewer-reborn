@@ -2,6 +2,7 @@ import { parseBuffer } from "music-metadata";
 import { afterEach, expect, it, vi } from "vitest";
 import { setPageCache } from "#classic/test/page-cache.js";
 import { GET } from "./+server.js";
+import { GET as getFile } from "./[file]/+server.js";
 import * as tags from "#classic/server/music-tags.js";
 
 vi.mock("$app/env/private", () => import("#content/lib/test/page-cache-env.js"));
@@ -37,21 +38,54 @@ const png = Uint8Array.from(
     "base64"
   )
 );
-const download = (search = query, cover: BodyInit = png, headers?: HeadersInit) => {
-  const url = new URL(`https://classic.test/music/jp/1/download?${search}`);
+const download = async (
+  search = query,
+  cover: BodyInit = png,
+  headers?: HeadersInit,
+  file?: string
+) => {
+  const url = new URL(`https://classic.test/music/jp/1/download`);
+  if (file) url.pathname += `/${file}`;
+  url.search = search;
   const audio = new Uint8Array(417 * 5);
   for (let offset = 0; offset < audio.length; offset += 417)
     audio.set([0xff, 0xfb, 0x90, 0x64], offset);
-  return GET({
-    params: { region: "jp", id: "1" },
+  const event = {
+    params: { region: "jp", id: "1", file },
     url,
     request: new Request(url, { headers }),
     fetch: async (input: string, init?: RequestInit) => {
       if (init?.method === "HEAD") return new Response(null);
       return new Response(input.endsWith(".mp3") ? audio : cover);
     }
-  } as unknown as Parameters<typeof GET>[0]);
+  };
+  return file
+    ? getFile(event as unknown as Parameters<typeof getFile>[0])
+    : GET(event as unknown as Parameters<typeof GET>[0]);
 };
+
+it("serves the same cacheable attachment at the file URL without redirecting", async () => {
+  setPageCache("true");
+  const original = await download();
+  const file = await download("", png, undefined, "v1-2-long-trim.mp3");
+  expect(file.status).toBe(200);
+  expect(file.headers.get("cloudflare-cdn-cache-control")).toBe("max-age=7776000");
+  expect(file.headers.get("content-disposition")).toBe(original.headers.get("content-disposition"));
+  expect(await file.arrayBuffer()).toEqual(await original.arrayBuffer());
+});
+
+it.each(["v1-2-short-trim.mp3", "v1-2-long-trim.flac", "v2-2-long.mp3", "track.mp3"])(
+  "rejects invalid file %s",
+  async (file) => {
+    await expect(download("", png, undefined, file)).rejects.toMatchObject({ status: 404 });
+  }
+);
+
+it("rejects query overrides on file links", async () => {
+  await expect(download("format=wav", png, undefined, "v1-2-long.mp3")).rejects.toMatchObject({
+    status: 404
+  });
+});
 
 it("keeps the selected vocal's tags after trimming even when the jacket returns HTML", async () => {
   const response = await download(query, "<html>Unavailable</html>");

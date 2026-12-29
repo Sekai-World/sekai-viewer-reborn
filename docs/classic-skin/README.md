@@ -297,15 +297,17 @@ disabled by default, with its variables described in `values.yaml`. To serve it:
 
 ### Music download caching
 
-Classic music pages and virtual live setlists request `/music/{region}/{id}/download`
-with the stable query from `src/lib/music-download.ts`. Bump `v` when changing the
+Classic music pages and virtual live setlists use file URLs such as
+`/music/jp/1/download/v1-2-long-trim.mp3`. The filename encodes the version, vocal
+ID, mode, optional `-trim` and `-spoiler` flags, and format. File URLs reject query
+parameters. Bump `version` in `src/lib/music-download.ts` when changing the
 file format, tags or trimming rules. The browser measures transfer progress from the
 response body. Legacy downloads with `taskId` still use SSE and stay uncached.
 
-For this extensionless endpoint, configure a Cloudflare Cache Rule on the Classic
-host for the exact download path only, after any Access checks. Keep the host, path
-and **entire query string** in the cache key (`v`, `format`, `vocalId`, `mode`,
-`trim`, `spoiler`). Do not ignore or sort parameters. Bypass Authorization, Range,
+Cloudflare [caches MP3 and FLAC by default](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/).
+For WAV, add a Cache Rule scoped to Classic's `/music/{region}/{id}/download/*.wav`
+after Access checks. Keep the full URL as the cache key, including the query for
+old extensionless links. Bypass Authorization, Range,
 task requests and `/download/progress`. Respect origin cache headers and disable
 negative caching. Successful complete files have a one-hour public lifetime;
 `PAGE_CACHE=true` additionally sets a 90-day Cloudflare lifetime. A failed tag

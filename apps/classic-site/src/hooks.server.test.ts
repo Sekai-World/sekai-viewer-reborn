@@ -36,6 +36,17 @@ it.each([400, 404, 499, 500])("keeps music download errors (%i) private", async 
   expect(response.headers.get("cache-control")).toBe("private, no-store");
 });
 
+it("prevents negative caching of missing music files", async () => {
+  const { response } = await run(
+    "/classic/music/jp/1/download/invalid.mp3",
+    undefined,
+    "GET",
+    "/(classic)/music/[region]/[id]/download/[file]",
+    404
+  );
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+});
+
 it("keeps the Patreon callback out of caches and referrers", async () => {
   const { response } = await run(
     "/classic/link/patreon?code=example",

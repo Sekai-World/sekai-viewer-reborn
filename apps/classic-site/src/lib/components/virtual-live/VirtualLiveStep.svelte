@@ -39,7 +39,7 @@
   import {
     AudioDownload,
     audioDownloadStageText,
-    musicDownloadQuery
+    musicDownloadFile
   } from "#classic/audio-download.svelte.js";
   import AudioPlayButton from "#classic/components/classic/AudioPlayButton.svelte";
   import LinkNoDecoration from "#classic/components/classic/LinkNoDecoration.svelte";
@@ -139,7 +139,7 @@
   const downloadAudio = async (): Promise<void> => {
     const music = setlist.music;
     if (!music?.vocal || audioDownload.active) return;
-    const params = musicDownloadQuery({
+    const file = musicDownloadFile({
       format: "mp3",
       vocalId: music.vocal.id,
       mode: "long",
@@ -148,7 +148,7 @@
     });
     const song = { region: music.assetRegion, id: String(music.id) };
     const ok = await audioDownload.run(
-      `${resolve("/(classic)/music/[region]/[id]/download", song)}?${params}`,
+      resolve("/(classic)/music/[region]/[id]/download/[file]", { ...song, file }),
       null,
       `${music.id}.mp3`
     );

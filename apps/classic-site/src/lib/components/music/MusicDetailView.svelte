@@ -39,7 +39,7 @@
   import {
     AudioDownload,
     audioDownloadStageText,
-    musicDownloadQuery
+    musicDownloadFile
   } from "#classic/audio-download.svelte.js";
   import RegionChipsRow from "#classic/components/classic/RegionChipsRow.svelte";
   import { supportedRegions } from "#content/lib/domain/regions.js";
@@ -246,15 +246,19 @@
   );
   const download = async (mode: "short" | "long"): Promise<void> => {
     if (!previewVocal || downloading) return;
-    const params = musicDownloadQuery({
+    const file = musicDownloadFile({
       format,
       vocalId: previewVocal.id,
       mode,
       trim: trimSilence,
       spoiler: readSpoilerQuery(page.url.searchParams)
     });
-    const base = resolve("/(classic)/music/[region]/[id]/download", { region, id: musicId });
-    const ok = await audioDownload.run(`${base}?${params}`, null, `${music.id}.${format}`);
+    const href = resolve("/(classic)/music/[region]/[id]/download/[file]", {
+      region,
+      id: musicId,
+      file
+    });
+    const ok = await audioDownload.run(href, null, `${music.id}.${format}`);
     if (!ok) snackbars.enqueue(t("music.player.downloadFailed"), { variant: "error" });
   };
 
