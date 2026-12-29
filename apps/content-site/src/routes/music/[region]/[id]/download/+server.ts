@@ -321,13 +321,16 @@ type MusicTagWriter = (
   format: string
 ) => Promise<Uint8Array>;
 
-function parseAvailableRegions(
-  { data, error }: { data: unknown; error?: unknown },
-  fallback: SupportedRegion
-): SupportedRegion[] {
-  if (error) return [fallback];
+function parseAvailableRegions({
+  data,
+  error
+}: {
+  data: unknown;
+  error?: unknown;
+}): SupportedRegion[] {
+  if (error) return [];
   const regions = data && typeof data === "object" && "regions" in data ? data.regions : data;
-  if (!Array.isArray(regions)) return [fallback];
+  if (!Array.isArray(regions)) return [];
   return regions.filter(
     (region: unknown): region is SupportedRegion =>
       typeof region === "string" && supportedRegions.includes(region as SupportedRegion)
@@ -356,7 +359,13 @@ export const GET: RequestHandler = (event) => _downloadMusic(event);
 
 export async function _downloadMusic(
   { params, fetch, request, url }: RequestEvent,
-  writeTags?: MusicTagWriter
+  writeTags?: MusicTagWriter,
+  finalize?: (file: {
+    bytes: Uint8Array;
+    music: MusicDetail;
+    cover: Uint8Array | null;
+    complete: boolean;
+  }) => { bytes: Uint8Array; headers?: Record<string, string> }
 ) {
   const musicId = params.id?.trim() ?? "";
   if (!musicId) {
@@ -419,7 +428,7 @@ export async function _downloadMusic(
       path: { id: musicId }
     });
 
-    const availableRegions = parseAvailableRegions(availabilityResponse, region);
+    const availableRegions = parseAvailableRegions(availabilityResponse);
 
     const assetServer = getMusicAssetServer(region, availableRegions);
 
@@ -476,7 +485,7 @@ export async function _downloadMusic(
     const taggedAudio = await tagWriter(audioBytes, music, targetVocal, coverBytes, format).catch(
       (routeError) => {
         console.error("Failed to embed music metadata on the server.", routeError);
-        return audioBytes;
+        return null;
       }
     );
 
@@ -484,7 +493,14 @@ export async function _downloadMusic(
     progress.finalizing(98, "finalizing");
 
     const fileName = downloadFilename(music.id, targetVocal.vocalType, previewMode, region, format);
-    const body = Uint8Array.from(taggedAudio);
+    const bytes = taggedAudio ?? audioBytes;
+    const file = finalize?.({
+      bytes,
+      music,
+      cover: coverBytes,
+      complete: taggedAudio !== null && availableRegions.length > 0
+    });
+    const body = Uint8Array.from(file?.bytes ?? bytes);
 
     progress.done("ready");
 
@@ -496,6 +512,7 @@ export async function _downloadMusic(
           fileName
         }),
         "cache-control": "no-store",
+        ...file?.headers,
         "content-length": String(body.byteLength)
       }
     });

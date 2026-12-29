@@ -254,11 +254,7 @@
       spoiler: readSpoilerQuery(page.url.searchParams)
     });
     const base = resolve("/(classic)/music/[region]/[id]/download", { region, id: musicId });
-    const ok = await audioDownload.run(
-      `${base}?${params}`,
-      resolve("/(classic)/music/[region]/[id]/download/progress", { region, id: musicId }),
-      `${music.id}.${format}`
-    );
+    const ok = await audioDownload.run(`${base}?${params}`, null, `${music.id}.${format}`);
     if (!ok) snackbars.enqueue(t("music.player.downloadFailed"), { variant: "error" });
   };
 

@@ -1,5 +1,5 @@
 // Tagged audio downloads: the download endpoint writes the title, artist and cover into the file
-// while a progress endpoint streams the task's stage over server-sent events.
+// with byte progress for cacheable songs and server-sent events for task-based downloads.
 
 export type AudioDownloadStageLabels = {
   preparing: string;
@@ -41,25 +41,7 @@ export const fileNameFromDisposition = (disposition: string | null, fallback: st
   return value.split('filename="')[1]?.split('"')[0] ?? fallback;
 };
 
-/**
- * The music download's query. The endpoint picks the vocal from the set the page shows, so it
- * takes the page's spoiler setting too.
- */
-export const musicDownloadQuery = (options: {
-  format: string;
-  vocalId: string;
-  mode: "short" | "long";
-  trim: boolean;
-  spoiler: boolean;
-}): string =>
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a one-off query string, not state
-  new URLSearchParams({
-    format: options.format,
-    vocalId: options.vocalId,
-    mode: options.mode,
-    ...(options.mode === "long" && options.trim ? { trim: "1" } : {}),
-    ...(options.spoiler ? { spoiler: "true" } : {})
-  }).toString();
+export { musicDownloadQuery } from "./music-download.js";
 
 const withTaskId = (href: string, taskId: string): string => {
   const url = new URL(href, window.location.href);
@@ -74,7 +56,7 @@ const newTaskId = (): string =>
 
 export class AudioDownload {
   active = $state(false);
-  /** 0 to 100, from the progress stream. */
+  /** 0 to 100, from the response body or progress stream. */
   progress = $state(0);
   /** The latest stage (`preparing`, `fetching-audio`, ...); empty before the first event. */
   detail = $state("");
@@ -83,22 +65,30 @@ export class AudioDownload {
   #request: AbortController | null = null;
 
   /**
-   * Fetches `href` (with a task id), following its progress at `progressHref`, and saves the
+   * Without a progress endpoint, keep the URL stable across downloads. Save the
    * file. Resolves to false when the download failed; a second call while one runs is ignored.
    */
-  run = async (href: string, progressHref: string, fallbackName: string): Promise<boolean> => {
+  run = async (
+    href: string,
+    progressHref: string | null,
+    fallbackName: string
+  ): Promise<boolean> => {
     if (this.active) return true;
-    const taskId = newTaskId();
     const request = new AbortController();
     this.#request = request;
     this.active = true;
     this.progress = 0;
     this.detail = "preparing";
-    this.#listen(progressHref, taskId);
+    if (progressHref) {
+      const taskId = newTaskId();
+      this.#listen(progressHref, taskId);
+      href = withTaskId(href, taskId);
+    }
     try {
-      const response = await fetch(withTaskId(href, taskId), { signal: request.signal });
+      const response = await fetch(href, { signal: request.signal });
       if (!response.ok) throw new Error(`Download failed: ${response.status}`);
-      const blob = await response.blob();
+      const blob = await (progressHref ? response.blob() : this.#readFile(response));
+      if (request.signal.aborted) return true;
       const name = fileNameFromDisposition(
         response.headers.get("content-disposition"),
         fallbackName
@@ -119,6 +109,23 @@ export class AudioDownload {
       if (this.#request === request) this.#stop();
     }
   };
+
+  async #readFile(response: Response): Promise<Blob> {
+    this.detail = "fetching-audio";
+    const size = Number(response.headers.get("content-length"));
+    if (!response.body || !Number.isFinite(size) || size <= 0) return response.blob();
+    let received = 0;
+    const stream = response.body.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform: (chunk, controller) => {
+          received += chunk.byteLength;
+          this.progress = Math.min(100, (received * 100) / size);
+          controller.enqueue(chunk);
+        }
+      })
+    );
+    return new Response(stream, { headers: response.headers }).blob();
+  }
 
   /**
    * Abandons the download in progress and closes its progress stream. The component that owns
