@@ -2,7 +2,7 @@
      after them. -->
 <script lang="ts">
   import Icon from "@iconify/svelte";
-  import { formatPlayerClock } from "#classic/music-audio-trim.js";
+  import { formatPlayerClock } from "#classic/music-clock.js";
 
   type Props = {
     src: string;

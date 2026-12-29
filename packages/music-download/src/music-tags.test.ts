@@ -21,7 +21,7 @@ const flac = new Uint8Array(46);
 flac.set([0x66, 0x4c, 0x61, 0x43, 0x80, 0, 0, 34]);
 flac.set([0xff, 0xf8, 0x12, 0x34], 42);
 
-describe("Classic music tags", () => {
+describe("music tags", () => {
   it.each([null, invalid, png])(
     "writes ID3v2.3 credits and only recognized artwork (%#)",
     async (cover) => {
