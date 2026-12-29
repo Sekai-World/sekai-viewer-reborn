@@ -54,8 +54,9 @@ uses a non-root user and prepares writable temporary paths.
   from forwarding any navigation data, and redirects are rejected. Other browser requests are
   limited to the exact HTTPS Test origins; WebSockets and all other external requests are blocked.
   The Test asset host permits image GETs and chart SVG HEAD probes without redirects. For Classic
-  only, the private static gateway allows regional raster images and chart PNGs by GET and chart
-  SVGs by HEAD. The harness makes a separate anonymous request with no browser headers, query
+  only, the private static gateway allows regional raster images and chart PNG/SVG previews by
+  image GET and chart SVG probes by HEAD. SVG previews require `image/svg+xml` and are sandboxed.
+  The harness makes a separate anonymous request with no browser headers, query
   parameters, cookies or redirects and never forwards upstream cookies. The browser
   aborts MP3 preloads locally and answers public dictionary lookups with a local 404 to exercise
   bundled English. The independent deployment egress policy remains required.

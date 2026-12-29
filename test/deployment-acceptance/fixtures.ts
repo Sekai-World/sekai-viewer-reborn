@@ -225,8 +225,9 @@ export const classicAsset = (url: URL, method: string, type: string, origin: str
     return "skip-audio";
   if (chart && method === "HEAD" && type === "fetch" && url.pathname.endsWith(".svg"))
     return "HEAD";
+  if (chart && method === "GET" && type === "image") return "GET";
   if (
-    (regional || chart) &&
+    regional &&
     method === "GET" &&
     type === "image" &&
     /\.(?:webp|png|jpe?g|avif)$/u.test(url.pathname)
@@ -244,7 +245,10 @@ export const readClassicAsset = async (url: URL, method: "HEAD" | "GET") => {
     signal: AbortSignal.timeout(10000)
   });
   const mime = response.headers.get("content-type")?.split(";")[0] ?? "";
-  if (response.ok && method === "GET" && !/^image\/(?:webp|png|jpeg|avif)$/u.test(mime)) {
+  const expectedType = url.pathname.endsWith(".svg")
+    ? mime === "image/svg+xml"
+    : /^image\/(?:webp|png|jpeg|avif)$/u.test(mime);
+  if (response.ok && method === "GET" && !expectedType) {
     await response.body?.cancel();
     throw new Error("Unexpected static image type");
   }
@@ -253,7 +257,12 @@ export const readClassicAsset = async (url: URL, method: "HEAD" | "GET") => {
   if (!body) await response.body?.cancel();
   return {
     status: response.status,
-    headers: { "access-control-allow-origin": classicOrigin, "cache-control": "no-store" },
+    headers: {
+      "access-control-allow-origin": classicOrigin,
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'"
+    },
     ...(body ? { body, contentType: mime } : {})
   };
 };

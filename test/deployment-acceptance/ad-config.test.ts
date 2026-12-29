@@ -26,12 +26,22 @@ describe("Classic static gateway", () => {
         signal: expect.any(AbortSignal)
       });
       expect(result.headers).toEqual({
+        "x-content-type-options": "nosniff",
+        "content-security-policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'",
         "access-control-allow-origin": origin,
         "cache-control": "no-store"
       });
       expect(result.contentType).toBe("image/webp");
       mock.mockResolvedValueOnce(new Response("not an image"));
       await expect(readClassicAsset(image, "GET")).rejects.toThrow("Unexpected static image type");
+      mock.mockResolvedValueOnce(
+        new Response("<svg/>", { headers: { "content-type": "image/svg+xml; charset=utf-8" } })
+      );
+      expect((await readClassicAsset(chart, "GET")).contentType).toBe("image/svg+xml");
+      mock.mockResolvedValueOnce(
+        new Response("<svg/>", { headers: { "content-type": "text/html" } })
+      );
+      await expect(readClassicAsset(chart, "GET")).rejects.toThrow("Unexpected static image type");
     } finally {
       mock.mockRestore();
     }
@@ -68,7 +78,12 @@ describe("Classic static gateway", () => {
     expect(classicAsset(image, "POST", "image", origin)).toBeNull();
     expect(classicAsset(image, "GET", "script", origin)).toBeNull();
     expect(classicAsset(chart, "GET", "fetch", origin)).toBeNull();
-    expect(classicAsset(chart, "GET", "image", origin)).toBeNull();
+    expect(classicAsset(chart, "GET", "image", origin)).toBe("GET");
+    expect(classicAsset(chart, "GET", "script", origin)).toBeNull();
+    expect(classicAsset(chart, "GET", "document", origin)).toBeNull();
+    expect(
+      classicAsset(new URL("/sekai-jp-assets/preview.svg", gateway), "GET", "image", origin)
+    ).toBeNull();
   });
 });
 
