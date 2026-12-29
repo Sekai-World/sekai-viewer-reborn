@@ -3,7 +3,8 @@ export const formatPlaybackTime = (seconds: number): string => {
   const round = (value: number): string => String(Math.round(value * 10) / 10);
   const minutes = Math.floor(seconds / 60);
   const rest = seconds - minutes * 60;
-  return `${round(seconds)}s (${minutes > 0 ? `${minutes}m ` : ""}${round(rest)}s)`;
+  const minuteLabel = minutes > 0 ? `${minutes}m ` : "";
+  return `${round(seconds)}s (${minuteLabel}${round(rest)}s)`;
 };
 
 /** mm:ss, the player clock. */
