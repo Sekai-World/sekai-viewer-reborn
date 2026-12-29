@@ -32,7 +32,7 @@ export type AcceptanceConfig = {
 export const TEST_HOSTS = {
   classic: "classic-site-test.tailb18840.ts.net",
   neo: "neo-site-test.tailb18840.ts.net",
-  oidc: "keycloak-test.tailb18840.ts.net"
+  oidc: "keycloak-test.dna.moe"
 } as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -49,7 +49,7 @@ const exactHttpsUrl = (value: string, setting: string, hostname: string, pathnam
   try {
     url = new URL(value);
   } catch {
-    throw new Error(`${setting} must be a valid HTTPS URL for the Test tailnet host`);
+    throw new Error(`${setting} must be a valid HTTPS URL for the Test host`);
   }
 
   if (
@@ -62,7 +62,7 @@ const exactHttpsUrl = (value: string, setting: string, hostname: string, pathnam
     url.search !== "" ||
     url.hash !== ""
   ) {
-    throw new Error(`${setting} must use the exact Test tailnet host and path`);
+    throw new Error(`${setting} must use the exact Test host and path`);
   }
 
   return url;
