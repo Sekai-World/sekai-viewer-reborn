@@ -212,6 +212,52 @@ export const configureSyntheticAdEnvironment = (
   return `${html.slice(0, start)}${patchedEnv}${html.slice(end)}`;
 };
 
+const classicGateway = "https://swfs-s3-prod.tailb18840.ts.net";
+const classicOrigin = `https://${TEST_HOSTS.classic}`;
+
+export const classicAsset = (url: URL, method: string, type: string, origin: string) => {
+  if (origin !== classicOrigin || url.href !== classicGateway + url.pathname) return null;
+  const regional = /^\/sekai-(?:jp|en|tc|kr|cn)-assets\/[\w./-]+$/u.test(url.pathname);
+  const chart = /^\/sekai-music-charts\/(?:jp|en|tw|kr|cn)\/\d{4,8}\/[a-z]+\.(?:png|svg)$/u.test(
+    url.pathname
+  );
+  if (regional && method === "GET" && type === "media" && url.pathname.endsWith(".mp3"))
+    return "skip-audio";
+  if (chart && method === "HEAD" && type === "fetch" && url.pathname.endsWith(".svg"))
+    return "HEAD";
+  if (
+    (regional || chart) &&
+    method === "GET" &&
+    type === "image" &&
+    /\.(?:webp|png|jpe?g|avif)$/u.test(url.pathname)
+  )
+    return "GET";
+  return null;
+};
+
+// Never pass browser headers, cookies or referrers to the static gateway.
+export const readClassicAsset = async (url: URL, method: "HEAD" | "GET") => {
+  const response = await fetch(url, {
+    method,
+    credentials: "omit",
+    redirect: "error",
+    signal: AbortSignal.timeout(10000)
+  });
+  const mime = response.headers.get("content-type")?.split(";")[0] ?? "";
+  if (response.ok && method === "GET" && !/^image\/(?:webp|png|jpeg|avif)$/u.test(mime)) {
+    await response.body?.cancel();
+    throw new Error("Unexpected static image type");
+  }
+  const body =
+    method === "GET" && response.ok ? Buffer.from(await response.arrayBuffer()) : undefined;
+  if (!body) await response.body?.cancel();
+  return {
+    status: response.status,
+    headers: { "access-control-allow-origin": classicOrigin, "cache-control": "no-store" },
+    ...(body ? { body, contentType: mime } : {})
+  };
+};
+
 export const auxiliaryResource = (url: URL, method: string, type: string) => {
   if (url.username || url.password) return null;
   if (url.origin === "https://seaweedfs-s3-test.tailb18840.ts.net") {
@@ -281,6 +327,26 @@ export const createBrowserSession = async (
     const url = new URL(request.url());
     const hasUserInfo = url.username !== "" || url.password !== "";
 
+    if (url.origin === classicGateway) {
+      const method = classicAsset(
+        url,
+        request.method(),
+        request.resourceType(),
+        new URL(request.frame().url()).origin
+      );
+      if (!method || method === "skip-audio") {
+        if (!method) blockedExternalRequests += 1;
+        await route.abort("blockedbyclient");
+        return;
+      }
+      try {
+        await route.fulfill(await readClassicAsset(url, method));
+      } catch {
+        blockedExternalRequests += 1;
+        await route.abort("blockedbyclient");
+      }
+      return;
+    }
     const resource = auxiliaryResource(url, request.method(), request.resourceType());
     if (resource === "skip-audio") {
       // Detail pages preload audio. Keep playback and media downloads out of P0.
