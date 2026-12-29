@@ -70,7 +70,8 @@ it("caches only the finalized file, with an independent edge lifetime", async ()
   expect(browser.headers.has("cloudflare-cdn-cache-control")).toBe(false);
   setPageCache("true");
   const edge = await download();
-  expect(edge.headers.get("cloudflare-cdn-cache-control")).toBe("max-age=604800");
+  expect(edge.headers.get("cache-control")).toBe("public, max-age=3600");
+  expect(edge.headers.get("cloudflare-cdn-cache-control")).toBe(`max-age=${90 * 86400}`);
   expect(edge.headers.get("content-disposition")).toContain("attachment");
   expect(await edge.arrayBuffer()).toEqual(await browser.arrayBuffer());
 });

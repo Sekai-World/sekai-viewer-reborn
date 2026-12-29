@@ -308,7 +308,7 @@ and **entire query string** in the cache key (`v`, `format`, `vocalId`, `mode`,
 `trim`, `spoiler`). Do not ignore or sort parameters. Bypass Authorization, Range,
 task requests and `/download/progress`. Respect origin cache headers and disable
 negative caching. Successful complete files have a one-hour public lifetime;
-`PAGE_CACHE=true` additionally sets a seven-day Cloudflare lifetime. A failed tag
+`PAGE_CACHE=true` additionally sets a 90-day Cloudflare lifetime. A failed tag
 write, missing expected artwork, unavailable region data or failed trim keeps the
 response private. Purge affected URLs on asset corrections before expiry.
 
