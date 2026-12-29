@@ -2,7 +2,7 @@
      build. -->
 <script lang="ts">
   import { createPageTitle } from "#content/lib/page-title.js";
-  import { resolveSiteVersion, siteUpdates } from "#content/lib/site-updates.js";
+  import { resolveSiteVersion, siteUpdates } from "#classic/site-updates.js";
   import { formatSiteVersionLabel } from "#content/lib/site-version-label.js";
   import { getClassicText } from "#classic/i18n/text.svelte.js";
   import type { PageData } from "./$types";
@@ -36,18 +36,20 @@
               {update.version}
             </p>
             <h2 id={`site-update-title-${index}`} class="cv-h6">
-              {t(update.titleKey)}
+              {t(update.titleKey, t("classicUpdates.title"))}
               {#if update.version === currentVersion}
                 <span class="cv-chip cv-chip--small cv-chip--primary ms-2 align-middle"
                   ><span class="cv-chip__label">{t("updates.current")}</span></span
                 >
               {/if}
             </h2>
-            <p class="cv-body2 cv-text-secondary mt-1">{t(update.summaryKey)}</p>
-            {#if update.changeKeys.length > 0}
+            <p class="cv-body2 cv-text-secondary mt-1">
+              {t(update.summaryKey, update.notes[0] ?? t("classicUpdates.maintenance"))}
+            </p>
+            {#if update.notes.length > 1 && !t(update.summaryKey, "")}
               <ul class="cv-body2 mt-2 list-disc ps-6">
-                {#each update.changeKeys as changeKey (changeKey)}
-                  <li>{t(changeKey)}</li>
+                {#each update.notes.slice(1) as note, noteIndex (noteIndex)}
+                  <li>{note}</li>
                 {/each}
               </ul>
             {/if}
