@@ -1,5 +1,76 @@
-import { describe, expect, it } from "vitest";
-import { auxiliaryResource, configureSyntheticAdEnvironment } from "./fixtures.js";
+import { describe, expect, it, vi } from "vitest";
+import {
+  auxiliaryResource,
+  classicAsset,
+  configureSyntheticAdEnvironment,
+  readClassicAsset
+} from "./fixtures.js";
+
+describe("Classic static gateway", () => {
+  const origin = "https://classic-site-test.tailb18840.ts.net";
+  const gateway = "https://swfs-s3-prod.tailb18840.ts.net";
+  const chart = new URL("/sekai-music-charts/jp/0001/master.svg", gateway);
+  const image = new URL("/sekai-jp-assets/character/face.webp", gateway);
+  it("makes a fresh anonymous request and discards upstream cookies", async () => {
+    const mock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response("pixels", {
+        headers: { "content-type": "image/webp", "set-cookie": "example=value" }
+      })
+    );
+    try {
+      const result = await readClassicAsset(image, "GET");
+      expect(mock).toHaveBeenCalledWith(image, {
+        method: "GET",
+        credentials: "omit",
+        redirect: "error",
+        signal: expect.any(AbortSignal)
+      });
+      expect(result.headers).toEqual({
+        "access-control-allow-origin": origin,
+        "cache-control": "no-store"
+      });
+      expect(result.contentType).toBe("image/webp");
+      mock.mockResolvedValueOnce(new Response("not an image"));
+      await expect(readClassicAsset(image, "GET")).rejects.toThrow("Unexpected static image type");
+    } finally {
+      mock.mockRestore();
+    }
+  });
+  it("restricts static reads to Classic regional images and chart probes", () => {
+    for (const region of ["jp", "en", "tc", "kr", "cn"]) {
+      expect(
+        classicAsset(
+          new URL(`/sekai-${region}-assets/music/jacket.png`, gateway),
+          "GET",
+          "image",
+          origin
+        )
+      ).toBe("GET");
+    }
+    expect(classicAsset(chart, "HEAD", "fetch", origin)).toBe("HEAD");
+    expect(
+      classicAsset(new URL("/sekai-jp-assets/music/a.mp3", gateway), "GET", "media", origin)
+    ).toBe("skip-audio");
+  });
+  it("rejects credentials, queries, alternate origins, buckets, verbs and resource types", () => {
+    for (const value of [
+      image.href.replace("//", "//user@"),
+      image.href.replace("https:", "http:"),
+      image.href.replace(".net/", ".net.invalid/"),
+      image.href + "?key=value",
+      image.href.replace("jp-assets", "best-assets"),
+      image.href.replace("face.webp", "%2Fface.webp"),
+      image.href.replace("face.webp", "a.mp3")
+    ]) {
+      expect(classicAsset(new URL(value), "GET", "image", origin)).toBeNull();
+    }
+    expect(classicAsset(image, "GET", "image", origin.replace("classic", "neo"))).toBeNull();
+    expect(classicAsset(image, "POST", "image", origin)).toBeNull();
+    expect(classicAsset(image, "GET", "script", origin)).toBeNull();
+    expect(classicAsset(chart, "GET", "fetch", origin)).toBeNull();
+    expect(classicAsset(chart, "GET", "image", origin)).toBeNull();
+  });
+});
 
 describe("auxiliary browser traffic", () => {
   const image = "https://seaweedfs-s3-test.tailb18840.ts.net/image.webp";
