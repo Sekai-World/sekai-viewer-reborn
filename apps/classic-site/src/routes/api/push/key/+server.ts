@@ -1,0 +1,13 @@
+import { pushKey } from "#classic/server/push.js";
+import type { RequestHandler } from "./$types";
+
+/** The public key a browser subscribes to reminders with (settings › Reminders). */
+export const GET: RequestHandler = async ({ fetch }) => {
+  const answer = await pushKey(fetch);
+  return answer.status === 200
+    ? Response.json(answer.body, { headers: { "cache-control": "private, no-store" } })
+    : new Response(null, {
+        status: answer.status,
+        headers: { "cache-control": "private, no-store" }
+      });
+};

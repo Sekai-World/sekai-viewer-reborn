@@ -4,11 +4,8 @@
 
 import type { Region } from "@platform/sekai-domain";
 
-/** Settings › Reminders' kinds; here rather than in the settings so the service worker can
- * read them without the page's code. */
-export const reminderKinds = ["eventStart", "eventEnd", "birthday", "oshiCard", "live"] as const;
-export type ReminderKind = (typeof reminderKinds)[number];
-
+import type { ReminderKind } from "@platform/sekai-domain/push/subscription";
+export { reminderKinds, type ReminderKind } from "@platform/sekai-domain/push/subscription";
 /** The public data reminders are made from (the same for every visitor, edge-cached). */
 export type Schedule = {
   readonly region: Region;

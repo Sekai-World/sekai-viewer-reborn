@@ -1,5 +1,8 @@
 <!-- The clock moves every 30 seconds. -->
 <script lang="ts">
+  import LiveReminder from "#classic/reminders/LiveReminder.svelte";
+  import { reminders } from "#classic/reminders/state.svelte.js";
+  import type { Region } from "@platform/sekai-domain";
   import DateTimeText from "#classic/components/classic/DateTimeText.svelte";
   import type { VirtualLiveSchedule } from "#content/lib/domain/virtual-live.js";
   import {
@@ -13,6 +16,8 @@
   import { normalizeUiLocale } from "#content/lib/i18n/region.js";
 
   type Props = {
+    liveId?: string;
+    region?: Region;
     schedules: VirtualLiveSchedule[];
     uiLocale: string;
     labels: {
@@ -28,7 +33,7 @@
     };
   };
 
-  let { schedules, uiLocale, labels }: Props = $props();
+  let { liveId, region, schedules, uiLocale, labels }: Props = $props();
 
   let nowMs = $state(Date.now());
   $effect(() => {
@@ -131,6 +136,9 @@
               <DateTimeText value={session.endMs} locale={uiLocale} />
             </p>
           </div>
+          {#if reminders.enabled && liveId && region && session.startMs && session.startMs > nowMs}
+            <LiveReminder {region} show={`${liveId}@${session.startMs}`} />
+          {/if}
           {#if session.state === "now" || session.key === summary.next?.key || session.isAfterEvent}
             <div class="flex flex-wrap gap-1">
               {#if session.state === "now"}

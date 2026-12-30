@@ -294,6 +294,8 @@
           </div>
         {/if}
         <VirtualLiveSchedules
+          liveId={live.id}
+          {region}
           schedules={live.schedules}
           uiLocale={text.locale}
           labels={scheduleLabels}
