@@ -13,10 +13,10 @@ export type PushSettings = {
 
 /** Whether this browser can receive push messages (iPhone Safari only from the Home Screen). */
 export const pushSupported = (scope: typeof globalThis = globalThis): boolean =>
-  typeof scope.Notification !== "undefined" &&
-  typeof scope.navigator !== "undefined" &&
+  scope.Notification !== undefined &&
+  scope.navigator !== undefined &&
   "serviceWorker" in scope.navigator &&
-  typeof scope.PushManager !== "undefined";
+  scope.PushManager !== undefined;
 
 /** The settings to send, or null when no reminder is on (the subscription is removed). */
 export const pushSettingsFor = (input: {
@@ -40,11 +40,11 @@ export const pushSettingsFor = (input: {
 export const keyBytes = (base64url: string): Uint8Array<ArrayBuffer> => {
   const base64 = base64url.replaceAll("-", "+").replaceAll("_", "/");
   const binary = atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4));
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  return Uint8Array.from(binary, (char) => char.codePointAt(0) ?? 0);
 };
 
 const sameBytes = (a: ArrayBuffer | null | undefined, b: Uint8Array): boolean => {
-  if (!a || a.byteLength !== b.byteLength) return false;
+  if (a?.byteLength !== b.byteLength) return false;
   const bytes = new Uint8Array(a);
   return bytes.every((byte, index) => byte === b[index]);
 };

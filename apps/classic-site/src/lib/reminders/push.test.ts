@@ -111,7 +111,7 @@ it("only prompts on opt-in, uses the scoped worker, and unsubscribes after the l
 });
 
 it("renders all five notifications and only opens Classic paths under the site base", async () => {
-  const source = await (await worker({} as never)).text();
+  const source = await worker().text();
   const listeners = new Map<string, (event: unknown) => void>();
   const showNotification = vi.fn();
   const openWindow = vi.fn();

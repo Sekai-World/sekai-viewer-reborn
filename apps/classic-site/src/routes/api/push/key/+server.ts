@@ -1,4 +1,3 @@
-import { json } from "@sveltejs/kit";
 import { pushKey } from "#classic/server/push.js";
 import type { RequestHandler } from "./$types";
 
@@ -6,7 +5,7 @@ import type { RequestHandler } from "./$types";
 export const GET: RequestHandler = async ({ fetch }) => {
   const answer = await pushKey(fetch);
   return answer.status === 200
-    ? json(answer.body, { headers: { "cache-control": "private, no-store" } })
+    ? Response.json(answer.body, { headers: { "cache-control": "private, no-store" } })
     : new Response(null, {
         status: answer.status,
         headers: { "cache-control": "private, no-store" }
