@@ -307,8 +307,8 @@ test("[AC-P0-003] OIDC returns to both sites, shares one subject and requires cr
     const classicBearer = captureBearer(session.page, acceptance.classic.origin);
     await signIn(
       session.page,
-      { origin: acceptance.classic.origin, path: "/settings" },
-      siteUrl(acceptance, "classic", "/settings"),
+      { origin: acceptance.classic.origin, path: "/user" },
+      siteUrl(acceptance, "classic", "/user"),
       acceptance.users.level1,
       acceptance,
       true
@@ -461,8 +461,8 @@ test("[AC-P0-006] Ticket redemption changes both-site entitlements and synthetic
     const classicBearer = captureBearer(session.page, acceptance.classic.origin);
     await signIn(
       session.page,
-      { origin: acceptance.classic.origin, path: "/settings" },
-      siteUrl(acceptance, "classic", "/settings"),
+      { origin: acceptance.classic.origin, path: "/user" },
+      siteUrl(acceptance, "classic", "/user"),
       acceptance.users.ticket,
       acceptance,
       false
@@ -530,7 +530,7 @@ test("[AC-P0-006] Ticket redemption changes both-site entitlements and synthetic
     await expect(session.page.locator("ins.adsbygoogle")).toBeHidden();
     expect(session.network.syntheticAdRequests(acceptance.neo.origin)).toBe(1);
 
-    await session.page.goto(siteUrl(acceptance, "classic", "/settings"));
+    await session.page.goto(siteUrl(acceptance, "classic", "/user"));
     const afterClassic = await assertEntitlementLevel(session.page, classicToken, 2);
     expect(afterClassic).toEqual(redeemedEntitlement);
     expect(activeAdFree(afterClassic)).toBe(true);
@@ -673,8 +673,8 @@ test("[AC-P0-008] Supporter levels converge across sites and gate browser-local 
       const classicBearer = captureBearer(session.page, acceptance.classic.origin);
       await signIn(
         session.page,
-        { origin: acceptance.classic.origin, path: "/settings" },
-        siteUrl(acceptance, "classic", "/settings"),
+        { origin: acceptance.classic.origin, path: "/user" },
+        siteUrl(acceptance, "classic", "/user"),
         acceptance.users[role.key],
         acceptance,
         true
@@ -801,8 +801,8 @@ test("[AC-P0-009] Pending and failed entitlement reads do not load synthetic ads
 
     await signIn(
       pending.page,
-      { origin: acceptance.classic.origin, path: "/settings" },
-      siteUrl(acceptance, "classic", "/settings"),
+      { origin: acceptance.classic.origin, path: "/user" },
+      siteUrl(acceptance, "classic", "/user"),
       acceptance.users.level1,
       acceptance,
       true
@@ -848,8 +848,8 @@ test("[AC-P0-009] Pending and failed entitlement reads do not load synthetic ads
     });
     await signIn(
       failed.page,
-      { origin: acceptance.classic.origin, path: "/settings" },
-      siteUrl(acceptance, "classic", "/settings"),
+      { origin: acceptance.classic.origin, path: "/user" },
+      siteUrl(acceptance, "classic", "/user"),
       acceptance.users.level1,
       acceptance,
       true
