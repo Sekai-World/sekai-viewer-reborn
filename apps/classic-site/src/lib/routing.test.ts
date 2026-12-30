@@ -82,7 +82,6 @@ describe("legacyRedirectLocation: content addresses", () => {
   });
 
   it.each([
-    "/user",
     "/user/login",
     "/user/forgot/callback?code=secret",
     "/connect/discord/redirect?access_token=secret",
@@ -95,6 +94,7 @@ describe("legacyRedirectLocation: content addresses", () => {
   });
 
   it.each([
+    "/user",
     "/card/jp",
     "/card/jp/1",
     "/card/01",

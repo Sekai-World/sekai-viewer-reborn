@@ -1,7 +1,10 @@
 ---
+"@platform/ui-classic": patch
 "@apps/classic-site": patch
 "@platform/music-download": minor
 ---
+
+Restore the Classic user center at `/user` in the desktop toolbar and mobile menu. Move account and supporter controls out of Settings. Link directly to My support from the Support page header and group public supporters in a responsive grid.
 
 Show Classic's own release history in the update log and version notice.
 

@@ -119,10 +119,15 @@
   "settings.serverRegion": "服务器地区",
   "settings.show": "显示",
   "settings.spoilerMosaicked": "马赛克化剧透内容",
-  "supportPage.description": "如果你喜欢Sekai Viewer，可以通过下面方法中的一个来支持我们：",
+  "supportPage.description": "如果你喜欢 Sekai Viewer，可以通过以下方式支持我们。",
+  "supportPage.patreonDescription": "按月赞助 Sekai Viewer，查看赞助者专属动态。",
+  "supportPage.becomePatron": "在 Patreon 上赞助",
+  "supportPage.kofiDescription": "通过 Ko-fi 提供单次或每月赞助。",
+  "supportPage.kofiLink": "在 Ko-fi 上赞助",
+  "supportPage.developmentDescription": "反馈问题、提交代码，或加入我们的开发团队。",
   "supportPage.developmentTitle": "开发",
   "supportPage.title": "支持",
-  "supportPage.translationDescription": "把Sekai Viewer翻译到你的语言，抑或是校对并提高翻译质量。",
+  "supportPage.translationDescription": "将 Sekai Viewer 翻译成你的语言，或帮忙校对已有译文。",
   "supportPage.translationTitle": "翻译",
   "eventAnalyzer.mode": "模式"
 }

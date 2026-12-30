@@ -1,6 +1,7 @@
 <!-- The server renders the shell the same for every visitor, in English; on mount it applies the
      saved settings and activates the visitor's language. -->
 <script lang="ts">
+  import { account } from "#classic/account/account.svelte.js";
   import "../../app.css";
   import "#classic/icons/mdi.js";
   import "@platform/ui-shell/i18n-pending.css";
@@ -143,6 +144,7 @@
     drawerTitle: t("shared.nav.drawerTitle"),
     back: t("shared.shell.back"),
     settings: t("shared.settings.title"),
+    user: t("shared.shell.user"),
     more: t("shared.shell.moreActions"),
     openDrawer: t("shared.shell.openSidebar"),
     closeDrawer: t("shared.shell.closeSidebar"),
@@ -340,6 +342,7 @@
   {nav}
   version={siteVersion}
   settingsHref={resolve("/(classic)/settings")}
+  userHref={account.enabled ? resolve("/(classic)/user") : undefined}
   bind:drawerOpen
   bind:collapsedSections
   sharedCookieDomain={PUBLIC_SHARED_COOKIE_DOMAIN}

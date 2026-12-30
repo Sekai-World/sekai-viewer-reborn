@@ -35,7 +35,7 @@
   const start = (): void => {
     if (provider !== "patreon") void show("account");
     else {
-      void run(() => supporter.startPatreon(withBase("/settings")), "none");
+      void run(() => supporter.startPatreon(withBase("/user")), "none");
     }
   };
 

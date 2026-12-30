@@ -133,12 +133,13 @@ describe("Support page", () => {
     expect([...document.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual([
       `/classic${avatar}`
     ]);
-    const picture = screen.getByRole("presentation");
+    const picture = document.querySelector("img")!;
     await fireEvent.error(picture);
     expect(picture.hidden).toBe(true);
+    expect(screen.getByText("T")).toBeTruthy();
     expect(screen.getByText("Top").hidden).toBe(false);
     expect(screen.getByRole("link", { name: "My support" }).getAttribute("href")).toBe(
-      "/classic/settings#my-support"
+      "/classic/user#my-support"
     );
   });
 });

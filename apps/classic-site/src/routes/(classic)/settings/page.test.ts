@@ -62,6 +62,7 @@ describe("Settings page", () => {
     render(SettingsPage);
 
     expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "My support" })).toBeNull();
     expect(screen.getByRole("heading", { level: 2, name: "Miscellaneous" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "LLM Settings" })).toBeTruthy();
     expect(legends()).toEqual([
