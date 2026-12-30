@@ -2,6 +2,7 @@
      the LLM settings stay in this browser. -->
 <script lang="ts">
   import "#classic/icons/routes/settings.js";
+  import ReminderSettings from "#classic/reminders/ReminderSettings.svelte";
   import SpecialThanks from "#classic/components/support/SpecialThanks.svelte";
   import Icon from "@iconify/svelte";
   import { onMount } from "svelte";
@@ -242,6 +243,7 @@
   </fieldset>
 </div>
 
+<ReminderSettings />
 <LlmSettingsSection {t} region={settings.preferredRegion} />
 
 {#if guideRequested}

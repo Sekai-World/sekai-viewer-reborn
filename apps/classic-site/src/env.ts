@@ -12,6 +12,7 @@ export const variables = defineEnvVars({
   ...mediaLabVariables,
   ...toolsVariables,
   ...contentVariables,
+  PUSH_API_KEY: { schema: (input) => input?.trim() ?? "" },
   PUBLIC_OIDC_ISSUER_URL: { public: true, schema: envUrl() },
   PUBLIC_OIDC_CLIENT_ID: { public: true, schema: (input) => input?.trim() ?? "" },
   PUBLIC_AFDIAN_URL: { public: true, schema: (input) => input ?? "" },

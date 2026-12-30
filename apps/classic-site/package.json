@@ -7,7 +7,7 @@
     "dev:classic": "vite dev --port 4105",
     "build:classic": "vite build",
     "preview:classic": "vite preview --host localhost --port 5105",
-    "check:classic": "pnpm --filter @apps/content-site --filter @apps/tools-site --filter @apps/media-lab-site exec svelte-kit sync && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "check:classic": "tsc -p push && pnpm --filter @apps/content-site --filter @apps/tools-site --filter @apps/media-lab-site exec svelte-kit sync && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "lint:classic": "eslint src --ext .ts,.svelte",
     "test:classic": "vitest run --config ./vitest.config.ts",
     "test:coverage": "pnpm -w sync:apps && vitest run --config ./vitest.config.ts --coverage && node ../../scripts/lcov/normalize-lcov.mjs coverage/lcov.info apps/classic-site"

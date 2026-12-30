@@ -1,6 +1,7 @@
 <!-- The server renders the shell the same for every visitor, in English; on mount it applies the
      saved settings and activates the visitor's language. -->
 <script lang="ts">
+  import { reminders } from "#classic/reminders/state.svelte.js";
   import { account } from "#classic/account/account.svelte.js";
   import "../../app.css";
   import "#classic/icons/mdi.js";
@@ -105,6 +106,7 @@
   // language of the shown text follows the visitor.
   $effect(() => {
     document.documentElement.lang = data.uiLocale;
+    if (reminders.enabled && reminders.active) void reminders.storeText(t);
   });
 
   const pageLeave = trackPageLeave(beforeNavigate);
@@ -308,6 +310,7 @@
     clearDrawerRailRootAttribute();
 
     const stopSettings = settings.init();
+    const stopReminders = data.pushEnabled ? reminders.start(settings.preferredRegion) : undefined;
     settingsLoaded = true;
     followSavedToolsRegion();
     void (async () => {
@@ -328,6 +331,7 @@
     const stopDeploymentUpdate = deploymentUpdate.listen(() => updated.current);
     return () => {
       stopDeploymentUpdate();
+      stopReminders?.();
       stopSettings();
     };
   });

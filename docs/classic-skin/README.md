@@ -282,6 +282,11 @@ disabled by default, with its variables described in `values.yaml`. To serve it:
    `PUBLIC_REBORN_TOOLS_SITE_BASE_URL` and `PUBLIC_REBORN_MEDIA_LAB_SITE_BASE_URL` for the
    switch. `PUBLIC_CONTENT_NAMES_EXTRA_BASE_URL` is optional; the pages that use it show less
    without it.
+   For opt-in reminders, configure the private `PUSH_API_KEY` only when the matching
+   `sekai-api` sender and schedule are available. Without it, the controls stay hidden and
+   the proxy is unavailable. Keep `/api/push/*` out of edge caches. The `/push/worker.js`
+   registration is scoped to `/push/` under the site base, independent of the story cache.
+   On iOS and iPadOS, open Classic from the Home Screen before enabling reminders in Settings.
    Set `PUBLIC_SHARED_COOKIE_DOMAIN` to the Reborn sites' value (`sekai.best`) so the language,
    theme and preferred region carry over between them and old.sekai.best.
    The classic site serves its own composed pictures under `/img/` (Reborn's handler, below the
