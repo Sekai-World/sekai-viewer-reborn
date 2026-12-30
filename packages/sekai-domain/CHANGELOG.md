@@ -1,5 +1,11 @@
 # @platform/sekai-domain
 
+## 0.2.1
+
+### Patch Changes
+
+- b26056f: Add opt-in Classic push reminders for events, favorite characters and selected virtual live shows. Share the subscription and proxy logic with Neo.
+
 ## 0.2.0
 
 ### Minor Changes

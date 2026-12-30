@@ -1,5 +1,14 @@
 # @apps/sekai-viewer-neo
 
+## 0.14.1
+
+### Patch Changes
+
+- b26056f: Add opt-in Classic push reminders for events, favorite characters and selected virtual live shows. Share the subscription and proxy logic with Neo.
+- Updated dependencies [b26056f]
+  - @platform/sekai-domain@0.2.1
+  - @platform/supporter-state@0.1.2
+
 ## 0.14.0
 
 ### Minor Changes
