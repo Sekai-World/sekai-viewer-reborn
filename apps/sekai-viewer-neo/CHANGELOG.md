@@ -1,5 +1,16 @@
 # @apps/sekai-viewer-neo
 
+## 0.14.0
+
+### Minor Changes
+
+- ce87489: Download the selected song version or preview as MP3, FLAC or WAV from the song player.
+
+### Patch Changes
+
+- Updated dependencies [c140912]
+  - @platform/music-download@0.1.0
+
 ## 0.13.2
 
 ### Patch Changes
