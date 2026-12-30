@@ -21,6 +21,7 @@
     "@platform/i18n-source": "workspace:*",
     "@platform/image-composer": "workspace:*",
     "@platform/live2d-story-player": "workspace:*",
+    "@platform/music-download": "workspace:*",
     "@platform/sekai-domain": "workspace:*",
     "@platform/supporter-state": "workspace:*",
     "@platform/ui-shell": "workspace:*",
@@ -28,6 +29,7 @@
     "howler": "^2.2.4",
     "pixi.js": "^7.4.3",
     "sharp": "0.35.6",
+    "taglib-wasm": "^2.0.0",
     "uqr": "^0.1.3"
   },
   "devDependencies": {

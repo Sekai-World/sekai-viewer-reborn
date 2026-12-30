@@ -29,8 +29,16 @@ export default defineConfig(({ mode }) => {
     ],
     // The composer's sources use extensionless relative imports, which Node cannot load as an
     // external package: Vite compiles it into the server code (sharp stays external). uqr (the
-    // share sheet's QR code) is compiled in too: the image ships no node_modules but sharp's.
-    ssr: { noExternal: ["@platform/image-composer", "uqr"] },
+    // share sheet's QR code) and the music helpers are bundled; sharp and taglib-wasm ship separately.
+    ssr: {
+      noExternal: [
+        "@platform/image-composer",
+        "@platform/music-download",
+        "music-metadata",
+        "image-dimensions",
+        "uqr"
+      ]
+    },
     server: {
       host: "localhost",
       strictPort: true,

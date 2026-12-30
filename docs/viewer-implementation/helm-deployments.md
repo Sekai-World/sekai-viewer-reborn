@@ -620,10 +620,11 @@ the browser keep the public origin. When it is unset or empty, content-site
 downloads and composes `/img/` pictures from `PUBLIC_REMOTE_ASSET_BASE_URL`; media-lab-site fetches story
 scenarios and story Live2D model data from `PUBLIC_REMOTE_ASSET_BASE_URL` (or its
 `https://storage.sekai.best` fallback) and the Live2D catalog and asset relay from
-`https://storage.sekai.best`. sekai-viewer-neo reads the art of its `/img/` pictures
+`https://storage.sekai.best`. sekai-viewer-neo reads song downloads, the art of its `/img/` pictures
 and the event song pick's `music_metas.json` from `SEKAI_REMOTE_ASSET_BASE_URL`, else from an
 absolute `PUBLIC_REMOTE_ASSET_BASE_URL`; with neither, it reads the song data from
-`https://storage.sekai.best`.
+`https://storage.sekai.best`. Song downloads require an absolute asset base. Neo uses the same
+versioned file URLs and cache policy as [Classic](../classic-skin/README.md#music-download-caching).
 
 ### Neo edge caching
 

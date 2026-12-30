@@ -56,6 +56,17 @@ afterEach(() => {
 });
 
 describe("handle", () => {
+  it.each(["true", "false"])(
+    "keeps failed song files private with PAGE_CACHE=%s",
+    async (enabled) => {
+      env.PAGE_CACHE = enabled;
+      const response = await run(
+        requestEvent("/music/[region]/[id]/download/[file]"),
+        new Response(null, { status: 404 })
+      );
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+    }
+  );
   it.each(["true", "false"])("protects Patreon callbacks with PAGE_CACHE=%s", async (enabled) => {
     env.PAGE_CACHE = enabled;
     env.ROBOTS_NOINDEX = "true";
