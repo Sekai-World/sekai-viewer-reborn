@@ -66,49 +66,55 @@
   </h2>
 {/snippet}
 
-<h1 class="cv-page-header">{t("supportPage.title")}</h1>
-<br />
-<p class="cv-body1">{t("supportPage.description")}</p>
-<br />
-
-{#each links as { site, href } (site)}
-  <section aria-labelledby={`support-${site}`}>
-    {#if site === "Patreon"}
-      {@render sectionHeading(`support-${site}`, site, "mdi:patreon")}
-      <p class="cv-body1">{t("supportPage.patreonDescription")}</p>
-      {@render externalLink(href, t("supportPage.becomePatron"))}
-    {:else if site === "Ko-fi"}
-      {@render sectionHeading(`support-${site}`, site, "mdi:coffee")}
-      <p class="cv-body1">{t("supportPage.kofiDescription")}</p>
-      {@render externalLink(href, t("supportPage.kofiLink"))}
-    {:else}
-      <h2 id="support-afdian" class="cv-page-header cv-subtitle1 cv-bold">{t("support.afdian")}</h2>
-      {@render externalLink(href, t("support.afdianLink"))}
-    {/if}
-  </section>
-  <br />
-{/each}
-
-<section class="mb-4">
-  <h2 class="cv-page-header cv-subtitle1 cv-bold">{t("support.perks")}</h2>
-  <ul class="cv-body1 list-disc ps-6">
-    {#if ads}<li>{t("support.perk.adFreeFrom")}</li>{/if}
-    <li>{t("support.perk.badge")}</li>
-    <li>
-      <a class="cv-link cv-link--primary" href={resolve("/(classic)/vote")}
-        >{t("support.perk.vote")}</a
-      >
-    </li>
-    <li>{t("support.perk.name")}</li>
-    <li>{t("support.perk.top")}</li>
-  </ul>
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+  <h1 class="cv-page-header">{t("supportPage.title")}</h1>
   {#if account.enabled}
     <a
-      class="cv-button cv-button--contained cv-button--primary mt-3 min-h-11"
-      href={`${resolve("/(classic)/settings")}#my-support`}>{t("support.mine")}</a
+      class="cv-button cv-button--contained cv-button--primary min-h-11"
+      href={`${resolve("/(classic)/user")}#my-support`}>{t("support.mine")}</a
     >
   {/if}
-</section>
+</div>
+<p class="cv-body1 mb-4">{t("supportPage.description")}</p>
+
+<div class="mb-6 grid gap-4 md:grid-cols-2">
+  <div class="flex flex-col gap-4">
+    {#each links as { site, href } (site)}
+      <section aria-labelledby={`support-${site}`}>
+        {#if site === "Patreon"}
+          {@render sectionHeading(`support-${site}`, site, "mdi:patreon")}
+          <p class="cv-body1">{t("supportPage.patreonDescription")}</p>
+          {@render externalLink(href, t("supportPage.becomePatron"))}
+        {:else if site === "Ko-fi"}
+          {@render sectionHeading(`support-${site}`, site, "mdi:coffee")}
+          <p class="cv-body1">{t("supportPage.kofiDescription")}</p>
+          {@render externalLink(href, t("supportPage.kofiLink"))}
+        {:else}
+          <h2 id="support-afdian" class="cv-page-header cv-subtitle1 cv-bold">
+            {t("support.afdian")}
+          </h2>
+          {@render externalLink(href, t("support.afdianLink"))}
+        {/if}
+      </section>
+    {/each}
+  </div>
+
+  <section class="cv-paper cv-elevation-1 p-4">
+    <h2 class="cv-page-header cv-subtitle1 cv-bold">{t("support.perks")}</h2>
+    <ul class="cv-body1 list-disc ps-6">
+      {#if ads}<li>{t("support.perk.adFreeFrom")}</li>{/if}
+      <li>{t("support.perk.badge")}</li>
+      <li>
+        <a class="cv-link cv-link--primary" href={resolve("/(classic)/vote")}
+          >{t("support.perk.vote")}</a
+        >
+      </li>
+      <li>{t("support.perk.name")}</li>
+      <li>{t("support.perk.top")}</li>
+    </ul>
+  </section>
+</div>
+<SpecialThanks full />
 {#if account.enabled || ads}
   <details class="cv-body2 mb-4">
     <summary class="cv-bold cursor-pointer py-2">{t("support.privacy")}</summary>
@@ -122,34 +128,34 @@
     {/if}
   </details>
 {/if}
-<SpecialThanks full />
 
-<section aria-labelledby="support-translation">
-  {@render sectionHeading(
-    "support-translation",
-    t("supportPage.translationTitle"),
-    "mdi:translate"
-  )}
-  <p class="cv-body1">{t("supportPage.translationDescription")}</p>
-  {@render externalLink(
-    "https://github.com/Sekai-World/sekai-i18n-reborn",
-    "Sekai-World/sekai-i18n-reborn"
-  )}
-</section>
-<br />
+<div class="cv-divider my-5"></div>
+<div class="grid gap-5 md:grid-cols-3">
+  <section class="min-w-0" aria-labelledby="support-translation">
+    {@render sectionHeading(
+      "support-translation",
+      t("supportPage.translationTitle"),
+      "mdi:translate"
+    )}
+    <p class="cv-body1">{t("supportPage.translationDescription")}</p>
+    {@render externalLink(
+      "https://github.com/Sekai-World/sekai-i18n-reborn",
+      "Sekai-World/sekai-i18n-reborn"
+    )}
+  </section>
 
-<section aria-labelledby="support-development">
-  {@render sectionHeading("support-development", t("supportPage.developmentTitle"), "mdi:github")}
-  <p class="cv-body1">{t("supportPage.developmentDescription")}</p>
-  {@render externalLink(
-    "https://github.com/Sekai-World/sekai-viewer-reborn",
-    "Sekai-World/sekai-viewer-reborn"
-  )}
-</section>
-<br />
+  <section class="min-w-0" aria-labelledby="support-development">
+    {@render sectionHeading("support-development", t("supportPage.developmentTitle"), "mdi:github")}
+    <p class="cv-body1">{t("supportPage.developmentDescription")}</p>
+    {@render externalLink(
+      "https://github.com/Sekai-World/sekai-viewer-reborn",
+      "Sekai-World/sekai-viewer-reborn"
+    )}
+  </section>
 
-<section aria-labelledby="support-follow">
-  {@render sectionHeading("support-follow", t("support.followX"), "mdi:twitter")}
-  <p class="cv-body1">{t("support.followXDescription")}</p>
-  {@render externalLink("https://twitter.com/SekaiViewer", "@SekaiViewer")}
-</section>
+  <section class="min-w-0" aria-labelledby="support-follow">
+    {@render sectionHeading("support-follow", t("support.followX"), "mdi:twitter")}
+    <p class="cv-body1">{t("support.followXDescription")}</p>
+    {@render externalLink("https://twitter.com/SekaiViewer", "@SekaiViewer")}
+  </section>
+</div>

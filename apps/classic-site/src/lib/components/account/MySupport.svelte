@@ -6,8 +6,6 @@
   import { supporter, problemKey } from "#classic/account/supporter.svelte.js";
   import { getClassicText } from "#classic/i18n/text.svelte.js";
   import { focusIsFree } from "./row-steps.svelte.js";
-  import SignIn from "./SignIn.svelte";
-  import SupporterBadge from "#classic/components/support/SupporterBadge.svelte";
   import LinkRow from "./LinkRow.svelte";
   import HideRow from "./HideRow.svelte";
   import TicketRow from "./TicketRow.svelte";
@@ -48,22 +46,6 @@
       <p role="alert">Patreon · {t(problemKey(supporter.patreonProblem))}</p>
     {/if}
     <div class="flex flex-wrap items-center gap-2">
-      {#if account.profile}
-        <strong class="inline-flex min-w-0 items-center gap-1.5">
-          <bdi class="wrap-anywhere">{account.profile.name}</bdi>
-          {#if supporter.level}<SupporterBadge level={supporter.level} />{/if}
-        </strong>
-        <button
-          type="button"
-          class="cv-button cv-button--primary min-h-11"
-          onclick={account.openPasskeys}>{t("account.passkeys")}</button
-        >
-        <button type="button" class="cv-button min-h-11" onclick={account.signOut}
-          >{t("account.signOut")}</button
-        >
-      {:else}
-        <SignIn />
-      {/if}
       <a class="cv-button cv-button--primary min-h-11" href={resolve("/(classic)/support")}
         >{t("supportPage.title")}</a
       >

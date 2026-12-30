@@ -44,11 +44,33 @@
   {#if entries.length}
     <section class="mb-4">
       <h2 class="cv-page-header cv-subtitle1 cv-bold">{label}</h2>
-      <ul class="mt-2 flex flex-wrap gap-x-5 gap-y-3">
+      <ul
+        class={full
+          ? "mt-3 grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
+          : "mt-2 flex flex-wrap gap-x-5 gap-y-3"}
+      >
         {#each entries as person, index (index)}
           {@const avatar = avatarUrl(person.avatar ?? null)}
           <li class="flex min-w-0 items-center gap-2">
-            {#if avatar}
+            {#if full}
+              <span
+                aria-hidden="true"
+                class="cv-bold cv-text-secondary relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-current/10"
+              >
+                {Array.from(person.name)[0]}
+                {#if avatar}
+                  <img
+                    src={avatar}
+                    alt=""
+                    class="absolute inset-0 size-full object-cover"
+                    width="40"
+                    height="40"
+                    loading="lazy"
+                    onerror={(event) => event.currentTarget.setAttribute("hidden", "")}
+                  />
+                {/if}
+              </span>
+            {:else if avatar}
               <img
                 src={avatar}
                 alt=""

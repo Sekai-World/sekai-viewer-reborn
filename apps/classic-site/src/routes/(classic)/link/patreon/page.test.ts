@@ -25,7 +25,7 @@ it("finishes after startup and replaces the callback with My support", async () 
   finishPatreon.mockResolvedValueOnce("//example.com");
   render(Callback);
   await waitFor(() =>
-    expect(goto).toHaveBeenCalledWith("/classic/settings#my-support", { replaceState: true })
+    expect(goto).toHaveBeenCalledWith("/classic/user#my-support", { replaceState: true })
   );
   expect(start).toHaveBeenCalledBefore(finishPatreon);
   expect(finishPatreon.mock.calls[0]?.[0].get("code")).toBe("example");

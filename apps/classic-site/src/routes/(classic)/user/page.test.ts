@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, expect, it, vi } from "vitest";
-import MySupport from "./MySupport.svelte";
+import UserPage from "./+page.svelte";
 
 const account = vi.hoisted(() => ({
   enabled: true,
@@ -26,7 +26,7 @@ vi.mock("#classic/account/supporter.svelte.js", () => ({
 }));
 vi.mock("#classic/i18n/text.svelte.js", async () => {
   const runtime = await import("#classic/i18n/runtime.js");
-  const t = runtime.createClassicTranslator(runtime.getEnglishMessages("/settings"));
+  const t = runtime.createClassicTranslator(runtime.getEnglishMessages("/user"));
   return {
     getClassicText: () => ({ locale: "en", t, tf: runtime.createClassicFormatter("en", t) })
   };
@@ -39,7 +39,8 @@ afterEach(() => {
 });
 
 it("offers sign-in without requesting private data", async () => {
-  render(MySupport);
+  render(UserPage);
+  expect(screen.getByRole("heading", { level: 1, name: "User" })).toBeTruthy();
   await fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   expect(account.signIn).toHaveBeenCalledOnce();
   expect(supporter.loadLinks).not.toHaveBeenCalled();
@@ -49,7 +50,7 @@ it("offers sign-in without requesting private data", async () => {
 it("loads signed-in controls and rolls back a failed privacy change", async () => {
   account.profile = { name: "Test user", sub: "test" };
   supporter.setHidden.mockRejectedValueOnce(new Error());
-  render(MySupport);
+  render(UserPage);
   expect(supporter.loadLinks).toHaveBeenCalledOnce();
   expect(supporter.loadTickets).toHaveBeenCalledOnce();
   expect(screen.getByRole("img", { name: "Supporter Lv. 2" })).toBeTruthy();

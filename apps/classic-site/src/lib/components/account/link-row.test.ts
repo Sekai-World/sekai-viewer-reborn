@@ -78,7 +78,7 @@ describe("LinkRow", () => {
   it("goes to Patreon from the page in view", async () => {
     render(LinkRow, { provider: "patreon", linked: false });
     await press("support.link Patreon");
-    expect(supporter.startPatreon).toHaveBeenCalledWith("/classic/settings");
+    expect(supporter.startPatreon).toHaveBeenCalledWith("/classic/user");
   });
 
   it("leaves the focus where the visitor moved it meanwhile", async () => {

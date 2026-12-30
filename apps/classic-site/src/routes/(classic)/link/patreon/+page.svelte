@@ -19,8 +19,8 @@
       } catch {
         supporter.patreonProblem = "";
       }
-      // Only Settings starts linking. Never follow a return URL from the callback.
-      if (!left) await goto(`${resolve("/(classic)/settings")}#my-support`, { replaceState: true });
+      // Only the user center starts linking. Never follow a return URL from the callback.
+      if (!left) await goto(`${resolve("/(classic)/user")}#my-support`, { replaceState: true });
     }
     void finish();
     return () => {

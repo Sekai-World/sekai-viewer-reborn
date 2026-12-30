@@ -102,13 +102,13 @@ describe("Classic supporter account paths", () => {
   });
 
   it("uses base-aware Patreon callback URLs and returns to a safe saved path", async () => {
-    sessionStorage.setItem("classic_link_from", "/classic/settings");
+    sessionStorage.setItem("classic_link_from", "/classic/user");
     const { supporter } = await fresh();
     supporter.follow(who());
     await vi.waitFor(() => expect(supporter.entitlementsResolved).toBe(true));
     await expect(
       supporter.finishPatreon(new URLSearchParams("code=code&state=state"))
-    ).resolves.toBe("/classic/settings");
+    ).resolves.toBe("/classic/user");
     const call = fetch.mock.calls.find(([input]) => input === "/classic/api/account/links/patreon");
     expect(call).toBeDefined();
     expect(JSON.parse((call?.[1] as RequestInit).body as string)).toMatchObject({
@@ -123,7 +123,7 @@ describe("Classic supporter account paths", () => {
     sessionStorage.setItem("classic_link_from", "//other.example");
     const { supporter } = await fresh();
     await expect(supporter.finishPatreon(new URLSearchParams("error=access_denied"))).resolves.toBe(
-      "/classic/settings#my-support"
+      "/classic/user#my-support"
     );
   });
 

@@ -137,6 +137,8 @@ export const resolveLegacyPath = (
     .filter((segment) => segment.length > 0)
     .map(decode);
   if (!segments.every((segment): segment is string => segment !== null)) return null;
+  // The user center is live again; old authentication subpaths remain retired.
+  if (segments[0] === "user" && segments.length === 1) return null;
   // The query is dropped: a sign-in callback carries tokens in it.
   if (segments[0] !== undefined && retiredSegments.has(segments[0])) {
     return { location: "/", personal: true };

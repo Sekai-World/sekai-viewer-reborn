@@ -44,7 +44,7 @@ export const supporter = new SupporterState({
   restoreReturnPath: (path) =>
     path && /^\/(?![/\\])/.test(path) && insideBase(path)
       ? path
-      : `${withBase("/settings")}#my-support`,
+      : `${withBase("/user")}#my-support`,
   markAdFree: (entitlements, _saved, now) => {
     const until = entitlements?.adFree.until;
     const active = until !== null && until !== undefined && Date.parse(until) > now;

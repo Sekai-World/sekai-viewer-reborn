@@ -4,6 +4,7 @@
     drawerTitle: string;
     back: string;
     settings: string;
+    user: string;
     more: string;
     openDrawer: string;
     closeDrawer: string;
@@ -44,6 +45,7 @@
     /** Shown small after the title, e.g. "0.6.1". */
     version?: string;
     settingsHref: string;
+    userHref?: string;
     /** Desktop drawer open (240px) rather than the icon rail. */
     drawerOpen?: boolean;
     collapsedSections?: readonly ClassicNavSectionId[];
@@ -73,6 +75,7 @@
     nav,
     version,
     settingsHref,
+    userHref,
     drawerOpen = $bindable(true),
     collapsedSections = $bindable([]),
     sharedCookieDomain = null,
@@ -91,6 +94,7 @@
     drawerTitle: "Function List",
     back: "Back",
     settings: "Settings",
+    user: "User",
     more: "More",
     openDrawer: "Open drawer",
     closeDrawer: "Close drawer",
@@ -423,6 +427,16 @@
       >
         <Icon icon={classicIcon("mdi:cog")} />
       </a>
+      {#if userHref}
+        <a
+          class="cv-icon-button cv-icon-button--inherit cv-shell__action"
+          href={userHref}
+          aria-label={text.user}
+          title={text.user}
+        >
+          <Icon icon={classicIcon("mdi:account-circle")} />
+        </a>
+      {/if}
     </div>
   </header>
 
@@ -497,6 +511,14 @@
       >
       {text.settings}
     </a>
+    {#if userHref}
+      <a class="cv-menu-item" role="menuitem" href={userHref}>
+        <span class="cv-list-item-icon" aria-hidden="true"
+          ><Icon icon={classicIcon("mdi:account-circle")} /></span
+        >
+        {text.user}
+      </a>
+    {/if}
     {#if hasRegions}
       <div class="cv-divider" role="separator"></div>
       <div class="cv-list-subheader cv-shell__menu-subheader" role="presentation">

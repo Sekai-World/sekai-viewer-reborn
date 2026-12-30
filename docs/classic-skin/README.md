@@ -336,7 +336,7 @@ each site supplies its own paths, locale and storage keys.
    login and logout return URLs and passkey return links in Keycloak. Set `PUBLIC_PATREON_URL`,
    `PUBLIC_KOFI_URL` and `PUBLIC_AFDIAN_URL` for the donation links. Register the exact Patreon
    callback with both Patreon and sekai-api (see the workspace `supporter-ad-free.md`).
-2. Check Settings → My support, `/support` and `/vote` with a test account. `/redeem` sends
+2. Check User (`/user`) → My support, `/support` and `/vote` with a test account. `/redeem` sends
    visitors with a ticket to the code field in My support. The browser sends
    its bearer token to same-origin `/api/account/*` handlers; keep them and `/link/patreon`
    outside edge caches. Never put personalized account data into cached page loads.
@@ -365,7 +365,8 @@ its returning visitors need there; browsers without its worker or settings are n
   back to that object, so an expired cookie does not bring the old one back. Saved teams and
   the LLM settings need no copy: this site reads the same keys.
 - **Addresses.** `routing.ts` and `legacy-routes.ts` move old addresses to today's pages. The
-  account, announcement and translation pages have ended and lead to the home page, without
+  user center at `/user` uses OIDC. Legacy authentication subpages, announcements and the
+  translation editor have ended and lead to the home page, without
   their query. No move is permanent, so none outlives a change of the host. The first request of a
   returning visitor carries no region cookie, so an old address opened then shows JP.
 - **`static/ads.txt`** names the AdSense publisher. AdSense reads it from the root domain, for

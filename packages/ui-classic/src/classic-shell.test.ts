@@ -11,6 +11,19 @@ const regions = [
 
 afterEach(() => cleanup());
 
+it("links to the user center from the toolbar and mobile menu", async () => {
+  render(ClassicShell, {
+    nav: [],
+    settingsHref: "/settings",
+    userHref: "/classic/user",
+    labels: { user: "用户" },
+    children
+  });
+  expect(screen.getByRole("link", { name: "用户" }).getAttribute("href")).toBe("/classic/user");
+  await fireEvent.click(screen.getByRole("button", { name: "More" }));
+  expect(screen.getByRole("menuitem", { name: "用户" }).getAttribute("href")).toBe("/classic/user");
+});
+
 describe("ClassicShell region menu", () => {
   it("is left out without regions", () => {
     render(ClassicShell, { nav: [], settingsHref: "/settings", children });

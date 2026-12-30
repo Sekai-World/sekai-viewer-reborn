@@ -12,7 +12,7 @@ vi.mock("$app/env/private", () => env);
 describe("supporter route boundaries", () => {
   it("keeps ticket links under the Classic base", () => {
     expect(() => redeem({} as never)).toThrow(
-      expect.objectContaining({ status: 307, location: "/classic/settings#my-support" })
+      expect.objectContaining({ status: 307, location: "/classic/user#my-support" })
     );
   });
 
