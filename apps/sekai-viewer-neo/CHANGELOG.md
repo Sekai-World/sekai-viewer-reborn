@@ -1,5 +1,11 @@
 # @apps/sekai-viewer-neo
 
+## 0.14.2
+
+### Patch Changes
+
+- d42a7c2: Make Neo settings easier to scan on small screens with collapsible sections, saved expansion choices and summaries. Keep notification warnings visible.
+
 ## 0.14.1
 
 ### Patch Changes
