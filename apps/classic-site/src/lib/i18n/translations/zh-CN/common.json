@@ -1,4 +1,10 @@
 {
+  "settings.general": "基础设置",
+  "settings.enabled": "已启用",
+  "settings.disabled": "未启用",
+  "settings.enabledCount": "已开启 {count} 项",
+  "push.summary": "已开启 {count} 项 · {favorites} 位角色",
+  "push.unavailable": "当前浏览器不支持",
   "push.title": "推送提醒",
   "push.eventStart": "活动开始时",
   "push.eventEnd": "活动结束前一小时",

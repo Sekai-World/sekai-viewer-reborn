@@ -58,9 +58,27 @@ const legends = (): (string | undefined)[] =>
     .map((group) => group.querySelector("legend")?.textContent?.trim());
 
 describe("Settings page", () => {
-  it("shows classic's groups, the restored ones and Reborn's formats", () => {
+  it("remembers independent section choices and summarizes collapsed settings", async () => {
+    render(SettingsPage);
+    const general = screen.getByRole("button", { name: "General", expanded: true });
+    const misc = screen.getByRole("button", { name: /Miscellaneous 2 enabled/, expanded: false });
+    expect(screen.queryByRole("button", { name: /Push reminders/ })).toBeNull();
+    await fireEvent.click(misc);
+    expect(general.getAttribute("aria-expanded")).toBe("true");
+    await fireEvent.click(general);
+    cleanup();
+    render(SettingsPage);
+    expect(
+      screen.getByRole("button", { name: /General English · JP/, expanded: false })
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Miscellaneous", expanded: true })).toBeTruthy();
+  });
+
+  it("shows classic's groups, the restored ones and Reborn's formats", async () => {
     render(SettingsPage);
 
+    await fireEvent.click(screen.getByRole("button", { name: /Miscellaneous/ }));
+    await fireEvent.click(screen.getByRole("button", { name: /LLM Settings/ }));
     expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "My support" })).toBeNull();
     expect(screen.getByRole("heading", { level: 2, name: "Miscellaneous" })).toBeTruthy();
@@ -103,6 +121,7 @@ describe("Settings page", () => {
     await fireEvent.click(screen.getByRole("radio", { name: "24-hour" }));
     expect(settings.setTimeFormat).toHaveBeenCalledWith("24");
 
+    await fireEvent.click(screen.getByRole("button", { name: /Miscellaneous/ }));
     const [showSpoilers] = screen.getAllByRole("switch");
     await fireEvent.click(showSpoilers!);
     expect(settings.setContentDisplay).toHaveBeenCalledWith({ showSpoilerContent: true });
@@ -122,6 +141,7 @@ describe("Settings page", () => {
   it("saves the LLM settings under classic's key, the key only in this browser", async () => {
     render(SettingsPage);
 
+    await fireEvent.click(screen.getByRole("button", { name: /LLM Settings/ }));
     const enable = screen.getByRole("switch", { name: /Enable LLM to translate/ });
     await fireEvent.click(enable);
     const apiKey = await screen.findByLabelText("API Key");

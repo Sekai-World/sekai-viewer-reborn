@@ -1,4 +1,10 @@
 {
+  "settings.general": "General",
+  "settings.enabled": "Enabled",
+  "settings.disabled": "Off",
+  "settings.enabledCount": "{count} enabled",
+  "push.summary": "{count} enabled · Favorites: {favorites}",
+  "push.unavailable": "Unavailable in this browser",
   "push.title": "Push reminders",
   "push.eventStart": "When an event starts",
   "push.eventEnd": "One hour before an event ends",
