@@ -1,5 +1,11 @@
 # @apps/classic-site
 
+## 0.5.1
+
+### Patch Changes
+
+- 7387844: Organize Classic Settings into collapsible sections with saved expansion states and summaries. Choose push reminder servers and favorite characters using filter chips and portraits.
+
 ## 0.5.0
 
 ### Minor Changes
