@@ -205,7 +205,7 @@ export const togglePlayedRegion = (
   return next.length > 0 ? next : played;
 };
 
-const readStorage = (key: string): string | null => {
+export const readStorage = (key: string): string | null => {
   try {
     return localStorage.getItem(key);
   } catch {

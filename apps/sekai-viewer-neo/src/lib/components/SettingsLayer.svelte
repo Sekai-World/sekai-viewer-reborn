@@ -49,8 +49,10 @@
   import NotifyGate from "#lib/reminders/NotifyGate.svelte";
   import SupportCard from "#lib/views/about/SupportCard.svelte";
   import ReminderSwitches from "#lib/reminders/ReminderSwitches.svelte";
+  import SettingsSection from "./SettingsSection.svelte";
   import SettingsPreview from "./SettingsPreview.svelte";
 
+  let { desktop }: { desktop: boolean } = $props();
   const text = useText();
   const t = (key: string): string => text().t(key);
   const motionHints = $derived<Partial<Record<string, string>>>({
@@ -134,7 +136,10 @@
   };
 
   // ---- reminders ----
-  const anyReminder = $derived(reminderKinds.some((kind) => prefs.current.reminders[kind]));
+  const reminderCount = $derived(
+    reminderKinds.filter((kind) => prefs.current.reminders[kind]).length
+  );
+  const anyReminder = $derived(reminderCount > 0);
   const playedRegions = $derived(playedRegionsFor(prefs.current));
 
   // An accent this close to the theme color would not stand out from it.
@@ -251,7 +256,10 @@
     </div>
   </nav>
 
-  <div data-reveal class="flex w-full min-w-0 flex-col gap-6 px-4 pt-4 pb-10 lg:px-7 lg:pt-6">
+  <div
+    data-reveal
+    class="flex w-full min-w-0 flex-col gap-2 px-4 pt-4 pb-10 lg:gap-6 lg:px-7 lg:pt-6"
+  >
     <section
       id="settings-sec-support"
       data-settings-section
@@ -262,38 +270,24 @@
     </section>
 
     {#if account.enabled}
-      <section
-        id="settings-sec-account"
-        data-settings-section
-        class="flex scroll-mt-4 flex-col gap-2"
-        aria-labelledby="settings-account"
+      <SettingsSection
+        {desktop}
+        id="account"
+        title={t("settings.account")}
+        summary={account.profile?.name ?? t("account.signIn")}
       >
-        <h3
-          id="settings-account"
-          tabindex="-1"
-          class="tick-heading outline-none text-[15px] font-black"
-        >
-          {t("settings.account")}
-        </h3>
         <RowList as="div"
           ><AccountRow /><MySupportRow /><PasskeysRow /><AdminRow /><DeleteSyncedRow /></RowList
         >
-      </section>
+      </SettingsSection>
     {/if}
 
-    <section
-      id="settings-sec-region"
-      data-settings-section
-      class="flex scroll-mt-4 flex-col gap-2"
-      aria-labelledby="settings-region"
+    <SettingsSection
+      {desktop}
+      id="region"
+      title={t("settings.regionAndLanguage")}
+      summary={`${regionInView().toUpperCase()} · ${uiLocaleNameByCode[uiLocaleState.current]}`}
     >
-      <h3
-        id="settings-region"
-        tabindex="-1"
-        class="tick-heading outline-none text-[15px] font-black"
-      >
-        {t("settings.regionAndLanguage")}
-      </h3>
       <RowList as="div">
         <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
           <span class="text-sm font-bold">{t("settings.server")}</span>
@@ -341,21 +335,9 @@
         <span class="flex-1 text-sm font-bold">{t("settings.welcomeAgain")}</span>
         <Icon icon={chevronRight} class="text-muted" />
       </button>
-    </section>
+    </SettingsSection>
 
-    <section
-      id="settings-sec-layout"
-      data-settings-section
-      class="flex scroll-mt-4 flex-col gap-2"
-      aria-labelledby="settings-layout"
-    >
-      <h3
-        id="settings-layout"
-        tabindex="-1"
-        class="tick-heading outline-none text-[15px] font-black"
-      >
-        {t("layout.title")}
-      </h3>
+    <SettingsSection {desktop} id="layout" title={t("layout.title")} summary={t("layout.edit")}>
       <button
         type="button"
         class="press flex min-h-14 items-center gap-3 border border-line bg-surf px-3 text-left hover:border-hi"
@@ -365,21 +347,16 @@
         <span class="flex-1 text-sm font-bold">{t("layout.edit")}</span>
         <Icon icon={chevronRight} class="text-muted" />
       </button>
-    </section>
+    </SettingsSection>
 
-    <section
-      id="settings-sec-spoilers"
-      data-settings-section
-      class="flex scroll-mt-4 flex-col gap-2"
-      aria-labelledby="settings-spoilers"
+    <SettingsSection
+      {desktop}
+      id="spoilers"
+      title={t("settings.spoilers")}
+      summary={t(
+        prefs.current.showUnreleased ? "settings.spoilers.visible" : "settings.spoilers.hidden"
+      )}
     >
-      <h3
-        id="settings-spoilers"
-        tabindex="-1"
-        class="tick-heading outline-none text-[15px] font-black"
-      >
-        {t("settings.spoilers")}
-      </h3>
       <RowList as="div">
         <Switch
           label={t("settings.spoilers.show")}
@@ -387,17 +364,14 @@
           onchange={setShowUnreleased}
         />
       </RowList>
-    </section>
+    </SettingsSection>
 
-    <section
-      id="settings-sec-look"
-      data-settings-section
-      class="flex scroll-mt-4 flex-col gap-2"
-      aria-labelledby="settings-look"
+    <SettingsSection
+      {desktop}
+      id="look"
+      title={t("settings.appearance")}
+      summary={`${t(`shared.theme.${prefs.current.themeMode}`)} · ${prefs.current.theme.kind === "character" ? t(`character.${prefs.current.theme.id}`) : prefs.current.theme.hex}`}
     >
-      <h3 id="settings-look" tabindex="-1" class="tick-heading outline-none text-[15px] font-black">
-        {t("settings.appearance")}
-      </h3>
       <RowList as="div">
         <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
           <span class="text-sm font-bold">{t("shared.theme.mode")}</span>
@@ -461,17 +435,14 @@
           </p>
         </div>
       </RowList>
-    </section>
+    </SettingsSection>
 
-    <section
-      id="settings-sec-time"
-      data-settings-section
-      class="flex scroll-mt-4 flex-col gap-2"
-      aria-labelledby="settings-time"
+    <SettingsSection
+      {desktop}
+      id="time"
+      title={t("settings.time")}
+      summary={`${t(timeLabels[prefs.current.timeZone].labelKey)} · ${prefs.current.clock === "auto" ? t("settings.time.auto") : clockLabels[prefs.current.clock]}`}
     >
-      <h3 id="settings-time" tabindex="-1" class="tick-heading outline-none text-[15px] font-black">
-        {t("settings.time")}
-      </h3>
       <RowList as="div">
         <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
           <span class="text-sm font-bold">{t("settings.time.showIn")}</span>
@@ -512,48 +483,38 @@
           >
         </div>
       </RowList>
-    </section>
+    </SettingsSection>
 
-    <section
-      id="settings-sec-reminders"
-      data-settings-section
-      class="flex scroll-mt-4 flex-col gap-2"
-      aria-labelledby="settings-reminders"
+    <SettingsSection
+      {desktop}
+      id="reminders"
+      title={t("settings.reminders")}
+      summary={notificationAccess.state === "granted" && !pushStatus.failed
+        ? text().f("settings.reminders.enabledCount", { count: reminderCount })
+        : ""}
     >
-      <h3
-        id="settings-reminders"
-        tabindex="-1"
-        class="tick-heading outline-none text-[15px] font-black"
-      >
-        {t("settings.reminders")}
-      </h3>
-      <NotifyGate />
+      {#snippet notice()}<NotifyGate />
+        {#if notificationAccess.state === "granted" && anyReminder && pushStatus.failed}
+          <p class="border-l-2 border-now bg-surf px-3 py-2 text-xs font-bold" role="status">
+            {t("settings.reminders.failed")}
+          </p>
+        {/if}
+      {/snippet}
       <RowList as="div">
         <ReminderSwitches />
       </RowList>
       <p class="text-xs text-muted">{t("settings.reminders.note")}</p>
-      {#if notificationAccess.state === "granted" && anyReminder && pushStatus.failed}
-        <p class="border-l-2 border-now bg-surf px-3 py-2 text-xs font-bold" role="status">
-          {t("settings.reminders.failed")}
-        </p>
-      {:else if notificationAccess.state === "granted" && anyReminder}
+      {#if notificationAccess.state === "granted" && anyReminder && !pushStatus.failed}
         <p class="text-xs text-hi" role="status">{t("settings.reminders.allowed")}</p>
       {/if}
-    </section>
+    </SettingsSection>
 
-    <section
-      id="settings-sec-motion"
-      data-settings-section
-      class="flex scroll-mt-4 flex-col gap-2"
-      aria-labelledby="settings-motion"
+    <SettingsSection
+      {desktop}
+      id="motion"
+      title={t("settings.motion")}
+      summary={`${t(`settings.motion.${prefs.level}`)} · ${speedLabels[prefs.current.speed]}`}
     >
-      <h3
-        id="settings-motion"
-        tabindex="-1"
-        class="tick-heading outline-none text-[15px] font-black"
-      >
-        {t("settings.motion")}
-      </h3>
       <RowList as="div">
         <div class="flex flex-col gap-2 bg-surf px-3 py-2.5">
           <span class="text-sm font-bold">{t("settings.motion.level")}</span>
@@ -624,7 +585,7 @@
           {/each}
         {/if}
       </RowList>
-    </section>
+    </SettingsSection>
 
     <section
       id="settings-sec-keys"
@@ -655,15 +616,12 @@
       </div>
     </section>
 
-    <section
-      id="settings-sec-data"
-      data-settings-section
-      class="flex scroll-mt-4 flex-col gap-2"
-      aria-labelledby="settings-data"
+    <SettingsSection
+      {desktop}
+      id="data"
+      title={t("settings.data")}
+      summary={`${t("settings.data.favorites")} · ${formatNumber(local.counts.favorites, text().locale)}`}
     >
-      <h3 id="settings-data" tabindex="-1" class="tick-heading outline-none text-[15px] font-black">
-        {t("settings.data")}
-      </h3>
       <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <StatTile
           label={t("settings.data.oshi")}
@@ -733,21 +691,9 @@
           <p class="text-xs font-bold text-hi" role="status">{t("settings.data.cleared")}</p>
         {/if}
       </div>
-    </section>
+    </SettingsSection>
 
-    <section
-      id="settings-sec-about"
-      data-settings-section
-      class="flex scroll-mt-4 flex-col gap-2"
-      aria-labelledby="settings-about"
-    >
-      <h3
-        id="settings-about"
-        tabindex="-1"
-        class="tick-heading outline-none text-[15px] font-black"
-      >
-        {t("settings.about")}
-      </h3>
+    <SettingsSection {desktop} id="about" title={t("settings.about")} summary={version}>
       <RowList as="dl">
         <div class="flex items-center gap-3 bg-surf px-3 py-2.5">
           <dt class="flex-1 text-sm font-bold">{t("settings.about.version")}</dt>
@@ -769,7 +715,7 @@
           </li>
         {/each}
       </RowList>
-    </section>
+    </SettingsSection>
   </div>
 
   <aside

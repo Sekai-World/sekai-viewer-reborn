@@ -668,8 +668,10 @@ stopped, at its start. Lock-screen and media keys use the Media Session API.
   click scrolls to it) with the count of changed settings and "Restore defaults" (confirms,
   then resets every setting, the server included; the interface language, My servers and
   local data stay),
-  the settings, and a live preview built from the server's public schedule. Phones keep one
-  column.
+  the settings, and a live preview built from the server's public schedule. Below lg, Support stays visible and the keyboard section stays hidden. Each other
+  section folds independently, with a summary when closed. Server and language starts open.
+  This browser remembers each choice across visits; desktop always shows every section.
+  Notification permission notices and push failures remain visible even when folded.
 - Time: times show in the visitor's zone or the server's; dates in the interface language's
   way (Auto) or a fixed style (Y/M/D, M/D/Y, D/M/Y, D.M.Y, Y.M.D, Y年M月D日, Y-M-D: two rows of
   four); and the clock
