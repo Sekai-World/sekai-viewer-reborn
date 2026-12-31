@@ -124,7 +124,7 @@
       {#if entry.href !== undefined}
         <ContentLayer {entry} onloading={(loading) => (loadingByKey[entry.key] = loading)} />
       {:else if entry.id === "settings"}
-        <SettingsLayer />
+        <SettingsLayer {desktop} />
       {:else if entry.id === "personalize"}
         <LayoutEditor navigation={stack[index - 1]?.id === "pin"} />
       {:else if entry.id === "pin"}
