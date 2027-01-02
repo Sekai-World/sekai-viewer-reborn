@@ -16,7 +16,10 @@ const startWorker = async (cacheNames: () => Promise<string[]>) => {
     addEventListener: (type: string, handler: Handler) => handlers.set(type, handler),
     skipWaiting: async () => void calls.push("skipWaiting"),
     clients: { claim: async () => void calls.push("claim"), matchAll: async () => [page] },
-    registration: { unregister: async () => void calls.push("unregister") }
+    registration: {
+      scope: "https://sekai.best/",
+      unregister: async () => void calls.push("unregister")
+    }
   };
   const caches = {
     keys: cacheNames,
@@ -56,7 +59,11 @@ describe("/service-worker.js", () => {
     const { calls, fire, handlers } = await startWorker(async () => [
       "workbox-precache-v2-https://sekai.best/",
       "sekaiResImages",
-      "story-assets-v1"
+      "story-assets-v1",
+      "story-assets-index-v1",
+      "classic-push",
+      "workbox-precache-v2-https://sekai.best/other/",
+      "unrelated"
     ]);
     await fire("activate");
     expect(calls).toEqual([

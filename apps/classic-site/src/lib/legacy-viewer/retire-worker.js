@@ -10,14 +10,23 @@
 /** The worker's own global: this folder is type-checked as page code. @type {any} */
 const worker = self;
 
-// The cache of this site's own worker.
-const isKept = (/** @type {string} */ name) => name.startsWith("story-assets");
+// CacheStorage is origin-wide, including the independent /push/ registration.
+// Only remove caches created by Legacy's Workbox configuration.
+const legacyCaches = new Set([
+  "images",
+  "sekaiResImages",
+  "minioImages",
+  "sekaiAudioFiles",
+  "i18next",
+  "sekaiMaster",
+  `workbox-precache-v2-${worker.registration.scope}`
+]);
 
 const deleteOldCaches = async () => {
   try {
     const names = await caches.keys();
     await Promise.allSettled(
-      names.filter((name) => !isKept(name)).map((name) => caches.delete(name))
+      names.filter((name) => legacyCaches.has(name)).map((name) => caches.delete(name))
     );
   } catch {
     // Left-over caches only take space; the visitor must still reach the site.

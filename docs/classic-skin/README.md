@@ -358,7 +358,8 @@ its returning visitors need there; browsers without its worker or settings are n
 
 - **Service worker.** The original viewer's worker answers page loads from its cache, so its
   visitors would never reach this site. `/service-worker.js`, the address it is registered at,
-  serves `retire-worker.js`: it replaces that worker without a click, deletes its caches and
+  serves `retire-worker.js`: it replaces that worker without a click, deletes only the named
+  Legacy runtime caches and the root Workbox precache, preserves story and push caches, removes the
   registration, and reloads the open pages. A request the old worker still had in flight can
   leave a small cache behind, which nothing reads. A visitor sees the old page until their browser has
   checked for the new worker, about ten seconds in Chrome. Keep this route for as long as such
